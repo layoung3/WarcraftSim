@@ -1194,6 +1194,9 @@ function renderMods(){
   const section=document.createElement('section');section.className='modifier-group modifier-tiles';
   const heading=document.createElement('h2');heading.textContent='Supported combat consumables';section.append(heading);
   const tiles=document.createElement('div');tiles.className='modifier-tile-grid';
+  const schedules=document.createElement('div');schedules.className='settings-grid';
+  const manaKeys=new Set(['mana-ruby','mana-citrine','mana-jade','mana-agate',
+   'major-mana-potion','superior-mana-potion','dark-rune','demonic-rune']);
   const options=[['manaRubyCharges','Mana Ruby'],['manaCitrineCharges','Mana Citrine'],['manaJadeCharges','Mana Jade'],['manaAgateCharges','Mana Agate'],['majorManaPotionCharges','Major Mana Potion'],['superiorManaPotionCharges','Superior Mana Potion'],['superiorHealingPotionCharges','Superior Healing Potion'],['minorHealthstoneCharges','Minor Healthstone'],['lesserHealthstoneCharges','Lesser Healthstone'],['healthstoneCharges','Healthstone'],['greaterHealthstoneCharges','Greater Healthstone'],['majorHealthstoneCharges','Major Healthstone'],['darkRuneCharges','Dark Rune'],['demonicRuneCharges','Demonic Rune'],['majorHealingPotionCharges','Major Healing Potion'],['mightyRagePotionCharges','Mighty Rage Potion'],['thoriumGrenadeCharges','Thorium Grenade'],['ironGrenadeCharges','Iron Grenade'],['crystalChargeCharges','Crystal Charge'],['stratholmeHolyWaterCharges','Stratholme Holy Water'],['denseDynamiteCharges','Dense Dynamite'],['goblinSapperCharges','Goblin Sapper Charge']];
   const abilityKeys={manaRubyCharges:'mana-ruby',manaCitrineCharges:'mana-citrine',
    manaJadeCharges:'mana-jade',manaAgateCharges:'mana-agate',
@@ -1257,6 +1260,9 @@ function renderMods(){
     if(!Number.isInteger(value)||value<0||value>Number(quantity.max)){
      quantity.value=String(request.combatItems[key]||0);note('Consumable quantity must be 0–'+quantity.max+'.');return;
     }
+    if((request.combatItems.manaItemTimings||[]).filter(t=>t.itemKey===itemKey).length>value){
+     quantity.value=String(quantityNow);note('Clear extra scheduled uses before reducing inventory.');return;
+    }
     request.combatItems[key]=value;buildDirty=true;renderMods();
    });
    const status=document.createElement('small');status.className='combat-item-status';
@@ -1264,8 +1270,31 @@ function renderMods(){
     quantityNow===0?'No inventory':'Enabled · '+quantityNow+' available';
    wrapper.append(status);
    wrapper.append(quantity);tiles.append(wrapper);
+   if(enabled&&$('classKey').value==='mage'&&manaKeys.has(itemKey)){
+    const label=document.createElement('label');label.textContent=name+' times (s)';
+    const times=document.createElement('input');times.type='text';times.placeholder='Automatic';
+    times.setAttribute('aria-label',name+' times (s)');
+    const inventory=request.combatItems;
+    times.value=(inventory.manaItemTimings||[]).filter(t=>t.itemKey===itemKey).map(t=>t.timeSeconds).join(', ');
+    times.addEventListener('input',()=>{
+     const entries=times.value.trim()?times.value.split(',').map(v=>v.trim()):[];
+     const invalid=entries.length>quantityNow||entries.some(v=>!v||!Number.isFinite(Number(v))||Number(v)<0||Number(v)>1200);
+     times.setCustomValidity(invalid?'Enter up to '+quantityNow+' times from 0 to 1200 seconds.':'');
+     if(invalid)return;
+     inventory.manaItemTimings=[...(inventory.manaItemTimings||[]).filter(t=>t.itemKey!==itemKey),
+      ...entries.map(v=>({itemKey,timeSeconds:Number(v)}))];
+     buildDirty=true;
+    });
+    times.addEventListener('change',()=>times.reportValidity());
+    label.append(times);schedules.append(label);
+   }
   }
   section.append(tiles);
+  if(schedules.childElementCount){
+   const help=document.createElement('p');help.className='inline-note';
+   help.textContent='Leave blank for automatic use. For manual use, enter one earliest time per charge, separated by commas (e.g. 30, 155). Only listed uses are attempted. Both modes wait for room for the maximum mana roll and respect cooldowns.';
+   section.append(help,schedules);
+  }
   const skill=document.createElement('label');skill.textContent='Engineering skill (Iron 175 · Sapper 205 · Dynamite 250 · Thorium 260)';
   skill.className='tree-points';const field=document.createElement('input');field.type='number';field.min=0;field.max=300;
   field.value=request.combatItems.engineeringSkill||0;
@@ -1529,6 +1558,7 @@ function saveConfig(){return {schema:'warcraftsim.solo-dps-build',version:1,item
  ],racialActive:$('racialActive').checked,encounter:{duration:$('duration').value,seed:$('seed').value,iterations:$('iterations').value,targetHealth:$('targetHealth').value,timeline:$('timeline').checked,petFamily:$('petFamily').value,demonType:$('demonType').value,companionEnabled:$('companionEnabled').checked,rotation:$('rotation').value,
  useArcanePower:!!request?.useArcanePower,usePresenceOfMind:!!request?.usePresenceOfMind,
  ...($('classKey').value==='mage'?{targetHasMana:!!request?.targetHasMana,
+  inputLatencyMs:request.inputLatencyMs??0,
   projectileMode:request.projectileMode??'logs',projectileDistanceYards:request.projectileDistanceYards??24,
   magePriority:Object.fromEntries(
    magePriorityOptions.map(([key])=>[key,!!request?.[key]]))}:{}),
@@ -1586,6 +1616,9 @@ async function applyConfig(data){
    request.scriptedParryEverySeconds=parry==null?null:Number(parry);
  }if(request&&data.classKey==='mage'){
   request.targetHasMana=data.encounter?.targetHasMana===true;
+  request.inputLatencyMs=data.encounter?.inputLatencyMs??0;
+  if(!Number.isFinite(request.inputLatencyMs)||request.inputLatencyMs<0||request.inputLatencyMs>1000)
+   throw Error('Check the imported Mage input delay.');
   request.projectileMode=data.encounter?.projectileMode??'logs';
   request.projectileDistanceYards=data.encounter?.projectileDistanceYards??24;
   if(!['logs','distance','instant'].includes(request.projectileMode)||
@@ -1830,6 +1863,10 @@ body=function(){
   if(c==='mage'){
    if(request.projectileMode==='distance' && (!$('mageRange').value || !$('mageRange').checkValidity()))
     throw Error('Enter a distance from 0 to 60 yards.');
+   if($('modifiers').querySelector('input:invalid'))throw Error('Check the highlighted consumable settings in Buffs & Consumables.');
+   if(!$('mageLatency').checkValidity())throw Error('Enter an input delay from 0 to 1,000 ms.');
+   child.inputLatencyMs=request.inputLatencyMs??0;
+   child.combatItems.majorManaPotionBelowManaPercent=request.majorManaPotionBelowManaPercent;
    child.useMageArmor=$('mageArmor').checked;
    child.prePullActions=magePrepActions();
    child.prePullSpell=$('magePrePullSpell').value||null;
@@ -2275,18 +2312,27 @@ $('applyLogDuration').addEventListener('click',()=>{
 });
 function renderFlightNote(){
  const mode=$('mageFlight').value;
- $('mageRangeRow').hidden=mode!=='distance';
+ $('mageRange').placeholder=mode==='instant'?'Instant':'From logs';
+ if(mode!=='distance')$('mageRange').value='';
  $('mageFlightNote').textContent=mode==='instant'?'Spells hit immediately for comparison with earlier runs.':
   mode==='distance'?'Distance applies to all targets. Speed ranges from 20 yards per second for Arcane Missiles to 38 for Ice Lance.':
-  'Uses encounter medians where available and pooled timings otherwise. Arcane Missiles uses estimated range. Hits after the fight ends deal no damage.';
+  'Enter a boss distance to use spell speeds. Otherwise travel uses encounter or pooled log medians. Arcane Missiles uses estimated range.';
 }
 $('mageFlight').addEventListener('change',()=>{
  request.projectileMode=$('mageFlight').value;
+ if(request.projectileMode==='distance')$('mageRange').value=request.projectileDistanceYards??24;
  renderFlightNote();buildDirty=true;
 });
 $('mageRange').addEventListener('input',()=>{
  const input=$('mageRange');
+ $('mageFlight').value=request.projectileMode='distance';
+ renderFlightNote();
  if(input.value && input.checkValidity())request.projectileDistanceYards=Number(input.value);
+ buildDirty=true;
+});
+$('mageLatency').addEventListener('input',()=>{
+ const input=$('mageLatency');
+ if(input.checkValidity())request.inputLatencyMs=input.valueAsNumber;
  buildDirty=true;
 });
 function renderRaidSettings(){
@@ -2294,6 +2340,7 @@ function renderRaidSettings(){
  if($('mageRaid').hidden)return;
  const equipment=cfg.equipment;
  $('mageFlight').value=request?.projectileMode??'logs';
+ $('mageLatency').value=request?.inputLatencyMs??0;
  $('mageRange').value=request?.projectileDistanceYards??24;
  renderFlightNote();
  $('raidTargetMana').checked=!!request?.targetHasMana;

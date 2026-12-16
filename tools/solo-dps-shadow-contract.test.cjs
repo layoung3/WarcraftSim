@@ -40,7 +40,7 @@ const specs={mage:['arcane','fire','frost'],warlock:['affliction','demonology','
 let generated=0;
 for(const [cls,specsForClass] of Object.entries(specs))for(const spec of specsForClass){
  const values={classKey:cls,spec,race:'orc',duration:'30',seed:'42',targetHealth:'200000',rotation:'adaptive',hunterAspect:'hawk',hunterDelay:'0',warriorStance:'battle',warriorRage:'0',warriorArmor:'3500',warriorWeaponMode:'two-hand',warriorWeaponMin:'160',warriorWeaponMax:'250',warriorWeaponSpeed:'3.5',warriorBlockChance:'5',warriorBlockValue:'60',shadowTargetInitialHealth:'65',shadowPriestHealth:'4000'};
- const elements=new Proxy({},{get:(o,key)=>o[key]??(o[key]={value:values[key]??'',checked:['provisional','timeline'].includes(key)})});
+ const elements=new Proxy({},{get:(o,key)=>o[key]??(o[key]={querySelector:()=>null,checkValidity:()=>true,value:values[key]??'',checked:['provisional','timeline'].includes(key)})});
  if(cls==='warrior'&&spec==='protection'){for(const key of ['warriorTank','warriorIncoming','warriorManualShield'])elements[key].checked=true;elements.warriorWeaponMode.value='one-hand';}
  const typedKey=(c,s)=>c==='priest'?'shadow':c==='druid'?'balance':c==='shaman'?'elemental':c==='hunter'?({'beast-mastery':'beastMastery',marksmanship:'marksmanship',survival:'survival'}[s]):c;
  const request={talents:{ranks:{}},combatItems:{majorManaPotionCharges:0},petEngagementDelaySeconds:0};

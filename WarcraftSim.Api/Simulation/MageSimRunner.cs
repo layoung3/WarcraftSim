@@ -34,6 +34,7 @@ public sealed class MageSimRunner
             !string.Equals(request.Character.ClassKey, "mage", StringComparison.OrdinalIgnoreCase) ||
             !string.Equals(request.Character.SpecializationKey, request.Specialization, StringComparison.OrdinalIgnoreCase) ||
             request.DurationSeconds is <= 0m or > 1200m || request.TargetMaximumHealth <= 0m ||
+            request.InputLatencyMs is < 0m or > 1000m ||
             request.AdditionalTargets is < 0 or > 8 ||
             request.MageMaximumHealth <= 0m || request.StartingManaPercent is < 0m or > 100m ||
             request.IncomingDamageAtSeconds is <0m ||
@@ -83,6 +84,7 @@ public sealed class MageSimRunner
             request.MageMaximumHealth+=stats.Get("health")+10m*stats.Get("stamina");
         var context = new SimulationContext(new SimulationRunOptions
         {
+            InputLatencySeconds = request.InputLatencyMs / 1000m,
             Seed = request.Seed, DurationSeconds = request.DurationSeconds,
             CaptureTimeline = request.CaptureTimeline, PrimaryActorKey = "mage",
             MaximumProcessedEvents = 60000, CancellationToken = cancellationToken
@@ -99,6 +101,8 @@ public sealed class MageSimRunner
                 observedBaseline.ObservedUnbuffedMaximumMana is not null,
             observedHealthAlreadyContainsRacial:observedBaseline?.IncludesRacialPassives==true &&
                 observedBaseline.ObservedUnbuffedMaximumHealth is not null);
+        // Use the same post-racial pool for Arcane Wrath, the report and consumable headroom.
+        maxMana = mage.Resources["mana"].Maximum;
         var boss = new SimulationActorState
         {
             Key = "target", Name = "Level 63 Mage training boss", TeamKey = "enemy",
@@ -224,6 +228,7 @@ public sealed class MageSimRunner
             }
         }
         var run = engine.Run(context,started=>incoming.Start(started));
+        run.CustomMetrics["mage-input-delay-ms"] = mage.InputDelaySeconds * 1000m;
         if (timing.PrecastSeconds > 0m)
             run.CustomMetrics["mage-pre-pull-cast-seconds"] = timing.PrecastSeconds;
         foreach (var spell in spells.Where(s=>s.Effects.Any(e=>e.TravelTimeSeconds>0m)))
@@ -1171,7 +1176,7 @@ public sealed class MageSimRunner
                 case CombatEventType.ResourceChanged:
                     if (ev.Amount > 0m && ev.AbilityKey=="evocation")
                         EvocationManaGained+=ev.Amount.Value;
-                    if (ev.Amount > 0m && ev.AbilityKey=="major-mana-potion")
+                    if (ev.Amount > 0m && ev.AbilityKey is "major-mana-potion" or "superior-mana-potion")
                         PotionManaGained+=ev.Amount.Value;
                     break;
                 case CombatEventType.RotationDecision: RefreshRotation(); break;

@@ -37,7 +37,17 @@ Run `dotnet test -c Release`, `node tools/solo-dps-raids.test.cjs` and `node too
 
 Under **Encounter**, pick **Custom / clear script** and **Replace script at current duration** to clear a template. Set the duration, target health, enemy type, biome and optional equipment flags. Enable scripted boss health for health milestones and timed add waves. Save or export the build to retain the fight. Replacing the script clears old add windows and resets enemy type.
 
-**Talents → WoWSims Forever talents** offers eight starting builds across three specializations, pinned to [WoWSims Forever 91da52d](https://github.com/wowsims/forever/blob/91da52dadbb1f20782331d737e4e748df5d854c1/ui/specs/mage/dps/presets.ts). Apply replaces talents and custom priority, retains gear and consumes, and uses the local adaptive rotation with selected cooldowns. See [adaptive priorities and reaction time](audits/Forever-Mage-rotation.md) for modeled conditions. Configure timed preparation buffs and one opening spell under **Encounter → Mage opening & armor**. Under **Encounter → Projectile timing**, use [combat log medians](audits/Forever-Mage-logs.md), enter a distance in yards, or choose instant impact to reproduce the previous timing. The results show the delay for each projectile that dealt damage.
+**Talents → WoWSims Forever talents** offers eight starting builds across three specializations, pinned to [WoWSims Forever 91da52d](https://github.com/wowsims/forever/blob/91da52dadbb1f20782331d737e4e748df5d854c1/ui/specs/mage/dps/presets.ts). Apply replaces talents and custom priority, retains gear and consumes, and uses the local adaptive rotation with selected cooldowns. See [adaptive priorities and reaction time](audits/Forever-Mage-rotation.md) for modeled conditions. Configure timed preparation buffs and one opening spell under **Encounter → Mage opening & armor**. Under **Encounter → Boss distance and input timing**, use [combat log medians](audits/Forever-Mage-logs.md), enter a distance in yards, or choose instant impact to reproduce the previous timing. The results show the delay for each projectile that dealt damage.
+
+## Check timing and resource use
+
+Enter **Distance from boss** (0–60 yards) to switch to distance-based flight. This uses one fixed distance for all targets. It does not restrict cast range or simulate movement. **Input delay** (0–1,000 ms) controls the next action after the cast or global cooldown. The solo page defaults to zero. Older direct HTTP requests without an explicit `inputLatencyMs` retain the 80 ms default. Explicit delays override either default. Adaptive proc recognition is a separate setting.
+
+In **Rotation**, put a cooldown above a filler. Under **Conditions**, select **Elapsed seconds** and **≥**, set the earliest use and apply the custom order. The engine takes the first eligible action each time it can act. A cooldown becomes eligible again after its actual activation plus its cooldown. Exact equality can miss the action while casting. Select **Use automatic rotation** to restore talent-aware decisions.
+
+In **Buffs & Consumables**, stock a mana gem, potion or rune. Leave the timing field blank for automatic use or enter earliest times separated by commas. Both modes require enough space for the maximum roll, including potion bonuses. Review the [mana item rules](audits/Forever-Mage-consumables.md) and enable the timeline for actual activations.
+
+Run `python tools/test_mage_timing.py http://localhost:5080` for two 210-second browser runs and replay checks on both HTTP routes. The [timing baseline](audits/Forever-Mage-rotation.md) records the reference configuration.
 
 ## Compare logs
 

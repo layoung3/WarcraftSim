@@ -27,3 +27,9 @@ Set negative seconds under **Encounter → Mage opening & armor**. For example, 
 The simulation sorts these actions by time, preserving input order on ties. Each of Mage Armor, Mana Shield, Ice Barrier, Arcane Power and Combustion can appear once from −60 seconds up to but excluding zero. Required talents, mana and global cooldowns apply. The starting mana setting refers to the earliest action. Negative-time events use the normal self-buff executor, mana regeneration and class processors. The simulation carries remaining cooldowns, absorbs, auras and mana into combat. Preparation does not extend the DPS denominator.
 
 These are planning assumptions. Equipment effect processors, racial activations, the combat item scheduler, reaction delay and enemy actions begin at the pull. Finish preparations and the global cooldown before starting the optional opening hardcast, which completes at zero. In-combat Mage Armor maintenance checks the existing aura.
+
+## In-combat mana timing
+
+Set inventory on `combatItems`. A manual schedule such as `"manaItemTimings":[{"itemKey":"major-mana-potion","timeSeconds":35}]` schedules one use, with 35 seconds as the earliest time. Supply one charge per listed use. Additional stocked charges of that item stay unused. Unlisted items remain automatic and check their mana percentage threshold. Manual uses bypass that threshold. Both modes still check deficit, cooldowns, input readiness, cast locks and the rune health reserve. When more than one item is due, the scheduler rechecks capacity after each use.
+
+Mage mana consumables always require room for the maximum possible gain. A Major Mana Potion requires 2,250 missing mana, or 2,700 with Alchemist's Stone. This also applies to older builds with the half-mean policy. This rule covers instant consumables. Evocation uses its own mana threshold and can still restore less than the theoretical sum of its ticks.

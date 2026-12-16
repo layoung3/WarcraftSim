@@ -31,7 +31,7 @@ const settings={targetArmor:2100,maximumHealth:4900,weaponMinDamage:180,weaponMa
  useWindfuryTotem:false,deployWindfuryTotem:false,useLightningShield:false,mainHandImbue:'rockbiter',offHandImbue:'flametongue'};
 function environment(cls='shaman',spec='enhancement'){
  const values={classKey:cls,spec,race:'orc',duration:'30',seed:'42',iterations:'1',targetHealth:'200000',rotation:'adaptive',hunterAspect:'hawk',hunterDelay:'0',warriorStance:'battle',warriorRage:'0',warriorArmor:'3500',warriorWeaponMode:'two-hand',warriorWeaponMin:'160',warriorWeaponMax:'250',warriorWeaponSpeed:'3.5',warriorBlockChance:'5',warriorBlockValue:'60',shadowTargetInitialHealth:'65',shadowPriestHealth:'4000'};
- const elements=new Proxy({},{get:(o,key)=>o[key]??(o[key]={value:values[key]??'',checked:['provisional','timeline'].includes(key)})});
+ const elements=new Proxy({},{get:(o,key)=>o[key]??(o[key]={querySelector:()=>null,checkValidity:()=>true,value:values[key]??'',checked:['provisional','timeline'].includes(key)})});
  for(const [key,value] of Object.entries(settings))elements['enhancement'+key[0].toUpperCase()+key.slice(1)][typeof value==='boolean'?'checked':'value']=value;
  if(cls==='warrior'&&spec==='protection'){for(const key of ['warriorTank','warriorIncoming','warriorManualShield'])elements[key].checked=true;elements.warriorWeaponMode.value='one-hand';}
  const enhancement=cls==='shaman'&&spec==='enhancement';

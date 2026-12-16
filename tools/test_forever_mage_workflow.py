@@ -8,6 +8,7 @@ import shutil
 import sys
 
 from playwright.sync_api import sync_playwright, expect
+from test_mage_timing import trace
 
 
 def run(browser, origin, spec):
@@ -77,7 +78,8 @@ def run(browser, origin, spec):
     if spec == "frost":
         page.click("#mageSettings summary")
         page.fill("#prep-mage-armor", "-12")
-    page.click("#run")
+    with page.expect_response("**/character/simulate-level60") as response:
+        page.click("#run")
     expect(find("#mageInsights")).to_contain_text("Mana & procs", timeout=45000)
     expect(find("#mageInsights svg")).to_be_visible()
     find("#mageInsights select").select_option(index=0)
@@ -87,7 +89,22 @@ def run(browser, origin, spec):
         section.locator("summary").click()
         expect(section.locator("table")).to_contain_text(column)
         section.locator("summary").click()
-    timeline = json.loads(find("#raw").text_content())["sim"]["run"]["timeline"]
+    report = json.loads(find("#raw").text_content())
+    sim = response.value.json()["sim"]
+    assert report["sim"]["damageDone"] == sim["damageDone"]
+    timeline = sim["run"]["timeline"]
+    payload = response.value.request.post_data_json
+    assert sum(payload["itemizedTalentRanks"].values()) == 51
+    print(spec, "unmodeled selections", sorted(payload["itemizedTalentRanks"].keys() - payload["mage"]["talents"]["ranks"].keys()))
+    assert not any(e["type"] == 16 for e in timeline)
+    assert timeline[-1]["timeSeconds"] == 120
+    for path, body in [("/api/forever/character/simulate-level60", payload),
+                       ("/api/sim/mage/run", payload["mage"])]:
+        replay = page.request.post(origin.rstrip("/") + path, data=body)
+        assert replay.ok, replay.text()[:500]
+        data = replay.json()
+        other = data.get("sim", data)
+        assert trace(sim) == trace(other) and sim["damageDone"] == other["damageDone"], spec
     if spec == "frost":
         assert any(e["timeSeconds"] == -12 and e["type"] == 4 and e["abilityKey"] == "mage-armor" for e in timeline)
     assert any(e["timeSeconds"] == 0 and e["type"] == 4 and e["abilityKey"] == opener for e in timeline)

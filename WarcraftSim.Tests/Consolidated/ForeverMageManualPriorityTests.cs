@@ -52,6 +52,34 @@ public sealed class ForeverMageManualPriorityTests
             Assert.Equal(castTime+milliseconds/1000m,starts[i].TimeSeconds-starts[i-1].TimeSeconds);
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(125)]
+    [InlineData(1000)]
+    public void ExplicitInputDelayReplacesHttpDefaultAndLeavesFlightIndependent(int milliseconds)
+    {
+        var r=Manual("fire","fireball");
+        r.Talents.Ranks["accelerant"]=5;
+        r.InputLatencyMs=milliseconds;
+        r.ProjectileMode="distance";
+        r.ProjectileDistanceYards=18m;
+        var result=Run(r,80);
+        Assert.Equal(3m+milliseconds/1000m,Casts(result)[1].TimeSeconds);
+        Assert.Equal(3.75m,result.Run.Timeline.First(e=>e.Type==CombatEventType.Damage &&
+            e.AbilityKey=="fireball").TimeSeconds);
+        Assert.Equal(milliseconds,result.Run.CustomMetrics["mage-input-delay-ms"]);
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(1001)]
+    public void OutOfRangeInputDelayIsRejected(int milliseconds)
+    {
+        var r=Manual("fire","fireball");
+        r.InputLatencyMs=milliseconds;
+        Assert.Throws<ArgumentException>(()=>Run(r,80));
+    }
+
     [Fact]
     public void ManualOffGlobalCooldownsRespectLatencyThenPresenceMakesOnlyOneFireballInstant()
     {

@@ -290,6 +290,8 @@ public sealed class Cp173CharacterModifiers(ITestOutputHelper output)
         gnome.Character.Race="gnome";
         var baseline=new MageSimRunner().Run(MageSimRequest.CreatePreset("fire"));
         var result=new MageSimRunner().Run(gnome);
+        Assert.Equal(baseline.MaximumMana * 1.05m, result.MaximumMana);
+        Assert.Equal(result.MaximumMana, result.Run.Summary.ActorSummaries["mage"].StartingResources["mana"]);
         Assert.True(result.Run.Summary.ActorSummaries["mage"].StartingResources["mana"] >
             baseline.Run.Summary.ActorSummaries["mage"].StartingResources["mana"]);
         var stats=ForeverRacialPassives.StaticStats("gnome");

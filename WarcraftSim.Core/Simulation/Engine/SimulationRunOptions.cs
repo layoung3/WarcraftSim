@@ -8,6 +8,9 @@ public sealed class SimulationRunOptions
 
     public string PrimaryActorKey { get; set; } = "player";
 
+    // Explicit run settings override the HTTP timing default, including zero.
+    public decimal? InputLatencySeconds { get; set; }
+
     public bool CaptureTimeline { get; set; }
 
     // Opt-in safety limit; zero leaves the generic engine unrestricted.

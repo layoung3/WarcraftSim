@@ -135,16 +135,18 @@
        <strong id="activeRaid"></strong>
        <div id="raidWindows"></div>
        <button type="button" id="addRaidWindow" class="subtle" hidden>Repeat boss effect</button>
-       <h3>Projectile timing</h3>
+       <h3>Boss distance and input timing</h3>
        <div class="settings-grid">
         <label>Travel time<select id="mageFlight">
          <option value="logs">Combat logs</option>
          <option value="distance">Distance and spell speed</option>
          <option value="instant">Instant impact</option>
         </select></label>
-        <label id="mageRangeRow" hidden>Distance (yards)<input id="mageRange" type="number" min="0" max="60" step="any" value="24"></label>
+        <label>Distance from boss (yards)<input id="mageRange" type="number" min="0" max="60" step="any" placeholder="From logs"></label>
+        <label>Input delay (ms)<input id="mageLatency" type="number" min="0" max="1000" step="any" value="0" required></label>
        </div>
        <p class="inline-note" id="mageFlightNote"></p>
+       <p class="inline-note">Input delay adds 0–1,000 ms after the cast or global cooldown, whichever ends later. Adaptive proc reaction is set separately in Rotation.</p>
        <h3>Equipment conditions</h3>
        <div class="settings-grid">
         <label><input id="raidTargetMana" type="checkbox"> Primary target has mana (Soulrip)</label>
@@ -290,7 +292,7 @@
        <button type="button" class="subtle" id="castDraft" disabled>Draft priority for review</button>
        <p class="inline-note">Casts reveal an opener and frequency. They cannot establish proc conditions, mana thresholds or player intent. Review the draft below before applying it. Compare by running a simulation with timeline capture.</p>
       </details>
-      <div class="settings-group" id="priorityEditor"><h2>Ability priority</h2><p class="inline-note">Mage and Warlock use the engine’s actual priority model. Customize by reordering one ability per line; an empty list restores talent-aware defaults. The backend rejects unlearned or unsupported abilities.</p><div class="toolbar"><button type="button" id="loadPriority">Inspect engine default</button><button type="button" id="applyPriority">Apply custom order</button><button type="button" id="resetPriority">Use automatic rotation</button></div><div class="toolbar"><label>Available action<select id="priorityActionSelect"></select></label><button id="addPriorityAction" type="button">Add action</button></div><div id="priorityList" class="priority-list" aria-label="Configured ability priority"></div><div id="priorityConditions" class="settings-grid" aria-label="Engine-supported rotation conditions"></div><details><summary>Advanced priority text editor</summary><label>Ability keys, highest first<textarea id="priorityText" rows="7" spellcheck="false" aria-label="Ability priority keys, one per line"></textarea></label></details><p id="priorityStatus" class="inline-note" role="status"></p></div>
+      <div class="settings-group" id="priorityEditor"><h2>Ability priority</h2><p class="inline-note">Mage and Warlock use the engine’s actual priority model. The first available action wins. Put cooldowns above fillers and add an Elapsed seconds ≥ condition to delay their first use. Apply custom order to confirm, or use automatic rotation for talent-aware defaults. The backend rejects unlearned or unsupported abilities.</p><div class="toolbar"><button type="button" id="loadPriority">Inspect engine default</button><button type="button" id="applyPriority">Apply custom order</button><button type="button" id="resetPriority">Use automatic rotation</button></div><div class="toolbar"><label>Available action<select id="priorityActionSelect"></select></label><button id="addPriorityAction" type="button">Add action</button></div><div id="priorityList" class="priority-list" aria-label="Configured ability priority"></div><div id="priorityConditions" class="settings-grid" aria-label="Engine-supported rotation conditions"></div><details><summary>Advanced priority text editor</summary><label>Ability keys, highest first<textarea id="priorityText" rows="7" spellcheck="false" aria-label="Ability priority keys, one per line"></textarea></label></details><p id="priorityStatus" class="inline-note" role="status"></p></div>
     </section>
     <section class="view" id="view-results" role="tabpanel" aria-labelledby="tab-results" hidden>
       <div class="section-heading"><div><span class="eyebrow">COMBAT ANALYSIS</span><h1>Simulation results</h1><p>All figures are returned by the combat engine.</p></div><div class="toolbar"><button id="replayResult" type="button" class="subtle" disabled>Replay same seed</button><button id="exportResults" type="button" class="subtle" disabled>Export full report JSON</button></div></div>

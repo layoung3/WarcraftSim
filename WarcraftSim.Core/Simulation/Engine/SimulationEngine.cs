@@ -55,7 +55,7 @@ public sealed class SimulationEngine
         // timing engine already applies InputDelaySeconds after casts/GCDs.
         // Do not delay boss event scheduling or auto attacks, and do not change
         // direct unit-test runs when no ambient latency has been configured.
-        if (SimulationInputTimingScope.AdditionalDelaySeconds is { } addedDelay &&
+        if ((context.Options.InputLatencySeconds ?? SimulationInputTimingScope.AdditionalDelaySeconds) is { } addedDelay &&
             addedDelay > 0m)
         {
             foreach (var actor in context.Actors.Values)
