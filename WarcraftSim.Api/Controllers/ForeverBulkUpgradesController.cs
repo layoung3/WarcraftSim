@@ -10,7 +10,7 @@ namespace WarcraftSim.Api.Controllers;
 public sealed class ForeverBulkUpgradesController : ControllerBase
 {
     public sealed record SearchRequest(ForeverLevel60SimulationRequest Setup,
-        UpgradeCandidate[] Candidates, int Iterations = 10, int MaxChanges = 3);
+        UpgradeCandidate[] Candidates, int Iterations = 10, int MaxChanges = 3, bool Screen = false);
 
     [HttpPost("bulk-upgrades")]
     public async Task<IActionResult> Search([FromBody] SearchRequest request, CancellationToken token)
@@ -21,7 +21,7 @@ public sealed class ForeverBulkUpgradesController : ControllerBase
             if (request?.Setup is null)
                 throw new ArgumentException("A level-60 build is required.");
             var selections = BulkUpgradeSearch.Combinations(request.Candidates, request.MaxChanges,
-                request.Iterations, token);
+                request.Iterations, token, request.Screen);
             var setup = Clone(request.Setup);
             var (seed, _, _) = SetSeed(setup, null, false);
             var gear = setup.Mage?.Character?.Equipment ?? setup.Warlock?.Character?.Equipment ??
@@ -38,6 +38,30 @@ public sealed class ForeverBulkUpgradesController : ControllerBase
             var current = gear.Items;
             var before = BulkUpgradeSearch.ActiveBonuses(current);
             var search = new BulkUpgradeSearch(request.Candidates, baseline);
+            int screened = 0, screenRejected = 0;
+            if (request.Screen)
+            {
+                var scores = new Dictionary<uint, decimal>();
+                // Reserve the user's original sequence for confirmation so
+                // results can be reproduced with a smaller exact search.
+                foreach (var changes in selections.Where(c => c.Length > 1))
+                {
+                    token.ThrowIfCancellationRequested();
+                    screened++;
+                    try
+                    {
+                        gear.Items = BulkUpgradeSearch.Equip(current, request.Candidates, changes, out _);
+                        scores[BulkUpgradeSearch.Mask(changes)] =
+                            Measure(setup, unchecked(seed + request.Iterations), 1, token)[0];
+                    }
+                    catch (Exception error) when (error is ArgumentException or InvalidOperationException or SimulationEventLimitExceededException)
+                    {
+                        screenRejected++;
+                    }
+                }
+                var budget = (10000 - screened) / request.Iterations - 1;
+                selections = BulkUpgradeSearch.Shortlist(selections, scores, budget, token);
+            }
             foreach (var changes in selections)
             {
                 token.ThrowIfCancellationRequested();
@@ -53,7 +77,7 @@ public sealed class ForeverBulkUpgradesController : ControllerBase
                     search.Reject(changes, error.Message);
                 }
             }
-            return Ok(search.Report());
+            return Ok(search.Report() with { Screened = screened, ScreenRejected = screenRejected });
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {

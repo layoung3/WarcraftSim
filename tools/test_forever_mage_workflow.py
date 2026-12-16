@@ -76,6 +76,16 @@ def run(browser, origin, spec):
         expect(find("#bulkStatus")).to_contain_text("alternatives", timeout=60000)
         assert find("#bulkResults article").count() == find("#bulkQueue select").count() > 3
         expect(find("#bulkSet")).to_contain_text("8 / 8")
+        expect(find("#bulkResults")).to_contain_text("Highest sampled DPS by availability")
+        exact = find("#bulkResults").inner_text()
+        page.select_option("#bulkMode", "screen")
+        expect(find("#bulkEstimate")).to_contain_text("Screen")
+        expect(find("#bulkResults article")).to_have_count(0)
+        page.click("#bulkRun")
+        expect(find("#bulkStatus")).to_contain_text("Screened", timeout=60000)
+        # This small queue fits in the confirmation budget. The screening
+        # sample must not affect any displayed DPS or recommendation.
+        assert find("#bulkResults").inner_text() == exact
         print(find("#bulkStatus").inner_text())
     assert not errors, errors
     page.close()

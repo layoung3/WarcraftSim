@@ -12,7 +12,8 @@ public sealed record UpgradePlan(decimal Dps, decimal Delta, decimal MarginalDel
 public sealed record UpgradeResult(int CandidateIndex, string Status, UpgradePlan? Direct,
     UpgradePlan? Recommended, UpgradePlan? Best, string? Error);
 public sealed record UpgradeReport(decimal BaselineDps, int Iterations, int LoadoutsTested,
-    int InvalidLoadouts, UpgradeResult[] Results);
+    int InvalidLoadouts, UpgradeResult[] Results, Dictionary<string, UpgradePlan?> BestBySource,
+    int Screened = 0, int ScreenRejected = 0);
 
 public sealed class BulkUpgradeSearch(UpgradeCandidate[] candidates, decimal[] baseline)
 {
@@ -25,23 +26,30 @@ public sealed class BulkUpgradeSearch(UpgradeCandidate[] candidates, decimal[] b
     // Enumerate exact subsets rather than assuming an individually weak piece
     // can be discarded. A multi-piece transition can restore a set threshold.
     public static List<int[]> Combinations(UpgradeCandidate[] choices, int depth, int iterations,
-        CancellationToken token)
+        CancellationToken token, bool screen = false)
     {
-        if (choices is not { Length: >= 1 and <= 32 } || depth is < 1 or > 6 ||
+        if (choices is not { Length: >= 1 and <= 32 } || depth is < 1 or > 8 ||
             iterations is < 1 or > 100)
-            throw new ArgumentException("Choose 1–32 candidates, 1–6 changes and 1–100 iterations.");
+            throw new ArgumentException("Choose 1–32 candidates, 1–8 changes and 1–100 iterations.");
         if (choices.Any(c => c is null || !ForeverSharedEquipmentResolver.Slots.Contains(c.SlotKey) ||
                 c.ItemId < 1 || c.Source is not ("owned" or "dungeon" or "raid")))
             throw new ArgumentException("Each candidate needs a slot, item ID and owned, dungeon or raid source.");
         var selections = new List<int[]>();
         var path = new List<int>();
+        // All singles and the baseline are always fully sampled. Screening
+        // spends one extra seed per multi-slot loadout and reserves enough
+        // budget to confirm a deepest combination and all its subsets.
+        var slots = Math.Min(depth, choices.Select(c => c.SlotKey).Distinct().Count());
+        var required = (choices.Length + (1 << slots) - slots) * iterations;
+        int screened = 0;
         void Visit(int start)
         {
             token.ThrowIfCancellationRequested();
             for (int i = start; i < choices.Length; i++)
             {
                 if (path.Any(j => choices[j].SlotKey == choices[i].SlotKey)) continue;
-                if ((selections.Count + 2) * iterations > 10000)
+                if (path.Count > 0) screened++;
+                if ((screen ? required + screened : (selections.Count + 2) * iterations) > 10000)
                     throw new ArgumentException("Over 10,000 simulations including baseline. Reduce candidates, changes or iterations.");
                 path.Add(i);
                 selections.Add(path.ToArray());
@@ -69,7 +77,31 @@ public sealed class BulkUpgradeSearch(UpgradeCandidate[] candidates, decimal[] b
         return items;
     }
 
-    private static uint Mask(int[] changes) => changes.Aggregate(0u, (mask, i) => mask | (1u << i));
+    public static uint Mask(int[] changes) => changes.Aggregate(0u, (mask, i) => mask | (1u << i));
+
+    public static List<int[]> Shortlist(List<int[]> selections, Dictionary<uint, decimal> scores,
+        int maxAlternatives, CancellationToken token)
+    {
+        // A finalist must bring all its subsets along, even those that
+        // scored poorly. Otherwise a weak piece could claim credit for a
+        // stronger companion. Invalid screen results are retried as subsets.
+        var included = selections.Where(c => c.Length == 1).Select(Mask).ToHashSet();
+        foreach (var mask in scores.OrderByDescending(p => p.Value).Select(p => p.Key))
+        {
+            token.ThrowIfCancellationRequested();
+            if (included.Count >= maxAlternatives) break;
+            if (included.Contains(mask)) continue;
+            var missing = new List<uint>();
+            for (uint sub = mask; sub != 0; sub = (sub - 1) & mask)
+            {
+                if (!included.Contains(sub)) missing.Add(sub);
+                if (included.Count + missing.Count > maxAlternatives) break;
+            }
+            if (included.Count + missing.Count <= maxAlternatives)
+                included.UnionWith(missing);
+        }
+        return selections.Where(c => included.Contains(Mask(c))).ToList();
+    }
 
     public void Reject(int[] changes, string error)
     {
@@ -132,6 +164,15 @@ public sealed class BulkUpgradeSearch(UpgradeCandidate[] candidates, decimal[] b
         return new UpgradeResult(index, status, direct, recommended, best, errors.GetValueOrDefault(index));
     }
 
-    public UpgradeReport Report() => new(baselineDps, baseline.Length, plans.Count, invalid,
-        Enumerable.Range(0, candidates.Length).Select(Result).ToArray());
+    public UpgradeReport Report()
+    {
+        // Unlike the per-drop recommendations, these respect the availability
+        // of every piece, including the one under consideration.
+        var best = Sources.Skip(1).ToDictionary(source => source, source => plans.Values
+            .Where(p => p.Dps > baselineDps && p.Changes.All(i =>
+                Array.IndexOf(Sources, candidates[i].Source) <= Array.IndexOf(Sources, source)))
+            .OrderByDescending(p => p.Dps).ThenBy(p => p.Changes.Length).FirstOrDefault());
+        return new(baselineDps, baseline.Length, plans.Count, invalid,
+            Enumerable.Range(0, candidates.Length).Select(Result).ToArray(), best);
+    }
 }

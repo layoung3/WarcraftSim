@@ -13,19 +13,32 @@ window.createBulkPlanner = function({$, human, setup, equipment, catalog, enchan
  const delta=value=>(value>0?'+':'')+value.toFixed(2);
  const same=(a,b)=>a.slotKey===b.slotKey&&a.itemId===b.itemId&&
    (a.enchantSpellId||0)===(b.enchantSpellId||0)&&(a.temporaryEnchantSpellId||0)===(b.temporaryEnchantSpellId||0);
- const options=()=>({iterations:$('bulkRuns').valueAsNumber,maxChanges:$('bulkDepth').valueAsNumber});
+ const mode=node('select',''), modeLabel=node('label','Search ');
+ mode.id='bulkMode';
+ mode.add(new Option('Exact','exact'));
+ mode.add(new Option('Screen large queues','screen'));
+ modeLabel.append(mode);
+ $('bulkEstimate').before(modeLabel);
+ mode.onchange=invalidate;
+ const options=()=>({screen:mode.value==='screen',iterations:$('bulkRuns').valueAsNumber,maxChanges:$('bulkDepth').valueAsNumber});
  function estimate(){
-  const {iterations,maxChanges}=options();
+  const {iterations,maxChanges,screen}=options();
   const valid=['bulkDepth','bulkRuns'].every(id=>$(id).value&&$(id).validity.valid);
   // Count combinations of distinct slots, including one unchanged baseline.
   const counts=new Map();
   for(const c of queue)counts.set(c.slotKey,(counts.get(c.slotKey)||0)+1);
-  const ways=[1,0,0,0,0,0,0];
-  for(const count of counts.values())for(let n=6;n>0;n--)ways[n]+=ways[n-1]*count;
-  const runs=ways.slice(0,maxChanges+1).reduce((a,b)=>a+b,0)*iterations;
-  $('bulkEstimate').textContent=!valid?'Choose 1–6 swaps and 1–100 runs':
-    runs.toLocaleString()+' simulations'+(runs>10000?' · reduce to 10,000 or fewer':'');
-  run.disabled=!valid||!queue.length||runs>10000||!!controller;
+  const ways=[1,0,0,0,0,0,0,0,0];
+  for(const count of counts.values())for(let n=8;n>0;n--)ways[n]+=ways[n-1]*count;
+  const builds=ways.slice(0,maxChanges+1).reduce((a,b)=>a+b,0);
+  const multi=builds-1-queue.length, depth=Math.min(maxChanges,counts.size);
+  const minimum=screen?multi+(queue.length+2**depth-depth)*iterations:builds*iterations;
+  const over=minimum>10000;
+  const confirmed=Math.min(builds,Math.floor((10000-multi)/iterations));
+  $('bulkEstimate').textContent=!valid?'Choose 1–8 swaps and 1–100 runs':
+    over?minimum.toLocaleString()+' simulations required · reduce to 10,000 or fewer'+(screen?'':' or try screening'):
+    screen?'Screen '+multi+' combinations once. Up to '+(confirmed-1)+' alternatives get full runs, including all singles. Screening may miss upgrades.':
+    minimum.toLocaleString()+' simulations';
+  run.disabled=!valid||!queue.length||over||!!controller;
  }
  function invalidate(){
   controller?.abort();
@@ -137,9 +150,18 @@ window.createBulkPlanner = function({$, human, setup, equipment, catalog, enchan
  $('bulkTier').onclick=()=>equip([...equipment().items,...tierItems()]).catch(e=>status(e.message));
  function show(report,key){
   output.replaceChildren();
-  status('Equipped '+report.baselineDps.toFixed(2)+' DPS · '+report.loadoutsTested+' alternatives · '+
+  status((report.screened?'Screened '+report.screened+' combinations once ('+report.screenRejected+' rejected). Only fully retested builds appear below. Screening may miss upgrades. ':'')+'Equipped '+report.baselineDps.toFixed(2)+' DPS · '+report.loadoutsTested+' alternatives · '+
    report.invalidLoadouts+' invalid · '+report.iterations+' runs each. ± shows one standard error of the change. Rerun close calls with more samples.');
-  const labels={now:'Wear now',owned:'Rearrange gear or enchants',dungeon:'Farm first',raid:'Needs another raid drop',hold:'Hold for now',invalid:'No legal combination'};
+  const labels={now:'Wear now',owned:'Rearrange gear or enchants',dungeon:'Farm first',raid:'Needs another raid drop',hold:'Hold for now',invalid:report.screened?'No legal combination confirmed':'No legal combination'};
+  output.append(node('strong','Highest sampled DPS by availability'));
+  for(const [source,title] of [['owned','In bags'],['dungeon','Including farms and quests'],['raid','Including raids']]){
+   const p=report.bestBySource[source];
+   output.append(node('p',title+' · '+(!p?'Keep equipped gear':p.dps.toFixed(2)+' DPS ('+delta(p.delta)+
+    (p.standardError==null?' · one run':' ± '+p.standardError.toFixed(2))+') · '+p.changes.map(i=>label(queue[i])).join(' + ')+
+    (p.removedSlots.length?' · remove '+p.removedSlots.map(human).join(', '):'')+
+    (p.lostBonuses.length?' · loses '+p.lostBonuses.join(', '):''))));
+  }
+  output.append(node('strong','If each drop were in your bags'));
   for(const result of report.results){
    const card=node('article',''), direct=result.direct;
    card.append(node('strong',label(queue[result.candidateIndex])+' — '+labels[result.status]));

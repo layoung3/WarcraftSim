@@ -153,4 +153,61 @@ public sealed class BulkUpgradeTests
         setup.ItemizedTalentRanks = null;
         Assert.IsType<BadRequestObjectResult>(await controller.MageScaling(new(setup, 2), default));
     }
+
+    [Fact]
+    public void LargeSearchKeepsEverySingleAndAllSubsetsOfFinalists()
+    {
+        var candidates = ForeverSharedEquipmentResolver.Slots.Take(10)
+            .Select((s,i) => new UpgradeCandidate(s, i+1, "owned")).ToArray();
+        Assert.Throws<ArgumentException>(() =>
+            BulkUpgradeSearch.Combinations(candidates, 8, 20, default));
+        var selections = BulkUpgradeSearch.Combinations(candidates, 8, 20, default, true);
+        var scores = selections.Where(c => c.Length > 1)
+            .ToDictionary(BulkUpgradeSearch.Mask, c => (decimal)c.Length);
+        var budget = (10000 - scores.Count) / 20 - 1;
+        var finalists = BulkUpgradeSearch.Shortlist(selections, scores, budget, default);
+        Assert.Equal(10, finalists.Count(c => c.Length == 1));
+        Assert.Contains(finalists, c => c.Length == 8);
+        Assert.True((finalists.Count + 1) * 20 + scores.Count <= 10000);
+        var masks = finalists.Select(BulkUpgradeSearch.Mask).ToHashSet();
+        foreach (var mask in masks)
+            for (uint sub = mask; sub != 0; sub = (sub-1) & mask)
+                Assert.Contains(sub, masks);
+        Assert.Throws<ArgumentException>(() =>
+            BulkUpgradeSearch.Combinations(candidates, 8, 100, default, true));
+    }
+
+    [Fact]
+    public void SourceRecommendationsRespectAvailabilityAndKeepEquippedOnTies()
+    {
+        var search = new BulkUpgradeSearch([
+            new("head", 1, "owned"), new("legs", 2, "dungeon"), new("neck", 3, "raid")], [100]);
+        search.Record([0], [], [100]);
+        search.Record([1], [], [99]);
+        search.Record([0,1], [], [105]);
+        search.Record([2], [], [120]);
+        var best = search.Report().BestBySource;
+        Assert.Null(best["owned"]);
+        Assert.Equal(new[] { 0,1 }, best["dungeon"]!.Changes);
+        Assert.Equal(120, best["raid"]!.Dps);
+    }
+
+    [Fact]
+    public async Task ScreenedFinalistsReuseExactSearchSeedsWithoutScreenSample()
+    {
+        var setup = Setup();
+        var controller = new ForeverBulkUpgradesController();
+        var request = new ForeverBulkUpgradesController.SearchRequest(setup, [
+            new("main-hand", 19102, "owned", 22749), new("head", 16686, "dungeon")
+        ], 3, 2);
+        async Task<UpgradeReport> Run(bool screen) => Assert.IsType<UpgradeReport>(
+            Assert.IsType<OkObjectResult>(await controller.Search(request with { Screen = screen }, default)).Value);
+        var exact = await Run(false);
+        var screened = await Run(true);
+        Assert.Equal(1, screened.Screened);
+        Assert.Equal(3, screened.LoadoutsTested);
+        Assert.Equal(exact.BaselineDps, screened.BaselineDps);
+        Assert.Equal(exact.Results.Select(r => r.Best!.Dps), screened.Results.Select(r => r.Best!.Dps));
+        Assert.Equal(exact.Results.Select(r => r.Direct!.Dps), screened.Results.Select(r => r.Direct!.Dps));
+    }
 }
