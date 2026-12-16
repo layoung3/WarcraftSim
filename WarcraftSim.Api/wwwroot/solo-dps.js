@@ -1807,6 +1807,7 @@ body=function(){
   const child=result[typedKey(c,s)];
   if(c==='mage'){
    child.useMageArmor=$('mageArmor').checked;
+   child.prePullActions=magePrepActions();
    child.prePullSpell=$('magePrePullSpell').value||null;
   }
   if(c==='warlock'){
@@ -2007,6 +2008,7 @@ saveConfig=function(){
  };
  else if(!isRestrictedCaster())built.encounter.classSettings={
   mageArmor:$('mageArmor').checked,
+  magePrePullActions:$('classKey').value==='mage'?magePrepActions():[],
   magePrePullSpell:$('magePrePullSpell').value||null,
   warlockLifeTap:$('warlockLifeTap').checked,
   warlockSacrifice:$('warlockSacrifice').value,
@@ -2046,6 +2048,7 @@ applyConfig=async function(data){
  }else{
   const c=data.encounter?.classSettings||{};
   $('mageArmor').checked=!!c.mageArmor;
+  restoreMagePrep(c.magePrePullActions);
   $('magePrePullSpell').value=c.magePrePullSpell||'';
   if(c.magePrePullSpell&&$('magePrePullSpell').value!==c.magePrePullSpell)
    throw Error('Unknown Mage pre-pull spell.');
@@ -2156,6 +2159,19 @@ replayLastResult=async function(){
  note('Warrior seeded replay matched all sampled DPS values and representative seed.');
 };
 const originalLoadNonWarrior=loadPreset;
+const magePrepSpells=['mage-armor','mana-shield','ice-barrier','arcane-power','combustion'];
+function magePrepActions(){
+ return magePrepSpells.flatMap(spell=>{
+  const field=$('prep-'+spell);
+  if(field.validity?.badInput)throw Error('Enter negative seconds for '+spell+'.');
+  return field.value===''?[]:[{spell,timeSeconds:Number(field.value)}];
+ }).sort((a,b)=>a.timeSeconds-b.timeSeconds);
+}
+function restoreMagePrep(actions=[]){
+ if(!Array.isArray(actions)||actions.some(a=>!magePrepSpells.includes(a?.spell)||!Number.isFinite(a.timeSeconds))||
+    new Set(actions.map(a=>a.spell)).size!==actions.length)throw Error('Invalid Mage pre-pull sequence.');
+ for(const spell of magePrepSpells)$('prep-'+spell).value=actions.find(a=>a.spell===spell)?.timeSeconds??'';
+}
 loadPreset=async function(token=generation){
  if($('classKey').value==='warrior')return originalLoadNonWarrior(token);
  $('racialActive').disabled=false;
@@ -2167,6 +2183,7 @@ loadPreset=async function(token=generation){
  await originalLoadNonWarrior(token);
  if(token!==generation||!request)return;
  $('mageArmor').checked=!!request.useMageArmor;
+ restoreMagePrep(request.prePullActions);
  $('magePrePullSpell').value=request.prePullSpell||'';
  $('warlockLifeTap').checked=!!request.useLifeTap;
  $('warlockSacrifice').value=request.prePullSacrificedDemon||'';
@@ -2184,7 +2201,7 @@ loadPreset=async function(token=generation){
 };
 for(const id of ['warriorStance','warriorRage','warriorDance','warriorIncoming','warriorBerserkerRage','warriorArmor',
  'warriorTank','warriorManualShield','warriorWeaponMode','warriorWeaponMin','warriorWeaponMax','warriorWeaponSpeed','warriorBlockChance','warriorBlockValue',
- 'mageArmor','magePrePullSpell','warlockLifeTap','warlockSacrifice','warlockTemporary','warlockRitual','hunterAspect','hunterSpecial','hunterDelay']){
+ ...magePrepSpells.map(key=>'prep-'+key),'mageArmor','magePrePullSpell','warlockLifeTap','warlockSacrifice','warlockTemporary','warlockRitual','hunterAspect','hunterSpecial','hunterDelay']){
  $(id).addEventListener('change',()=>{buildDirty=true;queueStatRefresh();});
 }
 $('warriorProtectionExample').addEventListener('click',()=>{

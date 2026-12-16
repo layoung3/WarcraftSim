@@ -192,6 +192,25 @@ public sealed class MageSimRunner
             new MageOpeningCast(request.PrePullSpell, mage, executor, timing),
             impact,frostbite,items, new ThreatManager(new MageDamageThreatResolver(request)), priority]);
         regen.Initialize(context);
+        if (request.PrePullActions is null || request.PrePullActions.Count > 5 ||
+            request.PrePullActions.Any(a => a is null || a.TimeSeconds is < -60m or >= 0m ||
+                a.Spell is not ("mage-armor" or "mana-shield" or "ice-barrier" or "arcane-power" or "combustion")) ||
+            request.PrePullActions.DistinctBy(a => a.Spell).Count() != request.PrePullActions.Count)
+            throw new ArgumentException("Choose each supported Mage buff once between -60s and the pull (exclusive).");
+        if (request.PrePullActions.Count > 0)
+        {
+            var actions = request.PrePullActions.OrderBy(a => a.TimeSeconds)
+                .Select(a => (a.TimeSeconds, a.Spell)).ToArray();
+            var preparation = new SimulationEngine([executor, auraManager, regen, state, armorState]);
+            preparation.PrepareSelfBuffs(context, mage, executor, actions);
+            if (!string.IsNullOrEmpty(request.PrePullSpell) &&
+                mage.Abilities.TryGetValue(request.PrePullSpell, out var opener))
+            {
+                var start = -timing.Resolve(context, mage, opener.Definition).CastTimeSeconds;
+                if (actions[^1].TimeSeconds > start || mage.GlobalCooldownReadyAtSeconds > start)
+                    throw new ArgumentException($"Finish pre-pull buffs and global cooldown by {start}s to cast {request.PrePullSpell}.");
+            }
+        }
         var run = engine.Run(context,started=>incoming.Start(started));
         if (timing.PrecastSeconds > 0m)
             run.CustomMetrics["mage-pre-pull-cast-seconds"] = timing.PrecastSeconds;

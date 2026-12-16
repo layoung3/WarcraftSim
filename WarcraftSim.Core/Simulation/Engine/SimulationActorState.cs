@@ -444,6 +444,13 @@ public sealed class SimulationActorState
         );
     }
 
+    internal void BeginPreparation(decimal start)
+    {
+        CastReadyAtSeconds = GlobalCooldownReadyAtSeconds = start;
+        InputReadyAtSeconds = OffGlobalCooldownInputReadyAtSeconds = start;
+        foreach (var resource in Resources.Values) resource.BeginPreparation(start);
+    }
+
     public void ConfigureActionTiming(
         decimal initialActionDelaySeconds,
         decimal inputDelaySeconds,

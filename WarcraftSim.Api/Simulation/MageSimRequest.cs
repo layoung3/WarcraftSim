@@ -5,6 +5,8 @@ using WarcraftSim.Data.Forever.Mage;
 
 namespace WarcraftSim.Api.Simulation;
 
+public sealed record MagePreparationAction(string Spell, decimal TimeSeconds);
+
 public sealed class MageSimRequest
 {
     // CP173 opt-in verified/provisional external buff and target-debuff IDs.
@@ -46,6 +48,7 @@ public sealed class MageSimRequest
     public bool UseIceBlock { get; set; }
     /// <summary>Optional learned hardcast timed to finish when the fight starts.</summary>
     public string? PrePullSpell { get; set; }
+    public List<MagePreparationAction> PrePullActions { get; set; } = [];
     public bool UseMageArmor { get; set; }
     public bool UseScorch { get; set; }
     public bool UseFrostfireBolt { get; set; }

@@ -14,6 +14,39 @@ public sealed class SimulationEngine
             eventProcessors?.ToList() ?? [];
     }
 
+    /// <summary>Execute an ordered list of learned instant self buffs before the
+    /// pull. Only preparation processors should be attached to this engine.
+    /// Expirations and wakeups at or after zero stay queued for combat.</summary>
+    public void PrepareSelfBuffs(SimulationContext context, SimulationActorState actor,
+        AbilityExecutor executor, IReadOnlyList<(decimal Time, string Spell)> actions)
+    {
+        if (actions.Count == 0) return;
+        var processed = 0;
+        void Advance(decimal through)
+        {
+            while (context.HasPreparationEventThrough(through))
+            {
+                if (++processed > 1000) throw new InvalidOperationException("Too many preparation events.");
+                if (context.TryGetNextEvent(out var ev) && ev != null) DispatchEvent(context, ev);
+            }
+            context.AdvancePreparation(through);
+        }
+
+        context.BeginPreparation(actor, actions[0].Time);
+        foreach (var (time, spell) in actions)
+        {
+            if (time < context.CurrentTimeSeconds || time >= 0m ||
+                !actor.Abilities.TryGetValue(spell, out var ability) ||
+                ability.Definition.CastTimeSeconds != 0m || ability.Definition.ChannelDurationSeconds != 0m)
+                throw new ArgumentException($"Check pre-pull timing and talents for {spell}.");
+            Advance(time);
+            var result = executor.TryStartAbility(context, actor.Key, actor.Key, spell);
+            if (!result.Success)
+                throw new ArgumentException($"Cannot cast {spell} at {time}s. {result.FailureReason}");
+        }
+        Advance(0m);
+    }
+
     public SimulationRunResult Run(
         SimulationContext context,
         Action<SimulationContext>? onSimulationStarted = null)

@@ -481,6 +481,25 @@ public sealed class SimulationContext
         );
     }
 
+    internal void BeginPreparation(SimulationActorState actor, decimal start)
+    {
+        if (CurrentTimeSeconds != 0m || AbilityExecutions.Count != 0 || Timeline.Count != 0 || start >= 0m)
+            throw new InvalidOperationException("Preparation must precede simulation start.");
+        CurrentTimeSeconds = start;
+        actor.BeginPreparation(start);
+    }
+
+    internal void AdvancePreparation(decimal time)
+    {
+        if (time < CurrentTimeSeconds || time > 0m)
+            throw new InvalidOperationException("Invalid preparation timestamp.");
+        CurrentTimeSeconds = time;
+        foreach (var actor in Actors.Values) actor.RefreshResources(time);
+    }
+
+    internal bool HasPreparationEventThrough(decimal time) =>
+        _eventQueue.TryPeek(out _, out var next) && next.TimeSeconds < 0m && next.TimeSeconds <= time;
+
     public bool TryGetNextEvent(
         out CombatEvent? combatEvent)
     {

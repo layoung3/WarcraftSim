@@ -217,6 +217,14 @@
       <button id="warriorProtectionExample" type="button" class="subtle">Use these manual Protection assumptions</button>
       </details>
       <details class="settings-group" id="mageSettings" hidden><summary>Mage opening &amp; armor</summary>
+       <p class="inline-note">Enter negative seconds from −60 to just before the pull. Leave unused buffs blank. Allow time for the global cooldown and the opening cast. For example, try Mage Armor at −12 and Mana Shield at −9.</p>
+       <div class="settings-grid">
+       <label>Mage Armor (s)<input id="prep-mage-armor" type="number" min="-60" max="-0.01" step="any" placeholder="Off"></label>
+       <label>Mana Shield (s)<input id="prep-mana-shield" type="number" min="-60" max="-0.01" step="any" placeholder="Off"></label>
+       <label>Ice Barrier (talent, s)<input id="prep-ice-barrier" type="number" min="-60" max="-0.01" step="any" placeholder="Off"></label>
+       <label>Arcane Power (talent, s)<input id="prep-arcane-power" type="number" min="-60" max="-0.01" step="any" placeholder="Off"></label>
+       <label>Combustion (talent, s)<input id="prep-combustion" type="number" min="-60" max="-0.01" step="any" placeholder="Off"></label>
+       </div>
        <label>Pre-pull spell<select id="magePrePullSpell">
         <option value="">None</option><option value="fireball">Fireball</option>
         <option value="frostbolt">Frostbolt</option><option value="frostfire-bolt">Frostfire Bolt</option>
@@ -225,7 +233,7 @@
         <option value="arcane-wrath">Arcane Wrath (talent)</option>
        </select></label>
        <p class="inline-note">Finish one cast at 0s, spending mana before the normal rotation. Travel time is excluded.</p>
-       <label class="check-row"><input id="mageArmor" type="checkbox"> Use Mage Armor</label></details>
+       <label class="check-row"><input id="mageArmor" type="checkbox"> Maintain Mage Armor in combat (adaptive)</label></details>
       <details class="settings-group" id="warlockSettings" hidden><summary>Warlock health &amp; demon</summary><div class="settings-grid">
        <label class="check-row"><input id="warlockLifeTap" type="checkbox"> Use Life Tap (real health cost)</label>
        <label>Sacrificed demon<select id="warlockSacrifice"><option value="">None</option><option value="imp">Imp</option><option value="voidwalker">Voidwalker</option><option value="succubus">Succubus</option><option value="incubus">Incubus</option><option value="felhunter">Felhunter</option></select></label>

@@ -14,4 +14,16 @@ Use the solo DPS builder to select buffs before combat. A duration longer than t
 
 In Mage opening & armor, choose a learned spell or leave the default None. The typed request uses `prePullSpell` with the lowercase spell key. The normal executor starts and completes one opening cast at time zero and records its elapsed cast time separately in `mage-pre-pull-cast-seconds`. Mana, hit, crit, procs, periodic damage and any unexpired portion of the global cooldown follow the same paths as later casts. The configured starting mana is measured before paying for this cast. An unaffordable or unlearned selection is rejected.
 
-The simulation models an impact at the pull with the buffs already active at that point. It assumes no projectile travel time and no negative-time combat events. Mage Armor, if selected for an adaptive rotation, still takes its regular action after the opener.
+The simulation models an impact at the pull with the buffs already active at that point. It assumes no projectile travel time. With no timed preparation, Mage Armor selected for an adaptive rotation still takes its regular action after the opener.
+
+## Timed preparation
+
+Set negative seconds under **Encounter → Mage opening & armor**. For example, this typed Mage request fragment casts two self buffs before an opening Fireball.
+
+```json
+{"prePullActions":[{"spell":"mage-armor","timeSeconds":-12},{"spell":"mana-shield","timeSeconds":-9}],"prePullSpell":"fireball"}
+```
+
+The simulation sorts these actions by time, preserving input order on ties. Each of Mage Armor, Mana Shield, Ice Barrier, Arcane Power and Combustion can appear once from −60 seconds up to but excluding zero. Required talents, mana and global cooldowns apply. The starting mana setting refers to the earliest action. Negative-time events use the normal self-buff executor, mana regeneration and class processors. The simulation carries remaining cooldowns, absorbs, auras and mana into combat. Preparation does not extend the DPS denominator.
+
+These are planning assumptions. Equipment effect processors, racial activations, the combat item scheduler, reaction delay and enemy actions begin at the pull. Finish preparations and the global cooldown before starting the optional opening hardcast, which still resolves at zero without projectile travel. In-combat Mage Armor maintenance checks the existing aura.

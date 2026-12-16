@@ -44,6 +44,8 @@ public sealed class ResourceState
             );
     }
 
+    internal void BeginPreparation(decimal start) => LastUpdatedAtSeconds = start;
+
     public decimal AdvanceTo(
         decimal currentTimeSeconds)
     {
