@@ -190,6 +190,8 @@ public static class BestInSlotSearch
 
         // Keep dynamic items and school-specific pieces in contention even
         // when their static weights do not reach the overall top five.
+        var dynamicIds = ForeverEquipmentEffectsCatalog.GetCatalog().Effects
+            .Where(e => e.Modeled && e.ItemId.HasValue).Select(e => e.ItemId!.Value).ToHashSet();
         foreach (var slot in Slots)
         {
             var items = ranked[slot];
@@ -197,11 +199,18 @@ public static class BestInSlotSearch
                 .Concat(items.Where(i => i.Effects.Count > 0).Take(3))
                 .Concat(items.Where(i => i.Stats.ContainsKey(hunter ? "hit-chance-percent" : "spell-hit-chance-percent")).Take(1))
                 .Concat(items.OrderByDescending(i => i.Stats.GetValueOrDefault(hunter ? "agility" : "spell-power")).Take(1));
+            if (slot is "trinket1" or "trinket2")
+                shortlist = shortlist.Concat(items.Where(i => dynamicIds.Contains(i.Id)));
             if (!hunter)
                 foreach (var school in new[] { "arcane-spell-power", "fire-spell-power", "frost-spell-power", "shadow-damage" })
                     shortlist = shortlist.Concat(items.Where(i => i.Stats.ContainsKey(school)).Take(1));
             foreach (var i in shortlist.DistinctBy(i => i.Id))
+            {
                 Try(Replace(best, Pick(slot, i)));
+                if (slot == "hands" && !hunter)
+                    foreach (var id in Enchants(i, slot, false).Skip(1))
+                        Try(Replace(best, new CharacterEquipmentItem { SlotKey = slot, ItemId = i.Id, EnchantSpellId = id }));
+            }
         }
 
         // Reconsider enchants independently so a currently equipped item
