@@ -66,7 +66,7 @@ public sealed class ForeverMageAdaptivePriorityTests
     public void FingersReactionDefersLanceButKeepsCasting()
     {
         var r=Setup("frost");
-        r.Tuning.FingersOfFrostChancePercentPerRank=100m;
+        r.Tuning.FingersOfFrostChancePercentPerRank=50m;
         var instant=Starts(r);
         r.ProcReactionMilliseconds=250;
         var delayed=Starts(r);
