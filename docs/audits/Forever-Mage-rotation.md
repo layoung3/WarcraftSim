@@ -10,3 +10,9 @@ The [WoWSims Forever priority lists](https://github.com/wowsims/forever/tree/91d
 In **Rotation**, set **Adaptive proc reaction (ms)** to an integer from 0 through 2000. This is a user assumption. The default 0 retains immediate recognition. Newly gained Missile Barrage, Fingers of Frost and Heating Up thresholds become visible to adaptive decisions after this delay. The effects themselves are immediate. A decision during the delay can start another cast, which may consume a charge. The simulator does not stop to wait out the delay. Replenishing an already visible charge does not hide it. Legacy and explicit custom priorities bypass the delay.
 
 This is partial alignment. Spell travel, cast queueing, movement, distinct Arcane Fire mana curves and specialized Evocation cancel conditions remain outside these rules. The selected Evocation threshold is preserved.
+
+## Fingers of Frost and channels
+
+[EV-0029](https://github.com/wowsims/forever/blob/30719d894e2140f8041bc0dbc976c8dfafbecade/docs/evidence/EV-0029-fingers-of-frost-blizzard-tick-crit.md) found 6.6% Blizzard tick crits without charges and 6.7% when charges were present at cast. [EV-0030](https://github.com/wowsims/forever/blob/30719d894e2140f8041bc0dbc976c8dfafbecade/docs/evidence/EV-0030-fingers-of-frost-blizzard-spends-no-charge.md) reports seven charged Blizzard casts without charge consumption. WarcraftSim keeps charges through Blizzard and excludes its ticks from Fingers-based Shatter. Improved Blizzard ticks can still grant charges.
+
+Arcane Missiles checks Shatter separately for each missile. A landed missile spends one charge and a miss keeps it. This follows the upstream author's observations without published counts. Neither source records the game build. Travel delays and spell batching remain unverified.

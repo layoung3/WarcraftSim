@@ -62,7 +62,7 @@ public static class Mage70707TalentCoverageCatalog
         new("shatter","frost",3,"partially-modeled","Frozen critical chance executes for FoF; external Frozen sources limited"),
         new("improved-cone-of-cold","frost",3,"partially-modeled","Frost Cone damage scaling executes; geometric coverage limited"),
         new("cold-snap","frost",1,"fully-modeled","All current timed Frost spell cooldowns reset, including Ice Lance's shared Fire Blast category; source data provisional"),
-        new("fingers-of-frost","frost",2,"partially-modeled","Sourced 15s aura and 1/2 rank charges are granted/consumed from actual qualifying Chill hits; Ice/Frost Armor triggers unavailable"),
+        new("fingers-of-frost","frost",2,"partially-modeled","15s aura with 1/2 charges. Blizzard preserves charges and gains no Shatter bonus. Each landed Arcane Missiles tick spends one. Spell batching and armor triggers remain unresolved."),
         new("winters-chill","frost",5,"partially-modeled","Target-owned stacks and 70707 +20% next Cone damage per stack execute; external immunity and source rank validation provisional"),
         new("ice-barrier","frost",1,"partially-modeled","70707 819+10% Frost SP shield, +15% Frost damage and +5% while shielded execute; pushback/immunity and wider encounter partial"),
     ];
