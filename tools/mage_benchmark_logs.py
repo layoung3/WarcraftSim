@@ -40,7 +40,9 @@ def qualify(data, candidate, encounter, spec, reference):
         return
     return dict(encounter=encounter, profile=BOSSES[encounter], spec=spec.lower(), report=code,
                 fight=fight, source=actor, startMs=kills[0]["startTime"], rank=rank, dps=round(dps, 3), seconds=duration/1000,
-                itemLevel=round(level, 2), shared=len(reference & ids), items=sorted(ids))
+                itemLevel=round(level, 2), shared=len(reference & ids), items=sorted(ids),
+                **({"temporaryEnchantSpellId": 25121} if snapshots[0]["gear"][15].get("temporaryEnchant") == 2627 else {}),
+                pullAuras=sorted({a["ability"] for a in snapshots[0].get("auras", [])}))
 
 
 def summarize_events(row, events):

@@ -18,6 +18,7 @@ const host = process.argv[2] || 'http://localhost:5080';
 const output = process.argv[3];
 const iterations = 100;
 const {analyze,counts} = require('../WarcraftSim.Api/wwwroot/mage-cast-analysis.js');
+const {matchConsumes} = require('./mage_benchmark_consumes.cjs');
 const wisdom = process.argv.includes('--wisdom');
 
 async function api(route, payload) {
@@ -83,11 +84,9 @@ async function main() {
     const used = key=>observed.some(c=>c.ability===key);
     {
       const m = configuration.mage;
-      // Mirror the logged rune inventory without forcing a use or its timing.
-      m.combatItems.darkRuneCharges = kill.casts.filter(c=>c[1]===27869).length;
-      m.combatItems.demonicRuneCharges = kill.casts.filter(c=>c[1]===16666).length;
-      m.combatItems.runeBelowManaPercent = 40;
-      m.combatItems.minimumHealthToUseRune = 1200;
+      if (kill.temporaryEnchantSpellId)
+        m.character.equipment.items.find(i=>i.slotKey==='main-hand').temporaryEnchantSpellId = kill.temporaryEnchantSpellId;
+      Object.assign(m,matchConsumes(kill,support[spec],process.argv.includes('--schedule-mana')));
       if (wisdom) m.externalModifiers.targetDebuffs.push('judgement-of-wisdom');
       m.useScorchFiller = spec==='fire' && used('scorch') && !used('fireball');
       if (soloEncounter.addWindows.length) {
@@ -128,7 +127,7 @@ async function main() {
       samples:batch.samples, representativeSeed:batch.representativeSeed, damage:sim.damageByAbility,
       mana:sim.endingMana, items:sim.combatItemUses,
       recovery:sim.run.timeline.filter(e=>e.type===8 && e.resourceKey==='mana' && e.amount>0 &&
-        /^(mana-(ruby|citrine|jade|agate)|major-mana-potion|dark-rune|demonic-rune|equipment-robe-of-archmage-mana@chest)$/.test(e.abilityKey))
+        /^(mana-(ruby|citrine|jade|agate)|major-mana-potion|superior-mana-potion|dark-rune|demonic-rune|equipment-robe-of-archmage-mana@chest)$/.test(e.abilityKey))
         .map(e=>[e.timeSeconds,e.abilityKey,e.amount,sim.maximumMana-e.resourceTotalAfter+e.amount]), result},null,2));
   }
   if (output) fs.writeFileSync(path.join(output,'results.json'),JSON.stringify(results,null,2));

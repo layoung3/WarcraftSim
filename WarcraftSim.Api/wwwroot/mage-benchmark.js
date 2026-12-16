@@ -13,7 +13,10 @@ function cell(row, text) {
 }
 function download(profile,row) {
   const build = structuredClone(profile);
-  Object.assign(build.encounter.combatItems,row.runes);
+  if (row.temporaryEnchantSpellId)
+    build.gear.items.find(i=>i.slotKey==='main-hand').temporaryEnchantSpellId = row.temporaryEnchantSpellId;
+  build.modifiers = row.modifiers;
+  build.encounter.combatItems = row.combatItems;
   Object.assign(build.encounter,{
     duration:row.seconds, soloScript:ForeverRaids.create(row.boss,row.seconds), magePriority:row.flags
   });
@@ -30,6 +33,9 @@ function inspect(row,profile) {
     row.shared+' shared items', 'ilvl '+row.itemLevel, row.secondary+'% outside the largest damage target',
     'Log '+row.dps.toFixed(1)+' DPS', 'Sim '+row.mean.toFixed(1)+' DPS', 'P95 '+row.p95.toFixed(1)
   ].join(' · ');
+  const list = keys=>keys.map(key=>key.replaceAll('-',' ')).join(', ');
+  byId('support').textContent = 'Pull consumables · '+list(row.modifiers.consumables)+(row.temporaryEnchantSpellId===25121?', Wizard Oil':'')+
+    '. Raid support · '+list([...row.modifiers.buffs,...row.modifiers.targetDebuffs])+'.';
   byId('download').onclick = ()=>download(profile,row);
   const mana = events => events.map(([time,label,gain])=>
     time.toFixed(2)+'s '+label+(gain?' (+'+gain+')':'')).join(' → ') || 'No recorded uses';

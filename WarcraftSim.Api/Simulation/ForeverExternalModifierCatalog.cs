@@ -54,10 +54,20 @@ public static class ForeverExternalModifierCatalog
     public const string ConsumeStatus="pinned-historical-implementation-parity-provisional";
     private static Dictionary<string,decimal> ElixirCriticalStats()=>Stats(
         ("attack-critical-chance-percent",2m),("spell-critical-chance-percent",2m));
+    private const string SpellData="https://github.com/wowsims/forever/blob/7f10bcf381a8bcfce5163a0b66085293f05437fb/sim/core/spelldata/spells_auto_gen.go";
     public const string SourceBuild="1.60.1.70532";
     private static Dictionary<string,decimal> Stats(params (string Key,decimal Value)[] values)=>
         values.ToDictionary(x=>x.Key,x=>x.Value,StringComparer.OrdinalIgnoreCase);
     public static IReadOnlyList<ForeverExternalModifierDefinition> Entries { get; }=[
+        new("headmasters-charge","Headmaster's Charge (party)","external-buff",18264,null,1,
+            900m,"headmasters-charge","wowsims-forever-7f10bcf",SpellData,"client-spell-provisional",
+            Stats(("intellect",20m))),
+        new("kreegs-stout-beatdown","Kreeg's Stout Beatdown","consumable",22790,18284,1,
+            900m,"stout","wowsims-forever-7f10bcf",SpellData,"client-spell-provisional",
+            Stats(("spirit",25m),("intellect",-5m))),
+        new("gordok-green-grog","Gordok Green Grog","consumable",22789,18269,1,
+            900m,"rum","wowsims-forever-7f10bcf",SpellData,"client-spell-provisional",
+            Stats(("stamina",10m))),
         new("arcane-intellect","Arcane Intellect (Rank 5)","external-buff",10157,null,56,
             3600m,"intellect-external",SourceBuild,
             "https://wow-forever.gg/db/spells/10157-arcane-intellect/",

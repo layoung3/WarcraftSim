@@ -5,6 +5,8 @@ const kills = require('./mage_benchmark_kills.json');
 const {profiles,rows} = require('../WarcraftSim.Api/wwwroot/mage-benchmark.json');
 const gear = require('./mage_benchmark_gear.json');
 const {analyze,counts} = require('../WarcraftSim.Api/wwwroot/mage-cast-analysis.js');
+const {matchConsumes} = require('./mage_benchmark_consumes.cjs');
+const support = require('./mage_benchmark_buffs.json');
 const seen = new Set();
 assert.equal(rows.length,kills.length);
 for (const [index,kill] of kills.entries()) {
@@ -15,6 +17,7 @@ for (const [index,kill] of kills.entries()) {
   for (const field of ['spec','seconds','dps','rank','shared','itemLevel','report','fight','source'])
     assert.equal(row[field],kill[field],key);
   assert.equal(row.boss,kill.profile);
+  assert.equal(row.temporaryEnchantSpellId,kill.temporaryEnchantSpellId);
   assert.ok(row.rank>=95 && row.rank<=100 && row.dps>0 && row.mean>0 && row.p95>0);
   const build = profiles[row.spec];
   assert.deepEqual(build.gear,gear[row.spec]);
@@ -29,15 +32,20 @@ for (const [index,kill] of kills.entries()) {
   assert.equal(row.flags.useScorchFiller,
     row.spec==='fire' && !!row.mix.observed.scorch && !row.mix.observed.fireball);
   assert.equal(row.flags.useConeOfCold,row.spec==='frost');
-  assert.equal(row.runes.darkRuneCharges,kill.casts.filter(c=>c[1]===27869).length);
-  assert.equal(row.runes.demonicRuneCharges,kill.casts.filter(c=>c[1]===16666).length);
-  const sequence = row.simulatedMana.map(event=>event[1]);
-  const robe = sequence.indexOf('Robe of the Archmage');
-  if (robe >= 0) {
-    const prior = sequence.slice(0,robe);
-    assert.ok(prior.includes('major mana potion') && prior.includes('mana ruby'), key);
-    if (row.runes.darkRuneCharges || row.runes.demonicRuneCharges)
-      assert.ok(prior.some(item=>item.endsWith('rune')),key);
+  const matched = matchConsumes(kill,support[row.spec],true);
+  assert.deepEqual(row.modifiers,matched.externalModifiers,key);
+  assert.deepEqual(row.combatItems,matched.combatItems,key);
+  assert.equal(row.combatItems.majorManaPotionCharges||0,kill.casts.filter(c=>c[1]===17531).length);
+  assert.equal(row.combatItems.manaRubyCharges||0,kill.casts.filter(c=>c[1]===10058).length);
+  assert.equal(row.modifiers.consumables.includes('kreegs-stout-beatdown'),kill.pullAuras.includes(22790));
+  assert.equal(row.modifiers.buffs.includes('headmasters-charge'),kill.pullAuras.includes(18264));
+  const remaining = [...row.combatItems.manaItemTimings];
+  for (const [time,name] of row.simulatedMana) {
+    if (name==='Robe of the Archmage') continue;
+    const index = remaining.findIndex(t=>t.itemKey===name.replaceAll(' ','-'));
+    assert.ok(index>=0,key+' unprepared '+name);
+    assert.ok(time>=remaining[index].timeSeconds,key+' early '+name);
+    remaining.splice(index,1);
   }
 }
 console.log(rows.length+' player kills paired with saved simulation inputs and cast counts.');

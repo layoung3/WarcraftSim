@@ -31,10 +31,12 @@ function profile(configuration) {
 }
 
 const manaItems = new Map([
-  [17531,'Major Mana Potion'],[10058,'Mana Ruby'],[10057,'Mana Citrine'],
+  [17530,'Superior Mana Potion'],[17531,'Major Mana Potion'],[10058,'Mana Ruby'],[10057,'Mana Citrine'],
   [10052,'Mana Jade'],[5405,'Mana Agate'],[18385,'Robe of the Archmage'],
   [16666,'Demonic Rune'],[27869,'Dark Rune']
 ]);
+const {inventory} = require('./mage_benchmark_consumes.cjs');
+const itemKeys = new Set([...inventory.values(),'goblin-sapper-charge']);
 const profiles = {};
 const rows = kills.map(kill=>{
   const {report,fight,source,spec,seconds,profile:boss,dps,rank,shared,itemLevel} = kill;
@@ -47,23 +49,27 @@ const rows = kills.map(kill=>{
   assert.equal(run.configuration.mage.soloEncounter.profile,boss);
   assert.equal(run.configuration.specialization,spec);
   const build = profile(run.configuration);
+  const weapon = build.gear.items.find(i=>i.slotKey==='main-hand');
+  const {temporaryEnchantSpellId} = weapon;
+  assert.equal(temporaryEnchantSpellId,kill.temporaryEnchantSpellId);
+  delete weapon.temporaryEnchantSpellId;
   const flags = build.encounter.magePriority;
   delete build.encounter.magePriority;
-  const inventory = build.encounter.combatItems;
-  const runes = {darkRuneCharges:inventory.darkRuneCharges,demonicRuneCharges:inventory.demonicRuneCharges};
-  delete inventory.darkRuneCharges;
-  delete inventory.demonicRuneCharges;
+  const combatItems = build.encounter.combatItems;
+  const modifiers = build.modifiers;
+  // A shared spec profile must never inherit the first player's inventory.
+  delete build.encounter.combatItems;
+  delete build.modifiers;
   if (profiles[spec]) assert.deepEqual(profiles[spec],build);
   else profiles[spec]=build;
   // The log decoder recognizes spells only. Exclude simulated inventory uses.
-  const isSpell = key=>!['dark-rune','demonic-rune','major-mana-potion','mana-ruby','mana-citrine','mana-jade','mana-agate'].includes(key);
   for (const key of Object.keys(run.mix.simulated))
-    if (!isSpell(key)) delete run.mix.simulated[key];
+    if (itemKeys.has(key)) delete run.mix.simulated[key];
   run.mix.simOpening = run.mix.simOpening.filter(k=>k in run.mix.simulated);
   assert.ok(Object.keys(run.mix.simulated).length);
   return {spec,boss,seconds,dps,rank,shared,itemLevel,report,fight,source,flags,
     secondary:kill.secondaryShare,mean:run.result.mean,p95:run.result.p95,
-    mix:run.mix,runes,
+    mix:run.mix,combatItems,modifiers,temporaryEnchantSpellId,
     observedMana:kill.casts.filter(c=>manaItems.has(c[1])).map(([t,id])=>[t/1000,manaItems.get(id)]),
     simulatedMana:run.recovery.map(([time,key,amount])=>[
       time,key.startsWith('equipment-')?'Robe of the Archmage':key.replaceAll('-',' '),Math.round(amount)])};

@@ -20,7 +20,7 @@ def replay(page, base, folder):
         boss = "Bandalar" if "Bandalar" in bosses else bosses[0]
         page.get_by_role("button", name=boss, exact=True).click()
         matches = [r for r in rows if r["spec"] == spec and r["boss"] == boss]
-        index = next((i for i,r in enumerate(matches) if any(r["runes"].values())), 0)
+        index = next((i for i,r in enumerate(matches) if r["combatItems"].get("darkRuneCharges") or r["combatItems"].get("demonicRuneCharges")), 0)
         row = matches[index]
         page.select_option("#kill", str(index))
         expect(page.locator("#modelMana")).to_contain_text("Robe of the Archmage")
