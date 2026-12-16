@@ -43,7 +43,7 @@ public static class ForeverShamanClassCoverage
         ["maelstrom-weapon"]=Implemented("6–10PPM by rank/main-hand speed;20% cost/time per stack at every rank; reservations/expiry", "Eligible weapon damage and subsequent Bolt"),
         ["rage-of-the-farseer"]=Implemented("30% weapon haste25s with live swing rescheduling; no spell haste", "Learned cooldown selected by policy"),
         ["improved-healing-wave"]=Implemented("Healing Wave cast -.1s/rank", "A Healing Wave is cast"),
-        ["tidal-focus"]=Implemented("Healing spell Mana -1%/rank plus melee and spell hit +1 point/rank", "Healing costs and damaging hit rolls"),
+        ["tidal-focus"]=Implemented("Healing spell Mana -2%/rank plus melee and spell hit +1 point/rank", "Healing costs and damaging hit rolls"),
         ["mindfulness"]=Implemented("17/33/50% Spirit regen during the five-second rule", "Mana spent with nonzero configured Spirit regeneration"),
         ["natural-grace"]=Implemented("Spell damage and effective healing threat -5%/rank", "A damaging or healing spell generates threat"),
         ["totemic-focus"]=Implemented("All learned totem and summon/relocation Call costs discounted exactly once", "Totem placement, programmed Calls or actual Totemic Call relocation; recall uses the discounted cost paid"),
@@ -56,8 +56,8 @@ public static class ForeverShamanClassCoverage
         ["mana-tide-totem"]=Implemented("Learned12s water totem, four real flat Mana pulses, replacement and recall", "Mana missing; totem survives pulse schedule"),
         ["healing-way"]=Implemented("Healing Wave throughput8/17/25%", "Healing Wave resolves"),
         ["nature-swiftness"]=Implemented("Next eligible Nature cast instant; consumes once across healing and lightning", "Learned cooldown selected before eligible cast"),
-        ["purification"]=Implemented("All supported healing throughput +2%/rank including periodic and bounces", "Healing spell or Healing Stream pulse"),
-        ["riptide"]=Implemented("HoT-only15s,12s cooldown; source-owned Chain Heal primary/bounces +25%", "Learned Riptide and subsequent Chain Heal on its recipient")
+        ["purification"]=Implemented("Healing +2%/rank, Healing Wave and Chain Heal cast time −0.1s/rank", "Healing spell or Healing Stream pulse"),
+        ["riptide"]=Implemented("15s periodic healing, 8s cooldown, own Chain Heal primary and bounces +50%", "Learned Riptide and subsequent Chain Heal on its recipient")
     };
     private static ShamanTalentCoverage Implemented(string effect,string scenario)=>new("implemented",[effect],[],[scenario]);
 }

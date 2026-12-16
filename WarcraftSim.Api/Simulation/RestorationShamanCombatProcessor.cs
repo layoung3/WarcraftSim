@@ -253,8 +253,8 @@ public sealed class RestorationShamanCombatProcessor : ICombatEventProcessor
     {
         var primary = ctx.GetActor(primaryKey);
         var riptideBonus = primary is not null && primary.ActiveAuras.Any(a =>
-            a.Definition.Key == "riptide" && (!_classWide || a.SourceActorKey==_healer) &&
-            a.IsActiveAt(ctx.CurrentTimeSeconds)) ? 1.25m : 1m;
+            a.Definition.Key == "riptide" && a.SourceActorKey==_healer &&
+            a.IsActiveAt(ctx.CurrentTimeSeconds)) ? ForeverRestorationShamanSpellbook.RiptideChainMultiplier : 1m;
         var initial = (_t.ChainHealBase + (_classWide ? caster.Stats.Get("healing-power") : _t.HealingPower) * .714m) * riptideBonus *
             (1m + _talents.Rank("purification") * _t.PurificationHealingPercentPerRank / 100m);
         var allies = ctx.Actors.Values.Where(a => a.IsAlive && a.TeamKey == caster.TeamKey &&

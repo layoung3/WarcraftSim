@@ -24,14 +24,23 @@ public sealed class Cp148ManaTideBoundaryTests
         Assert.Equal(200m, result.Mana);
     }
 
-    private static (decimal Restored, decimal Mana) RunScenario(decimal? replaceAtSeconds)
+    [Fact]
+    public void CurrentManaTideReturnsFourUncappedPulses()
+    {
+        var result = RunScenario(null, new ForeverRestorationShamanTuning());
+        Assert.Equal(1452m, result.Restored);
+        Assert.Equal(1452m, result.Mana);
+    }
+
+    private static (decimal Restored, decimal Mana) RunScenario(decimal? replaceAtSeconds,
+        ForeverRestorationShamanTuning? tuning = null)
     {
         var caster = new SimulationActorState {
             Key = "shaman", Name = "shaman", TeamKey = "raid", Level = 60,
             MaximumHealth = 4000m
         };
         caster.InitializeHealth(4000m);
-        caster.AddResource(new ResourceState("mana", 1000m, 0m));
+        caster.AddResource(new ResourceState("mana", 2000m, 0m));
         var ctx = new SimulationContext(new SimulationRunOptions {
             DurationSeconds = 20m, PrimaryActorKey = caster.Key,
             CaptureTimeline = true
@@ -40,8 +49,8 @@ public sealed class Cp148ManaTideBoundaryTests
         var auras = new AuraManager();
         var effects = new RestorationShamanCombatProcessor(caster.Key,
             // Preserve exact 100-mana boundary arithmetic independent of the
-            // actual sourced Rank 4 default (290 per pulse).
-            new ForeverRestorationShamanTuning { ManaTideManaPerTick = 100m },
+            // actual sourced Rank 4 default (363 per pulse).
+            tuning ?? new ForeverRestorationShamanTuning { ManaTideManaPerTick = 100m },
             auras, new ForeverRestorationShamanTalents());
         var processors = new List<ICombatEventProcessor> { auras, effects };
         if (replaceAtSeconds.HasValue)

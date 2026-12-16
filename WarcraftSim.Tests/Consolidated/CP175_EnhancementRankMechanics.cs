@@ -119,8 +119,8 @@ public sealed class Cp175EnhancementRankMechanics
     }
 
     [Theory]
-    [InlineData(0, 370, 430, 450, 400)]
-    [InlineData(1, 203.5, 236.5, 247.5, 220)]
+    [InlineData(0, 370, 430, 450, 410)]
+    [InlineData(1, 203.5, 236.5, 247.5, 225.5)]
     public void ShamanisticFocusDiscountsOnlyShocksAndShieldInBothSpellbooks(
         int rank, double shieldCost, double enhancementShock, double elementalShock, double flameShock)
     {

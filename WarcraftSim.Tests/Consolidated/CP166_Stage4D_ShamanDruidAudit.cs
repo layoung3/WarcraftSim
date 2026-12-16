@@ -476,10 +476,10 @@ public sealed class Cp166Stage4DShamanDruidAudit
         Assert.Equal(380m,t.LesserHealingWaveMana);
         Assert.Equal(490m,t.ChainHealBase);
         Assert.Equal(405m,t.ChainHealMana);
-        Assert.Equal(841m,t.RiptideDirectBase);
+        Assert.Equal(0m,t.RiptideDirectBase);
         Assert.Equal(161m,t.RiptidePeriodicTick);
-        Assert.Equal(385m,t.RiptideMana);
-        Assert.Equal(290m,t.ManaTideManaPerTick);
+        Assert.Equal(230m,t.RiptideMana);
+        Assert.Equal(363m,t.ManaTideManaPerTick);
         var spells=ForeverRestorationShamanSpellbook.Create(new(),t);
         Assert.Equal(60m,spells.Single(a=>a.Key=="mana-tide-totem")
             .ResourceCosts.Single().Amount);

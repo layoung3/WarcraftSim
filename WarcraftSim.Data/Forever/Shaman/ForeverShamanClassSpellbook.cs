@@ -16,12 +16,7 @@ public static class ForeverShamanClassSpellbook
         // Current 70888 client mirror, consistent with official November2:
         // https://theforeverera.com/en/spells/shaman/ (reviewed2026-11-12).
         LightningBoltDamage = 353m, //334–372
-        ChainLightningDamage = 510m, //482–538
-        ChainLightningMana = 495m,
         EarthShockDamage = 531m, //517–545
-        FlameShockDirectDamage = 292m,
-        FlameShockTickDamage = 80m,
-        FlameShockMana = 410m,
         LightningOverloadChancePercentRank1 = 10m,
         LightningOverloadChancePercentRank2 = 20m,
         LightningOverloadChancePercentRank3 = 30m
@@ -29,7 +24,7 @@ public static class ForeverShamanClassSpellbook
 
     public static ForeverRestorationShamanTuning ReviewedRestorationTuning() => new()
     {
-        HealingPower=0m,RiptideMana=230m,RiptidePeriodicTick=161m
+        HealingPower=0m
     };
 
     public static ForeverRestorationShamanTalents RestorationTalents(
@@ -71,8 +66,6 @@ public static class ForeverShamanClassSpellbook
         var fire = 1m + .05m * rank("call-of-flame");
         var purification = 1m + .02m * rank("purification");
         var healingWay = rank("healing-way") switch {1=>1.08m,2=>1.17m,3=>1.25m,_=>1m};
-        var chain = book["chain-lightning"];
-        chain.CastTimeSeconds = 2.5m - (rank("elemental-alacrity") switch {1=>.17m,2=>.33m,3=>.5m,_=>0m});
         // Current70888 rank4:492–520,430Mana. The .386 coefficient is
         // source-backed historical provisional, independent of current base.
         book.Add("frost-shock",new AbilityDefinition
@@ -149,18 +142,18 @@ public static class ForeverShamanClassSpellbook
                 var coefficient=effect.Key switch
                 {
                     "lightning-bolt-impact"=>.714m*nature,
-                    "chain-lightning-impact"=>.571m*nature,
+                    "chain-lightning-impact"=>.714m*nature,
                     "earth-shock-impact"=>.386m*nature,
                     "flame-shock-impact"=>.214m*fire,
                     "flame-shock-tick"=>.10m*fire,
                     "searing-totem-tick"=>.017m*fire,
                     "fire-nova-impact"=>.143m*fire*(1m+.1m*rank("trial-by-fire")),
                     "overload-bolt-impact"=>.714m*nature*.5m,
-                    "overload-chain-impact"=>.571m*nature*.5m,
+                    "overload-chain-impact"=>.714m*nature*.5m,
                     "healing-wave-heal"=>.857m*purification*healingWay,
                     "lesser-healing-wave-heal"=>.429m*purification,
                     "chain-heal-primary"=>.714m*purification,
-                    "riptide-tick"=>.10m*purification,
+                    "riptide-tick"=>ForeverRestorationShamanSpellbook.RiptideTickCoefficient*purification,
                     _=>0m
                 };
                 if(coefficient>0m)

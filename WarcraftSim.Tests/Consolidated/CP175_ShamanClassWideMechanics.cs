@@ -181,9 +181,9 @@ public sealed partial class CP175_ShamanClassWideMechanics
         var r=Request(DeepRestoration());r.DurationSeconds=12m;r.IncomingBossHitDamage=1000m;
         r.CustomPriority=["riptide","chain-heal"];
         var run=Run(r);var raw=Events(run,CombatEventType.Healing,"chain-heal").First().RawAmount;
-        Assert.Equal((490m+100m*.714m)*1.1m*1.25m,raw);
+        Assert.Equal((490m+100m*.714m)*1.1m*1.5m,raw);
         Assert.DoesNotContain(Events(run,CombatEventType.Healing,"riptide"),x=>x.EffectKey=="riptide-initial");
-        Assert.Equal(12m,Book(r).Single(x=>x.Key=="riptide").CooldownSeconds);
+        Assert.Equal(8m,Book(r).Single(x=>x.Key=="riptide").CooldownSeconds);
     }
 
     [Theory]

@@ -37,7 +37,7 @@ internal sealed class ShamanClassWideRolls(EnhancementShamanSimRequest request,
         var isCrit=effect.CanCrit&&(decimal)context.Random.NextDouble()*100m<Math.Clamp(crit,0m,100m);
         var multiplier=isCrit?(melee?2m:healing?1.5m:1.5m+.1m*request.Talents.Rank("elemental-fury")):1m;
         if(healing&&ability.Key=="chain-heal"&&target.ActiveAuras.Any(x=>x.Definition.Key=="riptide"&&
-            x.SourceActorKey==source.Key&&x.IsActiveAt(context.CurrentTimeSeconds)))multiplier*=1.25m;
+            x.SourceActorKey==source.Key&&x.IsActiveAt(context.CurrentTimeSeconds)))multiplier*=ForeverRestorationShamanSpellbook.RiptideChainMultiplier;
         return new CombatRollResult{Landed=true,IsCritical=isCrit,
             ResultKey=isCrit?CombatResultTypes.Critical:CombatResultTypes.Hit,AmountMultiplier=multiplier};
     }

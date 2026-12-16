@@ -222,7 +222,7 @@ public sealed class RestorationShamanSimRunner
             Run = run,
             ModelingNotes = [
                 "CP143 Restoration: healing uses real friendly HP and scripted incoming damage; Chain Heal follows lowest-health-percentage eligible allies in this abstracted proximity-free scenario.",
-                "Riptide direct and periodic healing, three-charge Water Shield and Mana Tide returns are modeled. Water Shield procs on caster hits or eligible outgoing nonperiodic critical spells (2% maximum Mana, 3.5-second internal cooldown).",
+                "Build 71427 defaults include periodic-only Riptide, a 50% Chain Heal bonus on the caster’s Riptide target and 363 mana per Mana Tide pulse. A positive legacy RiptideDirectBase enables an assumed initial heal. Water Shield procs on caster hits or eligible outgoing nonperiodic critical spells (2% maximum Mana, 3.5-second internal cooldown).",
                 "CP166 Stage 4D: Healing Stream affects every eligible living group member on each 2-second pulse, lasts 300 seconds and replaces Mana Tide's Water slot. Location/30-yard range remain unmodeled.",
                 "Ancestral Healing rank 1/2/3 grants 8/17/25% target armor for 15 seconds, subject to the shared 75% armor mitigation ceiling. Natural Grace modifies healing threat and Improved Reincarnation increases maximum health.",
                 "CP145: Physical scripted damage respects optional ally armor and Ancestral Healing's triggered armor aura; armor rank magnitude and constant remain configurable assumptions.",
@@ -259,8 +259,8 @@ public sealed class RestorationShamanSimRunner
                 Math.Min(100m, critChance + mastery);
             var multiplier = isCritical ? 1.5m : 1m;
             if (ability.Key == "chain-heal" && target.ActiveAuras.Any(a =>
-                a.Definition.Key == "riptide" && a.IsActiveAt(ctx.CurrentTimeSeconds)))
-                multiplier *= 1.25m;
+                a.Definition.Key == "riptide" && a.SourceActorKey == src.Key && a.IsActiveAt(ctx.CurrentTimeSeconds)))
+                multiplier *= ForeverRestorationShamanSpellbook.RiptideChainMultiplier;
             return isCritical ? CombatRollResult.Critical(multiplier) :
                 new CombatRollResult { Landed = true, IsCritical = false,
                     ResultKey = CombatResultTypes.Hit, AmountMultiplier = multiplier };

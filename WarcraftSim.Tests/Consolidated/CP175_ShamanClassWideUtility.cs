@@ -136,7 +136,7 @@ public sealed partial class CP175_ShamanClassWideMechanics
         var r=Request();r.DurationSeconds=4m;r.ClassWideTargetCount=3;r.CustomPriority=["chain-lightning"];
         var hits=Events(Run(r),CombatEventType.Damage,"chain-lightning");
         Assert.Equal(3,hits.Length);
-        var expected=510m+100m*.571m;
+        var expected=523.2m+100m*.714m;
         Assert.Equal(expected,hits.Single(x=>x.TargetActorKey=="target").Amount);
         Assert.Equal(expected*.7m,hits.Single(x=>x.TargetActorKey=="target-2").Amount);
         Assert.Equal(expected*.49m,hits.Single(x=>x.TargetActorKey=="target-3").Amount);

@@ -66,9 +66,9 @@ public sealed class ForeverRestorationShamanTuning
     public decimal ChainHealBase { get; set; } = 490m;
     public decimal ChainHealMana { get; set; } = 405m;
     public decimal ChainHealBounceMultiplier { get; set; } = .5m;
-    public decimal RiptideDirectBase { get; set; } = 841m;
+    public decimal RiptideDirectBase { get; set; }
     public decimal RiptidePeriodicTick { get; set; } = 161m;
-    public decimal RiptideMana { get; set; } = 385m;
+    public decimal RiptideMana { get; set; } = 230m;
     // Correct rank-5 Forever tooltip: 11 base healing per 2s. Bonus
     // healing-power coefficient remains provisional, not fabricated.
     public decimal HealingStreamTick { get; set; } = 11m;
@@ -82,9 +82,9 @@ public sealed class ForeverRestorationShamanTuning
     public decimal AncestralHealingArmorPercentPerRank { get; set; } = 8m;
     public decimal ArmorReductionConstant { get; set; } = 10557.5m;
     // Backward-compatible legacy preview parameter. Current Forever Mana
-    // Tide Rank 4 returns a flat 290 Mana per 3-second pulse, not 6% max Mana.
+    // Tide Rank 4 returns a flat 363 Mana per 3-second pulse, not 6% max Mana.
     public decimal ManaTideTickPercent { get; set; } = 6m;
-    public decimal ManaTideManaPerTick { get; set; } = 290m;
+    public decimal ManaTideManaPerTick { get; set; } = 363m;
     public void Validate()
     {
         if (MaximumMana <= 0m || MaximumHealth <= 0m || HealingPower < 0m ||
@@ -92,7 +92,7 @@ public sealed class ForeverRestorationShamanTuning
             SpiritRegenPerSecond < 0m || Mp5 < 0m ||
             HealingWaveBase <= 0m || LesserHealingWaveBase <= 0m || ChainHealBase <= 0m ||
             HealingWaveMana < 0m || LesserHealingWaveMana < 0m || ChainHealMana < 0m ||
-            ChainHealBounceMultiplier is < 0m or > 1m || RiptideDirectBase <= 0m ||
+            ChainHealBounceMultiplier is < 0m or > 1m || RiptideDirectBase < 0m ||
             RiptidePeriodicTick <= 0m || RiptideMana < 0m || HealingStreamTick < 0m ||
             HealingStreamMana < 0m || WaterShieldManaPerCharge < 0m ||
             WaterShieldInternalCooldownSeconds < 0m ||
@@ -105,12 +105,19 @@ public sealed class ForeverRestorationShamanTuning
 
 public static class ForeverRestorationShamanSpellbook
 {
+    // Build 71427, push 115073. See docs/audits/Forever-Shaman-tuning.md.
+    public const decimal RiptideChainMultiplier = 1.50m;
+    public const decimal RiptideTickCoefficient = .20m;
+
     public static IReadOnlyList<AbilityDefinition> Create(ForeverRestorationShamanTalents talents,
         ForeverRestorationShamanTuning t, bool classWide = false)
     {
         if(!classWide) talents.Validate();
         t.Validate();
-        decimal tidalFocus = 1m - talents.Rank("tidal-focus") * .01m;
+        decimal tidalFocus = 1m - talents.Rank("tidal-focus") * .02m;
+        // Purification effect 3 has family mask 320 = 64 (Healing Wave)
+        // plus 256 (Chain Heal). Lesser Healing Wave has mask 128.
+        decimal castReduction = .1m * talents.Rank("purification");
         // Forever redesigned Healing Way: 8/17/25% more Healing Wave
         // throughput. This is not the historical stacking debuff.
         decimal healingWay = talents.Rank("healing-way") switch {
@@ -133,29 +140,26 @@ public static class ForeverRestorationShamanSpellbook
             Effects = effects.ToList()
         };
         var hw = spell("healing-wave", "Healing Wave", t.HealingWaveMana * tidalFocus,
-            3m-(classWide?.1m*talents.Rank("improved-healing-wave"):0m),
+            3m-castReduction-(classWide?.1m*talents.Rank("improved-healing-wave"):0m),
             heal("healing-wave-heal", (t.HealingWaveBase + t.HealingPower * .857m) * healingWay));
         var lhw = spell("lesser-healing-wave", "Lesser Healing Wave", t.LesserHealingWaveMana * tidalFocus, 1.5m,
             heal("lesser-healing-wave-heal", t.LesserHealingWaveBase + t.HealingPower * .429m));
         // The direct primary heal uses the core pipeline. Additional jumps are resolved
         // by the dedicated processor, using live health and per-bounce falloff.
-        var chain = spell("chain-heal", "Chain Heal", t.ChainHealMana * tidalFocus, 2.5m,
+        var chain = spell("chain-heal", "Chain Heal", t.ChainHealMana * tidalFocus, 2.5m - castReduction,
             heal("chain-heal-primary", t.ChainHealBase + t.HealingPower * .714m));
         var spells = new List<AbilityDefinition> { hw, lhw, chain };
         if (talents.Rank("riptide") > 0)
         {
-            var hot = heal("riptide-tick", t.RiptidePeriodicTick + t.HealingPower * .10m, true);
+            var hot = heal("riptide-tick", t.RiptidePeriodicTick + t.HealingPower * RiptideTickCoefficient, true);
             hot.AuraKey = "riptide"; hot.DurationSeconds = 15m;
             hot.TickIntervalSeconds = 3m; hot.IncludeExpirationBoundaryTick = true;
-            var riptide = spell("riptide", "Riptide", t.RiptideMana * tidalFocus, 0m,
-                heal("riptide-initial", t.RiptideDirectBase + t.HealingPower * .20m), hot);
-            riptide.CooldownSeconds = classWide ? 12m : 6m;
-            if(classWide)
-            {
-                riptide.Effects.RemoveAll(x=>x.Key=="riptide-initial");
-                // Class-wide tuning uses current70888 rank3's230 Mana;
-                // the old385-Mana legacy rank is never silently reinterpreted.
-            }
+            var riptide = spell("riptide", "Riptide", t.RiptideMana * tidalFocus, 0m, hot);
+            riptide.CooldownSeconds = 8m;
+            // Spell 1239243 has a dummy first effect. Preserve an explicit
+            // legacy direct-heal override only on the restoration preview.
+            if (!classWide && t.RiptideDirectBase > 0m)
+                riptide.Effects.Insert(0, heal("riptide-initial", t.RiptideDirectBase + t.HealingPower * .20m));
             spells.Add(riptide);
         }
         if (talents.Rank("water-shield") > 0)

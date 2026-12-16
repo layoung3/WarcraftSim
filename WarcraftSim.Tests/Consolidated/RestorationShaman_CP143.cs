@@ -43,12 +43,12 @@ public sealed class RestorationShamanCp143Tests
     }
 
     [Fact]
-    public void RiptideTalentExposesInstantHealAndPeriodicHealing()
+    public void RiptideTalentExposesPeriodicHealingOnly()
     {
         var kit = ForeverRestorationShamanSpellbook.Create(new(), new());
         var riptide = Assert.Single(kit, x => x.Key == "riptide");
-        Assert.Equal(6m, riptide.CooldownSeconds);
-        Assert.Contains(riptide.Effects, x => x.Key == "riptide-initial");
+        Assert.Equal(8m, riptide.CooldownSeconds);
+        Assert.DoesNotContain(riptide.Effects, x => x.Key == "riptide-initial");
         Assert.Contains(riptide.Effects, x => x.Key == "riptide-tick" &&
             x.TickIntervalSeconds == 3m && x.DurationSeconds == 15m);
     }
