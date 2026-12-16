@@ -35,3 +35,42 @@ Crystallize 1293889 on Elder Minderel lasted about ten seconds per application. 
 19 players wore Draconic Infused Emblem. Group positive non-tick damage at the same millisecond, keep groups of a single spell ID with no other such damage within 150ms, and count 1318930 applications or refreshes within 100ms after each group. Arcane Explosion 1449/10202 had 224 procs per 2,845 hits (7.87%). Arcane Missiles 10274 had 45 per 553 hits (8.14%). At 50ms the counts were 224 and 44. These approximate matches support the 8% model. They do not distinguish every possible trigger. [WoWSims EV-0115](https://github.com/wowsims/forever/blob/7f10bcf381a8bcfce5163a0b66085293f05437fb/docs/evidence/EV-0115-chance-procs-whose-column-reads-100.md) also reports channel-start rolls.
 
 The browser comparison used 607s Onyxia, historical base stats, eight starter pieces, the first preset for each spec, one seed, and otherwise default settings. Arcane, Fire and Frost returned 75.1, 82.8 and 71.8 DPS. The corresponding first ranked logs returned 1,464.7, 1,245.8 and 1,020.1 DPS over 463.5, 698.1 and 544.2 seconds. The starter runs were mana limited. Remaining slots, raid support, enemy counts, damage scoring and rotations were unmatched. These are smoke checks of the comparison path. Do not calibrate coefficients from this gap or treat the absolute simulation values as validated raid predictions.
+
+## Time from cast completion to damage
+
+For the same 35 ranked player fights, the largest measured timing difference was between the projectile spells and the instant impact controls. The [Arcane Onyxia report](https://forever.warcraftlogs.com/reports/kwF9phmMqbGvcz1Y#fight=1) alone had 19 Arcane Wrath hits with a 1,248 ms median delay. Its 44 matched Fire Blasts had a zero median.
+
+Run the cast export above, then use the public API client to retrieve the damage pages. Add an exported **Solo DPS** simulation result with timeline capture to compare the same ability keys, or omit `--sim` for log statistics alone.
+
+```sh
+python tools/measure_mage_impacts.py casts.json --sim warcraftsim-simulation-report.json
+python tools/measure_mage_impacts.py casts.json --encounter 251084 --window-ms 2000
+python -m unittest discover -s tools -p 'test_measure_mage_impacts.py'
+```
+
+Each observed cast is matched against direct damage in the next two seconds, including the cast timestamp. The report, fight, player, target, target instance and numeric spell ID must agree. Both directions must yield a unique match. Periodic ticks and nonpositive hits do not contribute delays. A missing match can mean a miss, an overlap, a late projectile or incomplete logging. The percentiles weight hits equally, so players with more casts contribute more samples.
+
+| Spell and logged rank ID | Matched / casts | Player fights with hits | Median ms | 90th percentile ms |
+|---|---:|---:|---:|---:|
+| Fireball 10151 | 81 / 86 | 6 | 1097 | 1465 |
+| Frostbolt 10181 | 486 / 494 | 11 | 731 | 1240 |
+| Pyroblast 18809 | 341 / 351 | 24 | 1069 | 1463 |
+| Arcane Wrath 1326082 | 128 / 130 | 12 | 1099.5 | 1259 |
+| Ice Lance 1240047 | 118 / 121 | 11 | 432.5 | 864 |
+| Frostfire Bolt 1237313 | 2 / 2 | 1 | 1026 | 1459 |
+| Fire Blast 10199 | 730 / 759 | 25 | 0 | 1 |
+| Arcane Blast 1239700 | 243 / 449 | 24 | 0 | 1 |
+| Scorch 10207 | 223 / 554 | 16 | 0 | 3 |
+
+The projectile medians and counts were unchanged with 1,500 and 2,500 ms matching windows. At 1,500 ms more consecutive Scorch and Arcane Blast casts could be separated. Both still had zero median delay. Two Frostfire Bolt observations cannot establish its usual timing.
+
+| Encounter ID | Frostbolt median ms | Ice Lance median ms | Pyroblast median ms | Arcane Wrath median ms |
+|---|---:|---:|---:|---:|
+| Bandalar 3337 | 337 | 271 | 568 | 585 |
+| Elder Tangleclaw 3486 | 486.5 | 360 | 941.5 | 1089 |
+| Elder Minderel 3342 | 746 | 440 | 878 | 953.5 |
+| Onyxia 251084 | 1076 | 697 | 1447 | 1250 |
+
+The simulator comparison pairs cast completion (event 4) with direct damage (event 6) by execution ID, target and ability. The 120-second Mage defaults from `/api/sim/mage/defaults` run through `/api/sim/mage/run` on this pass produced 0 ms medians for every measured spell. Examples include 8 Arcane Wraths on Arcane, 11 Fireballs on Fire and 21 Frostbolts on Frost. A negative `simMinusLogMs` means the simulator resolves earlier. The simulator reports ability keys without rank IDs. The observed Fireball and Frostbolt ranks differ from their level-60 books.
+
+These delays constrain when damage and hit-triggered effects can occur. They should not be added to the global cooldown or reaction time. The log intervals include event timing and positioning, and the sample mixes targets. The threefold difference in Frostbolt medians between Bandalar and Onyxia argues for testing encounter-specific delays before adopting a universal value. These measurements alone do not determine spell power coefficients.
