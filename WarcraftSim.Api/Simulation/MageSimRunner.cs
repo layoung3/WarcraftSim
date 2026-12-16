@@ -1008,6 +1008,7 @@ public sealed class MageSimRunner
                             (decimal)context.Random.NextDouble()*100m <
                                 _r.Tuning.FingersOfFrostChancePercentPerRank + (_actor.Stats.Get("mage-manaflare")>0 ? 5m : 0m))
                         {
+                            if (_fingers==0) _fingersVisibleAt = ReactionAt;
                             _fingers = _r.Talents.Rank("fingers-of-frost");
                             _fingersExpiresAt = context.CurrentTimeSeconds+15m;
                             FingersChargesGranted += _fingers;
@@ -1055,6 +1056,8 @@ public sealed class MageSimRunner
                         {
                             var next=Math.Min(3,_heatingUp+gain);
                             HeatingUpChargesGranted+=next-_heatingUp;
+                            if (_heatingUp < 2 && next >= 2) _twoHeatVisibleAt = ReactionAt;
+                            if (_heatingUp < 3 && next == 3) _threeHeatVisibleAt = ReactionAt;
                             _heatingUp=next;
                             _heatingUpExpiresAt=context.CurrentTimeSeconds+20m;
                             _auras?.ApplyAura(context,_actor,new AuraDefinition{
@@ -1079,6 +1082,7 @@ public sealed class MageSimRunner
                             _r.Tuning.MissileBarrageOtherChancePercent)*rank/2m;
                         if(!_barrage && (decimal)context.Random.NextDouble()*100m<chance)
                         {
+                            _barrageVisibleAt = ReactionAt;
                             _barrage=true;_barrageExpiresAt=context.CurrentTimeSeconds+15m;
                             MissileBarrageProcs++;
                             _auras?.ApplyAura(context,_actor,new AuraDefinition {
@@ -1150,15 +1154,22 @@ public sealed class MageSimRunner
             s.Definition.ResourceCosts[0].Amount = _clearcasting || _barrage || _barrageCastPending
                 ? 0m : _r.Tuning.ArcaneMissilesMana * (_arcanePower ? 1.30m : 1m);
         }
+        // Procs take effect immediately. Only adaptive decisions wait for
+        // recognition, and a refresh never hides a charge already seen.
+        private decimal _fingersVisibleAt, _twoHeatVisibleAt, _threeHeatVisibleAt, _barrageVisibleAt;
+        private decimal ReactionAt => _currentTime + _r.ProcReactionMilliseconds / 1000m;
         private void RefreshRotation()
         {
             var remaining=Math.Max(0m,_r.DurationSeconds-_currentTime);
             var mana=_actor.Resources.TryGetValue("mana",out var pool) ? pool.Current : 0m;
             var manaPercent=pool is not null&&pool.Maximum>0m ? mana*100m/pool.Maximum : 100m;
+            var adaptive = _r.RotationPolicy=="adaptive" && _r.CustomPriority.Count==0;
+            var barrage = _barrage && (!adaptive || _currentTime>=_barrageVisibleAt);
+            var fingers = _fingers>0 && (!adaptive || _currentTime>=_fingersVisibleAt);
             // Longer fights with low resources favor shorter Arcane Blast cycles.
             // Never raise the user-configured stack ceiling.
             var releaseAt=_r.ArcaneBlastsBeforeRelease;
-            if(_r.RotationPolicy=="adaptive"&&_r.CustomPriority.Count==0&&remaining>30m)
+            if(adaptive && remaining>30m)
             {
                 if(manaPercent<40m)releaseAt=Math.Min(releaseAt,1);
                 else if(manaPercent<70m)releaseAt=Math.Min(releaseAt,2);
@@ -1168,15 +1179,31 @@ public sealed class MageSimRunner
                 {
                     "evocation" => _r.UseEvocation &&
                         (_r.RotationPolicy=="legacy" || remaining>9m),
-                    "arcane-missiles" => _r.CustomPriority.Count>0 || _barrage,
-                    "arcane-wrath" => _r.CustomPriority.Count>0 || _r.Talents.Rank("arcane-wrath")>0 && !_barrage,
-                    "arcane-blast" => _r.CustomPriority.Count>0 || !_barrage &&
+                    "arcane-missiles" => _r.CustomPriority.Count>0 || barrage,
+                    // WoWSims Arcane pairs Presence with Wrath. A precast
+                    // Wrath may still be cooling down on the pull.
+                    "presence-of-mind" when adaptive && _r.Specialization=="arcane" &&
+                        _actor.Abilities.TryGetValue("arcane-wrath", out var wrath) =>
+                        !barrage && wrath.IsReady(_currentTime) &&
+                        wrath.Definition.ResourceCosts.All(c=>c.ResourceKey!="mana" || c.Amount<=mana),
+                    // Deep Fire keeps the Arcane Blast buff without ramping
+                    // expensive stacks. Recast as the fixed window closes.
+                    "arcane-blast" when adaptive && _r.Specialization=="fire" =>
+                        _arcaneStacks==0 || _arcaneExpires-_currentTime <
+                            _actor.Abilities["arcane-blast"].Definition.CastTimeSeconds,
+                    "combustion" when adaptive && _r.Specialization=="fire" &&
+                        _r.UseScorch && _r.Talents.Rank("improved-scorch")>0 =>
+                        _scorch.GetStacks("target",_currentTime)==5,
+                    "arcane-wrath" => _r.CustomPriority.Count>0 || _r.Talents.Rank("arcane-wrath")>0 && !barrage,
+                    "arcane-blast" => _r.CustomPriority.Count>0 || !barrage &&
                         (_arcaneStacks < releaseAt || _arcaneExpires-_currentTime < 2m),
                     "fireball" or "frostfire-bolt" when _r.Specialization == "arcane" =>
                         _r.CustomPriority.Count>0 || _r.Talents.Rank("arcane-blast")==0 ||
-                        !_barrage && _arcaneStacks >= releaseAt,
-                    "pyroblast" => _r.CustomPriority.Count>0 || _heatingUp>=3 ||
-                        (_r.RotationPolicy=="adaptive"&&remaining<=6m&&_heatingUp>=2),
+                        !barrage && (_arcaneStacks >= releaseAt || adaptive &&
+                            _actor.Abilities["arcane-blast"].Definition.ResourceCosts.Any(
+                                c=>c.ResourceKey=="mana" && c.Amount>mana)),
+                    "pyroblast" => _r.CustomPriority.Count>0 || _heatingUp>=3 && (!adaptive || _currentTime>=_threeHeatVisibleAt) ||
+                        (_r.RotationPolicy=="adaptive"&&remaining<=6m&&_heatingUp>=2 && _currentTime>=_twoHeatVisibleAt),
                     // Rebuild and refresh maintained stacks with time for
                     // another hard cast. Explicit priorities keep full control.
                     "scorch" => _r.CustomPriority.Count>0 || _r.RotationPolicy=="legacy" ||
@@ -1185,10 +1212,10 @@ public sealed class MageSimRunner
                     // The default Frost rotation does not cast Cone. Save Cold
                     // Snap for a live charge that Ice Lance cannot spend.
                     "cold-snap" => _r.CustomPriority.Count>0 ||
-                        _r.RotationPolicy=="adaptive" && _fingers>0 &&
+                        _r.RotationPolicy=="adaptive" && fingers &&
                         _actor.Abilities.TryGetValue("ice-lance",out var lance) &&
                         !lance.IsReady(_currentTime) && remaining>1.5m,
-                    "ice-lance" => _r.CustomPriority.Count>0 || _fingers > 0,
+                    "ice-lance" => _r.CustomPriority.Count>0 || fingers,
                     _ => true
                 };
             RefreshMissilesCost();

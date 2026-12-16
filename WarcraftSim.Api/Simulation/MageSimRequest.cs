@@ -67,6 +67,8 @@ public sealed class MageSimRequest
     public CombatUseItemsOptions CombatItems { get; set; } = new();
     public SoloDpsEncounterScript SoloEncounter { get; set; } = new();
     public List<SoloDpsPriorityConditionRule> PriorityConditions { get; set; } = [];
+    // User assumption for newly observed adaptive rotation procs. Zero preserves immediate response.
+    public int ProcReactionMilliseconds { get; set; }
     public bool UseEvocation { get; set; } = true;
     public decimal EvocationBelowManaPercent { get; set; } = 30m;
     // Legacy compatibility input; shared CombatItems inventory is authoritative.

@@ -12,6 +12,8 @@ public static class MageAdaptiveRotation
         ArgumentNullException.ThrowIfNull(r);
         if (r.RotationPolicy is not ("adaptive" or "legacy") || r.CustomPriority is null)
             throw new ArgumentException("Mage rotationPolicy must be adaptive or legacy, and customPriority must not be null.");
+        if (r.ProcReactionMilliseconds is <0 or >2000)
+            throw new ArgumentException("Mage proc reaction must be between 0 and 2000 milliseconds.");
         if (r.Specialization is not ("arcane" or "fire" or "frost"))
             throw new ArgumentException("Unknown Mage specialization.");
         // Class trainer spells are legal from every starting preset.
@@ -43,6 +45,8 @@ public static class MageAdaptiveRotation
                 if(r.UseMissileBarrage&&r.Talents.Rank("missile-barrage")>0)
                     actions.Add("arcane-missiles");
                 if(r.Talents.Rank("arcane-wrath")>0)actions.Add("arcane-wrath");
+                if(r.RotationPolicy=="adaptive" && r.Talents.Rank("arcane-wrath")>0)
+                    actions.Add("fire-blast");
                 if(r.Talents.Rank("arcane-blast")>0)actions.Add("arcane-blast");
                 actions.Add(r.UseFrostfireBolt?"frostfire-bolt":"fireball");
                 break;
@@ -50,11 +54,20 @@ public static class MageAdaptiveRotation
                 if(r.UseBlastWave && r.Talents.Rank("blast-wave")>0 && r.AdditionalTargets>0)
                     actions.Add("blast-wave");
                 if(r.UseFlamestrike && r.AdditionalTargets>0)actions.Add("flamestrike");
+                var frostfireScorch = r.RotationPolicy=="adaptive" && r.UseFrostfireBolt &&
+                    r.UseScorch && r.Talents.Rank("improved-scorch")>0;
+                if(frostfireScorch)actions.Add("scorch");
                 if(r.UseCombustion&&r.Talents.Rank("combustion")>0)actions.Add("combustion");
                 if(r.UseHeatingUp&&r.Talents.Rank("heating-up")>0&&r.Talents.Rank("pyroblast")>0)
                     actions.Add("pyroblast");
                 actions.Add("fire-blast");
-                if(r.UseScorch) actions.Add("scorch");
+                if(r.UseScorch && !frostfireScorch) actions.Add("scorch");
+                if(r.RotationPolicy=="adaptive" && !r.UseFrostfireBolt)
+                {
+                    if(r.Talents.Rank("arcane-blast")>0)actions.Add("arcane-blast");
+                    if(r.UseMissileBarrage && r.Talents.Rank("missile-barrage")>0)
+                        actions.Add("arcane-missiles");
+                }
                 actions.Add(r.UseFrostfireBolt?"frostfire-bolt":"fireball");
                 break;
             case "frost":
@@ -86,7 +99,7 @@ public static class MageAdaptiveRotation
             // Preserve the user's starting spec as a preference, but include
             // legally learned off-tree reactive spells/cooldowns when enabled.
             // The Mage processor still gates each action on actual proc state.
-            if(r.Specialization!="arcane" && r.UseMissileBarrage &&
+            if(r.Specialization!="arcane" && !actions.Contains("arcane-missiles") && r.UseMissileBarrage &&
                 r.Talents.Rank("missile-barrage")>0)
                 actions.Insert(0,"arcane-missiles");
             if(r.Specialization!="fire" && r.UseCombustion &&

@@ -1532,7 +1532,7 @@ function saveConfig(){return {schema:'warcraftsim.solo-dps-build',version:1,item
  customPriority:clone(request?.customPriority||[]),priorityRows:clone(priorityRows),hunterMelee:!!request?.useMeleeAuto,
  hunterParryEvery:request?.scriptedParryEverySeconds??null,
  hunterSurvival:$('classKey').value==='hunter'?hunterSurvivalSelection():undefined,
- rotationConditions:request?Object.fromEntries(['majorManaPotionBelowManaPercent','evocationBelowManaPercent','lifeTapBelowManaPercent','lifeTapAboveHealthPercent'].filter(k=>k in request).map(k=>[k,request[k]])):{},combatItems:clone(request?.combatItems||{})},talents:request?.talents};}
+ rotationConditions:request?Object.fromEntries(['majorManaPotionBelowManaPercent','evocationBelowManaPercent','procReactionMilliseconds','lifeTapBelowManaPercent','lifeTapAboveHealthPercent'].filter(k=>k in request).map(k=>[k,request[k]])):{},combatItems:clone(request?.combatItems||{})},talents:request?.talents};}
 async function applyConfig(data){
  if(data?.schema==='warcraftsim.solo-dps-report')throw Error('A completed simulation report cannot be imported as a build; extract its embedded build first.');
  if(data?.schema!=='warcraftsim.solo-dps-build'||data.version!==1)throw Error('Unsupported build schema/version.');
@@ -1596,7 +1596,7 @@ async function applyConfig(data){
    const learned=Number(request.talents?.ranks?.[talent]||0)>0;
    request[flag]=learned&&(data.encounter?.[flag]===undefined?true:data.encounter[flag]===true);
   }
- }if(request&&data.encounter?.rotationConditions){const permitted=data.classKey==='mage'?['majorManaPotionBelowManaPercent','evocationBelowManaPercent']:data.classKey==='warlock'?['lifeTapBelowManaPercent','lifeTapAboveHealthPercent']:[];for(const [key,value] of Object.entries(data.encounter.rotationConditions)){if(!permitted.includes(key)||!(key in request)||typeof value!=='number'||!Number.isFinite(value)||value<0||value>100)throw Error('Unsupported or invalid rotation condition: '+key);request[key]=value;}renderPriorityConditions();}if(request&&Array.isArray(data.encounter?.customPriority)){request.customPriority=clone(data.encounter.customPriority);loadPriorityRows(request.customPriority);if(Array.isArray(data.encounter.priorityRows)&&data.encounter.priorityRows.every(x=>typeof x.key==='string'&&typeof x.enabled==='boolean')){priorityRows=clone(data.encounter.priorityRows);drawPriorityRows();}syncPriorityText();}
+ }if(request&&data.encounter?.rotationConditions){const permitted=data.classKey==='mage'?['majorManaPotionBelowManaPercent','evocationBelowManaPercent','procReactionMilliseconds']:data.classKey==='warlock'?['lifeTapBelowManaPercent','lifeTapAboveHealthPercent']:[];for(const [key,value] of Object.entries(data.encounter.rotationConditions)){if(!permitted.includes(key)||!(key in request)||typeof value!=='number'||!Number.isFinite(value)||value<0||value>rotationConditionMax(key)||(key==='procReactionMilliseconds'&&!Number.isInteger(value)))throw Error('Unsupported or invalid rotation condition: '+key);request[key]=value;}renderPriorityConditions();}if(request&&Array.isArray(data.encounter?.customPriority)){request.customPriority=clone(data.encounter.customPriority);loadPriorityRows(request.customPriority);if(Array.isArray(data.encounter.priorityRows)&&data.encounter.priorityRows.every(x=>typeof x.key==='string'&&typeof x.enabled==='boolean')){priorityRows=clone(data.encounter.priorityRows);drawPriorityRows();}syncPriorityText();}
  $('racialActive').checked=!!data.racialActive;
  // Restore explicit demon assumptions before custom-priority preflight calls body().
  if(data.classKey==='warlock'){
@@ -1698,13 +1698,15 @@ function renderHunterSurvivalControls(root){
   field.addEventListener('change',()=>{request[key]=field.value;changed();});label.append(field);root.append(label);
  }
 }
+function rotationConditionMax(key){return key==='procReactionMilliseconds'?2000:100;}
 function renderPriorityConditions(){
  const root=$('priorityConditions');root.replaceChildren();if(!request)return;
  const cls=$('classKey').value;
  if(cls==='hunter')renderHunterSurvivalControls(root);
  const fields=cls==='mage'?[
   ['majorManaPotionBelowManaPercent','Mana potion below mana (%)'],
-  ['evocationBelowManaPercent','Evocation below mana (%)']
+  ['evocationBelowManaPercent','Evocation below mana (%)'],
+  ['procReactionMilliseconds','Adaptive proc reaction (ms)']
  ]:cls==='warlock'?[
   ['lifeTapBelowManaPercent','Life Tap below mana (%)'],
   ['lifeTapAboveHealthPercent','Life Tap above health (%)']
@@ -1727,13 +1729,13 @@ function renderPriorityConditions(){
  for(const [key,label] of fields){
    if(!(key in request))continue;
    const wrapper=document.createElement('label');wrapper.textContent=label;
-   const field=document.createElement('input');field.type='number';field.min='0';field.max='100';field.step='1';field.value=request[key];
+   const field=document.createElement('input');field.type='number';field.min='0';field.max=String(rotationConditionMax(key));field.step='1';field.value=request[key];
    field.setAttribute('aria-label',label);
    field.addEventListener('change',async()=>{
      const value=Number(field.value),previous=request[key];
-     if(!Number.isFinite(value)||value<0||value>100){field.value=previous;note('Condition threshold must be between 0 and 100.');return;}
+     if(!Number.isFinite(value)||value<0||value>rotationConditionMax(key)||(key==='procReactionMilliseconds'&&!Number.isInteger(value))){field.value=previous;note('Enter a value from 0 to '+rotationConditionMax(key)+'.');return;}
      request[key]=value;
-     try{await previewPriority();$('priorityStatus').textContent=human(key)+' updated in engine-owned rotation conditions.';}
+     try{await previewPriority();buildDirty=true;$('priorityStatus').textContent=human(key)+' updated in engine-owned rotation conditions.';}
      catch(e){request[key]=previous;field.value=previous;note('Condition rejected: '+e.message);}
    });
    wrapper.append(field);root.append(wrapper);
