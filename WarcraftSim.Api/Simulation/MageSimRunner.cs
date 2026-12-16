@@ -176,17 +176,22 @@ public sealed class MageSimRunner
             executor,request.Talents.Rank("improved-channeling"));
         var firePushback=new CastDamagePushbackProcessor(executor,"mage",
             burningSoulChance,["fire"]);
-        state.Attach(auraManager);
         var items = new CombatUseItemProcessor(request.CombatItems, executor, mage, "target", "mage",
             request.Character.Equipment.EnemyType);
         var priority = new PriorityRotationExecutor(rotation, "mage", "target", executor, true);
+        var spiritRate = ForeverMageDpsSpellbook.SpiritManaPerSecond(spirit);
         var regen = new FiveSecondManaRegenerationProcessor("mage",
-            request.Tuning.ManaRegenPerSecond, Math.Max(0m, stats.Get("mp5")),
+            request.Tuning.ManaRegenPerSecond ?? spiritRate, Math.Max(0m, stats.Get("mp5")),
             // Spell 18462 rank values, build 71427.
             request.Talents.Rank("arcane-meditation") switch { 1=>.17m,2=>.33m,3=>.50m,_=>0m },
             ()=>mage.ActiveAuras.Any(a=>a.Definition.Key=="mage-armor" &&
                 a.IsActiveAt(context.CurrentTimeSeconds)) ? .5m : 0m,
-            additionalSpiritPerSecond:()=> (mage.Stats.Get("spirit")-spirit)/8m);
+            // Evocation's resource ticks include the normal Spirit component.
+            // Flat MP5 continues independently throughout the channel.
+            spiritRegenMultiplier:()=>mage.CurrentCastAbilityKey=="evocation" ? 0m : 1m,
+            additionalSpiritPerSecond:()=>request.Tuning.ManaRegenPerSecond.HasValue ? 0m :
+                ForeverMageDpsSpellbook.SpiritManaPerSecond(mage.Stats.Get("spirit"))-spiritRate);
+        state.Attach(auraManager,regen);
         var armorState=new MageArmorResistanceProcessor(
             mage,request.Talents.Rank("arcane-shielding"));
         var equipmentEffects=new ForeverEquipmentEffectProcessor(request.Character.Equipment,
@@ -194,12 +199,12 @@ public sealed class MageSimRunner
             onStatDelta:(ctx,actor,delta)=>
             {
                 ForeverEquipmentDynamicResourceCaps.Apply(ctx,actor,delta);
-                if(delta.TryGetValue("spirit",out var change))
+                if(delta.ContainsKey("spirit"))
                 {
                     regen.RefreshRate(ctx);
                     var tick=actor.Abilities["evocation"].Definition.Effects.Single();
-                    tick.MinimumValue+=change*4m;
-                    tick.MaximumValue+=change*4m;
+                    tick.MinimumValue=tick.MaximumValue=
+                        ForeverMageDpsSpellbook.EvocationManaPerTick(actor.Stats.Get("spirit"));
                 }
             });
         var manaItems = new MageManaItemProcessor(request);
@@ -250,6 +255,8 @@ public sealed class MageSimRunner
         run.CustomMetrics["mage-armor-arcane-resistance"] = mage.Stats.Get("arcane-resistance");
         run.CustomMetrics["mage-mana-shield-absorbed"]=manaShield.TotalAbsorbed;
         run.CustomMetrics["mage-mana-shield-spent-mana"]=manaShield.TotalManaSpent;
+        run.CustomMetrics["mage-spirit-at-pull"] = spirit;
+        run.CustomMetrics["mage-spirit-regen-per-second"] = request.Tuning.ManaRegenPerSecond ?? spiritRate;
         run.CustomMetrics["mage-mana-regen-rate-end"] = mage.Resources["mana"].RegenerationPerSecond;
         run.CustomMetrics["mage-missile-barrage-active-at-end"]=
             state.MissileBarrageActiveAt(request.DurationSeconds)?1m:0m;
@@ -367,7 +374,7 @@ public sealed class MageSimRunner
             t.FrostfireBoltDamage,t.FrostfireBoltMana,t.FrostfireDotTick,
             t.IceLanceDamage,t.IceLanceMana,t.MissileBarrageArcaneBlastChancePercent,
             t.MissileBarrageOtherChancePercent,t.FingersOfFrostChancePercentPerRank,
-            t.ManaRegenPerSecond };
+            t.ManaRegenPerSecond ?? 0m };
         if (values.Any(v => v < 0m) || t.FireballCastSeconds <= 0m ||
             t.FrostboltCastSeconds <= 0m ||
             t.MissileBarrageArcaneBlastChancePercent > 100m ||
@@ -650,7 +657,12 @@ public sealed class MageSimRunner
                     _baseManaCosts[entry.Definition.Key] = mana.Amount;
             RefreshRotation();
         }
-        public void Attach(AuraManager auras) => _auras = auras;
+        private FiveSecondManaRegenerationProcessor? _regen;
+        public void Attach(AuraManager auras, FiveSecondManaRegenerationProcessor regen)
+        {
+            _auras=auras;
+            _regen=regen;
+        }
 
         private static bool IsDamageSpell(AbilityDefinition spell) =>
             spell.ClassKey == "mage" && spell.Key != "mage-ignite" &&
@@ -771,6 +783,9 @@ public sealed class MageSimRunner
                 return;
             }
             if (ev.AbilityKey?.StartsWith("equipment-", StringComparison.Ordinal)==true) return;
+            if(ev.AbilityKey=="evocation" && ev.Type is CombatEventType.AbilityChannelStarted or
+                CombatEventType.AbilityChannelCancelled or CombatEventType.AbilityChannelCompleted)
+                _regen?.RefreshRate(context);
             switch (ev.Type)
             {
                 case CombatEventType.AbilityChannelStarted:
@@ -844,7 +859,7 @@ public sealed class MageSimRunner
                             var id=$"{castAbility.Definition.Key}:{effect.Key}";
                             if (!_baseMultipliers.TryGetValue(id,out var multiplier) ||
                                 !_baseAmounts.TryGetValue(id,out var raw) ||
-                                ev.AbilityKey == "mage-ignite") continue;
+                                ev.AbilityKey is "mage-ignite" or "evocation") continue;
                             if (ev.AbilityKey == "cone-of-cold")
                             {
                                 // Only snapshot Arcane spell-damage and Power

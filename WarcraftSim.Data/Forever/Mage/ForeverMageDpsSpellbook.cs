@@ -8,6 +8,12 @@ namespace WarcraftSim.Data.Forever.Mage;
 /// tuning assumptions. CP132's specialization processor handles stateful procs.</summary>
 public static class ForeverMageDpsSpellbook
 {
+    // EV-0253, including Mage observations at 36 and 136 Spirit.
+    public static decimal SpiritManaPerSecond(decimal spirit) =>
+        Math.Clamp(spirit,0m,50m)/4m + Math.Max(0m,spirit-50m)/8m;
+
+    public static decimal EvocationManaPerTick(decimal spirit) => 2m * 16m * SpiritManaPerSecond(spirit);
+
     public static IReadOnlyList<AbilityDefinition> Create(ForeverMageTalentBuild t, ForeverMageTuning tuning, decimal sp, decimal spirit = 0m, decimal maximumMana = 0m,
         decimal firePowerBonus = 0m, decimal frostPowerBonus = 0m, decimal arcanePowerBonus = 0m, decimal manaShieldBonus = 0m)
     {
@@ -189,12 +195,9 @@ public static class ForeverMageDpsSpellbook
         igniteTick.CanMiss = false; igniteTick.CanCrit = false;
         var ignite = spell("mage-ignite", "Ignite (reactive)", 0m, 0m, igniteTick);
         ignite.IsOffGlobalCooldown = true; ignite.GlobalCooldownSeconds = 0m;
-        // Classic-era Evocation retained in the Forever beta: 8 second channel,
-        // 8 minute cooldown, +1500% spirit regeneration. Four 2-second ticks
-        // are used for the existing discrete resource-effect engine.
-        // 12.5 + Spirit/4 is the Classic-era Spirit regen per 2 seconds;
-        // 16x includes normal regen plus the 1500% bonus.
-        var evocationTick = Math.Max(0m, (12.5m + Math.Max(0m, spirit) / 4m) * 16m);
+        // Spell 12051 restores full Spirit regeneration plus 1500%.
+        // The runner pauses ordinary Spirit recovery while these ticks own it.
+        var evocationTick = EvocationManaPerTick(spirit);
         var evocationEffect = new AbilityEffectDefinition
         {
             Key = "evocation-mana", EffectType = AbilityEffectTypes.ResourceChange,
@@ -454,5 +457,7 @@ public sealed class ForeverMageTuning
     // Forever 70532: fixed 15% for both talent ranks; rank governs charges.
     // Retain the serialized property name for compatibility with existing exports.
     public decimal FingersOfFrostChancePercentPerRank { get; set; } = 15m;
-    public decimal ManaRegenPerSecond { get; set; } = 5m;
+    /// <summary>Optional passive Spirit rate override. Null derives it from effective Spirit.
+    /// MP5 and Evocation use their own effects even in controlled scenarios.</summary>
+    public decimal? ManaRegenPerSecond { get; set; }
 }

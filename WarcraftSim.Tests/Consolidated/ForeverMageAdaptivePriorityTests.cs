@@ -34,7 +34,8 @@ public sealed class ForeverMageAdaptivePriorityTests
         var baseline=new MageSimRunner().Run(r).EndingMana;
         r.Talents.Ranks["arcane-meditation"]=rank;
         var actual=new MageSimRunner().Run(r).EndingMana;
-        Assert.Equal(2m*r.Tuning.ManaRegenPerSecond*percent/100m,actual-baseline);
+        // The preset has 180 Spirit, worth 28.75 mana/s before Meditation.
+        Assert.Equal(2m*28.75m*percent/100m,actual-baseline);
     }
 
     [Fact]
