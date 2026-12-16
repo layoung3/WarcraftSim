@@ -78,7 +78,8 @@ public static class ForeverSharedCharacterInputs
                         throw new ArgumentException($"Enchant {spellId} lacks sourced full-duration executable data.");
                     var effects=ForeverEquipmentEffectsCatalog.GetCatalog().Effects.Where(x=>x.EnchantSpellId==spellId).ToArray();
                     if(effects.Any(x=>!x.Modeled) || enchant.Stats.Count==0 &&
-                       enchant.WeaponDamageBonus==0m && effects.Length==0)
+                       enchant.WeaponDamageBonus==0m && effects.Length==0 &&
+                       !(spellId==MageRevelation.EnchantId && profile.ClassKey=="mage"))
                         throw new ArgumentException($"Enchant {spellId} has an unimplemented effect.");
                 }
             }

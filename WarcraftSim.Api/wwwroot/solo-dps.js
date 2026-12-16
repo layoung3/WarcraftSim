@@ -853,6 +853,7 @@ async function resolvePickerEnchants(item,slot){
  try{
   const result=await api('/api/forever/equipment/items/'+item.id+'/compatible-enchants?slot='+encodeURIComponent(slot));
   if(loadId!==pickerDetailsLoad||item!==pickerSelected||slot!==activeSlot||!$('itemDialog').open)return null;
+  if($('classKey').value!=='mage')result.enchants=result.enchants.filter(e=>e.spellId!==1248805);
   pickerCompatible=result;
   const equipped=cfg.equipment.items.find(x=>x.slotKey===slot),same=equipped?.itemId===item.id;
   pickerEnchantSelection={permanent:same?equipped.enchantSpellId||0:0,temporary:same?equipped.temporaryEnchantSpellId||0:0};

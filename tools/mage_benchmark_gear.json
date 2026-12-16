@@ -15,7 +15,7 @@
       {"slotKey": "finger2", "itemId": 12543},
       {"slotKey": "trinket1", "itemId": 22268},
       {"slotKey": "trinket2", "itemId": 13968},
-      {"slotKey": "main-hand", "itemId": 22383, "enchantSpellId": 22749},
+      {"slotKey": "main-hand", "itemId": 22383, "enchantSpellId": 1248805},
       {"slotKey": "off-hand", "itemId": 19315, "enchantSpellId": 1219579},
       {"slotKey": "ranged", "itemId": 13938}
     ]

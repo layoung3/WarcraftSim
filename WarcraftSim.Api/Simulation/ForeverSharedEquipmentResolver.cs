@@ -118,6 +118,8 @@ public static class ForeverSharedEquipmentResolver
             if(selection.EnchantSpellId is int enchantId)
             {
                 var enchant=ForeverEquipmentCatalog.FindEnchant(enchantId);
+                if(enchantId==MageRevelation.EnchantId && classKey!="mage")
+                    throw new ArgumentException("Revelation is currently implemented only for Mages.");
                 if(!enchant.Modeled || enchant.IsTemporary ||
                    !enchant.AllowedSlots.Contains(slot,StringComparer.OrdinalIgnoreCase))
                     throw new ArgumentException($"Enchant {enchantId} is not executable on '{slot}'.");

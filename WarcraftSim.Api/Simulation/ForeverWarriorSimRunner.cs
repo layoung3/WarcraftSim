@@ -584,7 +584,7 @@ public sealed class ForeverWarriorSimRunner
             if (selection.EnchantSpellId is int enchantId)
             {
                 var enchant = ForeverEquipmentCatalog.FindEnchant(enchantId);
-                if (!enchant.Modeled || enchant.IsTemporary ||
+                if (!enchant.Modeled || enchant.IsTemporary || enchant.SpellId==MageRevelation.EnchantId ||
                     !enchant.AllowedSlots.Contains(selection.Slot, StringComparer.OrdinalIgnoreCase))
                     throw new ArgumentException($"Enchant {enchantId} is not executable on '{selection.Slot}'.");
                 ForeverEquipmentCatalog.ValidateEnchantTarget(item, enchant, selection.Slot);

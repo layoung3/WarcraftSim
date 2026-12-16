@@ -425,13 +425,14 @@
     },
     {
       "spellId": 1248805,
+      "clientEnchantId": 8217,
       "name": "Enchant Weapon - Revelation",
       "allowedSlots": [
         "main-hand",
         "off-hand"
       ],
       "stats": {},
-      "modeled": false,
+      "modeled": true,
       "notes": [
         "A chance to trigger Revelation when a non-periodic spell fails to critically strike. Revelation grants 100% increased critical strike chance to the next spell cast. Revelation's chance to trigger is diminished as your critical strike chance increases."
       ],

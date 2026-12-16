@@ -68,7 +68,8 @@ public static class BestInSlotSearch
             var options = new List<int>();
             foreach (var e in enchants.Where(e => e.IsTemporary == temporary && e.AllowedSlots.Contains(slot)))
             {
-                if (Score(e.Stats) <= 0 && (!hunter || e.WeaponDamageBonus <= 0)) continue;
+                if (Score(e.Stats) <= 0 && (!hunter || e.WeaponDamageBonus <= 0) &&
+                    !(classKey=="mage" && e.SpellId==MageRevelation.EnchantId)) continue;
                 try { ForeverEquipmentCatalog.ValidateEnchantTarget(item, e, slot); }
                 catch (ArgumentException) { continue; }
                 options.Add(e.SpellId);
