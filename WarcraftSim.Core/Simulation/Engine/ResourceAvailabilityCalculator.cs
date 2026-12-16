@@ -80,6 +80,9 @@ public static class ResourceAvailabilityCalculator
             var amount=GetResourceCost(cost,resource);
             totals[cost.ResourceKey]=totals.GetValueOrDefault(cost.ResourceKey)+amount;
         }
+        // Apply flat discounts once per spell, after combining mana components.
+        if(totals.TryGetValue("mana",out var mana))
+            totals["mana"]=Math.Max(0m,mana-Math.Max(0m,actor.Stats.Get("mana-cost-reduction")));
         return totals;
     }
 

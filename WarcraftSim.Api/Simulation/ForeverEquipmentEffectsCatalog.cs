@@ -48,9 +48,9 @@ public static class ForeverEquipmentEffectsCatalog
                result.Enchants.All(x=>x.SpellId!=effect.EnchantSpellId.Value) &&
                effect.EnchantSpellId!=20034)
                 throw new InvalidOperationException($"Effect {effect.Key} references an unknown enchant.");
-            if(effect.Kind is not ("on-use" or "proc-damage" or "proc-stats") ||
+            if(effect.Kind is not ("on-use" or "proc-damage" or "proc-stats" or "proc-resource") ||
                effect.Trigger is not ("manual" or "melee-hit" or "melee-crit" or
-                   "ranged-hit" or "ranged-crit" or "spell-hit" or "spell-crit" or
+                   "ranged-hit" or "ranged-crit" or "spell-hit" or "spell-crit" or "spell-cast" or
                    "periodic-damage" or "periodic-crit" or "periodic-healing" or
                    "any-hit" or "critical-hit" or "damage-taken" or "healing" or
                    "resource-gain") ||
@@ -148,6 +148,7 @@ public sealed class ForeverExecutableEquipmentEffect
     public string ProcRateMode { get; set; }="";
     public decimal ProcsPerMinute { get; set; }
     public decimal RealProcsPerMinute { get; set; }
+    public string RequiredAbility { get; set; }="";
     public decimal ProcChancePercent { get; set; }
     public decimal InternalCooldownSeconds { get; set; }
     // Zero means unlimited. Positive charges refill singly when recovery > 0.

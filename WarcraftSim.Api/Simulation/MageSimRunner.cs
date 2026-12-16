@@ -178,14 +178,25 @@ public sealed class MageSimRunner
             // Spell 18462 rank values, build 71427.
             request.Talents.Rank("arcane-meditation") switch { 1=>.17m,2=>.33m,3=>.50m,_=>0m },
             ()=>mage.ActiveAuras.Any(a=>a.Definition.Key=="mage-armor" &&
-                a.IsActiveAt(context.CurrentTimeSeconds)) ? .5m : 0m);
+                a.IsActiveAt(context.CurrentTimeSeconds)) ? .5m : 0m,
+            additionalSpiritPerSecond:()=> (mage.Stats.Get("spirit")-spirit)/8m);
         var armorState=new MageArmorResistanceProcessor(
             mage,request.Talents.Rank("arcane-shielding"));
         var equipmentEffects=new ForeverEquipmentEffectProcessor(request.Character.Equipment,
             "mage","target",auraManager,executor,request.Seed,classKey:"mage",targetHasMana:request.TargetHasMana,
             onStatDelta:(ctx,actor,delta)=>
-                ForeverEquipmentDynamicResourceCaps.Apply(ctx,actor,delta));
-        var engine = new SimulationEngine([new SoloDpsAddLifecycleProcessor(request.SoloEncounter,"mage"),executor, auraManager, equipmentEffects, racialActive, externalDebuffs, regen, state,scorchVulnerability,armorState,
+            {
+                ForeverEquipmentDynamicResourceCaps.Apply(ctx,actor,delta);
+                if(delta.TryGetValue("spirit",out var change))
+                {
+                    regen.RefreshRate(ctx);
+                    var tick=actor.Abilities["evocation"].Definition.Effects.Single();
+                    tick.MinimumValue+=change*4m;
+                    tick.MaximumValue+=change*4m;
+                }
+            });
+        var manaItems = new MageManaItemProcessor(request);
+        var engine = new SimulationEngine([new SoloDpsAddLifecycleProcessor(request.SoloEncounter,"mage"),executor, auraManager, equipmentEffects, manaItems, racialActive, externalDebuffs, regen, state,scorchVulnerability,armorState,
             incoming,firePushback,magicAbsorption,improvedChanneling,
             new MageIgniteRollingProcessor(auraManager,
                 request.UseIgnite ? request.Talents.Rank("ignite") : 0),
@@ -215,6 +226,7 @@ public sealed class MageSimRunner
         if (timing.PrecastSeconds > 0m)
             run.CustomMetrics["mage-pre-pull-cast-seconds"] = timing.PrecastSeconds;
         equipmentEffects.WriteMetrics(run);
+        manaItems.WriteMetrics(run);
         racialActive.WriteMetrics(run);
         run.CustomMetrics["mage-burning-soul-resisted-hits"]=firePushback.ResistedHits;
         run.CustomMetrics["mage-cast-pushback-seconds"]=firePushback.TotalPushbackSeconds;
@@ -528,7 +540,8 @@ public sealed class MageSimRunner
         public int ClearcastingRolls { get; private set; }
         public int ClearcastingProcs { get; private set; }
         public int ClearcastingConsumed { get; private set; }
-        private decimal _intellect;
+        private decimal _intellect => Math.Max(0m,_actor.Stats.Get("intellect"))*
+            (1m+_r.Talents.Rank("arcane-mind")*.02m);
         private decimal _arcaneSpellDamage;
         public decimal EvocationManaGained { get; private set; }
         public decimal PotionManaGained { get; private set; }
@@ -614,7 +627,6 @@ public sealed class MageSimRunner
                 if (IsDamageSpell(entry.Definition) &&
                     entry.Definition.ResourceCosts.FirstOrDefault(c => c.ResourceKey == "mana") is { } mana)
                     _baseManaCosts[entry.Definition.Key] = mana.Amount;
-            _intellect=Math.Max(0m,actor.Stats.Get("intellect"))*(1m+r.Talents.Rank("arcane-mind")*.02m);
             RefreshRotation();
         }
         public void Attach(AuraManager auras) => _auras = auras;
@@ -1213,7 +1225,7 @@ public sealed class MageSimRunner
                     "presence-of-mind" when adaptive && _r.Specialization=="arcane" &&
                         _actor.Abilities.TryGetValue("arcane-wrath", out var wrath) =>
                         !barrage && wrath.IsReady(_currentTime) &&
-                        wrath.Definition.ResourceCosts.All(c=>c.ResourceKey!="mana" || c.Amount<=mana),
+                        wrath.Definition.ResourceCosts.All(c=>c.ResourceKey!="mana" || c.Amount<=mana+_actor.Stats.Get("mana-cost-reduction")),
                     // Deep Fire keeps the Arcane Blast buff without ramping
                     // expensive stacks. Recast as the fixed window closes.
                     "arcane-blast" when adaptive && _r.Specialization=="fire" =>
@@ -1229,7 +1241,7 @@ public sealed class MageSimRunner
                         _r.CustomPriority.Count>0 || _r.Talents.Rank("arcane-blast")==0 ||
                         !barrage && (_arcaneStacks >= releaseAt || adaptive &&
                             _actor.Abilities["arcane-blast"].Definition.ResourceCosts.Any(
-                                c=>c.ResourceKey=="mana" && c.Amount>mana)),
+                                c=>c.ResourceKey=="mana" && c.Amount>mana+_actor.Stats.Get("mana-cost-reduction"))),
                     "pyroblast" => _r.CustomPriority.Count>0 || _heatingUp>=3 && (!adaptive || _currentTime>=_threeHeatVisibleAt) ||
                         (_r.RotationPolicy=="adaptive"&&remaining<=6m&&_heatingUp>=2 && _currentTime>=_twoHeatVisibleAt),
                     // Rebuild and refresh maintained stacks with time for

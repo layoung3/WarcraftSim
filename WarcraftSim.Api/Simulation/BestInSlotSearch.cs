@@ -199,7 +199,7 @@ public static class BestInSlotSearch
                 .Concat(items.Where(i => i.Effects.Count > 0).Take(3))
                 .Concat(items.Where(i => i.Stats.ContainsKey(hunter ? "hit-chance-percent" : "spell-hit-chance-percent")).Take(1))
                 .Concat(items.OrderByDescending(i => i.Stats.GetValueOrDefault(hunter ? "agility" : "spell-power")).Take(1));
-            if (slot is "trinket1" or "trinket2")
+            if (classKey == "mage" || slot is "trinket1" or "trinket2")
                 shortlist = shortlist.Concat(items.Where(i => dynamicIds.Contains(i.Id)));
             if (!hunter)
                 foreach (var school in new[] { "arcane-spell-power", "fire-spell-power", "frost-spell-power", "shadow-damage" })

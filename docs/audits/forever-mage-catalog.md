@@ -1,5 +1,7 @@
 # Mage equipment snapshot
 
+[Caster equipment](Forever-Mage-cast-items.md) covers the additional 14 dynamic items and links to 16 reviewed weapons in the spell-only Mage model.
+
 [The 71427 pass](Forever-Mage-71427.md) enables 18 pairs of gloves, Prism of Duality and Soulrip Staff. Items with unresolved effects remain available for inspection.
 
 The embedded catalog uses [The Forever Era item index](https://theforeverera.com/data/items/meta.json) for 1.60.1.71346, generated December 10, 2026. The source has 19,683 identities including items that are not gear. The Mage import considers armor, accessories, held items, staves, one-handed swords, daggers and wands up to level 60. It retains 6,265 candidates before reconciling existing IDs. Existing curated IDs and approved local overrides keep their own stats and effects.

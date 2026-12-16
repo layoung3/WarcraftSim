@@ -56,6 +56,11 @@ internal static class ForeverMageCatalog
                     item.ImplementationStatus = "static";
                 }
             }
+            if (item.VerificationStatus is "client" or "observed")
+            {
+                if (item.Id is 11750 or 20035) item.Stats["spell-power"] = 60m;
+                ForeverMagePassiveItems.Register(item);
+            }
             if (excluded.Contains(item.Id))
             {
                 item.ImplementationStatus = "pending";

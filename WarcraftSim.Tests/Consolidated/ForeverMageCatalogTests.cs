@@ -100,7 +100,7 @@ public sealed class ForeverMageCatalogTests
     }
 
     [Theory]
-    [InlineData(19950,"trinket1")]
+    [InlineData(19959,"trinket1")]
     [InlineData(24358,"finger1")]
     [InlineData(18968,"finger1")]
     [InlineData(16795,"head")]

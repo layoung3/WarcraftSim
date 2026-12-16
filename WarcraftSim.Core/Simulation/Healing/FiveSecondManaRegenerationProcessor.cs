@@ -13,6 +13,7 @@ public sealed class FiveSecondManaRegenerationProcessor : ICombatEventProcessor
     public const string WakeKey = "five-second-mana-rule-expiry";
     private readonly string _actorKey;
     private readonly decimal _spiritPerSecond;
+    private readonly Func<decimal>? _additionalSpiritPerSecond;
     private readonly decimal _mp5PerSecond;
     private readonly decimal _castingSpiritFraction;
     // Optional class-specific additive casting regen (e.g. Improved
@@ -26,7 +27,7 @@ public sealed class FiveSecondManaRegenerationProcessor : ICombatEventProcessor
     public FiveSecondManaRegenerationProcessor(string actorKey, decimal spiritRegenPerSecond,
         decimal mp5, decimal castingSpiritFraction,
         Func<decimal>? additionalCastingSpiritFraction = null,
-        Func<decimal>? spiritRegenMultiplier = null)
+        Func<decimal>? spiritRegenMultiplier = null, Func<decimal>? additionalSpiritPerSecond = null)
     {
         ValidateConfiguration(actorKey, spiritRegenPerSecond, mp5, castingSpiritFraction);
         _actorKey = actorKey;
@@ -35,6 +36,7 @@ public sealed class FiveSecondManaRegenerationProcessor : ICombatEventProcessor
         _castingSpiritFraction = castingSpiritFraction;
         _additionalCastingSpiritFraction = additionalCastingSpiritFraction;
         _spiritRegenMultiplier=spiritRegenMultiplier;
+        _additionalSpiritPerSecond=additionalSpiritPerSecond;
     }
 
     public static void ValidateConfiguration(string actorKey, decimal spiritRegenPerSecond,
@@ -67,7 +69,7 @@ public sealed class FiveSecondManaRegenerationProcessor : ICombatEventProcessor
             a.Definition.Key == "druid-innervate" &&
             a.IsActiveAt(context.CurrentTimeSeconds)) == true;
         mana.RegenerationPerSecond = _mp5PerSecond +
-            _spiritPerSecond * (innervate ? 5m : fraction) *
+            Math.Max(0m,_spiritPerSecond+(_additionalSpiritPerSecond?.Invoke() ?? 0m)) * (innervate ? 5m : fraction) *
             Math.Max(0m,_spiritRegenMultiplier?.Invoke() ?? 1m);
     }
 

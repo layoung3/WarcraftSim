@@ -12,7 +12,7 @@ namespace WarcraftSim.Api.Simulation;
 /// All spell/proc values come from the versioned catalog (including explicit
 /// provisional rates) -- never from client-supplied arbitrary stat dictionaries.
 /// </summary>
-public sealed class ForeverEquipmentEffectProcessor : ICombatEventProcessor
+public sealed partial class ForeverEquipmentEffectProcessor : ICombatEventProcessor
 {
     private sealed record Instance(string Id,string Slot,ForeverExecutableEquipmentEffect Effect,
         decimal WeaponSpeedSeconds,Random Rng);
@@ -54,6 +54,7 @@ public sealed class ForeverEquipmentEffectProcessor : ICombatEventProcessor
         ArgumentNullException.ThrowIfNull(loadout);
         ArgumentNullException.ThrowIfNull(loadout.Items);
         _enemyType=loadout.EnemyType;
+        _snowy=loadout.Biome?.Trim().ToLowerInvariant() is "snowy" or "snow";
         _targetHasMana=targetHasMana;
         _actorKey=actorKey;_targetKey=targetKey;_auras=auras;_executor=executor;
         _seed=seed;_autoAttacks=autoAttacks;
@@ -188,15 +189,25 @@ public sealed class ForeverEquipmentEffectProcessor : ICombatEventProcessor
                 _auras.RemoveAuras(context,context.GetActor(_actorKey)!,"equipment-"+analyzer.Id,
                     _actorKey,"Analyzing Weaknesses consumed by a critical hit.");
         }
-        // The Emblem also rolls on channel initiation, before any damage.
+        if(_effects.Count==0)return;
+        var cast=ev.Type==CombatEventType.AbilityCastCompleted && ev.SourceActorKey==_actorKey &&
+            ev.AbilityKey is not (null or "mage-ignite") &&
+            context.GetActor(_actorKey)?.Abilities.TryGetValue(ev.AbilityKey,out var ability)==true &&
+            ability.Definition.Effects.Any(x=>x.EffectType is AbilityEffectTypes.DirectDamage or AbilityEffectTypes.PeriodicDamage);
+        if(cast || ev.Type==CombatEventType.Damage && ev.Amount>0m && ev.SourceActorKey==_actorKey)
+            UpdateCastBonuses(context,ev,cast);
+        // Arcane Missiles can roll specific effects at start and per missile.
         var missileStart=ev.Type==CombatEventType.AbilityChannelStarted && ev.AbilityKey=="arcane-missiles";
-        if(ev.IsInternal || (!missileStart && (ev.Type is not (CombatEventType.Damage or
+        if(ev.IsInternal || (!cast && !missileStart && (ev.Type is not (CombatEventType.Damage or
             CombatEventType.Healing or CombatEventType.ResourceChanged) || ev.Amount is not >0m)))
             return;
 
         foreach(var effect in _effects.Where(x=>x.Effect.Kind.StartsWith("proc",StringComparison.Ordinal)))
         {
-            if(!Eligible(effect,ev))continue;
+            if(cast ? effect.Effect.Trigger!="spell-cast" : !Eligible(effect,ev))continue;
+            if(effect.Effect.RequiredAbility.Length>0 && effect.Effect.RequiredAbility!=ev.AbilityKey)continue;
+            if(effect.Effect.ItemId==11750 && ev.TargetActorKey is { } key &&
+                context.GetActor(key)?.IsAlive!=true)continue;
             if(effect.Effect.ProcRateMode=="cast-ppm" &&
                (ev.AbilityKey is null || context.GetActor(_actorKey)?.Abilities.ContainsKey(ev.AbilityKey)!=true))
                 continue;
@@ -252,7 +263,7 @@ public sealed class ForeverEquipmentEffectProcessor : ICombatEventProcessor
         if(e.Trigger=="resource-gain")
             return ev.Type==CombatEventType.ResourceChanged && ownerSource && ownerTarget;
         if(!ownerSource)return false; // Pets and other raid actors never trigger owner gear.
-        if(e.ItemId==22268 && ev.AbilityKey=="arcane-missiles")
+        if(e.ItemId is 22268 or 17780 or 11750 && ev.AbilityKey=="arcane-missiles")
             return ev.Type==CombatEventType.AbilityChannelStarted ||
                 (ev.Type==CombatEventType.Damage && ev.IsChannelTick);
         if(ev.Type==CombatEventType.Healing)
@@ -359,6 +370,8 @@ public sealed class ForeverEquipmentEffectProcessor : ICombatEventProcessor
             if(e.DrainOnHit && (!roll.Landed || !_targetHasMana || target.Key!=_targetKey))
                 return;
         }
+        if(e.ItemId==274760)
+            MarkDelivery(context,instance);
         if(e.StatBonuses.Count>0 && e.DurationSeconds>0m)
             ApplyBuff(context,instance,actor);
         if(e.ResourceMaximum>0m)
@@ -400,7 +413,7 @@ public sealed class ForeverEquipmentEffectProcessor : ICombatEventProcessor
         var e=instance.Effect;
         var previous=_active.GetValueOrDefault(instance.Id);
         var max=Math.Max(1,e.MaxStacks);
-        var stacks=Math.Min(max,(previous?.Stacks??0)+1);
+        var stacks=e.ItemId==22678 ? 0 : Math.Min(max,(previous?.Stacks??0)+1);
         var aura=_auras.ApplyAura(context,actor,new AuraDefinition {
             Key="equipment-"+instance.Id,Name=e.Key,
             DurationSeconds=e.DurationSeconds,
@@ -418,7 +431,7 @@ public sealed class ForeverEquipmentEffectProcessor : ICombatEventProcessor
             raw.Values :
             new Dictionary<string,decimal>(ForeverEquipmentDynamicStatResolver.ResolveDelta(
                 _classKey,actor.Level,raw.Values),StringComparer.OrdinalIgnoreCase);
-        if(previous is null || previous.Stacks<stacks)
+        if(stacks>0 && (previous is null || previous.Stacks<stacks))
             ApplyDelta(context,actor,derived);
         _autoAttacks?.RescheduleForHasteChange(context,_actorKey,
             oldHaste,actor.Stats.Get("haste-percent"));

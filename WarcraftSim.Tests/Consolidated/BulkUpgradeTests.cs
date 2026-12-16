@@ -48,6 +48,19 @@ public sealed class BulkUpgradeTests
     }
 
     [Fact]
+    public void BisTrialsDynamicRingsOutsideTheStaticShortlist()
+    {
+        var ring=ForeverEquipmentCatalog.FindItem(21190);
+        var pool=ForeverEquipmentCatalog.GetCatalog().Items
+            .Where(i=>i.AllowedSlots.Contains("finger1") && i.Stats.GetValueOrDefault("spell-power")>0)
+            .Take(12).Append(ring).ToArray();
+        Assert.True(pool.Length>6);
+        var result=BestInSlotSearch.Run("mage",[],pool,
+            (items,runs)=>[items.Any(i=>i.ItemId==21190) ? 125m : 100m],1,default);
+        Assert.Equal(125m,result.Dps);
+    }
+
+    [Fact]
     public void BisCanFindSetThresholdFromEmptyGearEvenWhenSinglesLose()
     {
         var pool=Enumerable.Range(226929,8).Select(ForeverEquipmentCatalog.FindItem);
