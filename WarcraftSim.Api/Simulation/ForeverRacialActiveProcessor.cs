@@ -20,7 +20,7 @@ public sealed class ForeverRacialActiveProcessor : ICombatEventProcessor
     private readonly AutoAttackProcessor? _autoAttacks;
     private readonly Action<SimulationContext,SimulationActorState,IReadOnlyDictionary<string,decimal>>?
         _onStatDelta;
-    private readonly bool _enabled;
+    private readonly bool _enabled, _pairBloodFuryWithPower;
     private readonly Dictionary<string,decimal> _active=new(StringComparer.OrdinalIgnoreCase);
     private Guid? _instance;
     private decimal _started,_uptime;
@@ -29,7 +29,7 @@ public sealed class ForeverRacialActiveProcessor : ICombatEventProcessor
     public ForeverRacialActiveProcessor(string actorKey,string? race,bool enabled,
         AuraManager auras,
         Action<SimulationContext,SimulationActorState,IReadOnlyDictionary<string,decimal>>?
-            onStatDelta=null,AutoAttackProcessor? autoAttacks=null)
+            onStatDelta=null,AutoAttackProcessor? autoAttacks=null,bool pairBloodFuryWithPower=false)
     {
         _race=race?.Trim().ToLowerInvariant()??"";
         if(enabled && _race is not ("orc" or "troll" or "night-elf"))
@@ -40,6 +40,7 @@ public sealed class ForeverRacialActiveProcessor : ICombatEventProcessor
             "night-elf"=>(ElunesLightEffect,"Elune's Light",15m),
             _=>("", "",0m)
         };
+        _pairBloodFuryWithPower=pairBloodFuryWithPower && _race=="orc";
         _actorKey=actorKey;_enabled=enabled;_auras=auras;_onStatDelta=onStatDelta;
         _autoAttacks=autoAttacks;
     }
@@ -47,6 +48,12 @@ public sealed class ForeverRacialActiveProcessor : ICombatEventProcessor
     public void Process(SimulationContext context,CombatEvent ev)
     {
         if(!_enabled)return;
+        if (_pairBloodFuryWithPower && Activations==0)
+        {
+            if (ev.Type==CombatEventType.AuraApplied && ev.AbilityKey=="arcane-power" &&
+                ev.SourceActorKey==_actorKey) Activate(context);
+            return;
+        }
         if(ev.Type==CombatEventType.SimulationStarted)
         {
             Activate(context);

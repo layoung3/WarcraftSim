@@ -166,7 +166,8 @@ public sealed class MageSimRunner
         var externalDebuffs=new ForeverExternalTargetDebuffProcessor(
             request.ExternalModifiers,request.Character.Level,auraManager);
         var racialActive=new ForeverRacialActiveProcessor(
-            "mage",request.Character.Race,request.UseRacialActive,auraManager);
+            "mage",request.Character.Race,request.UseRacialActive,auraManager,
+            pairBloodFuryWithPower:MageAdaptiveRotation.BuildsChargesForPower(request));
         var scorchVulnerability = new MageImprovedScorchProcessor(mage,auraManager,
             request.Talents.Rank("improved-scorch"));
         var state = new MageSpecializationProcessor(request, rotation, mage, scorchVulnerability);
@@ -594,7 +595,7 @@ public sealed class MageSimRunner
         public decimal PotionManaGained { get; private set; }
         public decimal MasterOfElementsManaRestored { get; private set; }
         private bool _presenceOfMind;
-        private bool _arcanePower;
+        private bool _arcanePower, _usedPower;
         private int _combustionHits;
         private int _combustionCrits;
         private bool _combustionActive;
@@ -1198,7 +1199,7 @@ public sealed class MageSimRunner
                         _presenceOfMind = true;
                     if (ev.AbilityKey == "arcane-power")
                     {
-                        _arcanePower = true;
+                        _arcanePower = _usedPower = true;
                         RefreshClearcastingCosts();
                     }
                     if (ev.AbilityKey == "combustion")
@@ -1288,6 +1289,12 @@ public sealed class MageSimRunner
             var wrathReady=arcaneFire && _actor.Abilities.TryGetValue("arcane-wrath",out var arcaneWrath) &&
                 arcaneWrath.IsReady(_currentTime);
             var pairedWrath=_presenceOfMind && wrathReady;
+            // Ranked hybrids usually build two to four charges before the
+            // first Power. Bound the delay if early missiles displace Blast.
+            var openingPower = arcaneFire && !_usedPower &&
+                MageAdaptiveRotation.BuildsChargesForPower(_r);
+            var holdPower = openingPower && _arcaneStacks<3 &&
+                _currentTime<12m && remaining>15m;
             var refreshArcaneBlast = adaptive && _r.Specialization=="fire" &&
                 _r.Talents.Rank("arcane-blast")>0 && (_arcaneStacks==0 ||
                     _arcaneExpires-_currentTime < _actor.Abilities["arcane-blast"].Definition.CastTimeSeconds);
@@ -1306,6 +1313,12 @@ public sealed class MageSimRunner
                     // becomes visible during the input delay between casts.
                     _ when pairedWrath => entry.AbilityKey=="arcane-wrath",
                     "pyroblast" when arcaneFire => _heatingUp==3 && _currentTime>=_threeHeatVisibleAt,
+                    "arcane-power" when openingPower => !holdPower,
+                    "presence-of-mind" when holdPower => false,
+                    // Start a fresh pull with Wrath so its cooldown runs during
+                    // the opening Fire Blast and Blast charge sequence.
+                    "fire-blast" when holdPower && wrathReady && _currentTime==0m &&
+                        string.IsNullOrEmpty(_r.PrePullSpell) => false,
                     "arcane-power" when arcaneFire => barrage || wrathReady,
                     // WoWSims arcaneFireFill checks the fourth stack when
                     // no Blast is in progress. Our decisions run between casts.

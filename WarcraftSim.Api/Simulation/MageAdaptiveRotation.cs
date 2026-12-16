@@ -26,6 +26,11 @@ public static class MageAdaptiveRotation
         r.UseHeatingUp && !r.UseFrostfireBolt && r.Talents.Rank("heating-up")>0 &&
         r.Talents.Rank("pyroblast")>0 && r.Talents.ArcanePointsSpent>=r.Talents.FrostPointsSpent;
 
+    internal static bool BuildsChargesForPower(MageSimRequest r) =>
+        UsesArcaneFire(r) && r.UseArcanePower && r.Talents.Rank("arcane-power")>0 &&
+        r.Talents.Rank("arcane-blast")>0 && r.DurationSeconds>15m &&
+        r.PrePullActions?.Any(a=>a?.Spell=="arcane-power")==false;
+
     public static RotationProfile Build(MageSimRequest r)
     {
         ArgumentNullException.ThrowIfNull(r);
@@ -157,6 +162,8 @@ public static class MageAdaptiveRotation
                 r.Talents.Rank("fingers-of-frost")>0 && r.Talents.Rank("ice-lance")>0)
                 actions.Insert(0,"ice-lance");
         }
+        if(BuildsChargesForPower(r) && actions.Remove("arcane-power"))
+            actions.Insert(0,"arcane-power");
         if(!custom && r.UseMageArmor)actions.Insert(0,"mage-armor");
         foreach(var key in actions)
         {

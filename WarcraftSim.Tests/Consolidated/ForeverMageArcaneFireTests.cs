@@ -108,4 +108,31 @@ public sealed class ForeverMageArcaneFireTests
         r.UseHeatingUp=false;
         Assert.DoesNotContain(MageAdaptiveRotation.Build(r).Entries,e=>e.AbilityKey is "pyroblast" or "scorch");
     }
+
+    [Fact]
+    public void HybridBuildsChargesBeforePairingPowerWithOrcRacial()
+    {
+        var r=Hybrid();
+        r.Character.Race="orc";
+        r.UseRacialActive=r.UseArcanePower=true;
+        r.SpellCritPercent=0;
+        r.PrePullSpell=null;
+        var events=new MageSimRunner().Run(r).Run.Timeline;
+        var first=events.First(e=>e.Type==CombatEventType.AbilityCastStarted);
+        Assert.Equal("arcane-wrath",first.AbilityKey);
+        var power=events.First(e=>e.AbilityKey=="arcane-power" && e.Type==CombatEventType.AuraApplied);
+        var racial=events.First(e=>e.AbilityKey=="cp173-orc-blood-fury" && e.Type==CombatEventType.AuraApplied);
+        Assert.Equal(power.TimeSeconds,racial.TimeSeconds);
+        Assert.Equal(3,events.Count(e=>e.AbilityKey=="arcane-blast" &&
+            e.Type==CombatEventType.AbilityCastCompleted && e.TimeSeconds<=power.TimeSeconds));
+    }
+
+    [Fact]
+    public void ShortPullDoesNotWaitForBlastCharges()
+    {
+        var r=Hybrid();
+        r.DurationSeconds=10;
+        r.UseArcanePower=true;
+        Assert.Contains(Starts(r),e=>e.AbilityKey=="arcane-power" && e.TimeSeconds<3);
+    }
 }
