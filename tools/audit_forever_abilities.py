@@ -8,12 +8,20 @@ from struct import pack, unpack
 BEFORE = "5524c17639e36b3cdac50a7b4f358200a421831f"
 CURRENT = "30719d894e2140f8041bc0dbc976c8dfafbecade"
 SPELLS = "sim/core/spelldata/spells_auto_gen.go"
-LOCAL = Path(__file__).resolve().parents[1] / "WarcraftSim.Data/Forever"
+ROOT = Path(__file__).resolve().parents[1]
+LOCAL = ROOT / "WarcraftSim.Data/Forever"
+snapshot = None
 CLASSES = "Druid Hunter Mage Paladin Priest Rogue Shaman Warlock Warrior".split()
 
 
 def read(repo, revision, path):
     return subprocess.check_output(["git", "-C", repo, "show", f"{revision}:{path}"], text=True)
+
+
+def local_source(path):
+    if snapshot is None:
+        return path.read_text()
+    return read(ROOT, snapshot, path.relative_to(ROOT).as_posix())
 
 
 def fields(line):
@@ -48,8 +56,15 @@ def amount(effect):
 
 def tuning(cls):
     values = {}
-    for path in sorted((LOCAL/cls).glob("*.cs")):
-        for key, value in re.findall(r'public decimal (\w+)\s*\{\s*get;\s*set;\s*\}\s*=\s*([\d.]+)m;', path.read_text()):
+    folder = LOCAL / cls
+    if snapshot is None:
+        paths = sorted(folder.glob("*.cs"))
+    else:
+        paths = [ROOT/name for name in subprocess.check_output(
+            ["git", "-C", ROOT, "ls-tree", "--name-only", snapshot, "--", folder.relative_to(ROOT).as_posix() + "/"],
+            text=True).splitlines() if name.endswith(".cs")]
+    for path in paths:
+        for key, value in re.findall(r'public decimal (\w+)\s*\{\s*get;\s*set;\s*\}\s*=\s*([\d.]+)m;', local_source(path)):
             values.setdefault(key, set()).add(float(value))
     return {key: next(iter(v)) for key, v in values.items() if len(v) == 1}
 
@@ -104,12 +119,20 @@ def targeted(new):
     print("| Class | Field | Spell ID | Local | Reference |")
     print("|---|---|---:|---:|---:|")
     for cls, label, spell, path, pattern, reference in extra:
-        local = re.search(pattern, path.read_text()).group(1)
+        source = local_source(path)
+        match = re.search(pattern, source)
+        if not match and cls == "Paladin":
+            key = "LightsVigilManaCost" if spell == "1311595" else "OathDurationSeconds"
+            if "ForeverPaladinSourceData." + key in source:
+                match = re.search(key + r' = (\d+)m', local_source(LOCAL/"Paladin/ForeverPaladinSourceData.cs"))
+        local = match.group(1) if match else "unresolved"
+        if label == "Spearing Strike cost (rage)" and "ResourceCosts = []" in source:
+            local = "0"
         print(f"| {cls} | {label} | {spell} | {local} | {reference:g} |")
     print("\n## Mage direct damage coefficients\n")
     print("| Ability | Spell ID | Local | Reference |")
     print("|---|---:|---:|---:|")
-    source = (LOCAL/"Mage/ForeverMageDpsSpellbook.cs").read_text()
+    source = local_source(LOCAL/"Mage/ForeverMageDpsSpellbook.cs")
     for name, key in [("ArcaneBlast","1239700"),("ArcaneWrath","1326082"),("Fireball","25306"),
                       ("Frostbolt","25304"),("FrostfireBolt","1237313"),("Pyroblast","18809"),
                       ("Scorch","10207"),("FireBlast","10199"),("IceLance","1240047")]:
@@ -166,7 +189,12 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("repo", help="local WoWSims Forever git checkout with both commits")
     parser.add_argument("--revision", default=CURRENT)
+    parser.add_argument("--local-revision", help="compare a WarcraftSim commit instead of the working tree")
     args = parser.parse_args()
+    if args.local_revision:
+        snapshot = subprocess.check_output(
+            ["git", "-C", ROOT, "rev-parse", "--verify", "--end-of-options", args.local_revision + "^{commit}"],
+            text=True).strip()
     previous, current = rows(args.repo, BEFORE), rows(args.repo, args.revision)
     print("# Generated Forever class comparison\n")
     print(f"From `{BEFORE}` to `{args.revision}`. See [method and interpretation](Forever-all-class-abilities.md).\n")

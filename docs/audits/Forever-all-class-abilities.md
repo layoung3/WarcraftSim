@@ -1,5 +1,7 @@
 # Forever ability audit across all nine classes
 
+This historical comparison records WarcraftSim at `123462b` before the subsequent balance fixes. For the current working tree, omit `--local-revision 123462b` from the command below.
+
 Compared on 16 December 2026 against [WoWSims Forever 30719d8](https://github.com/wowsims/forever/tree/30719d894e2140f8041bc0dbc976c8dfafbecade), the public HEAD observed during this audit. Its generated spell data include [the December class tuning](https://github.com/wowsims/forever/pull/1613). The comparison starts immediately before that merge. [Full numeric comparison](Forever-ability-values.md) includes the changed spell fields and talent curves, selected runtime constants, nine Mage coefficients and 91 automatically paired defaults. Of those 91, 46 equal the selected non-book or book value. **The other 45 require review.** Several defaults are transformed or replaced before execution. No runtime changes were made in this audit.
 
 ## Recent balance changes
@@ -41,7 +43,7 @@ For Shaman the reviewed class-wide initializer overrides the elemental defaults.
 From the WarcraftSim root with Python 3.10+ and a local clone of [WoWSims Forever](https://github.com/wowsims/forever) containing both commits, run
 
 ```sh
-python tools/audit_forever_abilities.py /path/to/forever > comparison.md
+python tools/audit_forever_abilities.py /path/to/forever --local-revision 123462b > comparison.md
 diff -u docs/audits/Forever-ability-values.md comparison.md
 ```
 
