@@ -170,7 +170,9 @@ public sealed class MageSimRunner
             request.Talents.Rank("frostbite"),request.Talents.Rank("improved-blizzard"));
         var absorbs = new AbsorbManager();
         var timing = new MageOpeningTiming(new ForeverEquipmentCastHasteTimingProvider(state));
-        var executor = new AbilityExecutor(auraManager, new MageRollResolver(request, state,scorchVulnerability),
+        var revelation = new MageRevelation(mage,auraManager,request.Character.Equipment.Items
+            .Any(item=>item.EnchantSpellId==MageRevelation.EnchantId));
+        var executor = new AbilityExecutor(auraManager, new MageRollResolver(request, state,scorchVulnerability,revelation),
             new MageNoMitigation(),absorbManager:absorbs,abilityTimingProvider: timing);
         var manaShield=new MageManaShieldAbsorption(mage,absorbs,request.Talents.Rank("arcane-shielding"));
         var incoming = new ScriptedCasterIncomingDamageProcessor(mage,boss,absorbs,
@@ -218,7 +220,7 @@ public sealed class MageSimRunner
                 }
             });
         var manaItems = new MageManaItemProcessor(request);
-        var engine = new SimulationEngine([new SoloDpsAddLifecycleProcessor(request.SoloEncounter,"mage"),executor, auraManager, equipmentEffects, manaItems, racialActive, externalDebuffs, regen, state,scorchVulnerability,armorState,
+        var engine = new SimulationEngine([new SoloDpsAddLifecycleProcessor(request.SoloEncounter,"mage"),revelation,executor, auraManager, equipmentEffects, manaItems, racialActive, externalDebuffs, regen, state,scorchVulnerability,armorState,
             incoming,firePushback,magicAbsorption,improvedChanneling,
             new MageIgniteRollingProcessor(auraManager,
                 request.UseIgnite ? request.Talents.Rank("ignite") : 0),
@@ -282,6 +284,9 @@ public sealed class MageSimRunner
         run.CustomMetrics["mage-frostbite-procs"] = frostbite.Procs;
         run.CustomMetrics["mage-combustion-hits-total"]=state.CombustionHitsTotal;
         run.CustomMetrics["mage-combustion-crits-total"]=state.CombustionCritsTotal;
+        run.CustomMetrics["mage-revelation-rolls"] = revelation.Rolls;
+        run.CustomMetrics["mage-revelation-procs"] = revelation.Procs;
+        run.CustomMetrics["mage-revelation-spent"] = revelation.Spent;
         var owner = run.Summary.ActorSummaries["mage"];
         var breakdown = new Dictionary<string, decimal>(owner.DamageDoneByAbility, StringComparer.OrdinalIgnoreCase);
         return new MageSimResponse
@@ -431,7 +436,7 @@ public sealed class MageSimRunner
     }
 
     private sealed class MageRollResolver(MageSimRequest request,
-        MageSpecializationProcessor state, MageImprovedScorchProcessor scorch) : ICombatRollResolver
+        MageSpecializationProcessor state, MageImprovedScorchProcessor scorch, MageRevelation revelation) : ICombatRollResolver
     {
         public CombatRollResult Resolve(SimulationContext context, SimulationActorState source,
             SimulationActorState target, AbilityDefinition ability, AbilityEffectDefinition effect) =>
@@ -537,6 +542,7 @@ public sealed class MageSimRunner
             // execution that spent FoF, not a mutable global spell value.
             if(frozen && ability.Key=="ice-lance")
                 fireVulnerability*=4m; // Client 70707: +300% = 4x normal, not 3x.
+            if (revelation.GuaranteesCrit(context,deliveryType,effect)) crit = 100m;
             if (effect.CanCrit && (decimal)context.Random.NextDouble() * 100m < Math.Min(100m, crit))
             {
                 var multiplier = effect.SchoolKey == "frost" || ability.Key == "frostfire-bolt" ?
@@ -926,6 +932,15 @@ public sealed class MageSimRunner
                     RefreshRotation();
                     break;
                 case CombatEventType.AbilityCastCompleted:
+                    // The executor reserves the charge on start. Wrath's six
+                    // seconds run from completion, including actual haste,
+                    // pushback and any instant Presence of Mind cast.
+                    if (ev.AbilityKey=="arcane-wrath")
+                    {
+                        var wrath=_actor.Abilities["arcane-wrath"];
+                        wrath.ResetCooldown(context.CurrentTimeSeconds);
+                        wrath.ConsumeCharge(context.CurrentTimeSeconds);
+                    }
                     if (_actor.Stats.Get("mage-set-energize")>0 && ev.AbilityKey is { } cast &&
                         _baseManaCosts.ContainsKey(cast) && context.Random.NextDouble()<.05)
                     {
