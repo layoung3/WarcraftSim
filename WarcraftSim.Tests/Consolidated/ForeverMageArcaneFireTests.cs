@@ -47,6 +47,34 @@ public sealed class ForeverMageArcaneFireTests
     }
 
     [Fact]
+    public void ReadyWrathDoesNotWaitForFourBlastStacks()
+    {
+        var r=Hybrid();
+        r.UsePresenceOfMind=false;
+        var casts=Starts(r);
+        var wrath=Array.FindIndex(casts,e=>e.AbilityKey=="arcane-wrath");
+        var blast=Array.FindIndex(casts,e=>e.AbilityKey=="arcane-blast");
+        Assert.True(wrath>=0 && blast>wrath);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void WrathCooldownRunsFromCompletionEvenAfterPresence(bool instant)
+    {
+        var r=Hybrid();
+        r.DurationSeconds=25;
+        r.CustomPriority=instant?["presence-of-mind","arcane-wrath"]:["arcane-wrath"];
+        var timeline=new MageSimRunner().Run(r).Run.Timeline.Where(e=>e.AbilityKey=="arcane-wrath").ToList();
+        var starts=timeline.Where(e=>e.Type==CombatEventType.AbilityCastStarted).ToArray();
+        var ends=timeline.Where(e=>e.Type==CombatEventType.AbilityCastCompleted).ToArray();
+        Assert.True(starts.Length>=3);
+        Assert.Equal(instant?0m:3.3m,ends[0].TimeSeconds-starts[0].TimeSeconds);
+        for(var i=1;i<starts.Length;i++)
+            Assert.InRange(starts[i].TimeSeconds-ends[i-1].TimeSeconds,6m,6.01m);
+    }
+
+    [Fact]
     public void TwoHeatAtTheEndDoesNotTriggerTheDeepFireFinisher()
     {
         var r=Hybrid();

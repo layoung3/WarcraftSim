@@ -70,8 +70,10 @@ public static class MageAdaptiveRotation
                     // arcaneFireFill.apl.json spends full Heating Up first
                     // (inserted below), then Fire Blast, before mana recovery.
                     actions.Insert(0,"fire-blast");
-                    if(r.Talents.Rank("arcane-blast")>0)actions.Add("arcane-blast");
+                    // Most ranked Wraths land before four Blast charges.
+                    // Let a ready Wrath outrank another expensive stack.
                     if(r.Talents.Rank("arcane-wrath")>0)actions.Add("arcane-wrath");
+                    if(r.Talents.Rank("arcane-blast")>0)actions.Add("arcane-blast");
                     actions.Add("scorch");
                     break;
                 }

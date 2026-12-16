@@ -4,8 +4,16 @@ The reference [Arcane Fire preset](https://github.com/wowsims/forever/blob/7f10b
 
 1. Cast Pyroblast at three visible Heating Up charges. Fire Blast follows when available. These precede Evocation. The reference checks Fire Blast within 200 ms of readiness. The engine checks actual readiness at each decision and does not queue casts early.
 2. Allow Arcane Power when Missile Barrage is visible or Arcane Wrath is ready. Spend a visible Barrage on Missiles. Reserve Presence of Mind for an affordable Wrath and keep the pair together across input delay.
-3. Build four Arcane Blast stacks or cast again when the remaining window is shorter than a Blast cast. The reference combines an under-three condition with an under-four condition outside an active Blast cast. The local executor decides between casts, so it uses four directly. This hybrid has its own policy independent of the historical pure Arcane release setting.
-4. At full stacks use ready Wrath, then continue Blast if mana percentage is at least `20 + 1.3 × remaining seconds`. Otherwise use Scorch (spell 10207) as filler. This differs from using Scorch only to maintain Improved Scorch.
+3. Start a ready Arcane Wrath before another Blast, even at low charges. This changes the reference priority based on the measured cadence below.
+4. When Wrath is unavailable, build four Blast stacks or refresh as the fixed window ends. Continue Blast if mana percentage is at least `20 + 1.3 × remaining seconds`. Otherwise use Scorch (spell 10207) as filler.
+
+## Arcane Wrath timing
+
+In the [ranked sample](../../tools/mage_benchmark_kills.json), pair each completed Wrath (1326082) with the previous one in the same kill. Outside Well of Sorrow, nine of 421 intervals are shorter than nine seconds. All nine include Presence of Mind (12043) between completions. The local event cache across all encounters also shows 546 beginnings of Wrath after an earlier completed Wrath, with a minimum gap of 5.866 seconds. Small discrepancies are consistent with event batching. These observations support a six-second cooldown from completion. Starting the timer when a 3.3-second cast begins would permit repeated hard casts six seconds apart.
+
+To estimate charges at completion, count 1239700 casts within each fixed 18-second window starting with the first Blast and cap at four. Of 496 non-opening Wraths, 429 landed with fewer than four estimated charges. The hybrid now gives ready Wrath priority over another Blast. Explicit priorities retain spell ordering. The cooldown timing applies to any learned Wrath.
+
+A five-kill sensitivity check held an earlier equipped build and support constant for 100 seeds per fight. Mean DPS rose from 664 to 687 on Anara, 614 to 650 on Ancient of Decay, 635 to 670 on Old Gloomlurker, 539 to 575 on Kathris and 488 to 508 on Elder. Representative Anara Wraths rose from 6 to 11 against 11 observed, and Scorches fell from 13 to 6 against 1 observed. The test predates updated consumes, baseline stats and Revelation equipment, and does not establish per-hit damage accuracy.
 
 The caller still chooses prepull spells, enabled cooldowns, consumables and Evocation threshold. The raid benchmark uses 10% mana for Arcane. The shared runner retains its encounter-end Evocation guard. This change adds no damage coefficients or log-derived bonuses.
 
