@@ -9,7 +9,7 @@ public sealed record WarriorTalentDefinition(string Id, string Name, string Tree
     // Only one allocated Deep Wounds rank is required for Impale in 70707.
     // Other prereqs retain the source-reported fully-ranked/one-rank requirement.
     public int? RequiredPrerequisiteRank { get; init; }
-    public string SourceBuild => Id is "mortal-strike" or "spearing-strike" or "enrage" or "iron-will"
+    public string SourceBuild => Id is "mortal-strike" or "spearing-strike" or "enrage" or "iron-will" or "two-handed-weapon-specialization"
         ? "1.60.1.71427" : "1.60.1.70707";
     public string DataConfidence => "provisional";
     public string ImplementationStatus => SimulationStatus switch
@@ -34,7 +34,7 @@ public static class ForeverWarriorTalentCatalog
         new("anger-management", "Anger Management", "arms", 1, 3, 1, "improved-tactical-mastery", "partial", "Gain 1 Rage every 3 seconds in combat (out-of-combat retention not modeled)."),
         new("deep-wounds", "Deep Wounds", "arms", 3, 3, 3, "improved-rend", "modeled", "Critical strikes apply a rolling bleed."),
         new("spearing-strike", "Spearing Strike", "arms", 1, 4, 1, null, "modeled", "Battle Stance. Grants 15 Rage and deals 75% weapon damage, doubled against Giants and Dragonkin."),
-        new("two-handed-weapon-specialization", "Two-Handed Weapon Specialization", "arms", 3, 4, 2, null, "partial", "Preview: 1% physical damage per rank when two-handing; weapon-specific delivery still pending."),
+        new("two-handed-weapon-specialization", "Two-Handed Weapon Specialization", "arms", 3, 4, 2, null, "partial", "2/4/6% physical damage with a two-handed weapon. Individual ability eligibility remains provisional."),
         new("impale", "Impale", "arms", 2, 4, 3, "deep-wounds", "modeled", "Improved critical damage of abilities; requires 1/3 Deep Wounds.") { RequiredPrerequisiteRank=1 },
         new("bloodthrill", "Bloodthrill", "arms", 5, 5, 1, null, "modeled", "Your Rend-afflicted targets can enable Overpower on main-hand melee hits."),
         new("sweeping-strikes", "Sweeping Strikes", "arms", 1, 5, 2, null, "partial", "Your next five melee strikes also hit another target."),

@@ -78,7 +78,7 @@ public sealed class Cp175F3AWarriorTalentCertification(ITestOutputHelper output)
         Assert.Equal(18,byTree["protection"]);
         Assert.All(ForeverWarriorTalentCatalog.Talents,x=>
         {
-            var updated = x.Id is "mortal-strike" or "spearing-strike" or "enrage" or "iron-will";
+            var updated = x.Id is "mortal-strike" or "spearing-strike" or "enrage" or "iron-will" or "two-handed-weapon-specialization";
             Assert.Equal(updated ? "1.60.1.71427" : "1.60.1.70707",x.SourceBuild);
             Assert.Equal("provisional",x.DataConfidence);
             Assert.Contains(x.ImplementationStatus,new[]{"fully-implemented","partially-implemented","not-implemented"});
@@ -128,6 +128,31 @@ public sealed class Cp175F3AWarriorTalentCertification(ITestOutputHelper output)
         Assert.Equal((decimal)gain,change.Amount);
         Assert.Equal((decimal)(start+gain),change.ResourceTotalAfter);
         Assert.Equal(change.AbilityExecutionId,strike.AbilityExecutionId);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void TwoHandedSpecializationUsesSpell12163RankCurve(int rank)
+    {
+        static decimal FirstStrike(int points, bool twoHand)
+        {
+            var r=SpearingOffTree();
+            r.IsTwoHanded=twoHand;
+            r.MeleeCritPercent=0m;
+            r.MeleeHitPercent=100m;
+            r.TalentRanks["impale"]=1;
+            r.TalentRanks["two-handed-weapon-specialization"]=points;
+            var hit=new ForeverWarriorSimRunner().Run(r).Batch.RepresentativeRun.Timeline
+                .First(e=>e.AbilityKey=="spearing-strike" && e.Type==CombatEventType.Damage);
+            return hit.RawAmount!.Value;
+        }
+
+        var baseline=FirstStrike(0,true);
+        Assert.True(baseline>0m);
+        Assert.Equal(baseline*(1m+.02m*rank),FirstStrike(rank,true),8);
+        Assert.Equal(FirstStrike(0,false),FirstStrike(rank,false));
     }
 
     [Fact]

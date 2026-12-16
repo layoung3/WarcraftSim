@@ -23,7 +23,7 @@ The table lists **declared engine coverage**, not a guarantee of full individual
 | arms 3:1 | `anger-management` | 1 | `improved-tactical-mastery` | Partially modeled | Gain 1 Rage every 3 seconds in combat (out-of-combat retention not modeled). |
 | arms 3:3 | `deep-wounds` | 3 | `improved-rend` | Declared executable | Critical strikes apply a rolling bleed. |
 | arms 4:1 | `spearing-strike` | 1 | — | Declared executable | Battle Stance weapon strike; additional damage to specific creature types. |
-| arms 4:2 | `two-handed-weapon-specialization` | 3 | — | Partially modeled | Preview: 1% physical damage per rank when two-handing; weapon-specific delivery still pending. |
+| arms 4:2 | `two-handed-weapon-specialization` | 3 | — | Partially modeled | 2/4/6% physical damage with a two-handed weapon. Individual ability eligibility remains provisional. |
 | arms 4:3 | `impale` | 2 | `deep-wounds` (1 rank) | Declared executable | Improved critical damage of abilities; requires 1/3 Deep Wounds. |
 | arms 5:1 | `bloodthrill` | 5 | — | Declared executable | Your Rend-afflicted targets can enable Overpower on main-hand melee hits. |
 | arms 5:2 | `sweeping-strikes` | 1 | — | Partially modeled | Your next five melee strikes also hit another target. |
@@ -50,7 +50,7 @@ The table lists **declared engine coverage**, not a guarantee of full individual
 | fury 7:2 | `bloodthirst` | 1 | — | Declared executable | Unlocks Bloodthirst. |
 | protection 1:1 | `improved-bloodrage` | 2 | — | Declared executable | Increases Rage from Bloodrage. |
 | protection 1:2 | `shield-specialization` | 5 | — | Declared executable | Block chance and Rage when blocking. |
-| protection 1:3 | `iron-will` | 5 | — | No executable effect | Reduces stun and fear duration. |
+| protection 1:3 | `iron-will` | 3 | — | No executable effect | Reduces stun and charm duration by 5/10/15%. |
 | protection 2:1 | `anticipation` | 5 | — | Declared executable | Increases Defense skill. |
 | protection 2:2 | `improved-revenge` | 3 | — | Declared executable | Increases Revenge damage. |
 | protection 2:4 | `improved-thunder-clap` | 3 | — | Partially modeled | Reduces Thunder Clap cost. |
@@ -105,3 +105,5 @@ Updated declared classification totals: **27 fully executable, 16 partial, 9 unm
 **Evidence gate:** `CP175_F3A2WarriorTalentMechanics.cs`, existing Warrior strict talent tests, explicit opt-in Berserker Rage browser fixture, source-status tooltip and deterministic replay. In-combat Rage gain is **not** forced automatically from an unselected utility. No new Warrior talent values without a published source and no live-server certification asserted.
 
 **Remaining not-modeled:** Improved Charge, Improved Hamstring, Lingering Rage, Piercing Howl, Improved Intercept, Iron Will, Improved Disarm, Vanguard and Improved Shield Bash (plus any residual not-modeled entry as listed above). Exact client proc/formula and missing control/encounter primitives are still open.
+
+Spell 12163 uses the Forever [rank curves](https://github.com/wowsims/forever/blob/30719d894e2140f8041bc0dbc976c8dfafbecade/sim/core/spelldata/spells_auto_gen.go) of 2/4/6%. The raw effect has a base value of 1 before rank scaling. The regression compares Spearing Strike across all three ranks with both one-handed and two-handed weapons.

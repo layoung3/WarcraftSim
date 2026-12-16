@@ -171,7 +171,13 @@ public sealed partial class Cp175PaladinMechanics
         plain.Talents.Ranks["improved-righteous-fury"]=0;
         Assert.Equal(2964m*.1m,PaladinSimRunner.Preview(r).EffectiveStats.Get("armor")-PaladinSimRunner.Preview(plain).EffectiveStats.Get("armor"));
         r.CustomPriority=["righteous-fury"];r.IncomingBossHitDamage=100m;r.IncomingAttackType="spell";r.IncomingDamageSchool="holy";
-        var active=Run(r);Assert.All(Events(active,"encounter:paladin-incoming"),e=>Assert.Equal(91m,e.Amount));
+        for(var rank=0;rank<=3;rank++)
+        {
+            r.Talents.Ranks["improved-righteous-fury"]=rank;
+            var hits=Events(Run(r),"encounter:paladin-incoming").ToArray();
+            Assert.NotEmpty(hits);
+            Assert.All(hits,e=>Assert.Equal(100m-4m*rank,e.Amount));
+        }
         r.CustomPriority=["aura-devotion"];
         Assert.All(Events(Run(r),"encounter:paladin-incoming"),e=>Assert.Equal(100m,e.Amount));
     }
@@ -252,11 +258,13 @@ public sealed partial class Cp175PaladinMechanics
 
     [Theory]
     [InlineData("exorcism")] [InlineData("hammer-of-wrath")] [InlineData("retribution-aura")]
-    public void LatestMeasuredTwoHandExceptionsDoNotReceiveTheDamageBonus(string ability)
+    public void TwoHandDamageBonusReachesHolySpellsAndRetributionAura(string ability)
     {
         var r=Request(("two-handed-weapon-specialization",3));r.TargetCreatureType="undead";r.TargetInitialHealthPercent=20m;
         r.CustomPriority=[ability=="retribution-aura"?"aura-retribution":ability];r.IncomingBossHitDamage=10m;r.DurationSeconds=5m;
         var plain=Copy(r);plain.Talents.Ranks["two-handed-weapon-specialization"]=0;
+        Assert.Equal(Run(plain).DamageByAbility[ability]*1.06m,Run(r).DamageByAbility[ability],10);
+        r.ManualWeaponKind=plain.ManualWeaponKind="one-hand";
         Assert.Equal(Run(plain).DamageByAbility[ability],Run(r).DamageByAbility[ability]);
     }
 
@@ -320,7 +328,7 @@ public sealed partial class Cp175PaladinMechanics
         var r=Request(("holy-power",5),("illumination",5));r.CustomPriority=["lay-on-hands"];r.CriticalChancePercent=100m;
         r.InitialManaPercent=50m;r.DurationSeconds=1m;
         var result=Run(r);var heal=Assert.Single(Events(result,"lay-on-hands",CombatEventType.Healing));
-        Assert.Equal(result.MaximumHealth*2.25m,heal.RawAmount);Assert.True(heal.OverhealingAmount>0m);
+        Assert.Equal(result.MaximumHealth*1.75m,heal.RawAmount);Assert.True(heal.OverhealingAmount>0m);
         Assert.Equal(550m,result.EndingMana);Assert.Equal(0m,Metric(result,"illumination-procs"));
     }
 

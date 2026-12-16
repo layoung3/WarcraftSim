@@ -86,12 +86,12 @@ public sealed partial class Cp175PaladinMechanics
     }
 
     [Theory]
-    [InlineData(0)] [InlineData(2)] [InlineData(5)]
-    public void HolyPowerMultipliesTheWholeHealingCriticalAndDoesNotAddCriticalChance(int rank)
+    [InlineData(0)] [InlineData(1)] [InlineData(2)] [InlineData(3)] [InlineData(4)] [InlineData(5)]
+    public void HolyPowerScalesOnlyTheHealingCriticalBonusAndDoesNotAddCriticalChance(int rank)
     {
         var a=Request(("holy-power",5));a.CustomPriority=["flash-of-light"];a.DurationSeconds=3m;a.CriticalChancePercent=100m;
         var b=Copy(a);a.Talents.Ranks["holy-power"]=0;b.Talents.Ranks["holy-power"]=rank;
-        Assert.Equal(HealRaw(Run(a),"flash-of-light")*(1m+.1m*rank),HealRaw(Run(b),"flash-of-light"));
+        Assert.Equal(HealRaw(Run(a),"flash-of-light")/1.5m*(1.5m+.05m*rank),HealRaw(Run(b),"flash-of-light"),10);
         b.CriticalChancePercent=0m;
         Assert.All(Events(Run(b),"flash-of-light",CombatEventType.Healing),e=>Assert.False(e.IsCritical));
     }

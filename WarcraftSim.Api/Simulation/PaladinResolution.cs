@@ -44,7 +44,8 @@ public sealed class PaladinCombatRolls(PaladinSimRequest r,bool shield):ICombatR
             e.MinimumValue=original.Minimum+bonus;e.MaximumValue=original.Maximum+bonus;
         }
         var critical=e.CanCrit&&(decimal)c.Random.NextDouble()*100m<Math.Clamp(crit,0m,100m);
-        var multiplier=healing?1.5m*(1m+.1m*r.Talents.Rank("holy-power")):physicalTable?2m:1.5m;
+        // EV-0290 measures a 10% increase per rank to the 0.5 critical bonus.
+        var multiplier=healing?1.5m+.05m*r.Talents.Rank("holy-power"):physicalTable?2m:1.5m;
         LastAmountMultiplier=critical?multiplier:1m;
         return critical?CombatRollResult.Critical(multiplier):CombatRollResult.Hit();
     }
@@ -94,7 +95,7 @@ internal sealed class PaladinMitigation(PaladinSimRequest r,string weaponKind,Pa
                 amount+=161m*e.ScalingCoefficient*rolls.LastAmountMultiplier;
             if(e.SchoolKey is "physical" or "holy")
             {
-                if(weaponKind=="two-hand"&&a.Key is not ("exorcism" or "hammer-of-wrath" or "retribution-aura"))amount*=1m+.02m*r.Talents.Rank("two-handed-weapon-specialization");
+                if(weaponKind=="two-hand")amount*=1m+.02m*r.Talents.Rank("two-handed-weapon-specialization");
                 var vengeance=source.ActiveAuras.FirstOrDefault(x=>x.Definition.Key=="paladin-vengeance"&&x.IsActiveAt(c.CurrentTimeSeconds));
                 amount*=1m+.01m*r.Talents.Rank("vengeance")*(vengeance?.Stacks??0);
             }
@@ -117,7 +118,7 @@ internal sealed class PaladinMitigation(PaladinSimRequest r,string weaponKind,Pa
                 e.SchoolKey=="physical"&&active(target,"paladin-blessing-of-protection"))amount=0m;
             if(target.Key=="paladin")
             {
-                if(active(target,"paladin-righteous-fury"))amount*=1m-.03m*r.Talents.Rank("improved-righteous-fury");
+                if(active(target,"paladin-righteous-fury"))amount*=1m-.04m*r.Talents.Rank("improved-righteous-fury");
                 if(active(target,"paladin-iron-creed"))amount*=1m-.02m*r.Talents.Rank("iron-creed");
             }
         }

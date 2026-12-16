@@ -991,7 +991,7 @@ public sealed class ForeverWarriorSimRunner
             var twoHandedRank = request.IsTwoHanded ? ForeverWarriorTalentCatalog.Rank(request, "two-handed-weapon-specialization") : 0;
             var hasShield = request.ShieldEquipped;
             var bastionRank = hasShield ? ForeverWarriorTalentCatalog.Rank(request, "bastion") : 0;
-            warrior.Stats.Add("physical-damage-bonus-percent", twoHandedRank + 2m * bastionRank);
+            warrior.Stats.Add("physical-damage-bonus-percent", 2m * twoHandedRank + 2m * bastionRank);
         }
         warrior.Stats.Set(MainHandSkillKey, request.MainHandWeaponSkill);
         warrior.Stats.Set(OffHandSkillKey, request.OffHandWeaponSkill);
