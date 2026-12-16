@@ -117,4 +117,29 @@ public sealed class ForeverMageManaTimingTests
                 ManaRubyCharges=1,ManaItemTimings=[timing]
             }.Validate("mage"));
     }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void RobeWaitsForPotionGemAndSafeRuneAndFitsItsEntireRoll(bool dark)
+    {
+        var r=MageSimRequest.CreatePreset("fire");
+        r.Character.Equipment.Items.Add(new() { SlotKey="chest", ItemId=14152 });
+        r.Character.BaseStats.Set("health",10000m);
+        r.DurationSeconds=115;
+        r.UseEvocation=false;
+        r.CustomPriority=["fireball"];
+        r.CombatItems=new() {
+            ManaRubyCharges=1,ManaCitrineCharges=1,MajorManaPotionCharges=2,
+            MajorManaPotionBelowManaPercent=100,
+            DarkRuneCharges=dark?1:0,DemonicRuneCharges=dark?0:1,RuneBelowManaPercent=80
+        };
+        var sim=new MageSimRunner().Run(r);
+        var mana=sim.Run.Timeline.Where(e=>e.Type==CombatEventType.ResourceChanged &&
+            e.ResourceKey=="mana" && e.Amount>0m).ToArray();
+        var robe=Assert.Single(mana,e=>e.AbilityKey=="equipment-robe-of-archmage-mana@chest");
+        Assert.True(sim.MaximumMana-(robe.ResourceTotalAfter-robe.Amount)>=625m);
+        foreach (var key in new[]{Potion,Ruby,dark?Rune:ForeverCombatItemCatalog.DemonicRune})
+            Assert.True(Assert.Single(mana,e=>e.AbilityKey==key).TimeSeconds<robe.TimeSeconds,key);
+    }
 }

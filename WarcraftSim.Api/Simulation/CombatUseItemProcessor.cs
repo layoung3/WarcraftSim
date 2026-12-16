@@ -129,6 +129,28 @@ public sealed class CombatUseItemProcessor : ICombatEventProcessor
             actor.IsSharedCooldownReady(definition.SharedCooldownGroupKey, now);
     }
 
+    // Reserve the next deficit for shorter cooldowns, even before their
+    // full roll fits. An unsafe rune or an exhausted manual plan cannot block
+    // the robe. The shared cooldown also covers unused lower-rank gems.
+    internal bool ReserveManaForConsumables(SimulationActorState actor, decimal now)
+    {
+        if (_pendingManaItem != null) return true;
+        foreach (var choice in _manaChoices)
+        {
+            if (!Available(choice.Key,actor,now) ||
+                _maximumRestoration[choice.Key] > actor.Resources["mana"].Maximum) continue;
+            if (choice.HealthCost > 0m && actor.CurrentHealth <= _options.MinimumHealthToUseRune + 1000m)
+                continue;
+            if (choice.Times.Length > 0)
+            {
+                var used = _uses.GetValueOrDefault(choice.Key);
+                if (used >= choice.Times.Length || choice.Times[used] > now) continue;
+            }
+            return true;
+        }
+        return false;
+    }
+
     // Wake the item scheduler independently of spell priority. A Mage can run
     // out of mana with no future cast to wake the rotation at cooldown expiry.
     private void Wake(SimulationContext context, decimal at)

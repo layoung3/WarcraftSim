@@ -205,6 +205,7 @@ public sealed class MageSimRunner
             mage,request.Talents.Rank("arcane-shielding"));
         var equipmentEffects=new ForeverEquipmentEffectProcessor(request.Character.Equipment,
             "mage","target",auraManager,executor,request.Seed,classKey:"mage",targetHasMana:request.TargetHasMana,
+            reserveManaForConsumables:items.ReserveManaForConsumables,
             onStatDelta:(ctx,actor,delta)=>
             {
                 ForeverEquipmentDynamicResourceCaps.Apply(ctx,actor,delta);

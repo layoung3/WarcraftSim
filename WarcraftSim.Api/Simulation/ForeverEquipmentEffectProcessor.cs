@@ -20,6 +20,7 @@ public sealed partial class ForeverEquipmentEffectProcessor : ICombatEventProces
         int Stacks,decimal StartedAt);
     private readonly string _enemyType;
     private readonly bool _targetHasMana;
+    private readonly Func<SimulationActorState,decimal,bool>? _reserveManaForConsumables;
     private readonly List<Instance> _effects=[];
     private readonly Dictionary<string,Active> _active=new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string,decimal> _nextAvailable=new(StringComparer.OrdinalIgnoreCase);
@@ -49,13 +50,15 @@ public sealed partial class ForeverEquipmentEffectProcessor : ICombatEventProces
         IReadOnlyList<ForeverEquipmentEffectBinding>? explicitBindings=null,
         string? classKey=null,
         Action<SimulationContext,SimulationActorState,IReadOnlyDictionary<string,decimal>>?
-            onStatDelta=null, bool targetHasMana=false)
+            onStatDelta=null, bool targetHasMana=false,
+        Func<SimulationActorState,decimal,bool>? reserveManaForConsumables=null)
     {
         ArgumentNullException.ThrowIfNull(loadout);
         ArgumentNullException.ThrowIfNull(loadout.Items);
         _enemyType=loadout.EnemyType;
         _snowy=loadout.Biome?.Trim().ToLowerInvariant() is "snowy" or "snow";
         _targetHasMana=targetHasMana;
+        _reserveManaForConsumables=reserveManaForConsumables;
         _actorKey=actorKey;_targetKey=targetKey;_auras=auras;_executor=executor;
         _seed=seed;_autoAttacks=autoAttacks;
         _classKey=classKey;_onStatDelta=onStatDelta;
@@ -463,6 +466,9 @@ public sealed partial class ForeverEquipmentEffectProcessor : ICombatEventProces
             if(!actor.Resources.TryGetValue(e.ResourceKey,out var resource) ||
                resource.Maximum-resource.Current<e.ActivationMissingResourceMinimum)
                 return;
+            if (e.ItemId==14152 && _reserveManaForConsumables is not null &&
+                (resource.Maximum-resource.Current<e.ResourceMaximum ||
+                 _reserveManaForConsumables(actor,context.CurrentTimeSeconds))) return;
         }
         if(e.CooldownSeconds<=0m)throw new InvalidOperationException($"On-use {e.Key} has no cooldown.");
         var next=Math.Max(_nextAvailable.GetValueOrDefault(instance.Id),
