@@ -307,6 +307,7 @@ public sealed class RogueSimRunner
             "Shared raw character, gear, enchants and static modifiers enter the existing calculator once. Attack Power combines general and melee Attack Power once; weapon abilities/autos and current poison coefficients consume live AP. Catalog weapon identities replace manual weapon budgets only for selected catalog weapon slots.",
             "Poised/Composure, Shank/Flash of Steel/Boot Knife/Venom, current rank tables, cross-tree cooldowns, Ghostly Strike opener/dodge, Blood Splatter, Relentless Strikes and Death Mark execute through the existing Rogue event engine. Automatic priority derives from learned actions and actual hand types; custom order is validated then uses live resource/aura/CP gates.",
             "Death Mark uses the level-60 client rank 4 tooltip: 12% stored per combo point, double for Garrote/Rupture, six-second release; cap (156+245*CP+.04*AP*CP)*(1+crit/100). AP/crit are snapshotted on application; Coup de Grace modifies storage and payout. These composition/snapshot conventions are provisional pending server logs. " + ForeverRogueClassTalents.DeathMarkSourceUrl,
+            "Class-wide defaults use trained Backstab VIII (+140), Ambush VI (+116) and Garrote VI (109 per tick). Dagger specials use normalized 1.7 speed. The Garrote AP contribution is unresolved. Class-wide overrides are separate from historical solo bonuses.",
             "Mutilate uses current rank 3: 90% weapon damage plus 79 per hand unless an explicit class-wide override is supplied. Off-hand penalty composition, remaining baseline damage tuning, armor and combat-table assumptions are provisional. " + ForeverRogueClassTalents.MutilateSourceUrl,
             "External Faerie Fire modifies live primary-target armor with its configured expiry/maintenance. Additional Blade Flurry targets retain their own armor and do not inherit that primary-target debuff.",
             "Control witnesses are synthetic susceptible-target scenarios, not certification of raid boss immunities. Non-trivial Remorseless targets are explicitly modeled as enemies within five levels. Full tank/healer workflows remain separate.",
@@ -422,7 +423,8 @@ public sealed class RogueSimRunner
         [
             weapon("rogue-main-hand", WeaponHandKeys.MainHand, t.MainHandSpeedSeconds, t.MainHandWeaponDamage, 1m),
             weapon("rogue-off-hand", WeaponHandKeys.OffHand, t.OffHandSpeedSeconds, t.OffHandWeaponDamage,
-                .5m * (classWide ? 1m+.25m*talents.Rank("dual-wield-specialization") : 1m+.1m*talents.Rank("dual-wield-specialization")))
+                classWide ? ForeverRogueClassTalents.OffHandMultiplier(talents.Rank("dual-wield-specialization"))
+                : .5m * (1m + .1m * talents.Rank("dual-wield-specialization")))
         ];
     }
 

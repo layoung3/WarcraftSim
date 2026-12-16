@@ -23,7 +23,17 @@ public static class ForeverRogueSpellbook
         t.Validate();
         if (attackPower < 0m) throw new ArgumentOutOfRangeException(nameof(attackPower));
         decimal mh = t.MainHandWeaponDamage + (useClassWideTalents ? 0m : attackPower * t.MainHandSpeedSeconds / 14m);
-        var offMultiplier = .5m * (1m + .25m * talents.Rank("dual-wield-specialization"));
+        var offMultiplier = useClassWideTalents
+            ? ForeverRogueClassTalents.OffHandMultiplier(talents.Rank("dual-wield-specialization"))
+            : .5m;
+        // Trained Backstab VIII (11281), Ambush VI (11269), Garrote VI (11290).
+        var backstab = useClassWideTalents
+            ? 1.5m * (mh + (t.ClassWideBackstabBaseDamage ?? 140m))
+            : mh * 1.5m + t.BackstabBonusDamage;
+        var ambushDamage = useClassWideTalents
+            ? 2.5m * (mh + (t.ClassWideAmbushBaseDamage ?? 116m))
+            : mh * 2.5m + t.AmbushBonusDamage;
+        var garroteTick = useClassWideTalents ? t.ClassWideGarroteTickDamage ?? 109m : t.GarroteTickDamage;
         var opportunity = (useClassWideTalents ? .04m : .05m) * talents.Rank("opportunity");
         var aggression = (useClassWideTalents ? .05m : .02m) * talents.Rank("aggression");
         var efficient = useClassWideTalents ? ForeverRogueClassTalents.EfficientStrikesReduction(talents.Rank("efficient-strikes")) : 0m;
@@ -55,7 +65,7 @@ public static class ForeverRogueSpellbook
                 hit("sinister-strike-hit", (mh + t.SinisterStrikeBonusDamage) *
                     (1m + aggression))),
             spell("backstab", "Backstab", 60m,
-                hit("backstab-hit", (mh * 1.5m + t.BackstabBonusDamage) *
+                hit("backstab-hit", backstab *
                     (1m + opportunity + (useClassWideTalents ? 0m : aggression)))),
             spell("eviscerate", "Eviscerate", 35m,
                 hit("eviscerate-hit", t.EviscerateDamagePerPoint *
@@ -71,7 +81,7 @@ public static class ForeverRogueSpellbook
         });
         // CP143: Stealth is an engine-enforced source aura, not a free opener flag.
         var ambush = spell("ambush", "Ambush", 60m,
-            hit("ambush-hit", (mh * 2.5m + t.AmbushBonusDamage) *
+            hit("ambush-hit", ambushDamage *
                 (1m + opportunity)));
         if ((useClassWideTalents ? mainHandIsDagger : bothDaggers) && behindTarget)
         {
@@ -88,8 +98,8 @@ public static class ForeverRogueSpellbook
             TargetType = AbilityTargetTypes.Enemy, ResolutionType = CombatResolutionTypes.Melee,
             SchoolKey = "physical", AuraKey = "garrote", CanMiss = true, CanCrit = true,
             DurationSeconds = 18m + (useClassWideTalents ? 9m * talents.Rank("blood-splatter") : 0m), TickIntervalSeconds = 3m, IncludeExpirationBoundaryTick = true,
-            MinimumValue = t.GarroteTickDamage * (1m + opportunity),
-            MaximumValue = t.GarroteTickDamage * (1m + opportunity)
+            MinimumValue = garroteTick * (1m + opportunity),
+            MaximumValue = garroteTick * (1m + opportunity)
         });
         if (behindTarget || talents.Rank("dirty-deeds") > 0)
         {
@@ -309,7 +319,10 @@ public static class ForeverRogueSpellbook
                 if(coefficient>0m)
                 {
                     effect.ScalingStatKey="attack-power";
-                    effect.ScalingCoefficient=coefficient*(off?t.OffHandSpeedSeconds:t.MainHandSpeedSeconds)/14m;
+                    // Backstab and Ambush require a dagger and use normalized AP.
+                    var speed = ability.Key is "backstab" or "ambush" ? 1.7m :
+                        off ? t.OffHandSpeedSeconds : t.MainHandSpeedSeconds;
+                    effect.ScalingCoefficient = coefficient * speed / 14m;
                 }
             }
             if(outList.FirstOrDefault(a=>a.Key=="eviscerate") is {} evis)

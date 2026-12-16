@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace WarcraftSim.Data.Forever.Rogue;
 
 /// <summary>
@@ -36,6 +38,14 @@ public sealed class ForeverRogueTuning
     // Current level-60 rank 3, client 1.60.1.70888: 79 per hand (ForeverDB 1241584).
     // Separate optional override so old exported 13 never silently becomes a current value.
     public decimal? ClassWideMutilateBonusDamagePerHand { get; set; }
+    // Current flats are pre-multiplier, unlike historical Backstab and Ambush.
+    // Omit unset overrides so the strict legacy solo wire format stays intact.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public decimal? ClassWideBackstabBaseDamage { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public decimal? ClassWideAmbushBaseDamage { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public decimal? ClassWideGarroteTickDamage { get; set; }
     // Illustrative CP143 proc/crit parameters pending level-60 verification.
     public decimal PuncturingWoundsBackstabCritPerRank { get; set; } = 10m;
     public decimal PuncturingWoundsMutilateCritPerRank { get; set; } = 5m;
@@ -105,7 +115,8 @@ public sealed class ForeverRogueTuning
             DeadlyPoisonDurationSeconds, DeadlyPoisonTickIntervalSeconds,
             UtilityPoisonDurationSeconds, WoundPoisonHealingReductionPercent, MindNumbingPoisonCastTimeMultiplier, MainHandHitPercent, OffHandHitPercent,
             PhysicalCritPercent, SliceAndDiceHastePercent, AdrenalineRushDurationSeconds };
-        if (ClassWideMutilateBonusDamagePerHand is <0m || MasterOfSubtletyDurationSeconds <= 0m ||
+        if (ClassWideBackstabBaseDamage is < 0m || ClassWideAmbushBaseDamage is < 0m ||
+            ClassWideGarroteTickDamage is < 0m || ClassWideMutilateBonusDamagePerHand is <0m || MasterOfSubtletyDurationSeconds <= 0m ||
             HackAndSlashExtraAttackPercentPerRank > 20m ||
             HackAndSlashMaceArmorIgnorePercentPerRank > 20m ||
             QuickRecoveryEnergyRefundPercentPerRank > 50m ||

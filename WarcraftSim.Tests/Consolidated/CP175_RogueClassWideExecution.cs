@@ -208,7 +208,7 @@ public sealed partial class Cp175RogueClassWideExecution
         r.TargetDodgePercent=100;h=new(r,.5m);h.At(0,()=>h.Cast("shank"));h.Run();
         Assert.Equal(0,h.Combat.ComboPointsFor("target"));Assert.Equal(0,h.Combat.ClassWide!.ShankEnergy);
     }
-    [Theory][InlineData(0,1)][InlineData(1,1.25)][InlineData(2,1.5)]
+    [Theory][InlineData(0,1)][InlineData(1,1.5)][InlineData(2,2)]
     public void OffHandRankChangesRealAutosAndReversalRestoresBaseline(int rank,double ratio)
     {
         var ranks=Combat25();ranks["dual-wield-specialization"]=rank;var r=Request(ranks);r.CustomPriority=[];r.DurationSeconds=10;
@@ -228,7 +228,7 @@ public sealed partial class Cp175RogueClassWideExecution
         h.At(.5m,()=>Assert.Contains(h.Actor.ActiveAuras,a=>a.Definition.Key=="rogue-ghostly-opener"));
         h.Run();Assert.Single(h.Context.Timeline,e=>e.Type==CombatEventType.AbilityCastCompleted && e.AbilityKey=="garrote");
         Assert.DoesNotContain(h.Actor.ActiveAuras,a=>a.Definition.Key=="rogue-ghostly-opener");
-        Assert.All(h.Damage("garrote").Where(e=>e.IsPeriodic),e=>Assert.Equal(65m*1.2m*1.15m,e.Amount));
+        Assert.All(h.Damage("garrote").Where(e=>e.IsPeriodic),e=>Assert.Equal(109m*1.2m*1.15m,e.Amount));
         Assert.Equal(1,h.Combat.StealthOpeners);
     }
     [Theory][InlineData(false,0)][InlineData(true,1)]

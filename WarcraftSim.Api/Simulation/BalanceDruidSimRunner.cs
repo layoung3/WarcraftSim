@@ -93,15 +93,17 @@ public sealed class BalanceDruidSimRunner
             ModelingNotes=[
                 ..ForeverCasterSoloSupport.BaselineModelingNotes(baseline,"druid"),
                 ..preparationNotes,
-                "CP138: Forever level-60 rank defaults: Wrath R8 91/120, Starfire R7 381/340, Moonfire R10 135+60/375, Insect Swarm R5 186/160.",
-                "Improved Wrath and Moonglow reduce spell costs; Improved Starfire reduces cast time. Nature's Reach gives 2% hit/rank.",
+                "Level 60 defaults use 97 base damage for Wrath, 533 for book Starfire VII, 139.6 plus 60 per tick for Moonfire and 31 per tick for Insect Swarm.",
+                request.Talents.Rank("starlight-wrath") > 0
+                    ? "Starlight Wrath reduces Wrath mana and both Wrath and Starfire cast times."
+                    : "Historical Improved Wrath and Improved Starfire retain their separate cast reductions.",
                 "Nature's Grace applies 10% faster spells/GCD for 3s after direct crit. Baseline Omen procs are approximated with a configurable chance and 10s cooldown; Wrath cannot consume them.",
                 "Eclipse grants two charges on completed Wrath, capped at four, for 15s. Each empowered Starfire consumes one charge.",
                 "Default priority maintains DoTs only when enough time remains and considers Eclipse, free-cast procs, expected throughput, Mana and encounter length. CustomPriority overrides it.",
                 baseline is null
                     ? "Profiles represent provisional gear/enchants and assumed aggregate budgets. Trinket use, raid buffs, boss debuffs, moving targets and timed adds are not yet resolved by this solo runner."
                     : "Prepared catalog gear, static enchants and selected self buffs carry source labels above. Dynamic trinket effects, selected target debuffs, moving targets and timed adds remain unsupported.",
-                "Hurricane is a ten-second channeled Nature spell with no cooldown (verified); its level-60 damage and Mana are provisional.",
+                "Hurricane III defaults to 1,495 mana with ten one-second ticks at 132 base damage per target.",
                 "Periodic hit/crit resolution is still based on the generic engine. The Omen proc rate and rank-60 spell-power scaling remain provisional.",
                 "CP152: Faerie Fire applies a target-owned 40s armor debuff, with rank 4 armor/mana verified; Balance deals no physical damage without external melee attackers.",
                 "CP152: Hurricane hits configured additional enemies with independent spell rolls; raid geometry is not modeled. Optional Thorns + scripted incoming attacks are off by default."
@@ -234,7 +236,7 @@ public sealed class BalanceDruidSimRunner
             if(remaining<=12m)return true;
             var wrathCost=_baseCosts.GetValueOrDefault("wrath");
             var starfireCost=_baseCosts.GetValueOrDefault("starfire");
-            var wrathCast=Math.Max(1.5m,2m-r.Talents.Rank("improved-wrath")*.1m);
+            var wrathCast=Math.Max(1.5m,2m-r.Talents.WrathSpeedRank()*.1m);
             var regen=r.Tuning.ManaRegenPerSecond+Math.Max(0m,actor.Stats.Get("mp5"))/5m;
             // Reserve a modest horizon of cheap Wrath casts; do not reserve the whole
             // 300s fight, which would incorrectly refuse all profitable Starfires.
@@ -252,10 +254,10 @@ public sealed class BalanceDruidSimRunner
                 return false;
             if(r.RotationPolicy=="legacy")return CanAffordStarfireOverRemainingFight(ctx);
             if(!CanAffordStarfireOverRemainingFight(ctx))return false;
-            var wrathDamage=(r.Tuning.WrathDamage+spellPower*.57m);
+            var wrathDamage=(r.Tuning.WrathDamage+spellPower*.571m);
             var starfireDamage=(r.Tuning.StarfireDamage+spellPower);
-            var wrathTime=Math.Max(1.5m,2m-r.Talents.Rank("improved-wrath")*.1m);
-            var starfireTime=Math.Max(1.5m,3.5m-r.Talents.Rank("improved-starfire")*.1m-
+            var wrathTime=Math.Max(1.5m,2m-r.Talents.WrathSpeedRank()*.1m);
+            var starfireTime=Math.Max(1.5m,3.5m-r.Talents.StarfireSpeedRank()*.1m-
                 (stacks>0?r.Tuning.EclipseCastReductionPerRank*r.Talents.Rank("eclipse"):0m));
             // If the ability is not throughput-positive, use Wrath to save Mana;
             // still use a free Omen Starfire even if the difference is small.

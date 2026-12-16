@@ -246,7 +246,7 @@ public static class ForeverRogueClassTalents
             ["flawless-execution"]="Eviscerate costs 15 less Energy.",
             ["weapon-expertise"]="Reduces target dodge/parry by one percentage point per rank.",
             ["aggression"]="Sinister Strike and Eviscerate damage increase by 5% per rank.",
-            ["dual-wield-specialization"]="Off-hand weapon damage increases 25% per rank.",
+            ["dual-wield-specialization"]="Off-hand damage increases 50% per rank. Special strikes use the same multiplier provisionally.",
             ["blade-flurry"]="Grants 20% melee attack speed for 15 seconds and cleaves an actual additional enemy.",
             ["hack-and-slash"]="Actual hand type selects extra attacks, crit, or personal armor ignore.",
             ["flash-of-steel"]="Shank gains 3 Energy and loses 0.4 seconds of cooldown per rank.",
@@ -361,6 +361,15 @@ public static class ForeverRogueClassTalents
     });
     public static decimal CoupDeGraceFraction(int rank) => rank switch {1=>.07m,2=>.13m,3=>.20m,_=>0m};
     public static decimal EfficientStrikesReduction(int rank) => rank switch {1=>3m,2=>5m,_=>0m};
+    // Spell 13715. EV-0261 measures the 0/2 and 2/2 auto-attack endpoints.
+    public static decimal OffHandMultiplier(int rank) => rank switch
+    {
+        0 => .5m,
+        1 => .75m,
+        2 => 1m,
+        _ => throw new ArgumentOutOfRangeException(nameof(rank))
+    };
+
     public static decimal SealFatePercent(int rank) => rank switch {1=>33m,2=>66m,3=>100m,_=>0m};
 }
 

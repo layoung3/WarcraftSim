@@ -62,18 +62,18 @@ public sealed class Cp175BalanceNaturalistTests
     [Fact]
     public void RealWrathRankAndSpellPowerUseTheSameMultiplier() {
         var effects=DamageEffects(Talents(5,5),0m,new());
-        Assert.Equal(105.105m,Assert.Single(effects,e=>e.Key=="wrath-impact").MinimumValue);
+        Assert.Equal(112.035m,Assert.Single(effects,e=>e.Key=="wrath-impact").MinimumValue);
         var powered=DamageEffects(Talents(5,5),210m,new());
-        Assert.Equal(243.3585m,Assert.Single(powered,e=>e.Key=="wrath-impact").MinimumValue);
-        Assert.Equal(682.605m,Assert.Single(powered,e=>e.Key=="starfire-impact").MinimumValue);
-        Assert.Equal(192.3075m,Assert.Single(powered,e=>e.Key=="moonfire-impact").MinimumValue);
-        Assert.Equal(48.8565m,Assert.Single(powered,e=>e.Key=="moonfire-tick").MinimumValue);
+        Assert.Equal(250.53105m,Assert.Single(powered,e=>e.Key=="wrath-impact").MinimumValue);
+        Assert.Equal(858.165m,Assert.Single(powered,e=>e.Key=="starfire-impact").MinimumValue);
+        Assert.Equal(197.6205m,Assert.Single(powered,e=>e.Key=="moonfire-impact").MinimumValue);
+        Assert.Equal(100.8315m,Assert.Single(powered,e=>e.Key=="moonfire-tick").MinimumValue);
         Assert.Equal(74.1279m,Assert.Single(powered,e=>e.Key=="insect-swarm-tick").MinimumValue);
-        Assert.Equal(210.5565m,Assert.Single(powered,e=>e.Key=="hurricane-tick").MinimumValue);
+        Assert.Equal(159.7365m,Assert.Single(powered,e=>e.Key=="hurricane-tick").MinimumValue);
     }
     [Fact]
     public void ZeroRankKeepsExistingDecimalSerialization() {
-        Assert.Equal("110.0000",JsonSerializer.Serialize(DamageEffects(Talents(0,5))[0].MinimumValue));
+        Assert.Equal("110.00000",JsonSerializer.Serialize(DamageEffects(Talents(0,5))[0].MinimumValue));
         var r=Request("faerie-fire",0);r.UseThorns=true;r.IncomingBossHitDamage=10m;
         Assert.Equal("45.00",JsonSerializer.Serialize(Run(r).Run.Timeline.First(e=>e.AbilityKey=="thorns"&&e.Type==CombatEventType.Damage).RawAmount));
     }
@@ -89,7 +89,7 @@ public sealed class Cp175BalanceNaturalistTests
     }
     [Theory]
     [InlineData("wrath",120,2)][InlineData("starfire",340,3.5)]
-    [InlineData("moonfire",375,1)][InlineData("insect-swarm",160,1)][InlineData("hurricane",850,0)]
+    [InlineData("moonfire",375,1)][InlineData("insect-swarm",160,1)][InlineData("hurricane",1495,0)]
     public void ActualDamageManaDebitTimingAndThreatFollowCorrectedEffects(string ability,int cost,double firstCast) {
         var r=Request(ability);r.AdditionalTargets=ability=="hurricane"?2:0;
         var actual=Run(r);var zero=Request(ability,0);zero.AdditionalTargets=r.AdditionalTargets;var control=Run(zero);
@@ -151,7 +151,7 @@ public sealed class Cp175BalanceNaturalistTests
         var r=BalancePreRaidProfileCatalog.Setup("throughput",build);r.CaptureTimeline=true;r.TargetMaximumHealth=1000000000m;
         var before=JsonSerializer.Serialize(r);var result=Run(r);
         var wrath=ForeverBalanceDruidSpellbook.Create(r.Talents,new(),0m).Single(a=>a.Key=="wrath");
-        Assert.Equal(105.105m,wrath.Effects[0].MinimumValue);Assert.Equal(30m,wrath.ResourceCosts[0].Amount);
+        Assert.Equal(112.035m,wrath.Effects[0].MinimumValue);Assert.Equal(30m,wrath.ResourceCosts[0].Amount);
         Assert.Equal(before,JsonSerializer.Serialize(r));
         r.Talents.Ranks["naturalist"]=0;var control=Run(r);
         Assert.Equal(control.EndingMana,result.EndingMana);

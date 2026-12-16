@@ -33,6 +33,11 @@ public sealed class ForeverBalanceDruidTalents
         Supported.Select(x=>(x.Key,x.Value.Tree,x.Value.Maximum)).ToArray();
 
     public int Rank(string key)=>Ranks?.GetValueOrDefault(key)??0;
+    // The historical solo builder allocates Improved Wrath and Improved Starfire
+    // separately. Direct simulations may explicitly select Starlight Wrath (16814).
+    public int WrathSpeedRank() => Rank("starlight-wrath") > 0 ? Rank("starlight-wrath") : Rank("improved-wrath");
+    public int StarfireSpeedRank() => Rank("starlight-wrath") > 0 ? Rank("starlight-wrath") : Rank("improved-starfire");
+
     public void Validate()
     {
         if (Ranks is null || BalancePointsSpent<0 || FeralPointsSpent<0 || RestorationPointsSpent<0 ||
@@ -46,6 +51,8 @@ public sealed class ForeverBalanceDruidTalents
             if(allow.Tree=="balance")balance+=rank;
             if(allow.Tree=="restoration")resto+=rank;
         }
+        if (Rank("starlight-wrath") > 0 && (Rank("improved-wrath") > 0 || Rank("improved-starfire") > 0))
+            throw new ArgumentException("Starlight Wrath cannot be combined with historical Improved Wrath or Improved Starfire.");
         if(balance>BalancePointsSpent||resto>RestorationPointsSpent)
             throw new ArgumentException("Balance talent ranks exceed allocated points.");
         if(Rank("eclipse")>0&&BalancePointsSpent<21)
@@ -60,18 +67,20 @@ public sealed class ForeverBalanceDruidTalents
 }
 public sealed class ForeverBalanceDruidTuning
 {
-    public decimal WrathDamage {get;set;}=91m;
+    // Level 60, build 71427. Fixed damage uses base plus level growth,
+    // without a random range. Starfire assumes the rank VII book.
+    public decimal WrathDamage {get;set;}=97m;
     public decimal WrathMana {get;set;}=120m;
-    public decimal StarfireDamage {get;set;}=381m;
+    public decimal StarfireDamage {get;set;}=533m;
     public decimal StarfireMana {get;set;}=340m;
-    public decimal MoonfireDirectDamage {get;set;}=135m;
-    public decimal MoonfireTickDamage {get;set;}=15m;
+    public decimal MoonfireDirectDamage {get;set;}=139.6m;
+    public decimal MoonfireTickDamage {get;set;}=60m;
     public decimal MoonfireMana {get;set;}=375m;
     public decimal InsectSwarmTickDamage {get;set;}=31m;
     public decimal InsectSwarmMana {get;set;}=160m;
-    // Provisional level-60 Hurricane rank values (not Blizzard-verified).
-    public decimal HurricaneMana {get;set;}=850m;
-    public decimal HurricaneTickDamage {get;set;}=155m;
+    // Hurricane rank III (17402) triggers 1278759 once per second.
+    public decimal HurricaneMana {get;set;}=1495m;
+    public decimal HurricaneTickDamage {get;set;}=132m;
     // Forever rank 4: 115 Mana, 505 armor reduction, 40 sec.
     public decimal FaerieFireMana {get;set;}=115m;
     public decimal FaerieFireArmorReduction {get;set;}=505m;
@@ -116,15 +125,15 @@ public static class ForeverBalanceDruidSpellbook
         var moonBonus=1m+t.Rank("improved-moonfire")*.05m;
         // Historical Forever: Moonglow and Improved Wrath subtract from one cost multiplier.
         var moonglow=1m-(t.Rank("moonglow") switch {1=>.08m,2=>.17m,3=>.25m,_=>0.00m});
-        var wrathMana=t.Rank("moonglow")==0||t.Rank("improved-wrath")==0
-            ? v.WrathMana*moonglow*(1m-t.Rank("improved-wrath")*.1m)
-            : v.WrathMana*(moonglow-t.Rank("improved-wrath")*.1m);
+        var wrathMana=t.Rank("moonglow")==0||t.WrathSpeedRank()==0
+            ? v.WrathMana*moonglow*(1m-t.WrathSpeedRank()*.1m)
+            : v.WrathMana*(moonglow-t.WrathSpeedRank()*.1m);
         var durationBonus=t.Rank("natures-splendor")>0?3m:0m;
         var wrath=spell("wrath","Wrath",wrathMana,
-            Math.Max(1m,2m-t.Rank("improved-wrath")*.1m),
-            hit("wrath-impact","nature",(v.WrathDamage+spellPower*.57m)*damageBonus));
+            Math.Max(1m,2m-t.WrathSpeedRank()*.1m),
+            hit("wrath-impact","nature",(v.WrathDamage+spellPower*.571m)*damageBonus));
         var starfire=spell("starfire","Starfire",v.StarfireMana*moonglow,
-            Math.Max(1.5m,3.5m-t.Rank("improved-starfire")*.1m),
+            Math.Max(1.5m,3.5m-t.StarfireSpeedRank()*.1m),
             hit("starfire-impact","arcane",(v.StarfireDamage+spellPower*1m)*damageBonus));
         var moonfire=spell("moonfire","Moonfire",v.MoonfireMana*moonglow,0m,
             hit("moonfire-impact","arcane",(v.MoonfireDirectDamage+spellPower*.15m)*damageBonus*moonBonus),
@@ -140,10 +149,10 @@ public static class ForeverBalanceDruidSpellbook
                 (v.InsectSwarmTickDamage+spellPower*.158m)*damageBonus*dotBonus,12m+(durationBonus>0m?2m:0m),2m));
         var hurricane=spell("hurricane","Hurricane",v.HurricaneMana*moonglow,0m,
             hit("hurricane-tick","nature",
-                (v.HurricaneTickDamage+spellPower*.13m)*damageBonus));
+                (v.HurricaneTickDamage+spellPower*.03m)*damageBonus));
         hurricane.Effects[0].ApplyOnChannelTick=true;
         hurricane.ChannelDurationSeconds=10m;
-        hurricane.ChannelTickIntervalSeconds=2m;
+        hurricane.ChannelTickIntervalSeconds=1m;
         // Forever removed Hurricane's cooldown; never set a made-up cooldown.
         var faerieFire=spell("faerie-fire", "Faerie Fire",v.FaerieFireMana,0m,
             new AbilityEffectDefinition {

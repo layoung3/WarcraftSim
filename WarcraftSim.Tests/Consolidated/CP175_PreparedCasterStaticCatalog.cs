@@ -305,8 +305,8 @@ public sealed class Cp175PreparedCasterStaticCatalog
         f.Profile.Buffs.Selections=[new() {BuffKey="haste",Stats=new() {Values=new() {["cast-haste-percent"]=100m}}}];
         var result=f.Run();
         var ticks=result.Run.Timeline.Where(x=>x.Type==CombatEventType.Damage&&x.AbilityKey=="hurricane"&&x.TargetActorKey=="target").ToArray();
-        Assert.Equal(new[]{2m,4m,6m,8m,10m},ticks.Select(x=>x.TimeSeconds).ToArray());
-        Assert.Equal(5m,result.Run.CustomMetrics["balance-hurricane-secondary-hits"]);
+        Assert.Equal(new[]{1m,2m,3m,4m,5m,6m,7m,8m,9m,10m},ticks.Select(x=>x.TimeSeconds).ToArray());
+        Assert.Equal(10m,result.Run.CustomMetrics["balance-hurricane-secondary-hits"]);
     }
 
     [Theory]
