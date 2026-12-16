@@ -8,6 +8,8 @@ public sealed class MageWavePlan
 {
     public string Mode { get; set; } = "auto";
     public List<string> Priority { get; set; } = [];
+    public bool FlamestrikeClearcastingOnly { get; set; }
+    public decimal FlamestrikeCoveragePercent { get; set; } = 100m;
     public bool ExcludeBoss { get; set; }
     public decimal DelaySeconds { get; set; }
     public decimal StopEarlySeconds { get; set; }
@@ -26,6 +28,8 @@ internal sealed class MageWaveRotation : ICombatEventProcessor
     private readonly RotationTargetDefinition _addTarget = new() { Mode = RotationTargetSelectionModes.Fixed };
     private readonly RotationTargetDefinition _defaultTarget = new();
 
+    public IEnumerable<string> NormalAreaSpells => _normal.Select(entry => entry.AbilityKey);
+
     private static bool Alive(SoloDpsAddWindow add, decimal now) =>
         now >= add.SpawnTimeSeconds && now < add.DespawnTimeSeconds;
 
@@ -37,6 +41,7 @@ internal sealed class MageWaveRotation : ICombatEventProcessor
     public MageWaveRotation(MageSimRequest request, RotationProfile rotation,
         SimulationActorState mage, SimulationContext context)
     {
+        _normal = rotation.Entries.Where(e => Area(e.AbilityKey)).ToList();
         if (request.SoloEncounter is not { Enabled: true, AddWindows: { } windows } ||
             !windows.Any(a => a?.MageAoe != null)) return;
         _adds = windows.OrderBy(a => a?.SpawnTimeSeconds).ToList();
@@ -47,6 +52,8 @@ internal sealed class MageWaveRotation : ICombatEventProcessor
             if (add == null || string.IsNullOrWhiteSpace(add.TargetKey) || !byKey.TryAdd(add.TargetKey, add))
                 throw new ArgumentException("Wave targets must be unique configured enemies.");
             if (add.MageAoe is not { } p) continue;
+            if (p.FlamestrikeCoveragePercent is < 0m or > 100m)
+                throw new ArgumentException("Flamestrike ground coverage must be between 0 and 100 percent.");
             if (p.Mode is not ("auto" or "skip" or "priority") ||
                 p.DelaySeconds < 0 || p.StopEarlySeconds < 0 ||
                 p.Mode != "skip" && p.DelaySeconds + p.StopEarlySeconds >= add.DespawnTimeSeconds - add.SpawnTimeSeconds)
@@ -65,7 +72,6 @@ internal sealed class MageWaveRotation : ICombatEventProcessor
                 _overrides.TryAdd(key, new RotationEntry { AbilityKey = key, IsEnabled = false });
             }
         }
-        _normal = rotation.Entries.Where(e => Area(e.AbilityKey)).ToList();
         _automaticTargets = _normal.Where(e => e.Target.Mode == RotationTargetSelectionModes.Default).ToList();
         rotation.Entries.InsertRange(0, _overrides.Values);
         var effects = new HashSet<AbilityEffectDefinition>();
@@ -105,6 +111,11 @@ internal sealed class MageWaveRotation : ICombatEventProcessor
         var now = context.CurrentTimeSeconds;
         // Ground-effect conditions must check the add's aura when the boss
         // is out of range. Preserve explicitly targeted custom actions.
+        var active = _adds.FirstOrDefault(a => Available(a, now));
+        var clearcasting = context.GetActor("mage")!.ActiveAuras.Any(a =>
+            a.Definition.Key == "mage-clearcasting" && a.IsActiveAt(now));
+        if (active?.MageAoe?.FlamestrikeClearcastingOnly == true && !clearcasting)
+            foreach (var entry in _normal.Where(e => e.AbilityKey == "flamestrike")) entry.IsEnabled = false;
         var anchor = _adds.FirstOrDefault(a => Available(a, now) && a.MageAoe?.ExcludeBoss == true);
         _addTarget.ActorKey = anchor?.TargetKey;
         foreach (var entry in _automaticTargets)
@@ -113,14 +124,15 @@ internal sealed class MageWaveRotation : ICombatEventProcessor
             if (anchor != null && !CanLand(entry.AbilityKey, anchor, now)) entry.IsEnabled = false;
         }
         var wave = _adds.FirstOrDefault(a => Available(a, now) && a.MageAoe?.Mode == "priority");
-        if (wave == null && (_adds.Any(a => Available(a, now)) || !_adds.Any(a => Alive(a, now)))) return;
+        if (wave == null && (active != null || !_adds.Any(a => Alive(a, now)))) return;
         foreach (var entry in _normal) entry.IsEnabled = false;
         if (wave?.MageAoe is not { } plan) return;
         for (int i = 0; i < plan.Priority.Count; i++)
         {
             var entry = _overrides[plan.Priority[i]];
             entry.Priority = i - plan.Priority.Count;
-            entry.IsEnabled = CanLand(entry.AbilityKey, wave, now);
+            entry.IsEnabled = CanLand(entry.AbilityKey, wave, now) &&
+                (entry.AbilityKey != "flamestrike" || !plan.FlamestrikeClearcastingOnly || clearcasting);
             entry.Target.Mode = RotationTargetSelectionModes.Fixed;
             entry.Target.ActorKey = wave.TargetKey;
         }

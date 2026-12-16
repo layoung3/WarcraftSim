@@ -1569,6 +1569,12 @@ const magePriorityOptions=[
  ['useScorchFiller','Replace Fireball with Scorch (adaptive Fire, enable Scorch and disable Frostfire Bolt)',null,'fire'],
  ['useEvocation','Evocation for mana']
 ];
+function validateEvocationTime(time,duration,enabled){
+ if(time==null)return null;
+ if(!enabled)throw Error('Enable Evocation for mana or clear its manual time.');
+ if(!Number.isFinite(time)||time<0||time>=duration)throw Error('Choose an Evocation time from pull until before the fight ends.');
+ return time;
+}
 function saveConfig(){return {schema:'warcraftsim.solo-dps-build',version:1,itemizedMode,classKey:$('classKey').value,specialization:$('spec').value,race:$('race').value,provisional:$('provisional').checked,gear:cfg.equipment,modifiers:cfg.effects,
  preparedCombatConsumables:[
   ...Object.entries(request?.combatItems||{}).filter(([key,value])=>key.endsWith('Charges')&&Number(value)>0)
@@ -1648,6 +1654,10 @@ async function applyConfig(data){
    if(typeof value!=='boolean')throw Error('Invalid Mage priority setting '+key);
    request[key]=value;
   }
+  const {planWaveMana=true,evocationAtSeconds=null}=data.encounter?.classSettings||{};
+  if(typeof planWaveMana!=='boolean')throw Error('Wave mana planning must be enabled or disabled.');
+  request.planWaveMana=planWaveMana;
+  request.evocationAtSeconds=validateEvocationTime(evocationAtSeconds,Number(data.encounter?.duration??$('duration').value),request.useEvocation);
   // Old exports contain no prepared Major Mana Potion selection; default OFF.
   const charges=Number(data.encounter?.majorManaPotionCharges??0);
   if(!Number.isInteger(charges)||charges<0||charges>20)throw Error('Invalid prepared Mana Potion quantity.');
@@ -1774,6 +1784,11 @@ function renderPriorityConditions(){
   ['lifeTapAboveHealthPercent','Life Tap above health (%)']
  ]:[];
  if(cls==='mage'){
+  const planning=document.createElement('input'),time=document.createElement('input');
+  planning.id='planWaveMana';planning.type='checkbox';planning.checked=request.planWaveMana!==false;
+  time.id='evocationAtSeconds';time.type='number';time.step='any';time.min='0';
+  time.placeholder='Automatic';time.value=request.evocationAtSeconds??'';
+  time.disabled=!request.useEvocation;
   let scorchFiller;
   const syncFiller=()=>{if(scorchFiller)scorchFiller.disabled=!request.useScorch||request.useFrostfireBolt;};
   for(const [key,name,talent,spec] of [['useArcanePower','Use learned Arcane Power','arcane-power'],
@@ -1788,9 +1803,25 @@ function renderPriorityConditions(){
     try{await previewPriority();buildDirty=true;}
     catch(error){request[key]=prior;control.checked=prior;note('Mage priority rejected: '+error.message);}
     syncFiller();
+    if(key==='useEvocation'){
+     time.disabled=!request.useEvocation;
+     if(time.disabled){time.value='';request.evocationAtSeconds=null;}
+    }
    });
    label.append(control,document.createTextNode(' '+name));root.append(label);
   }
+  const planLabel=document.createElement('label');planLabel.className='check-row';
+  planLabel.append(planning,' Plan mana for add waves');
+  planning.addEventListener('change',()=>{request.planWaveMana=planning.checked;buildDirty=true;});
+  const timeLabel=document.createElement('label');timeLabel.append('Evocation at (s)',time);
+  time.addEventListener('input',()=>{
+   request.evocationAtSeconds=time.value===''&&!time.validity.badInput?null:time.valueAsNumber;
+   buildDirty=true;
+  });
+  const hint=document.createElement('p');hint.className='inline-note';hint.id='mageWaveManaHint';
+  hint.textContent='Plan ahead for upcoming AoE waves. Leave Evocation blank for automatic timing. When wave planning is on, the Mage can save mana and channel before an AoE window. Without waves the mana threshold applies. A time overrides the threshold for one cast at the first legal opportunity at or after that second. Disabling Evocation clears its time.';
+  time.setAttribute('aria-describedby',hint.id);
+  root.append(planLabel,timeLabel,hint);
  }
  for(const [key,label] of fields){
    if(!(key in request))continue;
@@ -1897,6 +1928,8 @@ body=function(){
     throw Error('Enter a distance from 0 to 60 yards.');
    if($('modifiers').querySelector('input:invalid'))throw Error('Check the highlighted consumable settings in Buffs & Consumables.');
    if(!$('mageLatency').checkValidity())throw Error('Enter an input delay from 0 to 1,000 ms.');
+   child.planWaveMana=request.planWaveMana!==false;
+   child.evocationAtSeconds=validateEvocationTime(request.evocationAtSeconds,child.durationSeconds,request.useEvocation);
    child.inputLatencyMs=request.inputLatencyMs??0;
    child.combatItems.majorManaPotionBelowManaPercent=request.majorManaPotionBelowManaPercent;
    child.arcaneMissilesRank=Number($('mageMissilesRank').value);
@@ -2103,6 +2136,8 @@ saveConfig=function(){
  };
  else if(!isRestrictedCaster())built.encounter.classSettings={
   ...($('classKey').value==='mage'?{mageMissilesRank:Number($('mageMissilesRank').value),
+   planWaveMana:request.planWaveMana!==false,
+   evocationAtSeconds:validateEvocationTime(request.evocationAtSeconds,Number($('duration').value),request.useEvocation),
    elementalPurgingPrePullSeconds:elementalPurgingSeconds()}:{}),
   mageArmor:$('mageArmor').checked,
   magePrePullActions:$('classKey').value==='mage'?magePrepActions():[],
@@ -2868,8 +2903,21 @@ function renderMageWaves(){
   boss.append(option('yes','Yes · boss and adds'),option('no','No · adds only'));
   boss.value=plan.excludeBoss?'no':'yes';
   boss.onchange=()=>{plan.excludeBoss=boss.value==='no';save();};
+  const coverage=number('Flamestrike ground coverage (%)',plan.flamestrikeCoveragePercent??100,100,
+   value=>{plan.flamestrikeCoveragePercent=value;save();});
+  const free=field(grid,'Flamestrike use',document.createElement('select'));
+  free.append(option('always','When ready'),option('free','Clearcasting only'));
+  free.value=plan.flamestrikeClearcastingOnly?'free':'always';
+  free.onchange=()=>{plan.flamestrikeClearcastingOnly=free.value==='free';save();};
+  const coverageHint=document.createElement('p');coverageHint.className='inline-note';
+  coverageHint.id='flamestrikeHint'+index;
+  coverageHint.textContent='Ground coverage scales average Flamestrike tick damage. The initial hit is unchanged.';
+  coverage.setAttribute('aria-describedby',coverageHint.id);
+  section.append(coverageHint);
   const order=document.createElement('div');order.className='wave-order settings-grid';section.append(order);
   function drawOrder(){
+   const showCoverage=plan.mode==='auto'||(plan.mode==='priority'&&plan.priority.includes('flamestrike'));
+   free.parentElement.hidden=coverage.parentElement.hidden=coverageHint.hidden=!showCoverage;
    for(const control of [delay,early,boss])control.disabled=plan.mode==='skip';
    order.replaceChildren();
    if(plan.mode!=='priority')return;

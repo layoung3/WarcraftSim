@@ -169,6 +169,7 @@ public sealed class MageSimRunner
         var rotation = MageAdaptiveRotation.Build(request);
         SoloDpsPriorityConditionBridge.Apply(rotation,request.PriorityConditions,request.CustomPriority,context.Actors.Keys);
         var waves = new MageWaveRotation(request, rotation, mage, context);
+        var manaPlanner = new MageWaveManaPlanner(request, rotation, mage, waves);
         var auraManager = new AuraManager();
         var externalDebuffs=new ForeverExternalTargetDebuffProcessor(
             request.ExternalModifiers,request.Character.Level,auraManager);
@@ -239,7 +240,7 @@ public sealed class MageSimRunner
             new MageIgniteRollingProcessor(auraManager,
                 request.UseIgnite ? request.Talents.Rank("ignite") : 0),
             new MageOpeningCast(request.PrePullSpell, mage, executor, timing),
-            impact,frostbite,items, new ThreatManager(new MageDamageThreatResolver(request)), waves, priority]);
+            impact,frostbite,items, new ThreatManager(new MageDamageThreatResolver(request)), waves, manaPlanner, priority]);
         regen.Initialize(context);
         if (request.PrePullActions is null || request.PrePullActions.Count > 5 ||
             request.PrePullActions.Any(a => a is null || a.TimeSeconds is < -60m or >= 0m ||
@@ -283,6 +284,7 @@ public sealed class MageSimRunner
             run.CustomMetrics[$"mage-{spell.Key}-travel-seconds"]=spell.Effects[0].TravelTimeSeconds;
         equipmentEffects.WriteMetrics(run);
         manaItems.WriteMetrics(run);
+        manaPlanner.WriteMetrics(run);
         racialActive.WriteMetrics(run);
         run.CustomMetrics["mage-burning-soul-resisted-hits"]=firePushback.ResistedHits;
         run.CustomMetrics["mage-cast-pushback-seconds"]=firePushback.TotalPushbackSeconds;
@@ -492,6 +494,10 @@ public sealed class MageSimRunner
                 request.SoloEncounter is { Enabled: true } encounter)
                 foreach (var window in encounter.DamageWindows)
                     fireVulnerability *= window.Multiplier(context.CurrentTimeSeconds, effect.SchoolKey);
+            if (ability.Key == "flamestrike" && deliveryType == CombatEffectDeliveryType.Periodic &&
+                request.SoloEncounter is { Enabled: true } scriptWithAdds && target.Key != "target")
+                fireVulnerability *= (scriptWithAdds.AddWindows.FirstOrDefault(a => a.TargetKey == target.Key)
+                    ?.MageAoe?.FlamestrikeCoveragePercent ?? 100m) / 100m;
             // 70707 Fire Power: own Ignite, Improved Scorch, Fireball,
             // Pyroblast and Impact effects count. Frostfire benefits from
             // those effects, but its dual-school aura cannot COUNT as one.

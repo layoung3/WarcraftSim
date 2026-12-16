@@ -14,6 +14,8 @@ The original screen covered 184 leaderboard entries. Gloomlurker, Anara, Elder a
 
 Pull auras determine supported consumes and party effects. Wizard Oil is applied to the weapon in the 138 kills with temporary enchant 2627. Observed cast events supply counts and earliest use times for mana items and Spellblasting potions. The engine still checks cooldowns, health and missing mana. The robe waits behind available mana items. A manual use requested for a future time does not prevent an earlier robe use. Unreported raid support is an explicit assumption. See [per-kill matching](Forever-Mage-benchmark-buffs.md).
 
+The benchmark enables automatic wave mana planning. Evocation uses its mana threshold on unscripted fights and can start before an upcoming pack. See the [equipped timing comparison](Forever-Mage-impact-audit.md) for the separate manual Evocation replay.
+
 ## Reading the results
 
 Sim DPS is the mean over seeds 132001–132100 for a single kill duration. P95 is its interpolated 95th percentile, a measure of simulated randomness. A ranked player's percentile describes a different population. The table reports medians across matched kills. Gap uses 100 × (mean simulation DPS / logged DPS − 1) for each pair before taking the median. Absolute error uses the same calculation with the sign removed before aggregation. Medians of individual columns need not divide to the reported gap.
@@ -28,24 +30,24 @@ Across 142 matched player kills, the benchmark ran 14,200 simulations. There wer
 | Gharalis the Abyssal | Arcane | 4 | 837.2 | 817.8 | 927.2 | -2.6% | 3.8% |
 | Gharalis the Abyssal | Fire | 6 | 784.4 | 880.8 | 954.6 | +9.8% | 9.8% |
 | Gharalis the Abyssal | Frost | 3 | 646.8 | 593.2 | 687.8 | -6.6% | 6.6% |
-| Bandalar | Arcane | 4 | 1420.1 | 803.5 | 935.5 | -43.1% | 43.1% |
-| Bandalar | Fire | 4 | 1220.9 | 847.9 | 977.2 | -32.2% | 32.2% |
-| Bandalar | Frost | 3 | 1162.1 | 690.6 | 822.2 | -41.4% | 41.4% |
-| Kathris the Haunted | Arcane | 5 | 997.6 | 647.0 | 760.8 | -35.9% | 35.9% |
-| Kathris the Haunted | Fire | 4 | 904.0 | 803.4 | 928.6 | -10.5% | 10.5% |
-| Kathris the Haunted | Frost | 4 | 751.6 | 583.5 | 689.9 | -21.0% | 21.0% |
+| Bandalar | Arcane | 4 | 1420.1 | 774.7 | 904.0 | -46.1% | 46.1% |
+| Bandalar | Fire | 4 | 1220.9 | 790.2 | 926.0 | -36.8% | 36.8% |
+| Bandalar | Frost | 3 | 1162.1 | 704.6 | 821.1 | -40.2% | 40.2% |
+| Kathris the Haunted | Arcane | 5 | 997.6 | 762.2 | 866.7 | -23.3% | 23.3% |
+| Kathris the Haunted | Fire | 4 | 904.0 | 801.7 | 871.5 | -10.6% | 10.6% |
+| Kathris the Haunted | Frost | 4 | 751.6 | 642.2 | 707.3 | -13.1% | 13.1% |
 | Old Gloomlurker | Arcane | 11 | 788.5 | 781.3 | 870.8 | -2.8% | 6.8% |
-| Old Gloomlurker | Fire | 10 | 734.1 | 807.2 | 905.7 | +7.5% | 7.6% |
-| Old Gloomlurker | Frost | 7 | 584.9 | 527.6 | 596.0 | -16.9% | 16.9% |
+| Old Gloomlurker | Fire | 10 | 734.1 | 807.2 | 905.7 | +7.5% | 9.1% |
+| Old Gloomlurker | Frost | 7 | 584.9 | 484.3 | 580.0 | -23.7% | 23.7% |
 | Anara Chillwind | Arcane | 11 | 774.2 | 791.1 | 897.7 | +1.6% | 3.0% |
 | Anara Chillwind | Fire | 4 | 760.8 | 846.4 | 949.1 | +11.2% | 11.2% |
 | Anara Chillwind | Frost | 6 | 657.9 | 710.5 | 818.7 | +5.7% | 5.7% |
-| Elder Minderel | Arcane | 8 | 705.1 | 594.8 | 670.9 | -16.8% | 16.8% |
-| Elder Minderel | Fire | 3 | 707.2 | 494.0 | 573.0 | -30.2% | 30.2% |
-| Elder Minderel | Frost | 4 | 629.3 | 441.5 | 515.1 | -25.0% | 25.0% |
-| Well of Sorrow | Arcane | 9 | 956.7 | 716.2 | 841.2 | -26.9% | 26.9% |
-| Well of Sorrow | Fire | 4 | 1047.1 | 803.5 | 896.2 | -27.5% | 27.5% |
-| Well of Sorrow | Frost | 4 | 783.7 | 687.4 | 784.1 | -15.0% | 15.0% |
+| Elder Minderel | Arcane | 8 | 705.1 | 568.7 | 634.3 | -20.5% | 20.5% |
+| Elder Minderel | Fire | 3 | 707.2 | 455.8 | 512.9 | -35.5% | 35.5% |
+| Elder Minderel | Frost | 4 | 629.3 | 470.6 | 538.5 | -21.3% | 21.3% |
+| Well of Sorrow | Arcane | 9 | 956.7 | 695.9 | 816.2 | -30.0% | 30.0% |
+| Well of Sorrow | Fire | 4 | 1047.1 | 792.4 | 896.9 | -28.5% | 28.5% |
+| Well of Sorrow | Frost | 4 | 783.7 | 667.5 | 781.7 | -16.8% | 16.8% |
 | Amethrax | Arcane | 4 | 851.7 | 719.7 | 820.1 | -15.1% | 15.1% |
 | Amethrax | Fire | 4 | 829.7 | 807.5 | 919.5 | -3.3% | 3.3% |
 | Amethrax | Frost | 4 | 650.4 | 656.2 | 753.7 | +2.7% | 7.2% |
@@ -58,41 +60,41 @@ These counts compare observed actions with one representative run per player kil
 
 | Spec | Spell | Players using spell | Logged | Simulated |
 |---|---|---:|---:|---:|
-| Arcane | arcane-blast | 61/61 | 1588 | 1033 |
-| Arcane | fire-blast | 61/61 | 1288 | 1106 |
-| Arcane | arcane-wrath | 61/61 | 558 | 565 |
-| Arcane | scorch | 22/61 | 101 | 1007 |
-| Arcane | arcane-missiles | 61/61 | 668 | 427 |
-| Arcane | pyroblast | 61/61 | 499 | 460 |
-| Arcane | arcane-explosion | 21/61 | 513 | 298 |
+| Arcane | arcane-blast | 61/61 | 1588 | 922 |
+| Arcane | fire-blast | 61/61 | 1288 | 1059 |
+| Arcane | arcane-wrath | 61/61 | 558 | 517 |
+| Arcane | arcane-missiles | 61/61 | 668 | 376 |
+| Arcane | arcane-explosion | 21/61 | 513 | 482 |
+| Arcane | pyroblast | 61/61 | 499 | 431 |
+| Arcane | scorch | 22/61 | 101 | 761 |
 | Arcane | arcane-power | 61/61 | 75 | 82 |
-| Arcane | presence-of-mind | 60/61 | 72 | 71 |
+| Arcane | presence-of-mind | 60/61 | 72 | 75 |
 | Arcane | evocation | 22/61 | 22 | 61 |
-| Arcane | flamestrike | 9/61 | 31 | 38 |
+| Arcane | flamestrike | 9/61 | 31 | 52 |
 | Arcane | fireball | 16/61 | 60 | 0 |
-| Fire | scorch | 43/43 | 1524 | 1404 |
-| Fire | fire-blast | 43/43 | 1027 | 909 |
-| Fire | pyroblast | 43/43 | 558 | 510 |
-| Fire | arcane-blast | 39/43 | 302 | 300 |
-| Fire | fireball | 21/43 | 265 | 226 |
-| Fire | arcane-explosion | 13/43 | 159 | 305 |
-| Fire | arcane-missiles | 33/43 | 137 | 140 |
-| Fire | flamestrike | 7/43 | 42 | 39 |
+| Fire | scorch | 43/43 | 1524 | 1327 |
+| Fire | fire-blast | 43/43 | 1027 | 842 |
+| Fire | pyroblast | 43/43 | 558 | 476 |
+| Fire | arcane-blast | 39/43 | 302 | 274 |
+| Fire | arcane-explosion | 13/43 | 159 | 397 |
+| Fire | fireball | 21/43 | 265 | 216 |
+| Fire | arcane-missiles | 33/43 | 137 | 131 |
+| Fire | flamestrike | 7/43 | 42 | 48 |
 | Fire | evocation | 11/43 | 11 | 43 |
-| Fire | combustion | 0/43 | 0 | 53 |
+| Fire | combustion | 0/43 | 0 | 52 |
 | Fire | blast-wave | 13/43 | 30 | 0 |
 | Fire | cone-of-cold | 4/43 | 8 | 0 |
-| Frost | frostbolt | 38/38 | 1845 | 1546 |
-| Frost | cone-of-cold | 32/38 | 305 | 287 |
-| Frost | ice-lance | 38/38 | 282 | 240 |
-| Frost | ice-barrier | 38/38 | 178 | 84 |
-| Frost | blizzard | 12/38 | 112 | 64 |
-| Frost | arcane-explosion | 12/38 | 92 | 68 |
+| Frost | frostbolt | 38/38 | 1845 | 1287 |
+| Frost | cone-of-cold | 32/38 | 305 | 279 |
+| Frost | ice-lance | 38/38 | 282 | 183 |
+| Frost | ice-barrier | 38/38 | 178 | 81 |
+| Frost | blizzard | 12/38 | 112 | 108 |
+| Frost | arcane-explosion | 12/38 | 92 | 104 |
 | Frost | arcane-missiles | 13/38 | 94 | 0 |
 | Frost | evocation | 12/38 | 12 | 38 |
 | Frost | cold-snap | 6/38 | 6 | 38 |
 | Frost | arcane-blast | 6/38 | 33 | 0 |
-| Frost | frost-nova | 4/38 | 7 | 22 |
+| Frost | frost-nova | 4/38 | 7 | 21 |
 | Frost | fire-blast | 15/38 | 27 | 0 |
 | Frost | ice-block | 8/38 | 8 | 0 |
 
@@ -116,7 +118,7 @@ Damage event times bound when the raid attacked each target. They cannot establi
 | Old Gloomlurker | Boss plus one intermittent add from 40 s every 42 s for 16 s, at most eight. No fog penalty. |
 | Gharalis the Abyssal | One active primary through swaps. Unstable Possession 1287664 appeared at 94.05–105.49 s in six raids. Direct-hit gaps across the return were 0.754, 0.349, 0.235, 0.133, 0.356 and 2.078 s. Use a 0.35 s damage block ending at 54% of duration, then +20% through 87.5%. Periodic damage may continue in logs. |
 | Bandalar | Seven staggered arrivals at offsets 0, 2, 4, 5, 7, 9 and 10 s from 26 s, recurring every 62 s. Estimate 18 s uptime, maximum four waves. |
-| Kathris the Haunted | 5, 8 and 10 adds at 22.4%, 49.3% and 79.8% of duration for 14, 15 and 13 seconds. Only adds are in Mage area range. Arcane prioritizes Arcane Explosion, Fire and Frost use their normal rotations. See the [wave comparison](Forever-Mage-impact-audit.md). |
+| Kathris the Haunted | 5, 8 and 10 adds at 22.4%, 49.3% and 79.8% of duration for 14, 15 and 13 seconds. Only adds are in Mage area range. Arcane prioritizes Arcane Explosion, Fire and Frost use their normal rotations. Flamestrike ground coverage is estimated at 25%. See the [wave comparison](Forever-Mage-impact-audit.md). |
 | Anara Chillwind | Single target with uninterrupted casting. |
 | Elder Minderel | Two early adds plus Crystallize. Four raids showed 4–5 arrivals at 63–69 s with clusters near 125, 190 and 249 s. Model four adds from 66 s every 60 s for 16 s, at most seven waves. Raids had 36–47 distinct targets. This approximation misses much of the wave damage. |
 | Well of Sorrow | Three adds at 32 s and every 40 s for an assumed 15 s. Unusual mana recovery and short cast intervals remain unexplained. |

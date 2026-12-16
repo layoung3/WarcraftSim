@@ -47,7 +47,7 @@ const haunted=raids.create('Kathris the Haunted',200,'arcane').addWindows;
 assert.equal(haunted.length,23);
 for(const [start,count] of [[44.8,5],[98.6,8],[159.6,10]])
  assert.equal(haunted.filter(a=>a.spawnTimeSeconds===start).length,count);
-assert.ok(haunted.every(a=>a.mageAoe.excludeBoss && a.mageAoe.mode==='priority' &&
+assert.ok(haunted.every(a=>a.mageAoe.flamestrikeCoveragePercent===25 && a.mageAoe.excludeBoss && a.mageAoe.mode==='priority' &&
  a.mageAoe.priority[0]==='arcane-explosion'));
 assert.ok(raids.create('Kathris the Haunted',200,'fire').addWindows.every(a=>a.mageAoe.mode==='auto'));
 assert.equal(raids.create('Ancient of Decay',181).addWindows.length,0);

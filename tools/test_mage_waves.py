@@ -36,9 +36,15 @@ def check(page, base, folder):
     field("Wave 1 AoE rotation").select_option("skip")
     field("Wave 2 Spell 2").select_option("flamestrike")
     field("Wave 2 Spell 1").select_option("flamestrike")
-    for name, value in [("Wave 2 Delay from spawn (s)", "1.5"), ("Wave 3 Adds", "11")]:
+    expect(field("Wave 2 Flamestrike ground coverage (%)")).to_have_value("25")
+    field("Wave 2 Flamestrike use").select_option("free")
+    for name, value in [("Wave 2 Flamestrike ground coverage (%)", "47.5"), ("Wave 2 Delay from spawn (s)", "1.5"), ("Wave 3 Adds", "11")]:
         field(name).fill(value)
         field(name).press("Tab")
+    page.click("#tab-rotation")
+    expect(page.locator("#planWaveMana")).to_be_checked()
+    page.uncheck("#planWaveMana")
+    page.fill("#evocationAtSeconds", "177.664")
     with page.expect_download() as download:
         page.click("#exportBuild")
     download.value.save_as(build)
@@ -49,10 +55,21 @@ def check(page, base, folder):
     expect(field("Wave 1 AoE rotation")).to_have_value("skip")
     expect(field("Wave 2 Delay from spawn (s)")).to_have_value("1.5")
     expect(field("Wave 2 Boss in AoE range")).to_have_value("no")
+    expect(field("Wave 2 Flamestrike use")).to_have_value("free")
+    expect(field("Wave 2 Flamestrike ground coverage (%)")).to_have_value("47.5")
+    page.click("#tab-rotation")
+    expect(page.locator("#planWaveMana")).not_to_be_checked()
+    expect(page.locator("#evocationAtSeconds")).to_have_value("177.664")
+    page.check("#planWaveMana")
     with page.expect_response("**/shared/simulate-iterations", timeout=45000) as result:
         page.click("#run")
     assert result.value.ok, result.value.text()[:500]
     assert result.value.request.post_data_json["configuration"]["mage"]["soloEncounter"]["addWindows"] == adds
+    mage = result.value.request.post_data_json["configuration"]["mage"]
+    assert mage["planWaveMana"] and mage["evocationAtSeconds"] == 177.664
+    metrics = result.value.json()["representative"]["sim"]["run"]["customMetrics"]
+    assert 177.664 <= metrics["mage-evocation-start"] < 183
+    expect(page.locator("#mageInsights")).to_contain_text("Manual request at 177.66 s")
     field("Runs per point").fill("2")
     page.get_by_text("Compare AoE waves", exact=True).click()
     panel = page.locator("#mageInsights")

@@ -89,7 +89,7 @@ const ForeverRaids=(()=>{
     }
     for(const add of addWindows)add.mageAoe={
      mode:spec==='arcane'?'priority':'auto',priority:['arcane-explosion'],
-     excludeBoss:true,delaySeconds:0,stopEarlySeconds:0
+     excludeBoss:true,delaySeconds:0,stopEarlySeconds:0,flamestrikeCoveragePercent:25
     };
     break;
    case 'fog':

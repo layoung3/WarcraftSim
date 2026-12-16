@@ -122,6 +122,10 @@
   const copy=structuredClone(config),mage=copy.mage,script=mage.soloEncounter;
   const ratio=duration/mage.durationSeconds;
   mage.durationSeconds=duration;mage.captureTimeline=false;
+  if(mage.evocationAtSeconds!=null&&mage.evocationAtSeconds>=duration){
+   mage.evocationAtSeconds=null;
+   mage.useEvocation=false;
+  }
   const scale=t=>Math.round(t*ratio*1000)/1000;
   for(const phase of script?.bossHealthMilestones||[])phase.timeSeconds=scale(phase.timeSeconds);
   for(const add of script?.addWindows||[]){
@@ -164,11 +168,13 @@
     const targets=new Set(hits.map(e=>e.targetActorKey));
     const spells=new Map();
     for(const e of hits)spells.set(e.abilityKey,(spells.get(e.abilityKey)||0)+e.amount);
-    return [i+1,fmt(group[0].spawnTimeSeconds),targets.size+' / '+group.length,fmt(damage),
+    const start=Number((group[0].spawnTimeSeconds+(group[0].mageAoe?.delaySeconds||0)).toFixed(6));
+    const mana=sim.run.customMetrics?.['mage-wave-mana-at-'+start];
+    return [i+1,fmt(group[0].spawnTimeSeconds),mana==null?'—':fmt(mana),targets.size+' / '+group.length,fmt(damage),
      [...spells].sort((a,b)=>b[1]-a[1]).map(([key])=>human(key||'Unknown')).join(', ')||'—'];
    });
-   detailsTable(panel,'Add waves · representative run',['Wave','Start (s)','Adds hit','Damage','Spells by damage'],
-    rows,'Damage to the listed adds only. A skipped wave can still receive incidental damage.');
+   detailsTable(panel,'Add waves · representative run',['Wave','Spawn (s)','Mana at AoE start','Adds hit','Damage','Spells by damage'],
+    rows,'Mana is sampled when the planned AoE window opens after any delay. Damage includes only the listed adds.');
   }
   panel.append(node('h2','Mana & procs'));
   const metrics=node('div','','result-metrics');
@@ -183,6 +189,11 @@
   }
   panel.append(metrics);
   const values=sim.run.customMetrics||{};
+  const requested=values['mage-evocation-requested'],actual=values['mage-evocation-start'],wave=values['mage-evocation-wave-start'];
+  if(requested!=null||actual!=null){
+   const reason=requested!=null?'Manual request at '+fmt(requested)+' s':wave!=null?'Planned for AoE at '+fmt(wave)+' s':'Automatic';
+   panel.append(node('p','Evocation · '+reason+' · '+(actual==null?'No legal start before the fight ended':'Channel started at '+fmt(actual)+' s'),'inline-note'));
+  }
   if(values['mage-arcane-peak-stacks']){
    const per=values['mage-arcane-base-bonus-per-stack'];
    panel.append(node('h3','Arcane Blast charges'),

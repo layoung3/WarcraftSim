@@ -6,7 +6,29 @@ This experiment uses one Orc Mage’s five kills, all 17 logged items per kill, 
 
 Each simulation column is a mean over seeds 132001–132100 at the recorded kill duration. The simulated mean has no guaranteed relationship to the high-ranked sample. Using an upper-tail log for calibration and then forcing the mean above it would bias the result.
 
-### Kathris wave comparison
+### Kathris mana planning and Flamestrike
+
+The 237.346-second equipped kill logged 970.983 DPS. The comparison holds equipment, talents, consumable timings, boss-only Wisdom and the 5/8/10 wave preset constant. The first two waves prioritize Arcane Explosion. The last wave changes as shown below. Every row uses the same 100 seeds. The reported Evocation time is the median start, and counts are means.
+
+| Timing | Wave three priority | Mean DPS | Gap | Evocation start | Wave three Explosions |
+|---|---|---:|---:|---:|---:|
+| Threshold only | Arcane Explosion | 856.3 | −11.8% | 88.32 s | 1.52 |
+| Automatic | Arcane Explosion | 947.4 | −2.4% | 106.30 s | 8.90 |
+| Manual at 177.664 s | Arcane Explosion | 910.5 | −6.2% | 178.57 s | 7.78 |
+| Automatic | Flamestrike then Explosion, 100% coverage | 945.8 | −2.6% | 106.30 s | 6.77 |
+| Automatic | Flamestrike then Explosion, 25% coverage | 932.5 | −4.0% | 106.30 s | 6.77 |
+| Automatic | Clearcasting Flamestrike then Explosion, 25% | 945.9 | −2.6% | 106.30 s | 7.96 |
+| Manual at 177.664 s | Clearcasting Flamestrike then Explosion, 25% | 906.0 | −6.7% | 178.57 s | 6.82 |
+
+Automatic planning used Evocation before wave two in 99 runs and before wave three in one. All 100 runs cast Arcane Explosion on the last wave, compared with 62 under threshold-only recovery. Mean mana at the start of wave three was 3,134 with automatic timing and 6,397 with manual timing. Automatic casts averaged 8.55, 9.06 and 8.90 Explosions across the waves versus 7, 12 and 11 logged. The simulated DPS agreement does not establish that the rotation matches.
+
+The log shows Clearcasting (12536) from 176.20 until Flamestrike landed at 186.38, with no recorded mana charge. Evocation began at 177.664 and its aura ended at 183.35, when the Flamestrike cast began. The simulation channels for the full eight seconds. It starts area spells after the scripted pack arrives. Manual mode matches the request time subject to cast locks and does not reproduce that early channel end or precast.
+
+Flamestrike (10216) dealt 1,184 damage to two adds on impact. The triggered spell (1279990) then hit 2, 4, 2 and 1 adds, totaling 1,288 damage. Across six casts in four of the matched Kathris kills, 51 triggered hits occurred out of 208 possible hits assuming four ticks and at most nine targets per spell. The rounded 25% setting is an estimate of average exposure. Arrival, movement and deaths can all affect it. The model scales tick damage while keeping the initial hit unchanged, so it can still overstate the two-target opener.
+
+At 25% coverage, always prioritizing Flamestrike cost 14.9 DPS versus Explosion alone (paired standard error 4.1 DPS). Requiring Clearcasting cost 1.5 DPS (paired standard error 1.5 DPS). Explosion alone is the simpler default. The free-only variant is within sampling uncertainty.
+
+### Kathris wave comparison before mana planning
 
 Five of six [raid snapshots](Forever-Mage-benchmark.md) show 5, 8 and 10 distinct adds. The sixth ends with eight observed in the final wave. The 237.346-second equipped kill shows 7, 12 and 11 Arcane Explosion casts. All 155 recorded damage events from that spell hit adds. The template groups adds at median first-damage fractions and uses approximate median individual damage spans of 14, 15 and 13 seconds. Real adds arrived and died at different times. The full first-to-last damage spans were closer to 19–21 seconds.
 

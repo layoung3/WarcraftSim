@@ -16,6 +16,16 @@ In **Encounter**, apply Kathris the Haunted or add scripted enemies. **Add waves
 
 After a run, open **Compare AoE waves** in Mage analysis. Up to four waves, the simulator tries every on/off combination with the same seeds. For larger encounters it toggles one group at a time. The chart shows mean DPS and the paired change from the saved plan. Use more runs if the gap is small. The representative wave table shows actual adds hit and damage. Change the ordered spells and rerun to compare different rotations.
 
+## Mana and Evocation
+
+**Rotation → Ability priority** has two independent settings.
+
+* **Plan mana for add waves** is on by default. The planner estimates each enabled window’s costs using spell priority, cast and channel times, cooldowns and input delay. Skipped waves and permanent cleave targets need no advance reservation. Adaptive rotations favor cheaper spells or pause spending if the next wave needs the mana. Custom spell priorities retain their spending choices.
+* Leave **Evocation at (s)** empty for automatic timing. The planner looks for a gap before a high-cost pack, accounting for target count, the eight-second channel and cooldown availability. An earlier pack can take priority if projected mana falls short. Without a planned wave, normal mana thresholds apply. Turn off planning and leave the time empty for the previous threshold behavior.
+* Enter an elapsed time such as 177.664 for one manual Evocation. This overrides the mana threshold and automatic timing. A cast, global cooldown or input lock can delay the start. Disabling Evocation clears the time. The results show the actual start and mana at the beginning of each planned AoE window.
+
+In **Encounter → Add waves & AoE rotation**, choose **Flamestrike use → Clearcasting only** to avoid spending mana on Flamestrike. Put Arcane Explosion next to use it when the proc is unavailable. **Flamestrike ground coverage (%)** scales periodic damage to adds only. Use 100 for stationary targets or 0 for an immediate exit. Kathris defaults to 25 based on sampled hits. The model does not simulate individual movement paths or adds walking into an existing ground effect.
+
 ## Raid buffs
 
 Mage builds can select Greater Blessing of Kings (+10% to all five primary attributes). The sim combines it multiplicatively with Arcane Mind and rounds down once. Choose Headmaster’s Charge separately when the party has its +20 Intellect effect. The [equipped raid audit](audits/Forever-Mage-impact-audit.md) lists the evidence for each selection.
