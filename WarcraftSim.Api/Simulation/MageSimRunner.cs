@@ -473,7 +473,11 @@ public sealed class MageSimRunner
                 crit += request.Talents.Rank("incineration") * 2m;
             // Current Forever Shatter: 17/33/50% crit for ALL spells
             // against targets treated as Frozen by a Fingers of Frost charge.
-            var frozen=state.IsFrozenSpellDamage(
+            // EV-0029/0030: Blizzard never uses Shatter from charges.
+            // Each missile checks the charges still live when it lands.
+            var frozen=deliveryType==CombatEffectDeliveryType.ChannelTick
+                ? ability.Key=="arcane-missiles" && state.FingersChargesAt(context.CurrentTimeSeconds)>0
+                : state.IsFrozenSpellDamage(
                 context.CurrentResolvingAbilityExecutionId,ability.Key,deliveryType) ||
                 (deliveryType==CombatEffectDeliveryType.Direct &&
                  target.ActiveAuras.Any(a=>a.Definition.Key=="mage-frostbite-freeze" &&
@@ -767,16 +771,14 @@ public sealed class MageSimRunner
                     _frozenSpellKey = null;
                     if(ev.AbilityKey is not null &&
                         _actor.Abilities.TryGetValue(ev.AbilityKey,out var frozenCandidate) &&
+                        !frozenCandidate.Definition.IsChanneled &&
                         IsDamageSpell(frozenCandidate.Definition) && _fingers>0)
                     {
                         CurrentSpellFrozen = true;
                         _frozenSpellKey = ev.AbilityKey;
                         if(ev.AbilityExecutionId is { } frozenExecution)
                             _frozenExecutions[frozenExecution]=ev.AbilityKey;
-                        _fingers--;
-                        if(_fingers==0)
-                            _auras?.RemoveAuras(context,_actor,"mage-fingers-of-frost",
-                                _actor.Key,"last charge consumed");
+                        SpendFingersCharge(context);
                         if(ev.AbilityKey=="ice-lance") FingersOfFrostIceLances++;
                     }
                     if (ev.AbilityKey == "arcane-missiles")
@@ -980,6 +982,8 @@ public sealed class MageSimRunner
                         }
                     }
                     var landed = ev.ResultKey is "hit" or "critical";
+                    if (landed && ev.IsChannelTick && ev.AbilityKey=="arcane-missiles" && _fingers>0)
+                        SpendFingersCharge(context);
                     var empoweredLance = ev.AbilityKey=="ice-lance" &&
                         IsFrozenSpellDamage(ev.AbilityExecutionId,
                             "ice-lance",ev.EffectDeliveryType);
@@ -1155,6 +1159,12 @@ public sealed class MageSimRunner
                     break;
                 case CombatEventType.RotationDecision: RefreshRotation(); break;
             }
+        }
+        private void SpendFingersCharge(SimulationContext context)
+        {
+            if (--_fingers == 0)
+                _auras?.RemoveAuras(context,_actor,"mage-fingers-of-frost",
+                    _actor.Key,"last charge consumed");
         }
         private void RefreshArcaneCost()
         {
