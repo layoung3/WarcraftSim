@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using WarcraftSim.Api.Simulation;
 using WarcraftSim.Core.Simulation.Engine;
+using WarcraftSim.Data.Forever.Druid;
 
 namespace WarcraftSim.Api.Controllers;
 
@@ -9,7 +10,13 @@ namespace WarcraftSim.Api.Controllers;
 public sealed class BalanceDruidSimController : ControllerBase
 {
     [HttpGet("defaults")]
-    public ActionResult<BalanceDruidSimRequest> Defaults()=>Ok(new BalanceDruidSimRequest());
+    public ActionResult<BalanceDruidSimRequest> Defaults([FromQuery] bool build71427 = false)
+    {
+        var request = new BalanceDruidSimRequest();
+        if (build71427)
+            request.Talents = BalanceTalentTree71427.CreatePreset();
+        return Ok(request);
+    }
 
     [HttpPost("run")]
     public async Task<ActionResult<BalanceDruidSimResponse>> Run([FromBody] BalanceDruidSimRequest request,

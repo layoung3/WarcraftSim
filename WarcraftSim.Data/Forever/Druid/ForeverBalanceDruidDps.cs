@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using WarcraftSim.Core.Abilities;
 using WarcraftSim.Core.Simulation;
 
@@ -6,6 +7,9 @@ namespace WarcraftSim.Data.Forever.Druid;
 /// <summary>Modeled level-60 Balance talents; filler points have no phantom benefits.</summary>
 public sealed class ForeverBalanceDruidTalents
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool UseBuild71427 { get; set; }
+
     public int BalancePointsSpent { get; set; } = 41;
     public int FeralPointsSpent { get; set; }
     public int RestorationPointsSpent { get; set; } = 10;
@@ -36,13 +40,18 @@ public sealed class ForeverBalanceDruidTalents
     // The historical solo builder allocates Improved Wrath and Improved Starfire
     // separately. Direct simulations may explicitly select Starlight Wrath (16814).
     public int WrathSpeedRank() => Rank("starlight-wrath") > 0 ? Rank("starlight-wrath") : Rank("improved-wrath");
-    public int StarfireSpeedRank() => Rank("starlight-wrath") > 0 ? Rank("starlight-wrath") : Rank("improved-starfire");
+    public int StarfireSpeedRank() => UseBuild71427 || Rank("starlight-wrath") > 0 ? Rank("starlight-wrath") : Rank("improved-starfire");
 
     public void Validate()
     {
         if (Ranks is null || BalancePointsSpent<0 || FeralPointsSpent<0 || RestorationPointsSpent<0 ||
             BalancePointsSpent+FeralPointsSpent+RestorationPointsSpent>51)
             throw new ArgumentException("Balance talents require at most 51 allocated points.");
+        if (UseBuild71427)
+        {
+            BalanceTalentTree71427.Validate(this);
+            return;
+        }
         var balance=0; var resto=0;
         foreach(var (key,rank) in Ranks)
         {
@@ -117,12 +126,15 @@ public static class ForeverBalanceDruidSpellbook
             ResourceCosts=[new AbilityResourceCost{ResourceKey="mana",Amount=Math.Max(0m,mana)}],
             Effects=effects.ToList()
         };
-        var damageBonus=1m+t.Rank("moonfury")*.02m;
+        var damageBonus = t.UseBuild71427
+            ? 1m + .10m * t.Rank("moonkin-form")
+            : 1m + t.Rank("moonfury") * .02m;
         // Historical Forever Naturalist: 1% per rank, independent of Moonfury.
         // Skip the neutral factor to retain absent/zero-rank decimal serialization.
         if(t.Rank("naturalist")!=0)damageBonus*=1m+t.Rank("naturalist")*.01m;
-        var dotBonus=1m+t.Rank("genesis")*.01m;
-        var moonBonus=1m+t.Rank("improved-moonfire")*.05m;
+        var dotBonus = 1m + t.Rank("genesis") * (t.UseBuild71427 ? .02m : .01m);
+        var moonRank = t.Rank(t.UseBuild71427 ? "moon-and-stars" : "improved-moonfire");
+        var moonBonus = 1m + moonRank * .05m;
         // Historical Forever: Moonglow and Improved Wrath subtract from one cost multiplier.
         var moonglow=1m-(t.Rank("moonglow") switch {1=>.08m,2=>.17m,3=>.25m,_=>0.00m});
         var wrathMana=t.Rank("moonglow")==0||t.WrathSpeedRank()==0
@@ -132,6 +144,8 @@ public static class ForeverBalanceDruidSpellbook
         var wrath=spell("wrath","Wrath",wrathMana,
             Math.Max(1m,2m-t.WrathSpeedRank()*.1m),
             hit("wrath-impact","nature",(v.WrathDamage+spellPower*.571m)*damageBonus));
+        if (t.UseBuild71427)
+            wrath.Effects[0].BonusCriticalChancePercent = BalanceTalentTree71427.EclipseWrathCrit(t.Rank("eclipse"));
         var starfire=spell("starfire","Starfire",v.StarfireMana*moonglow,
             Math.Max(1.5m,3.5m-t.StarfireSpeedRank()*.1m),
             hit("starfire-impact","arcane",(v.StarfireDamage+spellPower*1m)*damageBonus));
@@ -143,7 +157,7 @@ public static class ForeverBalanceDruidSpellbook
         // reapplied after that initial spell is resisted.
         moonfire.Effects[1].DependsOnEffectKey = "moonfire-impact";
         foreach(var effect in moonfire.Effects)
-            effect.BonusCriticalChancePercent=t.Rank("improved-moonfire")*5m;
+            effect.BonusCriticalChancePercent=moonRank*5m;
         var swarm=spell("insect-swarm","Insect Swarm",v.InsectSwarmMana*moonglow,0m,
             dot("insect-swarm-tick","insect-swarm","nature",
                 (v.InsectSwarmTickDamage+spellPower*.158m)*damageBonus*dotBonus,12m+(durationBonus>0m?2m:0m),2m));

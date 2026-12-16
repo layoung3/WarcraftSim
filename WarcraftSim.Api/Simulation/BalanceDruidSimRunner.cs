@@ -42,6 +42,8 @@ public sealed class BalanceDruidSimRunner
             thornsDamage*=1m+request.Talents.Rank("naturalist")*.01m;
         if(request.Talents.Rank("moonfury")!=0)
             thornsDamage*=1m+request.Talents.Rank("moonfury")*.02m;
+        if (request.Talents.UseBuild71427 && request.Talents.Rank("moonkin-form") > 0)
+            thornsDamage *= 1.10m;
         var thorns=new FeralThornsProcessor("druid",request.UseThorns,thornsDamage);
         var absorbs=new AbsorbManager();
         var regen=new FiveSecondManaRegenerationProcessor("druid",t.ManaRegenPerSecond,
@@ -94,11 +96,15 @@ public sealed class BalanceDruidSimRunner
                 ..ForeverCasterSoloSupport.BaselineModelingNotes(baseline,"druid"),
                 ..preparationNotes,
                 "Level 60 defaults use 97 base damage for Wrath, 533 for book Starfire VII, 139.6 plus 60 per tick for Moonfire and 31 per tick for Insect Swarm.",
-                request.Talents.Rank("starlight-wrath") > 0
+                request.Talents.UseBuild71427
+                    ? "Build 71427 Balance ranks. Only Starlight Wrath reduces both cast times. Improved Starfire stuns, Roots, Dreamstate on allies and pushback protection have no effect in this solo scenario."
+                    : request.Talents.Rank("starlight-wrath") > 0
                     ? "Starlight Wrath reduces Wrath mana and both Wrath and Starfire cast times."
                     : "Historical Improved Wrath and Improved Starfire retain their separate cast reductions.",
                 "Nature's Grace applies 10% faster spells/GCD for 3s after direct crit. Baseline Omen procs are approximated with a configurable chance and 10s cooldown; Wrath cannot consume them.",
-                "Eclipse grants two charges on completed Wrath, capped at four, for 15s. Each empowered Starfire consumes one charge.",
+                request.Talents.UseBuild71427
+                    ? "Eclipse grants two charges per landed Wrath for 15 seconds, capped at four. Fixed rank timings supersede the legacy per-rank setting."
+                    : "Eclipse grants two charges on completed Wrath, capped at four, for 15s. Each empowered Starfire consumes one charge.",
                 "Default priority maintains DoTs only when enough time remains and considers Eclipse, free-cast procs, expected throughput, Mana and encounter length. CustomPriority overrides it.",
                 baseline is null
                     ? "Profiles represent provisional gear/enchants and assumed aggregate budgets. Trinket use, raid buffs, boss debuffs, moving targets and timed adds are not yet resolved by this solo runner."
@@ -154,7 +160,12 @@ public sealed class BalanceDruidSimRunner
                 Level=63,Name="Hurricane target",MaximumHealth=request.TargetMaximumHealth};
             add.InitializeHealth(add.MaximumHealth);ctx.AddActor(add);
         }
-        foreach(var spell in ForeverBalanceDruidSpellbook.Create(request.Talents,t,sp))actor.AddAbility(spell);
+        foreach (var spell in ForeverBalanceDruidSpellbook.Create(request.Talents, t, sp))
+        {
+            if (request.Talents.UseBuild71427 && !request.UseEclipse && spell.Key == "wrath")
+                spell.Effects[0].BonusCriticalChancePercent = 0m;
+            actor.AddAbility(spell);
+        }
         actor.AddAbility(ForeverDruidSharedCooldowns.CreateInnervate());
         actor.AddAbility(ForeverDruidSharedCooldowns.CreateBarkskin());
         var rotation=BalanceAdaptiveRotation.Build(request);
@@ -189,6 +200,9 @@ public sealed class BalanceDruidSimRunner
         private readonly Dictionary<string,decimal> _baseCosts=actor.Abilities
             .Where(p=>p.Value.Definition.ResourceCosts.Count>0)
             .ToDictionary(p=>p.Key,p=>p.Value.Definition.ResourceCosts[0].Amount,StringComparer.OrdinalIgnoreCase);
+        private readonly decimal _eclipseReduction = r.Talents.UseBuild71427
+            ? BalanceTalentTree71427.EclipseCastReduction(r.Talents.Rank("eclipse"))
+            : r.Tuning.EclipseCastReductionPerRank * r.Talents.Rank("eclipse");
         private int _charges;
         private decimal _expires;
         private decimal _graceExpires;
@@ -211,7 +225,7 @@ public sealed class BalanceDruidSimRunner
                 return AbilityTimingSnapshot.FromAbility(ability);
             var stacks=EffectiveCharges(context);
             var reduction=ability.Key=="starfire"&&r.UseEclipse&&r.Talents.Rank("eclipse")>0&&stacks>0
-                ?r.Tuning.EclipseCastReductionPerRank*r.Talents.Rank("eclipse"):0m;
+                ?_eclipseReduction:0m;
             var grace=(r.Talents.Rank("natures-grace")>0&&context.CurrentTimeSeconds<_graceExpires) ? 0.9m : 1m;
             return new AbilityTimingSnapshot
             {
@@ -258,7 +272,7 @@ public sealed class BalanceDruidSimRunner
             var starfireDamage=(r.Tuning.StarfireDamage+spellPower);
             var wrathTime=Math.Max(1.5m,2m-r.Talents.WrathSpeedRank()*.1m);
             var starfireTime=Math.Max(1.5m,3.5m-r.Talents.StarfireSpeedRank()*.1m-
-                (stacks>0?r.Tuning.EclipseCastReductionPerRank*r.Talents.Rank("eclipse"):0m));
+                (stacks>0?_eclipseReduction:0m));
             // If the ability is not throughput-positive, use Wrath to save Mana;
             // still use a free Omen Starfire even if the difference is small.
             return _omen||starfireDamage/starfireTime>=wrathDamage/wrathTime*1.01m;
@@ -294,6 +308,16 @@ public sealed class BalanceDruidSimRunner
                     ability.Definition.ResourceCosts.Count>0)
                     ability.Definition.ResourceCosts[0].Amount=cost;
         }
+        private void GrantEclipse(SimulationContext ctx)
+        {
+            if (!r.UseEclipse || r.Talents.Rank("eclipse") == 0) return;
+            var before = _charges;
+            _charges = Math.Min(4, _charges + 2);
+            ChargesGenerated += _charges - before;
+            MaxCharges = Math.Max(MaxCharges, _charges);
+            _expires = ctx.CurrentTimeSeconds + 15m;
+        }
+
         public void Process(SimulationContext ctx,CombatEvent ev)
         {
             EffectiveCharges(ctx);
@@ -313,12 +337,8 @@ public sealed class BalanceDruidSimRunner
                 }
                 if(ev.Type==CombatEventType.AbilityCastCompleted)
                 {
-                    if(ev.AbilityKey=="wrath"&&r.UseEclipse&&r.Talents.Rank("eclipse")>0)
-                    {
-                        var before=_charges;_charges=Math.Min(4,_charges+2);
-                        ChargesGenerated+=_charges-before;MaxCharges=Math.Max(MaxCharges,_charges);
-                        _expires=ctx.CurrentTimeSeconds+15m;
-                    }
+                    if (!r.Talents.UseBuild71427 && ev.AbilityKey == "wrath")
+                        GrantEclipse(ctx);
                     if(_freeCast==ev.AbilityKey)
                     {
                         _freeCast=null;RestoreCosts();
@@ -327,6 +347,11 @@ public sealed class BalanceDruidSimRunner
                 if(ev.Type==CombatEventType.Damage&&!ev.IsPeriodic&&!ev.IsChannelTick&&
                     (ev.ResultKey is "hit" or "critical"))
                 {
+                    if (r.Talents.UseBuild71427 && ev.AbilityKey == "wrath")
+                    {
+                        GrantEclipse(ctx);
+                        RefreshRotation(ctx);
+                    }
                     if(ev.ResultKey=="critical"&&r.Talents.Rank("natures-grace")>0)
                     {
                         _graceExpires=ctx.CurrentTimeSeconds+3m;NaturesGraceProcs++;
