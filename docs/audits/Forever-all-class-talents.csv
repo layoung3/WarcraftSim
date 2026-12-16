@@ -1,0 +1,480 @@
+class,tree,talent,cap_status,local_caps,reference_cap,reference_spell_id,reference_tooltip_numbers_by_rank,historical_visual_numbers_by_rank,visual_numbers_status
+druid,Balance,Starlight Wrath,absent,,5,16814,0.1 10% | 0.2 20% | 0.3 30% | 0.4 40% | 0.5 50%,,
+druid,Balance,Genesis,same,balance=5,5,1223081,2% | 4% | 6% | 8% | 10%,,
+druid,Balance,Moonglow,same,balance=3,3,16845,8% | 17% | 25%,,
+druid,Balance,Moon and Stars,absent,,2,16821,5% 50% | 10% 100%,,
+druid,Balance,Nature's Majesty,same,balance=2,2,1223082,2% | 4%,,
+druid,Balance,Nature's Reach,same,balance=2,2,16819,10% 2% | 20% 4%,,
+druid,Balance,Improved Entangling Roots,absent,,3,16918,25% 25% | 50% 50% | 75% 75%,,
+druid,Balance,Nature's Splendor,same,balance=1,1,1223083,3 6 2,,
+druid,Balance,Insect Swarm,same,balance=1,1,5570,?,,
+druid,Balance,Vengeance,same,balance=5,5,16909,20% | 40% | 60% | 80% | 100%,,
+druid,Balance,Improved Starfire,different,balance=5,2,16850,8% 3 | 15% 3,,
+druid,Balance,Overgrowth,absent,,2,17245,1 | 2,,
+druid,Balance,Nature's Grace,same,balance=1,1,16880,10% 3,,
+druid,Balance,Eclipse,same,balance=3,3,408248,7% 2 0.17 4 15 | 13% 2 0.33 4 15 | 20% 2 0.50 4 15,,
+druid,Balance,Dreamstate,absent,,5,408258,20% | 40% | 60% | 80% | 100%,,
+druid,Balance,Moonkin Form,same,balance=1,1,24858,10% 100% 360% 45 3%,,
+druid,Feral Combat,Ferocity,same,feral=5,5,16934,1 | 2 | 3 | 4 | 5,,
+druid,Feral Combat,Furor,absent,,5,17056,20% 10 20% 2 20 | 40% 10 40% 4 40 | 60% 10 60% 6 60 | 80% 10 80% 8 80 | 100% 10 100% 10 100,,
+druid,Feral Combat,Feral Swiftness,same,feral=2,2,17002,15% 2% | 30% 4%,,
+druid,Feral Combat,Feral Instinct,absent,,3,16947,10% 1 | 20% 2 | 30% 3,,
+druid,Feral Combat,Brutal Impact,absent,,2,16940,0.5 15 | 1 30,,
+druid,Feral Combat,Thick Hide,absent,,3,16929,178 1.00 | 179 2.00 | 180 3.00,,
+druid,Feral Combat,Shredding Attacks,same,feral=3,3,16966,6 1 | 12 2 | 18 3,,
+druid,Feral Combat,Savage Fury,same,feral=2,2,16998,5% | 10%,,
+druid,Feral Combat,Feral Charge,absent,,1,1238122,?,,
+druid,Feral Combat,Sharpened Claws,same,feral=2,2,16942,3% | 6%,,
+druid,Feral Combat,Predatory Strikes,same,feral=3,3,16972,50% | 100% | 150%,,
+druid,Feral Combat,Lacerate,absent,,1,1328617,?,,
+druid,Feral Combat,Predatory Discipline,absent,,1,1328613,-,,
+druid,Feral Combat,Blood Frenzy,same,feral=2,2,16958,50% 5 50% | 100% 5 100%,,
+druid,Feral Combat,Leader of the Pack,same,feral=1,1,17007,45 3%,,
+druid,Feral Combat,Natural Instinct,same,feral=2,2,1223242,10% 12% | 20% 25%,,
+druid,Feral Combat,Rend and Tear,absent,,5,1223246,3% | 6% | 9% | 12% | 15%,,
+druid,Feral Combat,Natural Reaction,absent,,5,417051,2% 20% 5 | 4% 40% 5 | 6% 60% 5 | 8% 80% 5 | 10% 100% 5,,
+druid,Feral Combat,Primal Bite,absent,,1,407995,100% 42,,
+druid,Feral Combat,Shifting Power,same,feral=1,1,1322605,0 0,,
+druid,Restoration,Nature's Focus,same,balance=5,5,17063,14% | 28% | 42% | 56% | 70%,,
+druid,Restoration,Heart of the Wild,absent,,5,17003,2% 4% 2% | 4% 8% 4% | 6% 12% 6% | 8% 16% 8% | 10% 20% 10%,,
+druid,Restoration,Naturalist,same,balance=5,5,17069,0.1 2% | 0.2 4% | 0.3 6% | 0.4 8% | 0.5 10%,,
+druid,Restoration,Reflection,same,balance=3,3,17106,17% | 33% | 50%,,
+druid,Restoration,Natural Shapeshifter,absent,,3,16833,10% | 20% | 30%,,
+druid,Restoration,Subtlety,same,balance=3,3,17118,10% | 20% | 30%,,
+druid,Restoration,Gift of Nature,absent,,5,17104,2% | 4% | 6% | 8% | 10%,,
+druid,Restoration,Bloom,absent,,1,1328621,100% 50%,,
+druid,Restoration,Tranquil Spirit,absent,,5,24968,2% | 4% | 6% | 8% | 10%,,
+druid,Restoration,Improved Rejuvenation,absent,,3,17111,5% | 10% | 15%,,
+druid,Restoration,Swiftmend,absent,,1,18562,-,,
+druid,Restoration,Nature's Swiftness,absent,,1,17116,-,,
+druid,Restoration,Living Spirit,absent,,3,1309631,5% | 10% | 15%,,
+druid,Restoration,Improved Tranquility,absent,,2,17123,50% 30% | 100% 60%,,
+druid,Restoration,Improved Regrowth,absent,,5,17074,10% | 20% | 30% | 40% | 50%,,
+druid,Restoration,Wild Growth,absent,,1,408120,?,,
+druid,balance,improvedmoonfire,local-only,balance=2,,,,,
+druid,balance,improvedwrath,local-only,balance=5,,,,,
+druid,balance,moonfury,local-only,balance=5,,,,,
+druid,feral,berserk,local-only,feral=1,,,,,
+druid,feral,heartofthewild,local-only,feral=5,,,,,
+druid,feral,improvedshiftingpower,local-only,feral=2,,,,,
+druid,restoration,furor,local-only,balance=5 feral=5,,,,,
+hunter,Beast Mastery,Deadly Aspects,same,beast-mastery=5 marksmanship=5 survival=5,5,19552,2% 30% 12 2% 30% 12 | 4% 30% 12 4% 30% 12 | 6% 30% 12 6% 30% 12 | 8% 30% 12 8% 30% 12 | 10% 30% 12 10% 30% 12,2% 30% 12 2% 30% 12 | 4% 30% 12 4% 30% 12 | 6% 30% 12 6% 30% 12 | 8% 30% 12 8% 30% 12 | 10% 30% 12 10% 30% 12,same
+hunter,Beast Mastery,Endurance Training,same,beast-mastery=5 marksmanship=5 survival=5,5,19583,3% | 6% | 9% | 12% | 15%,3% | 6% | 9% | 12% | 15%,same
+hunter,Beast Mastery,Focused Fire,same,beast-mastery=2 marksmanship=2 survival=2,2,1223755,1% | 2%,1% | 2%,same
+hunter,Beast Mastery,Improved Aspect of the Monkey,same,beast-mastery=3 marksmanship=3 survival=3,3,19549,2% 50% | 4% 50% | 6% 50%,2% 50% | 4% 50% | 6% 50%,same
+hunter,Beast Mastery,Improved Revive Pet,same,beast-mastery=2 marksmanship=2 survival=2,2,24443,3 20% 15% | 6 40% 30%,3 20% 15% | 6 40% 30%,same
+hunter,Beast Mastery,Pathfinding,same,beast-mastery=2 marksmanship=2 survival=2,2,19559,3% | 6%,3% | 6%,same
+hunter,Beast Mastery,Bestial Swiftness,same,beast-mastery=1 marksmanship=1 survival=1,1,19596,30%,30%,same
+hunter,Beast Mastery,Unleashed Fury,same,beast-mastery=5 marksmanship=5 survival=5,5,19616,3% | 6% | 9% | 12% | 15%,3% | 6% | 9% | 12% | 15%,same
+hunter,Beast Mastery,Improved Mend Pet,same,beast-mastery=2 marksmanship=2 survival=2,2,19572,15% 1 10% | 50% 1 20%,15% 1 10% | 30% 1 20%,review
+hunter,Beast Mastery,Ferocity,same,beast-mastery=5 marksmanship=5 survival=5,5,19598,2% | 4% | 6% | 8% | 10%,2% | 4% | 6% | 8% | 10%,same
+hunter,Beast Mastery,Summon Hawk,same,beast-mastery=1 marksmanship=1 survival=1,1,1293241,?,53 18 2,
+hunter,Beast Mastery,Spirit Bond,same,beast-mastery=2 marksmanship=2 survival=2,2,19578,1% 10 | 1% 5,1% 10 | 1% 5,same
+hunter,Beast Mastery,Intimidation,same,beast-mastery=1 marksmanship=1 survival=1,1,19577,3 100%,3 100%,same
+hunter,Beast Mastery,Bestial Discipline,same,beast-mastery=2 marksmanship=2 survival=2,2,19590,10% 25% | 20% 50%,10% 25% | 20% 50%,same
+hunter,Beast Mastery,Frenzy,same,beast-mastery=5 marksmanship=5 survival=5,5,19621,20% 30% 8 | 40% 30% 8 | 60% 30% 8 | 80% 30% 8 | 100% 30% 8,20% 30% 8 | 40% 30% 8 | 60% 30% 8 | 80% 30% 8 | 100% 30% 8,same
+hunter,Beast Mastery,Bestial Wrath,same,beast-mastery=1 marksmanship=1 survival=1,1,19574,50% 18,50% 18,same
+hunter,Marksmanship,Hawk Eye,same,beast-mastery=3 marksmanship=3 survival=3,3,19498,2 | 4 | 6,2 | 4 | 6,same
+hunter,Marksmanship,Improved Concussive Shot,same,beast-mastery=5 marksmanship=5 survival=5,5,19407,4% 3 | 8% 3 | 12% 3 | 16% 3 | 20% 3,4% 3 | 8% 3 | 12% 3 | 16% 3 | 20% 3,same
+hunter,Marksmanship,Lethal Attacks,same,beast-mastery=5 marksmanship=5 survival=5,5,19426,1% | 2% | 3% | 4% | 5%,1% | 2% | 3% | 4% | 5%,same
+hunter,Marksmanship,Improved Stings,same,beast-mastery=3 marksmanship=3 survival=3,3,1310661,6% 2 15 | 13% 4 30 | 20% 6 45,6% 2 15 | 13% 4 30 | 20% 6 45,same
+hunter,Marksmanship,Efficiency,same,beast-mastery=5 marksmanship=5 survival=5,5,19416,3% | 6% | 9% | 12% | 15%,3% | 6% | 9% | 12% | 15%,same
+hunter,Marksmanship,Careful Aim,same,beast-mastery=5 marksmanship=5 survival=5,5,1223984,20% | 40% | 60% | 80% | 100%,20% | 40% | 60% | 80% | 100%,same
+hunter,Marksmanship,Rapid Killing,same,beast-mastery=2 marksmanship=2 survival=2,2,415405,1 20 10% | 2 20 20%,1 20 10% | 2 20 20%,same
+hunter,Marksmanship,Improved Arcane Shot,same,beast-mastery=5 marksmanship=5 survival=5,5,19454,0.3 | 0.6 | 0.9 | 1.2 | 1.5,0.3 | 0.6 | 0.9 | 1.2 | 1.5,same
+hunter,Marksmanship,Lone Wolf,same,beast-mastery=1 marksmanship=1 survival=1,1,415370,15%,20%,review
+hunter,Marksmanship,Trueshot Aura,same,beast-mastery=1 marksmanship=1 survival=1,1,1299346,45 15,45 30 30,review
+hunter,Marksmanship,Mortal Shots,same,beast-mastery=5 marksmanship=5 survival=5,5,19485,6% | 12% | 18% | 24% | 30%,6% | 12% | 18% | 24% | 30%,same
+hunter,Marksmanship,Rapid Recuperation,same,beast-mastery=2 marksmanship=2 survival=2,2,1223987,25% 15 50% | 50% 15 100%,25% 50% 15 | 50% 100% 15,review
+hunter,Marksmanship,Barrage,same,beast-mastery=3 marksmanship=3 survival=3,3,19461,5% | 10% | 15%,3% | 7% | 10%,review
+hunter,Marksmanship,Scatter Shot,same,beast-mastery=1 marksmanship=1 survival=1,1,19503,50% 4,50% 4,same
+hunter,Marksmanship,Ranged Weapon Specialization,same,beast-mastery=5 marksmanship=5 survival=5,5,19507,1% | 2% | 3% | 4% | 5%,1% | 2% | 3% | 4% | 5%,same
+hunter,Marksmanship,Sniper Shot,same,beast-mastery=1 marksmanship=1 survival=1,1,1310687,320 3 10 10,160,review
+hunter,Survival,Improved Tracking,same,beast-mastery=5 marksmanship=5 survival=5,5,24293,1% | 2% | 3% | 4% | 5%,1% | 2% | 3% | 4% | 5%,same
+hunter,Survival,Deflection,same,beast-mastery=5 marksmanship=5 survival=5,5,19295,1% | 2% | 3% | 4% | 5%,1% | 2% | 3% | 4% | 5%,same
+hunter,Survival,Entrapment,same,beast-mastery=5 marksmanship=5 survival=5,5,19184,1 | 2 | 3 | 4 | 5,1 | 2 | 3 | 4 | 5,same
+hunter,Survival,Savage Strikes,same,beast-mastery=2 marksmanship=2 survival=2,2,19159,2% | 4%,2% | 4%,same
+hunter,Survival,Survivalist,same,beast-mastery=5 marksmanship=5 survival=5,5,19255,2% | 4% | 6% | 8% | 10%,2% | 4% | 6% | 8% | 10%,same
+hunter,Survival,Improved Wing Clip,same,beast-mastery=3 marksmanship=3 survival=3,3,19228,7% 5 | 13% 5 | 20% 5,7% 5 | 13% 5 | 20% 5,same
+hunter,Survival,Clever Traps,same,beast-mastery=2 marksmanship=2 survival=2,2,19239,15% 15% | 30% 30%,15% 15% | 30% 30%,same
+hunter,Survival,Surefooted,same,beast-mastery=3 marksmanship=3 survival=3,3,19290,1% 10% | 2% 20% | 3% 30%,1% 10% | 2% 20% | 3% 30%,same
+hunter,Survival,Deterrence,same,beast-mastery=1 marksmanship=1 survival=1,1,19263,25% 10,25% 10,same
+hunter,Survival,Survival Tactics,same,beast-mastery=2 marksmanship=2 survival=2,2,19376,5% | 10%,5% | 10%,same
+hunter,Survival,Predator's Edge,same,beast-mastery=5 marksmanship=5 survival=5,5,1310627,6% 10% | 12% 20% | 18% 30% | 24% 40% | 30% 50%,6% 10% | 12% 20% | 18% 30% | 24% 40% | 30% 50%,same
+hunter,Survival,Counterattack,same,beast-mastery=1 marksmanship=1 survival=1,1,19306,50% 26 5,50% 13 5,review
+hunter,Survival,Resourcefulness,same,beast-mastery=2 marksmanship=2 survival=2,2,440529,30% 50% 50% 30 | 60% 100% 50% 30,30% 50% 50% 30 | 60% 100% 50% 30,same
+hunter,Survival,Expose Prey,same,beast-mastery=2 marksmanship=2 survival=2,2,1310532,5% 10 | 10% 10,5% 5 | 10% 5,review
+hunter,Survival,Survivalist's Discipline,same,beast-mastery=2 marksmanship=2 survival=2,2,1310496,20% | 40%,20% | 40%,same
+hunter,Survival,Strider Kick,same,beast-mastery=1 marksmanship=1 survival=1,1,1317257,100% 30% 3,100%,review
+hunter,Survival,Lightning Reflexes,same,beast-mastery=5 marksmanship=5 survival=5,5,19168,3% | 6% | 9% | 12% | 15%,2% | 4% | 6% | 8% | 10%,review
+hunter,Survival,Lacerating Strikes,same,beast-mastery=1 marksmanship=1 survival=1,1,1310533,40% 21,21 40%,review
+mage,Arcane,Wand Specialization,absent,,2,6057,13% | 25%,13% | 25%,same
+mage,Arcane,Improved Channeling,same,arcane=5 fire=5 frost=5,5,11237,20% 14% | 40% 28% | 60% 42% | 80% 56% | 100% 70%,20% 14% | 40% 28% | 60% 42% | 80% 56% | 100% 70%,same
+mage,Arcane,Arcane Resilience,same,arcane=3 fire=3 frost=3,3,28574,25% | 50% | 75%,25% | 50%,review
+mage,Arcane,Arcane Subtlety,same,arcane=2 fire=2 frost=2,2,11210,8 15% | 15 30%,8 15% | 15 30%,same
+mage,Arcane,Magic Absorption,same,arcane=2 fire=2 frost=2,2,29441,5 1% 1 | 10 2% 1,5 1% 1 | 10 2% 1,same
+mage,Arcane,Arcane Concentration,same,arcane=5 fire=5 frost=5,5,11213,2% 100% | 4% 100% | 6% 100% | 8% 100% | 10% 100%,2% 100% | 4% 100% | 6% 100% | 8% 100% | 10% 100%,same
+mage,Arcane,Missile Barrage,same,arcane=2 fire=2 frost=2,2,400588,20% 10% 50% 100% 0.5 | 40% 20% 50% 100% 0.5,20% 5% 10% 50% 100% 0.5 | 40% 10% 20% 50% 100% 0.5,review
+mage,Arcane,Arcane Geometry,absent,,2,11247,3 | 6,3 | 6,same
+mage,Arcane,Arcane Impact,same,arcane=3 fire=3 frost=3,3,11242,2% | 4% | 6%,2% | 4% | 6%,same
+mage,Arcane,Arcane Blast,same,arcane=1 fire=1 frost=1,1,400574,?,32 15% 175% 4 15,
+mage,Arcane,Arcane Shielding,same,arcane=2 fire=2 frost=2,2,11252,17% 25% | 33% 50%,17% 25% | 33% 50%,same
+mage,Arcane,Improved Counterspell,absent,,2,11255,2 | 4,2 | 4,same
+mage,Arcane,Arcane Meditation,same,arcane=3 fire=3 frost=3,3,18462,17% | 33% | 50%,17% | 33% | 50%,same
+mage,Arcane,Arcane Wrath,same,arcane=1 fire=1 frost=1,1,1326079,?,120 5%,
+mage,Arcane,Presence of Mind,same,arcane=1 fire=1 frost=1,1,12043,10,10,same
+mage,Arcane,Arcane Mind,same,arcane=5 fire=5 frost=5,5,11232,2% 20% | 4% 40% | 6% 60% | 8% 80% | 10% 100%,2% 20% | 4% 40% | 6% 60% | 8% 80% | 10% 100%,same
+mage,Arcane,Arcane Instability,same,arcane=3 fire=3 frost=3,3,15058,1% 1% | 2% 2% | 3% 3%,1% 1% | 2% 2% | 3% 3%,same
+mage,Arcane,Arcane Power,same,arcane=1 fire=1 frost=1,1,12042,15 30% 30%,15 30% 30%,same
+mage,Fire,Incineration,same,arcane=5 fire=5 frost=5,5,18459,2% | 4% | 6% | 8% | 10%,2% | 4% | 6%,review
+mage,Fire,Accelerant,same,arcane=5 fire=5 frost=5,5,11069,0.1 | 0.2 | 0.3 | 0.4 | 0.5,,
+mage,Fire,Ignite,same,arcane=5 fire=5 frost=5,5,11119,8% 4 | 16% 4 | 24% 4 | 32% 4 | 40% 4,8% 4 | 16% 4 | 24% 4 | 32% 4 | 40% 4,same
+mage,Fire,Flame Throwing,absent,,2,11100,3 | 6,3 | 6,same
+mage,Fire,Impact,same,arcane=3 fire=3 frost=3,3,11103,3% 2 | 7% 2 | 10% 2,3% 2 | 7% 2 | 10% 2,same
+mage,Fire,Burning Soul,same,arcane=3 fire=3 frost=3,3,11083,23% 10% | 47% 20% | 70% 30%,23% 10% | 47% 20% | 70% 30%,same
+mage,Fire,Improved Flamestrike,same,arcane=3 fire=3 frost=3,3,11108,5% | 10% | 15%,5% | 10% | 15%,same
+mage,Fire,Pyroblast,same,arcane=1 fire=1 frost=1,1,11366,?,155 185 76 12,
+mage,Fire,Improved Fire Blast,same,arcane=2 fire=2 frost=2,2,11078,1 8 | 2 15,1 8 | 2 15,same
+mage,Fire,Improved Scorch,same,arcane=3 fire=3 frost=3,3,11095,33% 3% 30 5 | 67% 3% 30 5 | 100% 3% 30 5,33% 3% 30 5 | 66% 3% 30 5 | 100% 3% 30 5,review
+mage,Fire,Improved Fire Ward,absent,,2,11094,10% | 20%,10% | 20%,same
+mage,Fire,Heating Up,same,arcane=1 fire=1 frost=1,1,400624,20 25% 3,20 25% 3,same
+mage,Fire,Master of Elements,same,arcane=3 fire=3 frost=3,3,29074,10% | 20% | 30%,10% | 20% | 30%,same
+mage,Fire,Critical Mass,same,arcane=3 fire=3 frost=3,3,11115,2% | 4% | 6%,2% | 4% | 6% | 8% | 10%,review
+mage,Fire,Blast Wave,same,arcane=1 fire=1 frost=1,1,11113,?,160 191 50% 6,
+mage,Fire,Fire Power,same,arcane=3 fire=3 frost=3,3,11124,1% 4% | 2% 8% | 3% 12%,1% 4% | 2% 8% | 3% 12%,same
+mage,Fire,Combustion,same,arcane=1 fire=1 frost=1,1,11129,10% 3,10% 3,same
+mage,Frost,Frost Warding,same,arcane=2 fire=2 frost=2,2,11189,15% 10% 10% | 30% 20% 20%,15% 10% 10% | 30% 20% 20%,same
+mage,Frost,Improved Frostbolt,same,arcane=5 fire=5 frost=5,5,11070,0.1 | 0.2 | 0.3 | 0.4 | 0.5,0.1 | 0.2 | 0.3 | 0.4 | 0.5,same
+mage,Frost,Precision,same,arcane=3 fire=3 frost=3,3,29438,2% | 4% | 6%,,
+mage,Frost,Ice Shards,same,arcane=5 fire=5 frost=5,5,11207,20% | 40% | 60% | 80% | 100%,20% | 40% | 60% | 80% | 100%,same
+mage,Frost,Frostbite,same,arcane=3 fire=3 frost=3,3,11071,5% 5 | 10% 5 | 15% 5,5% 5 | 10% 5 | 15% 5,same
+mage,Frost,Improved Frost Nova,same,arcane=2 fire=2 frost=2,2,11165,2 | 4,2 | 4,same
+mage,Frost,Permafrost,same,arcane=3 fire=3 frost=3,3,11175,11% 3% | 22% 7% | 33% 10%,11% 3% | 22% 7% | 33% 10%,same
+mage,Frost,Frost Channeling,same,arcane=3 fire=3 frost=3,3,11160,5% 10% | 10% 20% | 15% 30%,5% 10% | 10% 20% | 15% 30%,same
+mage,Frost,Improved Blizzard,same,arcane=3 fire=3 frost=3,3,11185,? | ? | ?,15% 1.5 | 30% 1.5 | 40% 1.5,
+mage,Frost,Ice Lance,same,arcane=1 fire=1 frost=1,1,1312002,?,28 200%,
+mage,Frost,Arctic Reach,absent,,2,16757,10% | 20%,10% | 20%,same
+mage,Frost,Ice Block,same,arcane=1 fire=1 frost=1,1,11958,10,10,same
+mage,Frost,Shatter,same,arcane=3 fire=3 frost=3,3,11170,17% | 33% | 50%,17% | 33% | 50%,same
+mage,Frost,Improved Cone of Cold,same,arcane=3 fire=3 frost=3,3,11190,12% | 23% | 35%,12% | 23% | 35%,same
+mage,Frost,Cold Snap,same,arcane=1 fire=1 frost=1,1,12472,-,-,
+mage,Frost,Fingers of Frost,same,arcane=2 fire=2 frost=2,2,400647,15% 1 15 | 15% 2 15,15% 1 15 | 15% 2 15,same
+mage,Frost,Winter's Chill,same,arcane=5 fire=5 frost=5,5,11180,20% 20% 7% 5 | 40% 20% 7% 5 | 60% 20% 7% 5 | 80% 20% 7% 5 | 100% 20% 7% 5,20% 5% 7% 1 | 40% 5% 7% 2 | 60% 5% 7% 3 | 80% 5% 7% 4 | 100% 5% 7% 5,review
+mage,Frost,Ice Barrier,same,arcane=1 fire=1 frost=1,1,11426,?,431 3% 1 3%,
+paladin,Holy,Spiritual Focus,same,class=5,5,20205,14% | 28% | 42% | 56% | 70%,,
+paladin,Holy,Divine Strength,same,class=5,5,20262,2% | 4% | 6% | 8% | 10%,,
+paladin,Holy,Healing Light,same,class=3,3,20237,4% | 8% | 12%,,
+paladin,Holy,Reverence,same,class=2,2,1310899,15% | 30%,,
+paladin,Holy,Improved Seals,same,class=5,5,20224,3% | 6% | 9% | 12% | 15%,,
+paladin,Holy,Purifying Power,same,class=2,2,429144,10% 17% | 20% 33%,,
+paladin,Holy,Divine Favor,same,class=1,1,20216,100%,,
+paladin,Holy,Illumination,same,class=5,5,20210,20% 70% | 40% 70% | 60% 70% | 80% 70% | 100% 70%,,
+paladin,Holy,Holy Conduit,same,class=2,2,1237268,20% | 40%,,
+paladin,Holy,Divine Precision,same,class=2,2,1310904,4% 10% | 8% 20%,,
+paladin,Holy,Infusion of Light,same,class=2,2,426065,0.5 15 | 1.0 15,,
+paladin,Holy,Oath of Light,same,class=1,1,1328548,1 600 350 600,,
+paladin,Holy,Consecrated Ground,same,class=2,2,1310905,5% 4 | 10% 4,,
+paladin,Holy,Holy Shock,same,class=1,1,1311606,?,,
+paladin,Holy,Boundless Light,same,class=2,2,1328550,15% | 30%,,
+paladin,Holy,Holy Power,same,class=5,5,5923,10% | 20% | 30% | 40% | 50%,,
+paladin,Holy,Light's Vigil,same,class=1,1,1310911,?,,
+paladin,Protection,Divine Intellect,same,class=5,5,20257,2% | 4% | 6% | 8% | 10%,,
+paladin,Protection,Redoubt,same,class=5,5,20127,10% 6% 10 5 | 10% 12% 10 5 | 10% 18% 10 5 | 10% 24% 10 5 | 10% 30% 10 5,,
+paladin,Protection,Precision,same,class=3,3,20189,1% | 2% | 3%,,
+paladin,Protection,Guardian's Favor,same,class=2,2,20174,1 3 | 2 6,,
+paladin,Protection,Sacred Duty,same,class=2,2,1224697,30 5 | 60 10,,
+paladin,Protection,Templar's Bulwark,same,class=1,1,1311015,?,,
+paladin,Protection,Improved Hammer of Justice,same,class=3,3,20487,5 | 10 | 15,,
+paladin,Protection,Shield Specialization,same,class=2,2,20150,15% 50% 4% 3 | 30% 100% 4% 3,,
+paladin,Protection,Toughness,same,class=5,5,20143,2% | 4% | 6% | 8% | 10%,,
+paladin,Protection,Swift Judgement,same,class=1,1,1310994,-,,
+paladin,Protection,Improved Righteous Fury,same,class=3,3,20468,4% | 8% | 12%,,
+paladin,Protection,Anticipation,same,class=5,5,20096,4 | 8 | 12 | 16 | 20,,
+paladin,Protection,Stoicism,same,class=2,2,1328546,10% | 20%,,
+paladin,Protection,Holy Shield,same,class=1,1,20925,30% 10 62 20% 4,,
+paladin,Protection,Reckoning,same,class=5,5,20177,8% 20% 4 1.5 | 16% 40% 4 1.5 | 24% 60% 4 1.5 | 32% 80% 4 1.5 | 40% 100% 4 1.5,,
+paladin,Protection,Iron Creed,same,class=3,3,1311034,10% 2% 6 | 20% 4% 6 | 30% 6% 6,,
+paladin,Protection,Shieldsworn,same,class=1,1,1328544,4 6,,
+paladin,Retribution,Deflection,same,class=5,5,20060,1% | 2% | 3% | 4% | 5%,,
+paladin,Retribution,Benediction,same,class=5,5,20101,2% | 4% | 6% | 8% | 10%,,
+paladin,Retribution,Improved Judgement,same,class=2,2,25956,1 | 2,,
+paladin,Retribution,Conviction,same,class=3,3,20117,2% | 4% | 6%,,
+paladin,Retribution,Sanctified Judgement,same,class=3,3,1311074,33% 20% | 66% 40% | 100% 60%,,
+paladin,Retribution,Vindication,same,class=3,3,9452,68 30 | 136 30 | 204 30,,
+paladin,Retribution,Unyielding Faith,same,class=2,2,9453,15% | 30%,,
+paladin,Retribution,Seal of Command,same,class=1,1,20375,?,,
+paladin,Retribution,Pursuit of Justice,same,class=2,2,26022,8% | 15%,,
+paladin,Retribution,Eye for an Eye,same,class=2,2,9799,5% 50% | 10% 50%,,
+paladin,Retribution,Sacred Arbiter,same,class=1,1,1311087,20%,,
+paladin,Retribution,Two-Handed Weapon Specialization,same,class=3,3,20111,2% 7% | 4% 14% | 6% 20%,,
+paladin,Retribution,Turn Evil,same,class=2,2,1328370,0.5 5 | 1.0 10,,
+paladin,Retribution,Repentance,same,class=1,1,20066,6,,
+paladin,Retribution,Vengeance,same,class=3,3,20049,1% 30 5 | 2% 30 5 | 3% 30 5,,
+paladin,Retribution,Champion of the Light,same,class=5,5,1311084,12% 0.2 | 24% 0.4 | 36% 0.6 | 48% 0.8 | 60% 1.0,,
+paladin,Retribution,Unsealed Wrath,same,class=1,1,1310735,15 3,,
+priest,Discipline,Power in Light,absent,,5,1309969,2% | 4% | 6% | 8% | 10%,,
+priest,Discipline,Wand Specialization,absent,,2,14524,13% | 25%,,
+priest,Discipline,Twin Disciplines,same,healing=5,5,1225132,1% | 2% | 3% | 4% | 5%,,
+priest,Discipline,Silent Resolve,absent,,3,14523,10% 5% | 20% 10% | 30% 15%,,
+priest,Discipline,Holy Precision,absent,,3,1309957,6% | 12% | 18%,,
+priest,Discipline,Mental Strength,same,healing=5,5,18551,2% | 4% | 6% | 8% | 10%,,
+priest,Discipline,Martyrdom,absent,,2,14531,50% 6 20% | 100% 6 20%,,
+priest,Discipline,Mental Agility,same,healing=3,3,14520,3% | 7% | 10%,,
+priest,Discipline,Inner Focus,same,shadow=1 healing=1,1,14751,100% 25%,,
+priest,Discipline,Improved Power Word: Shield,same,healing=3,3,14748,7% | 14% | 20%,,
+priest,Discipline,Meditation,same,healing=3,3,14521,17% | 33% | 50%,,
+priest,Discipline,Improved Inner Fire,absent,,3,14747,15% 4 | 30% 8 | 45% 12,,
+priest,Discipline,Improved Mana Burn,absent,,2,14750,0.5 | 1.0,,
+priest,Discipline,Soul Warding,same,healing=1,1,402000,4 60%,,
+priest,Discipline,Penance,same,shadow=1 healing=1,1,402174,?,,
+priest,Discipline,Renewed Hope,absent,,5,425280,2% 1 | 4% 2 | 6% 3 | 8% 4 | 10% 5,,
+priest,Discipline,Divine Aegis,same,healing=3,3,431622,? | ? | ?,,
+priest,Discipline,Power Infusion,same,shadow=1 healing=1,1,10060,20% 15,,
+priest,Holy,Twilight Focus,absent,,3,14913,23% | 47% | 70%,,
+priest,Holy,Improved Renew,same,healing=3,3,14908,5% | 10% | 15%,,
+priest,Holy,Holy Specialization,absent,,5,14889,1% | 2% | 3% | 4% | 5%,,
+priest,Holy,Spell Warding,absent,,5,27900,2% | 4% | 6% | 8% | 10%,,
+priest,Holy,Divine Fury,same,healing=5,5,18530,0.1 | 0.2 | 0.3 | 0.4 | 0.5,,
+priest,Holy,Holy Nova,absent,,1,15237,?,,
+priest,Holy,Blessed Recovery,absent,,3,27811,? | ? | ?,,
+priest,Holy,Inspiration,absent,,3,14892,8% 15 | 17% 15 | 25% 15,,
+priest,Holy,Holy Reach,absent,,2,27789,10% | 20%,,
+priest,Holy,Improved Healing,same,healing=3,3,14912,5% | 10% | 15%,,
+priest,Holy,Searing Light,absent,,2,14909,2% 5% | 5% 10%,,
+priest,Holy,Holy Binding,absent,,1,1328569,50%,,
+priest,Holy,Litany of Light,same,healing=2,2,1317006,5% | 10%,,
+priest,Holy,Spirit of Redemption,absent,,1,20711,15,,
+priest,Holy,Spiritual Guidance,same,healing=5,5,14901,5% 1% | 10% 3% | 15% 5% | 20% 6% | 25% 8%,,
+priest,Holy,Spiritual Healing,same,healing=3,3,14898,3% | 7% | 10%,,
+priest,Holy,Prayer of Mending,same,healing=1,1,401859,?,,
+priest,Shadow,Shadow Focus,same,shadow=5,5,15260,1% | 2% | 3% | 4% | 5%,,
+priest,Shadow,Blackout,absent,,5,15326,2% 3 | 4% 3 | 6% 3 | 8% 3 | 10% 3,,
+priest,Shadow,Spirit Tap,same,shadow=5,5,15270,20% 100% 15 50% | 40% 100% 15 50% | 60% 100% 15 50% | 80% 100% 15 50% | 100% 100% 15 50%,,
+priest,Shadow,Improved Mind Blast,same,shadow=5,5,15273,0.5 | 1 | 1.5 | 2 | 2.5,,
+priest,Shadow,Improved Shadow Word: Pain,same,shadow=2,2,15275,3 | 6,,
+priest,Shadow,Shadow Reach,same,shadow=2,2,17322,10% | 20%,,
+priest,Shadow,Improved Psychic Scream,absent,,2,15392,2 | 4,,
+priest,Shadow,Mind Flay,same,shadow=1,1,15407,?,,
+priest,Shadow,Improved Mind Flay,same,shadow=2,2,1225139,18% | 35%,,
+priest,Shadow,Dark Inspiration,absent,,5,1326159,3% 10 | 6% 10 | 9% 10 | 12% 10 | 15% 10,,
+priest,Shadow,Vampiric Embrace,same,shadow=1,1,15286,10% 30 100%,,
+priest,Shadow,Shadow Weaving,same,shadow=3,3,15257,33% 3% 15 5 | 67% 3% 15 5 | 100% 3% 15 5,,
+priest,Shadow,Silence,absent,,1,15487,5 3,,
+priest,Shadow,Devouring Contagion,same,shadow=2,2,1309950,25% 2 5 | 50% 2 10,,
+priest,Shadow,Early Demise,same,shadow=2,2,1310076,20% 15% | 20% 30%,,
+priest,Shadow,Darkness,same,shadow=5,5,15259,2% | 4% | 6% | 8% | 10%,,
+priest,Shadow,Shadowform,same,shadow=1,1,15473,10% 50% 100% 15%,,
+priest,holy,bindingheal,local-only,healing=1,,,,,
+rogue,Assassination,Improved Gouge,same,class=3,3,13741,0.5 | 1 | 1.5,,
+rogue,Assassination,Remorseless Attacks,same,class=2,2,14144,20% 20 | 40% 20,,
+rogue,Assassination,Malice,same,class=5 assassination=5,5,14138,1% | 2% | 3% | 4% | 5%,,
+rogue,Assassination,Ruthlessness,same,class=3 assassination=3,3,14156,20% | 40% | 60%,,
+rogue,Assassination,Improved Expose Armor,same,class=2 assassination=2,2,14168,5 1 5 | 10 2 5,,
+rogue,Assassination,Improved Slice and Dice,same,class=3 assassination=3,3,14165,15% | 30% | 45%,,
+rogue,Assassination,Vigor,same,class=2 assassination=2,2,14983,5 | 10,,
+rogue,Assassination,Blood Splatter,same,class=1,1,1329256,4 6,,
+rogue,Assassination,Lethality,different,class=2 assassination=5,2,14128,10% | 20%,,
+rogue,Assassination,Vile Poisons,same,class=5 assassination=5,5,16513,4% 8% | 8% 16% | 12% 24% | 16% 32% | 20% 40%,,
+rogue,Assassination,Cold Blood,same,class=1 assassination=1,1,14177,100%,,
+rogue,Assassination,Improved Poisons,same,class=5 assassination=5,5,14113,2% 10% | 4% 20% | 6% 30% | 8% 40% | 10% 50%,,
+rogue,Assassination,Relentless Strikes,same,class=5,5,14179,4% 25 | 8% 25 | 12% 25 | 16% 25 | 20% 25,,
+rogue,Assassination,Venom,same,class=1 assassination=1,1,1329328,30% 20% 6,,
+rogue,Assassination,Improved Kidney Shot,same,class=2,2,14174,5% | 10%,,
+rogue,Assassination,Seal Fate,different,class=3 assassination=5,3,14186,33% | 66% | 100%,,
+rogue,Assassination,Mutilate,same,class=1 assassination=1,1,399956,100% 44 50% 2,,
+rogue,Combat,Coup de Grace,same,class=3,3,14162,7% 7% | 13% 13% | 20% 20%,,
+rogue,Combat,Efficient Strikes,same,class=2,2,13732,3 | 5,,
+rogue,Combat,Lightning Reflexes,same,class=5 combat=5,5,13712,1% | 2% | 3% | 4% | 5%,,
+rogue,Combat,Puncturing Wounds,same,class=3 combat=3,3,1224716,10% 5% 15% | 20% 10% 30% | 30% 15% 45%,,
+rogue,Combat,Deflection,same,class=3,3,13713,2% | 4% | 6%,,
+rogue,Combat,Precision,same,class=3 combat=3,3,13705,1% | 2% | 3%,,
+rogue,Combat,Improved Sprint,same,class=2,2,13743,50% | 100%,,
+rogue,Combat,Endurance,same,class=2 combat=2,2,13742,30% | 60%,,
+rogue,Combat,Riposte,same,class=1,1,14251,150%,,
+rogue,Combat,Composure,same,class=2,2,1329265,5 | 10,,
+rogue,Combat,Improved Kick,same,class=2,2,13754,50% 2 | 100% 2,,
+rogue,Combat,Flawless Execution,same,class=1 combat=1,1,1310711,15,,
+rogue,Combat,Weapon Expertise,same,class=2 combat=2,2,30919,1% | 2%,,
+rogue,Combat,Aggression,same,class=3,3,18427,10% | 20% | 30%,,
+rogue,Combat,Dual Wield Specialization,different,class=2 combat=5,2,13715,50% | 100%,,
+rogue,Combat,Blade Flurry,same,class=1 combat=1,1,13877,20% 15,,
+rogue,Combat,Hack and Slash,same,class=5 combat=5,5,13960,1% 1% 3% | 2% 2% 6% | 3% 3% 9% | 4% 4% 12% | 5% 5% 15%,,
+rogue,Combat,Flash of Steel,same,class=5,5,1329284,3 0.4 | 6 0.8 | 9 1.2 | 12 1.6 | 15 2.0,,
+rogue,Combat,Adrenaline Rush,same,class=1 combat=1,1,13750,100% 15,,
+rogue,Subtlety,Setup,same,class=3,3,13983,15% | 30% | 45%,,
+rogue,Subtlety,Master of Deception,same,class=3,3,13958,1 | 2 | 3,,
+rogue,Subtlety,Opportunity,same,class=5,5,14057,4% | 8% | 12% | 16% | 20%,,
+rogue,Subtlety,Dirty Deeds,same,class=2,2,14082,10 | 20,,
+rogue,Subtlety,Camouflage,same,class=3,3,13975,5% 2 | 10% 4 | 15% 6,,
+rogue,Subtlety,Improved Ambush,same,class=3,3,14079,15% | 30% | 45%,,
+rogue,Subtlety,Dirty Tricks,same,class=2,2,1224782,25% | 50%,,
+rogue,Subtlety,Initiative,same,class=3,3,13976,33% | 67% | 100%,,
+rogue,Subtlety,Premeditation,same,class=1,1,14183,2 20,,
+rogue,Subtlety,Serrated Blades,same,class=3,3,14171,3% 10% | 6% 20% | 9% 30%,,
+rogue,Subtlety,Elusiveness,same,class=2,2,13981,45 | 90,,
+rogue,Subtlety,Ghostly Strike,same,class=1,1,14278,125% 180% 15% 7 7 1,,
+rogue,Subtlety,Quick Getaway,same,class=2,2,1310728,1 15% 3 | 1 30% 3,,
+rogue,Subtlety,Heightened Senses,same,class=2,2,30894,1 2% | 3 4%,,
+rogue,Subtlety,Preparation,same,class=1,1,14185,-,,
+rogue,Subtlety,Hemorrhage,same,class=1,1,16511,145% 210% 40% 15 1,,
+rogue,Subtlety,Boot Knife,same,class=5,5,1329286,20% 2 10 | 40% 2 10 | 60% 2 10 | 80% 2 10 | 100% 2 10,,
+rogue,Subtlety,Death Mark,same,class=1,1,1316709,?,,
+rogue,combat,improvedeviscerate,local-only,combat=3,,,,,
+shaman,Elemental,Convection,same,class=5 elemental=5 enhancement=5,5,16039,2% | 4% | 6% | 8% | 10%,,
+shaman,Elemental,Concussion,same,class=5 elemental=5 enhancement=5,5,16035,1% | 2% | 3% | 4% | 5%,,
+shaman,Elemental,Elemental Devastation,same,class=3 elemental=3 enhancement=3,3,30160,3% 10 | 6% 10 | 9% 10,,
+shaman,Elemental,Reverberation,same,class=5 elemental=5 enhancement=5,5,16040,0.2 | 0.4 | 0.6 | 0.8 | 1.0,,
+shaman,Elemental,Elemental Alacrity,same,class=3 elemental=3,3,16578,0.17 | 0.33 | 0.50,,
+shaman,Elemental,Call of Flame,same,class=3 elemental=3,3,16038,5% 3 | 10% 6 | 15% 9,,
+shaman,Elemental,Elemental Focus,same,class=1 elemental=1,1,16164,10% 100%,,
+shaman,Elemental,Elemental Warding,same,class=3 elemental=3,3,28996,3% | 7% | 10%,,
+shaman,Elemental,Trial by Fire,same,class=2 elemental=2,2,16086,10% 2 10 | 20% 4 20,,
+shaman,Elemental,Eye of the Storm,same,class=3 elemental=3,3,29062,23% | 47% | 70%,,
+shaman,Elemental,Earthbound,same,class=1,1,1222988,5,,
+shaman,Elemental,Elemental Reach,same,class=2 elemental=2,2,28999,3 | 6,,
+shaman,Elemental,Call of Thunder,same,class=1,1,16120,5% 50%,,
+shaman,Elemental,Lightning Overload,same,class=3 elemental=3,3,408438,10% | 20% | 30%,,
+shaman,Elemental,Elemental Fury,same,class=5 elemental=5,5,16089,20% | 40% | 60% | 80% | 100%,,
+shaman,Elemental,Lightning Mastery,same,class=1,1,16166,0.5 15,,
+shaman,Enhancement,Earth's Grasp,same,class=2,2,16043,25% 10% | 50% 20%,,
+shaman,Enhancement,Thundering Strikes,same,class=5 elemental=5 enhancement=5,5,16255,1% | 2% | 3% | 4% | 5%,,
+shaman,Enhancement,Ancestral Knowledge,same,class=5 elemental=5 enhancement=5,5,17485,2% | 4% | 6% | 8% | 10%,,
+shaman,Enhancement,Guardian Totems,same,class=2,2,16258,10% 1 | 20% 2,,
+shaman,Enhancement,Mental Dexterity,same,class=3 enhancement=3,3,415140,33% | 66% | 100%,,
+shaman,Enhancement,Improved Lightning Shield,same,class=3 enhancement=3,3,16261,5% | 10% | 15%,,
+shaman,Enhancement,Elemental Weapons,same,class=3 enhancement=3,3,16266,7% 13% 5% | 13% 27% 10% | 20% 40% 15%,,
+shaman,Enhancement,Shamanistic Focus,same,class=1 elemental=1 enhancement=1,1,1223030,45%,,
+shaman,Enhancement,Anticipation,same,class=3,3,16254,2% | 4% | 6%,,
+shaman,Enhancement,Toughness,same,class=5,5,16252,2% | 4% | 6% | 8% | 10%,,
+shaman,Enhancement,Flurry,same,class=5 enhancement=5,5,16256,6% 3 | 12% 3 | 18% 3 | 24% 3 | 30% 3,,
+shaman,Enhancement,Stormstrike,same,class=1 enhancement=1,1,17364,100% 20% 12,,
+shaman,Enhancement,Improved Ghost Wolf,same,class=2 elemental=2,2,16262,1.0 | 3.0,,
+shaman,Enhancement,Spirit Weapons,same,class=1,1,16268,30% 30%,,
+shaman,Enhancement,Mental Quickness,same,class=2 enhancement=2,2,30812,15% | 30%,,
+shaman,Enhancement,Improved Stormstrike,same,class=2 enhancement=2,2,1223031,50% 50% 15 50% | 100% 50% 15 100%,,
+shaman,Enhancement,Maelstrom Weapon,same,class=5 enhancement=5,5,408498,? | ? | ? | ? | ?,,
+shaman,Enhancement,Rage of the Farseer,same,class=1 enhancement=1,1,425336,30% 25,,
+shaman,Restoration,Improved Healing Wave,same,class=5 elemental=5,5,16182,0.1 | 0.2 | 0.3 | 0.4 | 0.5,,
+shaman,Restoration,Tidal Focus,same,class=5 elemental=5,5,16179,2% 1% | 4% 2% | 6% 3% | 8% 4% | 10% 5%,,
+shaman,Restoration,Mindfulness,same,class=3 elemental=3,3,1223033,17% | 33% | 50%,,
+shaman,Restoration,Natural Grace,same,class=3 elemental=3,3,29187,5% | 10% | 15%,,
+shaman,Restoration,Totemic Focus,same,class=5 elemental=5,5,16173,5% | 10% | 15% | 20% | 25%,,
+shaman,Restoration,Improved Reincarnation,same,class=2,2,16184,10 2% 10% | 20 4% 20%,,
+shaman,Restoration,Ancestral Healing,same,class=3,3,16176,8% 15 | 17% 15 | 25% 15,,
+shaman,Restoration,Healing Focus,same,class=3,3,16181,23% | 47% | 70%,,
+shaman,Restoration,Water Shield,same,class=1,1,408510,3 2% 10,,
+shaman,Restoration,Tidal Mastery,same,class=5 elemental=5,5,16194,1% | 2% | 3% | 4% | 5%,,
+shaman,Restoration,Restorative Totems,same,class=5 elemental=5,5,16187,5% 10% | 10% 20% | 15% 30% | 20% 40% | 25% 50%,,
+shaman,Restoration,Mana Tide Totem,same,class=1,1,16190,5 12 110 3 30,,
+shaman,Restoration,Healing Way,same,class=3,3,29206,8% | 17% | 25%,,
+shaman,Restoration,Nature's Swiftness,same,class=1,1,16188,10,,
+shaman,Restoration,Purification,same,class=5,5,16178,2% 0.1 | 4% 0.2 | 6% 0.3 | 8% 0.4 | 10% 0.5,,
+shaman,Restoration,Riptide,same,class=1,1,408521,?,,
+shaman,elemental,elementalmastery,local-only,elemental=1,,,,,
+shaman,elemental,lavaburst,local-only,elemental=1,,,,,
+warlock,Affliction,Improved Life Tap,same,affliction=2 demonology=2 destruction=2,2,18182,10% | 20%,10% | 20%,same
+warlock,Affliction,Suppression,same,affliction=5 demonology=5 destruction=5,5,18174,1% 4% | 2% 8% | 3% 12% | 4% 16% | 5% 20%,1% 4% | 2% 8% | 3% 12% | 4% 16% | 5% 20%,same
+warlock,Affliction,Improved Corruption,same,affliction=5 demonology=5 destruction=5,5,17810,0.4 2% | 0.8 4% | 1.2 6% | 1.6 8% | 2 10%,0.4 2% | 0.8 4% | 1.2 6% | 1.6 8% | 2 10%,same
+warlock,Affliction,Grim Reach,same,affliction=2 demonology=2 destruction=2,2,18218,10% | 20%,10% | 20%,same
+warlock,Affliction,Soul Harvest,same,affliction=2 demonology=2 destruction=2,2,437032,50% 10 50% | 100% 10 100%,50% 10 50% | 100% 10 100%,same
+warlock,Affliction,Improved Drains,same,affliction=3 demonology=3 destruction=3,3,403511,7% | 13% | 20%,7% | 13% | 20%,same
+warlock,Affliction,Improved Bane of Agony,same,affliction=2 demonology=2 destruction=2,2,18827,5% | 10%,5% | 10%,same
+warlock,Affliction,Fel Concentration,same,affliction=3 demonology=3 destruction=3,3,17783,23% | 47% | 70%,23% | 47% | 70%,same
+warlock,Affliction,Amplify Curse,same,affliction=1 demonology=1 destruction=1,1,18288,50% 20% 30,50% 30,review
+warlock,Affliction,Pandemic,same,affliction=3 demonology=3 destruction=3,3,427712,33% | 67% | 100%,33% | 67% | 100%,same
+warlock,Affliction,Malevolence,same,affliction=5 demonology=5 destruction=5,5,1310949,1% | 2% | 3% | 4% | 5%,1% | 2% | 3% | 4% | 5%,same
+warlock,Affliction,Nightfall,same,affliction=2 demonology=2 destruction=2,2,18094,2% 100% | 4% 100%,2% 100% | 4% 100%,same
+warlock,Affliction,Curse of Exhaustion,same,affliction=1 demonology=1 destruction=1,1,18223,30% 12,30% 12,same
+warlock,Affliction,Siphon Life,same,affliction=1 demonology=1 destruction=1,1,18265,11 3 30,15 3 30,review
+warlock,Affliction,Soul Siphon,same,affliction=3 demonology=3 destruction=3,3,17804,4% 12% | 8% 24% | 12% 36%,4% 12% | 8% 24% | 12% 36%,same
+warlock,Affliction,Shadow Mastery,same,affliction=5 demonology=5 destruction=5,5,18271,2% | 4% | 6% | 8% | 10%,2% | 4% | 6% | 8% | 10%,same
+warlock,Affliction,Wrack,same,affliction=1 demonology=1 destruction=1,1,1316697,?,36 1 10% 6,
+warlock,Demonology,Improved Health Funnel,same,affliction=2 demonology=2 destruction=2,2,18703,20% 15% 50% | 40% 30% 100%,20% 15% 50% | 40% 30% 100%,same
+warlock,Demonology,Improved Imp,same,affliction=3 demonology=3 destruction=3,3,18694,10% 10% | 20% 20% | 30% 30%,10% 10% | 20% 20% | 30% 30%,same
+warlock,Demonology,Demonic Embrace,same,affliction=5 demonology=5 destruction=5,5,18697,3% | 6% | 9% | 12% | 15%,3% | 6% | 9% | 12% | 15%,same
+warlock,Demonology,Unholy Power,same,affliction=5 demonology=5 destruction=5,5,18769,2% | 4% | 6% | 8% | 10%,2% | 4% | 6% | 8% | 10%,same
+warlock,Demonology,Demonic Aegis,same,affliction=2 demonology=2 destruction=2,2,1235316,15% | 30%,15% | 30%,same
+warlock,Demonology,Improved Voidwalker,same,affliction=3 demonology=3 destruction=3,3,18705,10% | 20% | 30%,10% | 20% | 30%,same
+warlock,Demonology,Fel Vitality,same,affliction=3 demonology=3 destruction=3,3,18731,5% 5% | 10% 10% | 15% 15%,5% 5% | 10% 10% | 15% 15%,same
+warlock,Demonology,Demonic Energies,same,affliction=2 demonology=2 destruction=2,2,1225214,8% 50% | 15% 100%,8% 50% | 15% 100%,same
+warlock,Demonology,Improved Sayaad,same,affliction=3 demonology=3 destruction=3,3,18754,10% 10% | 20% 20% | 30% 30%,10% 10% | 20% 20% | 30% 30%,same
+warlock,Demonology,Demonic Sacrifice,same,affliction=1 demonology=1 destruction=1,1,18788,2 15% 2% 4 15% 3% 4,2 15% 2% 4 15% 3% 4,same
+warlock,Demonology,Master Summoner,same,affliction=2 demonology=2 destruction=2,2,18709,2 20% | 4 40%,2 20% | 4 40%,same
+warlock,Demonology,Decimation,same,affliction=2 demonology=2 destruction=2,2,440870,45% 35% 3% 10 20% | 90% 35% 6% 10 40%,45% 35% 3% 10 20% | 90% 35% 6% 10 40%,same
+warlock,Demonology,Fel Domination,same,affliction=1 demonology=1 destruction=1,1,18708,5.5 50%,5.5 50%,same
+warlock,Demonology,Demonic Brand,same,affliction=3 demonology=3 destruction=3,3,1293695,? | ? | ?,17% 10 2 39 42 | 33% 10 4 39 42 | 50% 10 6 39 42,
+warlock,Demonology,Improved Felhunter,same,affliction=3 demonology=3 destruction=3,3,1225217,10% 2 | 20% 4 | 30% 6,10% 2 | 20% 4 | 30% 6,same
+warlock,Demonology,Soul Link,same,affliction=1 demonology=1 destruction=1,1,19028,30% 3%,30% 3%,same
+warlock,Demonology,Demonic Knowledge,same,affliction=3 demonology=3 destruction=3,3,412732,33% | 67% | 100%,33% | 67% | 100%,same
+warlock,Demonology,Master Demonologist,same,affliction=5 demonology=5 destruction=5,5,23785,2% 2% 2% 2% | 4% 4% 4% 4% | 6% 6% 6% 6% | 8% 8% 8% 8% | 10% 10% 10% 10%,2% 2% 2% 2% | 4% 4% 4% 4% | 6% 6% 6% 6% | 8% 8% 8% 8% | 10% 10% 10% 10%,same
+warlock,Demonology,Demonic Pact,same,affliction=1 demonology=1 destruction=1,1,425464,-,-,
+warlock,Destruction,Destructive Reach,same,affliction=2 demonology=2 destruction=2,2,17917,10% | 20%,10% | 20%,same
+warlock,Destruction,Improved Shadow Bolt,same,affliction=5 demonology=5 destruction=5,5,17793,4% 12 | 8% 12 | 12% 12 | 16% 12 | 20% 12,4% 12 | 8% 12 | 12% 12 | 16% 12 | 20% 12,same
+warlock,Destruction,Bane,same,affliction=5 demonology=5 destruction=5,5,17788,0.1 0.4 | 0.2 0.8 | 0.3 1.2 | 0.4 1.6 | 0.5 2,0.1 0.4 | 0.2 0.8 | 0.3 1.2 | 0.4 1.6 | 0.5 2,same
+warlock,Destruction,Molten Skin,same,affliction=5 demonology=5 destruction=5,5,1225220,2% | 4% | 6% | 8% | 10%,2% | 4% | 6% | 8% | 10%,same
+warlock,Destruction,Cataclysm,same,affliction=3 demonology=3 destruction=3,3,17778,3% | 6% | 10%,3% | 6% | 10%,same
+warlock,Destruction,Aftermath,same,affliction=5 demonology=5 destruction=5,5,18119,10% 20% 50% 5 | 20% 40% 50% 5 | 30% 60% 50% 5 | 40% 80% 50% 5 | 50% 100% 50% 5,10% 20% 50% 5 | 20% 40% 50% 5 | 30% 60% 50% 5 | 40% 80% 50% 5 | 50% 100% 50% 5,same
+warlock,Destruction,Ruin,same,affliction=5 demonology=5 destruction=5,5,17959,20% | 40% | 60% | 80% | 100%,20% | 40% | 60% | 80% | 100%,same
+warlock,Destruction,Shadowburn,same,affliction=1 demonology=1 destruction=1,1,17877,?,102 111 8,
+warlock,Destruction,Intensity,same,affliction=3 demonology=3 destruction=3,3,18135,23% | 47% | 70%,23% | 47% | 70%,same
+warlock,Destruction,Agonizing Flames,same,affliction=3 demonology=3 destruction=3,3,17927,3% 3% | 7% 7% | 10% 10%,3% 3% | 7% 7% | 10% 10%,same
+warlock,Destruction,Conflagrate,same,affliction=1 demonology=1 destruction=1,1,1293817,?,109 132,
+warlock,Destruction,Pyroclasm,same,affliction=2 demonology=2 destruction=2,2,18073,13% 3 13% 3 | 26% 3 26% 3,13% 3 13% 3 | 26% 6 26% 6,review
+warlock,Destruction,Bane of Havoc,same,affliction=1 demonology=1 destruction=1,1,1225228,5 15% 1,5 15% 1,same
+warlock,Destruction,Fire and Brimstone,same,affliction=3 demonology=3 destruction=3,3,412751,8% | 17% | 25%,8% | 17% | 25%,same
+warlock,Destruction,Shadow and Flame,same,affliction=5 demonology=5 destruction=5,5,426316,4% 20 4% 20 20% 20% | 8% 20 8% 20 40% 40% | 12% 20 12% 20 60% 60% | 16% 20 16% 20 80% 80% | 20% 20 20% 20 100% 100%,2% 20 2% 20 20% 20% | 4% 20 4% 20 40% 40% | 6% 20 6% 20 60% 60% | 8% 20 8% 20 80% 80% | 10% 20 10% 20 100% 100%,review
+warlock,Destruction,Incinerate,same,affliction=1 demonology=1 destruction=1,1,412758,?,125 140 25%,
+warrior,Arms,Improved Heroic Strike,same,warrior=3,3,12282,1 | 2 | 3,,
+warrior,Arms,Deflection,same,warrior=5,5,16462,1% | 2% | 3% | 4% | 5%,,
+warrior,Arms,Improved Rend,same,warrior=3,3,12286,12% | 23% | 35%,,
+warrior,Arms,Improved Charge,same,warrior=2,2,12285,3 | 6,,
+warrior,Arms,Improved Tactical Mastery,different,warrior=5,3,12295,5 | 10 | 15,,
+warrior,Arms,Improved Overpower,same,warrior=2,2,12290,25% | 50%,,
+warrior,Arms,Anger Management,same,warrior=1,1,12296,1 3 30%,,
+warrior,Arms,Deep Wounds,same,warrior=3,3,12834,20% 12 | 40% 12 | 60% 12,,
+warrior,Arms,Spearing Strike,same,warrior=1,1,1310222,15 75% 75%,,
+warrior,Arms,Two-Handed Weapon Specialization,same,warrior=3,3,12163,2% | 4% | 6%,,
+warrior,Arms,Impale,same,warrior=2,2,16493,10% | 20%,,
+warrior,Arms,Bloodthrill,different,warrior=5,2,1289682,10% | 20%,,
+warrior,Arms,Sweeping Strikes,same,warrior=1,1,12292,5,,
+warrior,Arms,Weaponmaster,same,warrior=5,5,1290261,1% 3% 1% | 2% 6% 2% | 3% 9% 3% | 4% 12% 4% | 5% 15% 5%,,
+warrior,Arms,Improved Slam,same,warrior=2,2,12862,2.5 0.25 | 5.0 0.50,,
+warrior,Arms,Improved Hamstring,same,warrior=3,3,12289,5% 5 | 10% 5 | 15% 5,,
+warrior,Arms,Mortal Strike,same,warrior=1,1,12294,150% 85 50% 10,,
+warrior,Fury,Booming Voice,same,warrior=5,5,12321,10% 5% | 20% 10% | 30% 15% | 40% 20% | 50% 25%,,
+warrior,Fury,Cruelty,same,warrior=5,5,12320,1% | 2% | 3% | 4% | 5%,,
+warrior,Fury,Lingering Rage,same,warrior=5,5,1323964,2 | 4 | 6 | 8 | 10,,
+warrior,Fury,Unbridled Wrath,same,warrior=5,5,12322,12% 1 | 24% 1 | 36% 1 | 48% 1 | 60% 1,,
+warrior,Fury,Furious Precision,same,warrior=3,3,1323963,4% | 7% | 10%,,
+warrior,Fury,Piercing Howl,same,warrior=1,1,12323,0 50% 6,,
+warrior,Fury,Blood Craze,same,warrior=3,3,16487,1% 6 20% | 2% 6 20% | 3% 6 20%,,
+warrior,Fury,Enrage,same,warrior=5,5,12317,30% 2% 100% 0% 12 | 30% 4% 100% 0% 12 | 30% 6% 100% 0% 12 | 30% 8% 100% 0% 12 | 30% 10% 100% 0% 12,,
+warrior,Fury,Dual Wield Specialization,same,warrior=5,5,23584,5% 10% | 10% 20% | 15% 30% | 20% 40% | 25% 50%,,
+warrior,Fury,Reckless Swings,absent,,1,1329555,4 5 8,,
+warrior,Fury,Improved Execute,same,warrior=2,2,20502,3 | 5,,
+warrior,Fury,Improved Berserker Rage,same,warrior=2,2,20500,5 50% | 10 100%,,
+warrior,Fury,Death Wish,same,warrior=1,1,12328,20% 5% 30,,
+warrior,Fury,Gore Drinker,same,warrior=2,2,1323967,3 0.0% | 3 1.0%,,
+warrior,Fury,Improved Intercept,same,warrior=2,2,20504,5 | 10,,
+warrior,Fury,Improved Whirlwind,absent,,2,1310315,1 15% | 2 30%,,
+warrior,Fury,Flurry,different,warrior=5,3,12319,10% 3 | 20% 3 | 30% 3,,
+warrior,Fury,Bloodthirst,same,warrior=1,1,23881,?,,
+warrior,Protection,Improved Bloodrage,same,warrior=2,2,12301,25% | 50%,,
+warrior,Protection,Shield Specialization,same,warrior=5,5,12298,1% 20% 5 | 2% 40% 5 | 3% 60% 5 | 4% 80% 5 | 5% 100% 5,,
+warrior,Protection,Iron Will,different,warrior=5,3,12962,5% | 10% | 15%,,
+warrior,Protection,Anticipation,same,warrior=5,5,12297,4 | 8 | 12 | 16 | 20,,
+warrior,Protection,Improved Revenge,same,warrior=3,3,12797,20% | 40% | 60%,,
+warrior,Protection,Improved Thunder Clap,same,warrior=3,3,12287,2 | 4 | 6,,
+warrior,Protection,Last Stand,same,warrior=1,1,12975,30% 20,,
+warrior,Protection,Master of Defense,same,warrior=2,2,1310316,50% 5 | 100% 5,,
+warrior,Protection,Improved Disarm,same,warrior=3,3,12313,7 | 13 | 20,,
+warrior,Protection,Defiance,same,warrior=3,3,12792,7% | 13% | 20%,,
+warrior,Protection,Improved Sunder Armor,same,warrior=3,3,12308,1 | 2 | 3,,
+warrior,Protection,Vanguard,same,warrior=1,1,1310317,-,,
+warrior,Protection,Improved Shield Bash,same,warrior=2,2,12311,50% 3 | 100% 3,,
+warrior,Protection,Improved Shield Wall,same,warrior=2,2,12312,5.5 | 11.0,,
+warrior,Protection,Concussion Blow,same,warrior=1,1,12809,5,,
+warrior,Protection,Focused Rage,same,warrior=3,3,29787,1 | 2 | 3,,
+warrior,Protection,Bastion,same,warrior=5,5,16538,2% | 4% | 6% | 8% | 10%,,
+warrior,Protection,Shield Slam,same,warrior=1,1,23922,?,,
+warrior,fury,ragingblows,local-only,warrior=1,,,,,
