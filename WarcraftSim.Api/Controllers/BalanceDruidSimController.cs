@@ -14,7 +14,10 @@ public sealed class BalanceDruidSimController : ControllerBase
     {
         var request = new BalanceDruidSimRequest();
         if (build71427)
+        {
             request.Talents = BalanceTalentTree71427.CreatePreset();
+            request.UseSpiritBasedManaRegen = true;
+        }
         return Ok(request);
     }
 

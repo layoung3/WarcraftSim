@@ -21,6 +21,8 @@ public sealed class ElementalShamanSimRequest
     public decimal MaximumHealth {get;set;}=3500m;
     public decimal StartingManaPercent {get;set;}=100m;
     public decimal BaseSpellHitPercent {get;set;}=83m;
+    public bool UseSpiritManaRegen {get;set;}
+    public bool MaintainCurseOfElements {get;set;}
     public decimal SpellCritPercent {get;set;}=15m;
     // 'adaptive' derives priorities from talents and encounter. 'legacy' reproduces CP135.
     public string RotationPolicy {get;set;}="adaptive";

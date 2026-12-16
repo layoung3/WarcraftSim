@@ -24,7 +24,7 @@ public sealed class ForeverElementalShamanTalents
         ["call-of-flame"] = ("elemental", 3),
         ["elemental-alacrity"] = ("elemental", 3), ["lightning-overload"] = ("elemental", 3),
         ["elemental-fury"] = ("elemental", 5), ["lava-burst"] = ("elemental", 1),
-        ["elemental-mastery"] = ("elemental", 1),
+        ["elemental-mastery"] = ("elemental", 1), ["call-of-thunder"] = ("elemental", 1),
         ["elemental-focus"] = ("elemental", 1), ["elemental-devastation"] = ("elemental", 3),
         ["reverberation"] = ("elemental", 5), ["elemental-precision"] = ("elemental", 3),
         ["tidal-mastery"] = ("restoration", 5),
@@ -57,14 +57,16 @@ public sealed class ForeverElementalShamanTalents
             totals.GetValueOrDefault("restoration") > RestorationPointsSpent ||
             totals.GetValueOrDefault("enhancement") > EnhancementPointsSpent)
             throw new ArgumentException("Elemental selected ranks exceed allocated tree points.");
+        if (Rank("call-of-thunder") > 0 && (Rank("lava-burst") > 0 || ElementalPointsSpent < 21))
+            throw new ArgumentException("Call of Thunder needs 21 Elemental points and replaces legacy Lava Burst.");
         if (Rank("lava-burst") > 0 && ElementalPointsSpent < 21)
             throw new ArgumentException("Lava Burst needs 21 Elemental points.");
         if (Rank("lightning-overload") > 0 && Rank("elemental-alacrity") < 3)
             throw new ArgumentException("Lightning Overload requires 3/3 Elemental Alacrity.");
         if (Rank("lightning-overload") > 0 && ElementalPointsSpent < 21)
             throw new ArgumentException("Lightning Overload needs at least 21 Elemental points.");
-        if (Rank("elemental-mastery") > 0 && (ElementalPointsSpent < 31 || Rank("lava-burst") == 0))
-            throw new ArgumentException("Elemental Mastery requires 31 Elemental points and Lava Burst.");
+        if (Rank("elemental-mastery") > 0 && (ElementalPointsSpent < 31 || Rank("lava-burst") + Rank("call-of-thunder") == 0))
+            throw new ArgumentException("Elemental Mastery requires 31 Elemental points and Call of Thunder or legacy Lava Burst.");
         if (Rank("elemental-fury") > 0 && Rank("lightning-overload") < 3)
             throw new ArgumentException("Elemental Fury requires 3/3 Lightning Overload (Oct 16 tree).");
     }
@@ -97,7 +99,7 @@ public sealed class ForeverElementalShamanTuning
 public static class ForeverElementalShamanSpellbook
 {
     public static IReadOnlyList<AbilityDefinition> Create(ForeverElementalShamanTalents t,
-        ForeverElementalShamanTuning v, decimal spellPower)
+        ForeverElementalShamanTuning v, decimal spellPower, bool totemOfTheStorm = false)
     {
         ArgumentNullException.ThrowIfNull(t); ArgumentNullException.ThrowIfNull(v);
         if (spellPower < 0m) throw new ArgumentException("Spell power cannot be negative.");
@@ -120,16 +122,19 @@ public static class ForeverElementalShamanSpellbook
         var convection = 1m - .02m*t.Rank("convection");
         var nature = 1m + .01m*t.Rank("concussion");
         var fire = 1m + .05m*t.Rank("call-of-flame");
+        // Totem of the Storm (23199, aura 28857) adds flat base damage before
+        // Concussion and the half-damage Overload multiplier.
+        var stormBonus = totemOfTheStorm ? 33m : 0m;
         var bolt = spell("lightning-bolt", "Lightning Bolt", v.LightningBoltMana * convection,
             Math.Max(1m,2.5m-alacrityReduction),0m,
-            impact("lightning-bolt-impact", "nature", (v.LightningBoltDamage+spellPower*.714m)*nature));
-        var chainEffect=impact("chain-lightning-impact","nature",(v.ChainLightningDamage+spellPower*.714m)*nature);
+            impact("lightning-bolt-impact", "nature", (v.LightningBoltDamage+stormBonus+spellPower*.714m)*nature));
+        var chainEffect=impact("chain-lightning-impact","nature",(v.ChainLightningDamage+stormBonus+spellPower*.714m)*nature);
         chainEffect.MaxTargets=3;
         var chain = spell("chain-lightning", "Chain Lightning",v.ChainLightningMana*convection,
             Math.Max(1m,2.5m-alacrityReduction),6m,chainEffect);
         var rank7=spell("lightning-bolt-rank7","Lightning Bolt Rank 7",v.Rank7LightningBoltMana*convection,
             Math.Max(1m,2.5m-alacrityReduction),0m,
-            impact("rank7-impact","nature",(v.Rank7LightningBoltDamage+spellPower*.714m*v.Rank7SpellPowerRetention)*nature));
+            impact("rank7-impact","nature",(v.Rank7LightningBoltDamage+stormBonus+spellPower*.714m*v.Rank7SpellPowerRetention)*nature));
         var shockDot = new AbilityEffectDefinition
         {
             Key="flame-shock-tick", EffectType=AbilityEffectTypes.PeriodicDamage,
@@ -189,12 +194,22 @@ public static class ForeverElementalShamanSpellbook
         mastery.IsOffGlobalCooldown=true;
         mastery.GlobalCooldownSeconds=0m;
         var extraBolt = spell("lightning-overload-bolt", "Lightning Overload: Lightning Bolt",0m,0m,0m,
-            impact("overload-bolt-impact","nature",(v.LightningBoltDamage+spellPower*.714m)*nature*.5m));
+            impact("overload-bolt-impact","nature",(v.LightningBoltDamage+stormBonus+spellPower*.714m)*nature*.5m));
         var extraRank7 = spell("lightning-overload-bolt-rank7", "Lightning Overload: Lightning Bolt Rank 7",0m,0m,0m,
             impact("overload-rank7-impact","nature",rank7.Effects.Single().MinimumValue*.5m));
         var extraChain = spell("lightning-overload-chain", "Lightning Overload: Chain Lightning",0m,0m,0m,
-            impact("overload-chain-impact","nature",(v.ChainLightningDamage+spellPower*.714m)*nature*.5m));
+            impact("overload-chain-impact","nature",(v.ChainLightningDamage+stormBonus+spellPower*.714m)*nature*.5m));
         extraChain.Effects.Single().MaxTargets=3;
+        // 16120 effects 693374 and 1377281. Apply once in the shared spellbook,
+        // after Convection. Triggered copies have their own critical rolls.
+        if (t.Rank("call-of-thunder") > 0)
+        {
+            foreach (var lightning in new[] { bolt, rank7, chain, extraBolt, extraRank7, extraChain })
+            {
+                lightning.ResourceCosts.Single().Amount *= .5m;
+                lightning.Effects.Single().BonusCriticalChancePercent += 5m;
+            }
+        }
         // Self-targeted party totem approximation (solo actor only). 10 Mana/2 sec,
         // 300-second duration, 100 Mana placement cost; no phantom MP5 multiplier.
         var manaSpring = spell("mana-spring-totem", "Mana Spring Totem", 100m, 0m, 0m,
@@ -213,7 +228,10 @@ public static class ForeverElementalShamanSpellbook
         var earthTotem=ForeverShamanTotemCalls.StrengthOfEarth();
         var stoneskinTotem=ForeverShamanTotemCalls.Stoneskin();
         var windfuryTotem=ForeverShamanSharedAbilities.CreateWindfuryTotem();
-        return t.Rank("lava-burst")>0 ? [bolt,rank7,chain,flameShock,earthShock,lava,searing,nova,mastery,extraBolt,extraRank7,extraChain,manaSpring,shield,earthTotem,stoneskinTotem,windfuryTotem] :
-            [bolt,rank7,chain,flameShock,earthShock,searing,nova,extraBolt,extraRank7,extraChain,manaSpring,shield,earthTotem,stoneskinTotem,windfuryTotem];
+        List<AbilityDefinition> book = [bolt,rank7,chain,flameShock,earthShock,searing,nova,
+            extraBolt,extraRank7,extraChain,manaSpring,shield,earthTotem,stoneskinTotem,windfuryTotem];
+        if (t.Rank("lava-burst") > 0) book.Add(lava);
+        if (t.Rank("lava-burst") > 0 || t.Rank("elemental-mastery") > 0) book.Add(mastery);
+        return book;
     }
 }

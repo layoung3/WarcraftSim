@@ -304,7 +304,7 @@ public sealed class WarlockAdaptivePriorityProcessor(WarlockSimRequest request,R
                 "bane-of-agony" => remaining>=12m,
                 "bane-of-doom" => remaining>=60m,
                 "immolate" => remaining>=6m,
-                "wrack" => remaining>=6m,
+                "wrack" => remaining>=1m,
                 "siphon-life" => remaining>=9m,
                 "drain-life" => remaining>=5m,
                 "drain-soul" => remaining>=3m,

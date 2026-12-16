@@ -16,7 +16,8 @@ public static class ForeverPriestCharacterCalculator
     public static ForeverPriestCalculatedStats Calculate(
         CharacterProfile profile, ForeverPriestStatAssumptions? assumptions = null,
         int mentalStrengthRanks = 0, int spiritualGuidanceRanks = 0,
-        decimal? observedNakedMaximumMana = null, decimal? nakedIntellect = null)
+        decimal? observedNakedMaximumMana = null, decimal? nakedIntellect = null,
+        bool useShadowSpiritCurve = false)
     {
         ArgumentNullException.ThrowIfNull(profile);
         assumptions ??= new ForeverPriestStatAssumptions();
@@ -60,7 +61,13 @@ public static class ForeverPriestCharacterCalculator
             stats.Get(ForeverCombatStatKeys.CriticalStrikeRating) /
                 assumptions.CriticalRatingPerPercent +
             stats.Get("healing-crit-chance-percent"));
-        decimal spiritRegen = spirit * assumptions.SpiritManaRegenerationPerSecondPerPoint;
+        // Forever 7f10bcf, sim/core/mana.go. Preserve explicit linear rates
+        // (including zero) and the historical healing assumptions.
+        decimal spiritRegen = assumptions.SpiritManaRegenerationPerSecondPerPoint is { } rate
+            ? spirit * rate
+            : useShadowSpiritCurve
+                ? Math.Min(spirit, 50m) / 4m + Math.Max(spirit - 50m, 0m) / 8m
+                : spirit * .075m;
         decimal mp5 = Math.Max(0m, stats.Get("mp5") + stats.Get("mana-per-5-seconds"));
         if (maximumMana <= 0m || healingPower < 0m)
             throw new ArgumentException("Derived maximum Mana must be positive and bonus healing cannot be negative.");
@@ -81,8 +88,8 @@ public sealed class ForeverPriestStatAssumptions
     public decimal ManaPerIntellectAboveTwenty { get; set; } = 15m;
     public decimal IntellectPerSpellCritPercent { get; set; } = 59.5m;
     public decimal CriticalRatingPerPercent { get; set; } = 14m;
-    // Unknown server formula. Override or calibrate against game logs.
-    public decimal SpiritManaRegenerationPerSecondPerPoint { get; set; } = .075m;
+    // Optional linear override for controlled runs or historical replays.
+    public decimal? SpiritManaRegenerationPerSecondPerPoint { get; set; }
 }
 
 public sealed class ForeverPriestCalculatedStats

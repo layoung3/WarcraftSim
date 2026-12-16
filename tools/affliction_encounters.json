@@ -1,0 +1,395 @@
+[
+  {
+    "boss": 3344,
+    "spec": "affliction",
+    "report": "zCygLpmvZ4j18DR9",
+    "source": 13,
+    "fight": 27,
+    "rank": 99,
+    "dps": 945.5677,
+    "seconds": 178.846,
+    "gear": [
+      22267,
+      19426,
+      272801,
+      14136,
+      272393,
+      22342,
+      272794,
+      11766,
+      18407,
+      22433,
+      22339,
+      12930,
+      272438,
+      272411,
+      22335,
+      13938
+    ],
+    "talents": {
+      "afflictionPointsSpent": 35,
+      "destructionPointsSpent": 5,
+      "demonologyPointsSpent": 11,
+      "ranks": {
+        "malevolence": 5,
+        "improved-shadow-bolt": 5,
+        "demonic-sacrifice": 1,
+        "fel-vitality": 3,
+        "improved-voidwalker": 2,
+        "demonic-embrace": 5,
+        "wrack": 1,
+        "shadow-mastery": 5,
+        "soul-siphon": 3,
+        "siphon-life": 1,
+        "nightfall": 2,
+        "amplify-curse": 1,
+        "pandemic": 3,
+        "improved-bane-of-agony": 2,
+        "improved-life-tap": 2,
+        "improved-corruption": 5,
+        "suppression": 5
+      }
+    },
+    "casts": {
+      "Shadow Bolt": 10,
+      "Curse of the Elements": 1,
+      "Siphon Life": 6,
+      "Corruption": 10,
+      "Amplify Curse": 1,
+      "Bane of Agony": 7,
+      "Analyzing Weaknesses": 1,
+      "Wrack": 28,
+      "Major Spellblasting Potion": 2,
+      "Death Coil": 1,
+      "Dark Rune": 1,
+      "Life Tap": 6
+    },
+    "ticks": {
+      "Siphon Life": 89,
+      "Corruption": 86,
+      "Bane of Agony": 138,
+      "Wrack": 103,
+      "Mycosis": 4
+    },
+    "spellPower": 815,
+    "mana": 6604,
+    "intellect": 310,
+    "spirit": 232,
+    "hitRating": 40,
+    "critRating": 14,
+    "resources": {
+      "Greater Blessing of Wisdom": 1296,
+      "Judgement of Wisdom": 1829,
+      "Dark Rune": 1079,
+      "Life Tap": 4724,
+      "Mana Spring": 170
+    },
+    "schedule": [
+      [
+        "Major Spellblasting Potion",
+        14.496
+      ],
+      [
+        "Dark Rune",
+        56.811
+      ],
+      [
+        "Major Spellblasting Potion",
+        156.689
+      ]
+    ]
+  },
+  {
+    "boss": 3338,
+    "spec": "affliction",
+    "report": "TwrYPpC1agGVzx64",
+    "source": 25,
+    "fight": 20,
+    "rank": 99,
+    "dps": 1025.4608,
+    "seconds": 168.18,
+    "gear": [
+      22267,
+      18691,
+      280882,
+      14153,
+      272393,
+      22342,
+      18735,
+      10136,
+      18407,
+      22339,
+      22433,
+      272438,
+      270225,
+      272411,
+      13937,
+      13938
+    ],
+    "talents": {
+      "demonologyPointsSpent": 11,
+      "afflictionPointsSpent": 40,
+      "ranks": {
+        "demonic-embrace": 5,
+        "demonic-sacrifice": 1,
+        "demonic-aegis": 2,
+        "fel-vitality": 3,
+        "wrack": 1,
+        "shadow-mastery": 5,
+        "soul-siphon": 3,
+        "siphon-life": 1,
+        "curse-of-exhaustion": 1,
+        "nightfall": 2,
+        "amplify-curse": 1,
+        "pandemic": 3,
+        "fel-concentration": 3,
+        "improved-bane-of-agony": 2,
+        "improved-life-tap": 1,
+        "soul-harvest": 2,
+        "improved-corruption": 5,
+        "suppression": 5,
+        "malevolence": 5
+      }
+    },
+    "casts": {
+      "Curse of the Elements": 2,
+      "Siphon Life": 6,
+      "Corruption": 12,
+      "Major Spellblasting Potion": 1,
+      "Berserking": 1,
+      "Analyzing Weaknesses": 1,
+      "Amplify Curse": 1,
+      "Bane of Agony": 8,
+      "Wrack": 25,
+      "Life Tap": 3,
+      "Bane of Doom": 1,
+      "Shadow Bolt": 6,
+      "Dark Rune": 1,
+      "Restore Mana": 1
+    },
+    "ticks": {
+      "Siphon Life": 86,
+      "Corruption": 97,
+      "Bane of Agony": 132,
+      "Wrack": 94,
+      "Bane of Doom": 1
+    },
+    "spellPower": 841,
+    "mana": 6328,
+    "intellect": 294,
+    "spirit": 225,
+    "hitRating": 40,
+    "critRating": 35,
+    "resources": {
+      "Greater Blessing of Wisdom": 1188,
+      "Judgement of Wisdom": 1652,
+      "Life Tap": 2141,
+      "Dark Rune": 1449,
+      "Restore Mana": 2144
+    },
+    "schedule": [
+      [
+        "Major Spellblasting Potion",
+        7.186
+      ],
+      [
+        "Dark Rune",
+        46.359
+      ],
+      [
+        "Restore Mana",
+        141.543
+      ]
+    ]
+  },
+  {
+    "boss": 3345,
+    "spec": "affliction",
+    "report": "bj1AR3pyLnx9N8Wv",
+    "source": 31,
+    "fight": 31,
+    "rank": 99,
+    "dps": 883.9618,
+    "seconds": 213.49,
+    "gear": [
+      22267,
+      18691,
+      19050,
+      14153,
+      272393,
+      22342,
+      11822,
+      10136,
+      18407,
+      12543,
+      22433,
+      272438,
+      19812,
+      272411,
+      13937,
+      13938
+    ],
+    "talents": {
+      "destructionPointsSpent": 5,
+      "demonologyPointsSpent": 11,
+      "afflictionPointsSpent": 35,
+      "ranks": {
+        "improved-shadow-bolt": 5,
+        "demonic-sacrifice": 1,
+        "demonic-aegis": 2,
+        "fel-vitality": 3,
+        "demonic-embrace": 5,
+        "wrack": 1,
+        "shadow-mastery": 5,
+        "soul-siphon": 3,
+        "siphon-life": 1,
+        "nightfall": 2,
+        "amplify-curse": 1,
+        "pandemic": 3,
+        "improved-bane-of-agony": 2,
+        "improved-life-tap": 2,
+        "improved-corruption": 5,
+        "suppression": 5,
+        "malevolence": 5
+      }
+    },
+    "casts": {
+      "Shadow Bolt": 8,
+      "Curse of the Elements": 2,
+      "Corruption": 15,
+      "Bane of Agony": 9,
+      "Siphon Life": 7,
+      "Wrack": 31,
+      "Dark Rune": 1,
+      "Restore Mana": 1,
+      "Life Tap": 9,
+      "Analyzing Weaknesses": 1,
+      "Blessed Water": 1,
+      "Boiling Water": 1,
+      "Death Coil": 1
+    },
+    "ticks": {
+      "Corruption": 106,
+      "Bane of Agony": 159,
+      "Siphon Life": 106,
+      "Wrack": 114
+    },
+    "spellPower": 823,
+    "mana": 6156,
+    "intellect": 284,
+    "spirit": 246,
+    "hitRating": 20,
+    "critRating": 28,
+    "resources": {
+      "Greater Blessing of Wisdom": 1548,
+      "Judgement of Wisdom": 1593,
+      "Dark Rune": 907,
+      "Restore Mana": 2083,
+      "Life Tap": 7590
+    },
+    "schedule": [
+      [
+        "Dark Rune",
+        60.382
+      ],
+      [
+        "Restore Mana",
+        73.664
+      ]
+    ]
+  },
+  {
+    "boss": 3484,
+    "spec": "affliction",
+    "report": "WLcYJVKpyGvCxN1H",
+    "source": 3,
+    "fight": 32,
+    "rank": 99,
+    "dps": 915.8646,
+    "seconds": 175.063,
+    "gear": [
+      22267,
+      18691,
+      19050,
+      14153,
+      272393,
+      22342,
+      10137,
+      10213,
+      18407,
+      12545,
+      22433,
+      18467,
+      272438,
+      272411,
+      18353,
+      13396
+    ],
+    "talents": {
+      "destructionPointsSpent": 5,
+      "demonologyPointsSpent": 11,
+      "afflictionPointsSpent": 35,
+      "ranks": {
+        "improved-shadow-bolt": 5,
+        "demonic-sacrifice": 1,
+        "demonic-aegis": 2,
+        "fel-vitality": 3,
+        "demonic-embrace": 5,
+        "wrack": 1,
+        "shadow-mastery": 5,
+        "soul-siphon": 3,
+        "siphon-life": 1,
+        "nightfall": 2,
+        "amplify-curse": 1,
+        "pandemic": 3,
+        "improved-bane-of-agony": 2,
+        "improved-life-tap": 2,
+        "improved-corruption": 5,
+        "suppression": 5,
+        "malevolence": 5
+      }
+    },
+    "casts": {
+      "Corruption": 11,
+      "Amplify Curse": 1,
+      "Bane of Agony": 7,
+      "Siphon Life": 6,
+      "Analyzing Weaknesses": 1,
+      "Major Spellblasting Potion": 1,
+      "Wrack": 26,
+      "Shadow Bolt": 6,
+      "Life Tap": 3,
+      "Demonic Rune": 1
+    },
+    "ticks": {
+      "Corruption": 88,
+      "Bane of Agony": 136,
+      "Siphon Life": 93,
+      "Wrack": 111
+    },
+    "spellPower": 835,
+    "mana": 6639,
+    "intellect": 312,
+    "spirit": 207,
+    "hitRating": 20,
+    "critRating": 42,
+    "resources": {
+      "Blessing of Wisdom": 1260,
+      "Mana Spring": 823,
+      "Judgement of Wisdom": 1475,
+      "Life Tap": 2272,
+      "Demonic Rune": 1178,
+      "Mana Tide": 1160
+    },
+    "schedule": [
+      [
+        "Major Spellblasting Potion",
+        5.989
+      ],
+      [
+        "Demonic Rune",
+        38.26
+      ]
+    ]
+  }
+]

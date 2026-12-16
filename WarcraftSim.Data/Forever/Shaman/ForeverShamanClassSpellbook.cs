@@ -124,6 +124,7 @@ public static class ForeverShamanClassSpellbook
                 GlobalCooldownSeconds=1.5m,RequiredSourceAuraKeys=["maelstrom-ready"],
                 Effects=[new AbilityEffectDefinition
                 {
+                    BonusCriticalChancePercent=baseBolt.Effects[0].BonusCriticalChancePercent,
                     Key="maelstrom-bolt-hit",EffectType=AbilityEffectTypes.DirectDamage,
                     TargetType=AbilityTargetTypes.Enemy,SchoolKey="nature",
                     ResolutionType=CombatResolutionTypes.Spell,CanMiss=true,CanCrit=true,
@@ -135,10 +136,6 @@ public static class ForeverShamanClassSpellbook
         foreach(var ability in book.Values)
         {
             ability.SpecializationKey="";
-            // 16120 effect 2 reaches family masks 1 and 2. Convection has already applied.
-            if (rank("call-of-thunder") > 0 && ability.Key is "lightning-bolt" or "chain-lightning")
-                foreach (var mana in ability.ResourceCosts.Where(c => c.ResourceKey == "mana"))
-                    mana.Amount *= .5m;
             if(!ability.IsPassive && ability.Key is not ("ghost-wolf" or "cancel-ghost-wolf"))
                 ability.ForbiddenSourceAuraKeys.Add("shaman-ghost-wolf");
             foreach(var effect in ability.Effects)

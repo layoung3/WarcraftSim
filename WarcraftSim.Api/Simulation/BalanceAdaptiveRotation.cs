@@ -38,13 +38,20 @@ public static class BalanceAdaptiveRotation
             if(request.UseHurricane)keys.Add("hurricane");
             keys.Add("wrath");
         }
+        if(request.InnervateAtSeconds is decimal at &&
+            (at<0m || at>=request.DurationSeconds || !keys.Contains("innervate")))
+            throw new ArgumentException("Scheduled Innervate requires a time within the encounter and Innervate in the rotation.");
         var rotation=new RotationProfile{Name=$"Balance {request.RotationPolicy}",ClassKey="druid",
             RulesetKey="wow-forever",SimulationType=SimulationType.Dps};
         for(var i=0;i<keys.Count;i++)
         {
             var entry=new RotationEntry{Priority=i,AbilityKey=keys[i]};
             if(keys[i]=="innervate")
-                entry.Conditions.Add(new RotationConditionDefinition {
+                entry.Conditions.Add(request.InnervateAtSeconds is decimal timing
+                    ? new RotationConditionDefinition {
+                        ConditionType=RotationConditionTypes.CurrentTimeSeconds,
+                        ComparisonOperator=RotationComparisonOperators.GreaterThanOrEqual,Value=timing }
+                    : new RotationConditionDefinition {
                     ConditionType=RotationConditionTypes.SourceResourcePercent,Key="mana",
                     ComparisonOperator=RotationComparisonOperators.LessThanOrEqual,Value=35m });
             if(keys[i] is "moonfire" or "insect-swarm" or "faerie-fire")

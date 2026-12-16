@@ -22,7 +22,7 @@ All Balance profiles respect zero cast times for Moonfire, Insect Swarm, Hurrica
 
 In the explicit 71427 profile, [Nature's Grace](https://github.com/wowsims/forever/blob/7f10bcf381a8bcfce5163a0b66085293f05437fb/sim/druid/talents_balance.go) starts one [10 ms batch](https://github.com/wowsims/forever/blob/7f10bcf381a8bcfce5163a0b66085293f05437fb/sim/core/constants.go) after a direct crit. It divides cast time by 1.10 and applies a further 10% reduction to the global cooldown, producing a 1.227 s GCD from 1.5 s. A Starfire queued immediately after a Wrath crit receives Eclipse and misses the new Grace window. Older profiles retain their historical immediate 10% time reduction.
 
-The solo builder still uses historical ranks. Wrath still lands at cast completion. Split travel and hit timing, automatic Spirit scaling and scripted adds remain open.
+The solo builder still uses historical ranks. Wrath still lands at cast completion. Split travel and hit timing and scripted adds remain open.
 
 ### Ancient of Decay, 99th percentile
 
@@ -30,7 +30,7 @@ The solo builder still uses historical ranks. Wrath still lands at cast completi
 
 The build 71427 profile follows [Omen of Clarity](https://github.com/wowsims/forever/blob/7f10bcf381a8bcfce5163a0b66085293f05437fb/sim/druid/omen_of_clarity.go) at two procs per minute, giving a 5% reference chance for 1.5 seconds. Moonkin doubles the chance and halves the 10-second cooldown. Landed Insect Swarm and Faerie Fire applications can proc it. Wrath cannot consume it. The simulation still applies Clearcasting immediately and does not roll refreshes while holding a proc. Precise batching remains open.
 
-Run `python tools/balance_ancient.py http://localhost:5080` against the API. The 40 seeds 134001–134040 use 6,154 mana, Starfire VI at 477.4 base and 315 mana, and average logged spell power of 740.86 from 727 plus 47 for 59.74 seconds. The scenario spreads 45 Wisdom returns of 59 mana and seven Nature's Bounty returns of 200 across the kill. It assumes 20 other MP5, 30 mana per second from Spirit, 92% base hit and 15% base crit.
+The initial single-target comparison used a fixed regeneration rate without a raid curse. The 40 seeds 134001–134040 use 6,154 mana, Starfire VI at 477.4 base and 315 mana, and average logged spell power of 740.86 from 727 plus 47 for 59.74 seconds. The scenario spreads 45 Wisdom returns of 59 mana and seven Nature's Bounty returns of 200 across the kill. It assumes 20 other MP5, 30 mana per second from Spirit, 92% base hit and 15% base crit.
 
 | Measurement | Log | Previous | Revised |
 |---|---:|---:|---:|
@@ -41,7 +41,24 @@ Run `python tools/balance_ancient.py http://localhost:5080` against the API. The
 | Moonfire completions | 23 | 12.25 | 12.30 |
 | Insect Swarm completions | 13 | 13.33 | 12.28 |
 
-The 14.0% deficit remains unresolved. The log has eleven rank IX Moonfires alongside twelve rank X casts. Rank IX direct hits left the stronger DoT running. The sim uses rank X maintenance and extra Wraths. It also lacks raid damage amplification, exact gear and talents, and Dreamstate sharing with another player. The logged noncritical Starfire median was 1,690 versus a nominal 1,340 with Moonkin and the simulated average spell power. Investigate this discrepancy before attributing the gap to rotation alone.
+The initial deficit was 14.0%. The log has eleven rank IX Moonfires alongside twelve rank X casts. Rank IX direct hits left the stronger DoT running. The sim uses rank X maintenance and extra Wraths. That comparison omitted raid damage amplification, exact gear and talents, and Dreamstate sharing with another player. The logged noncritical Starfire median was 1,690 versus a nominal 1,340 with Moonkin and the simulated average spell power. Investigate this discrepancy before attributing the gap to rotation alone.
+
+### Four 99th-percentile snapshots with raid support
+
+Run `python tools/balance_ancient.py http://localhost:5080` against the API. Append `--no-curse` for the control. The script uses cached aggregate inputs and makes no Warcraft Logs requests. It runs seeds 134001–134040 for each encounter. Each row compares one 99th-percentile kill with a mean across simulation seeds.
+
+| Encounter and source | Log DPS | No curse | Maintained curse | Delta with curse | Mean mana left |
+|---|---:|---:|---:|---:|---:|
+| [Ancient of Decay](https://forever.warcraftlogs.com/reports/vQ26kbGZcRVp7jNK#fight=7&source=20) | 816.76 | 718.34 | 790.17 | −3.3% | 658 |
+| [Old Gloomlurker](https://forever.warcraftlogs.com/reports/gcZ41CFmfQBz96kY#fight=21&source=24) | 870.80 | 700.74 | 770.82 | −11.5% | 97 |
+| [Gharalis the Abyssal](https://forever.warcraftlogs.com/reports/9CXdhgPHz3JKAFaw#fight=19&source=39) | 775.66 | 729.27 | 802.19 | +3.4% | 2,704 |
+| [Amethrax](https://forever.warcraftlogs.com/reports/nYRJNFKTVLW7jgMc#fight=31&source=4) | 793.68 | 725.25 | 797.78 | +0.5% | 874 |
+
+The direct build 71427 defaults enable `useSpiritBasedManaRegen`. Level 60 Druids regenerate [6.25 + Spirit / 8](https://github.com/wowsims/forever/blob/7f10bcf381a8bcfce5163a0b66085293f05437fb/sim/core/mana_regen_test.go) mana per second outside the five-second rule. Set the flag to false to use the manual tuning rate. Starfire conservation now budgets sustained casting regen. The previous forecast included all Spirit during continuous spending. Set `innervateAtSeconds` to allow a self-cast at the first eligible rotation decision from that time onward. A null value retains the 35% mana trigger. The comparison schedules the observed Innervate windows at 64.21, 138.96 and 93.93 seconds respectively and disables Innervate on Gloomlurker. This approximates any shared Dreamstate return as a full self-cast.
+
+The script uses each kill's duration, maximum mana, Spirit, Spellblasting uptime, spell power, Starfire VI and Swarming Idol. Observed resource gains from Wisdom, Nature's Bounty and totems are spread across the fight on top of an assumed 20 MP5. Manual hit and crit remain at 92% and 15%. The optional `maintainCurseOfElements` uses the shared 10% primary-target debuff. The snapshots do not establish its uptime. Both runs use the same 31-point preset and a continuously attackable target. They omit Gharalis's vulnerability and transition, add damage, utility casts such as Rebirth, exact gear procs and rank IX Moonfire.
+
+**Balance remains provisional.** On Ancient, adding the curse brings nominal noncritical Starfire to 1,474 versus a logged median of 1,690. The sim compensates in part by completing 49 Starfires versus 41. On Gloomlurker, the sim averages 30 Starfires and 45 Wraths versus 38 and 20 in the log. The last logged cast reports 1,506 mana, while the sim ends near empty. These cast mixes and mana differences still need investigation even where total DPS looks close.
 
 ## Rogue
 

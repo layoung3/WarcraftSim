@@ -91,6 +91,15 @@ public static class ElementalPreRaidProfileCatalog
         ForeverElementalShamanTalents result;
         switch (build)
         {
+            case "lightning":
+                ranks.Remove("lava-burst");
+                ranks["call-of-thunder"]=1;
+                ranks["elemental-warding"]=3; ranks["elemental-reach"]=2;
+                ranks["reverberation"]=5;
+                ranks["thundering-strikes"]=5; ranks["shamanistic-focus"]=1;
+                ranks["tidal-focus"]=5; ranks["mindfulness"]=3;
+                result=new(){ElementalPointsSpent=37,EnhancementPointsSpent=6,RestorationPointsSpent=8,Ranks=ranks};
+                break;
             case "raid-sustain":
                 ranks["elemental-warding"]=3; ranks["reverberation"]=1;
                 ranks["thundering-strikes"]=5; ranks["ancestral-knowledge"]=2;
@@ -123,6 +132,7 @@ public static class ElementalPreRaidProfileCatalog
         return new ElementalShamanSimRequest
         {
             Character=Character(gear),Talents=build,
+            UseSpiritManaRegen=build.Rank("call-of-thunder") > 0,
             RotationPolicy="adaptive",FlameShockPolicy="auto",UseSearingTotem=true,
             UseManaSpringTotem=true,UseElementalMastery=true,
             UseChainLightning=true, TargetCount=1,

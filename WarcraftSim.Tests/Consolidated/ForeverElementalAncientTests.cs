@@ -49,6 +49,6 @@ public sealed class ForeverElementalAncientTests
             e.AbilityKey=="lightning-overload-bolt-rank7").ToList();
         Assert.NotEmpty(hits);
         Assert.Equal(sim.LightningOverloadProcs,hits.Count);
-        Assert.All(hits,e=>Assert.Equal((199m+sim.SpellPower*.714m*.75m)*1.05m*.5m*(e.IsCritical?2m:1m),e.Amount));
+        Assert.All(hits,e=>Assert.Equal((199m+33m+sim.SpellPower*.714m*.75m)*1.05m*.5m*(e.IsCritical?2m:1m),e.Amount));
     }
 }

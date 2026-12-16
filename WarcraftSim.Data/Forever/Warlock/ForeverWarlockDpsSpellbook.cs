@@ -264,6 +264,7 @@ public static class ForeverWarlockDpsSpellbook
             var wrackTick = hit("wrack-tick", "shadow", (tuning.WrackTick + spellPower * .2002m) *
                 periodicBonus * shadowBonus);
             wrackTick.ApplyOnChannelTick = true;
+            wrackTick.CanMiss = false; // One application roll per channel.
             var wrack = spell("wrack", "Wrack", cost(tuning.WrackMana), 0m, wrackTick);
             wrack.ChannelDurationSeconds = 6m; wrack.ChannelTickIntervalSeconds = 1m;
             if (talents.Rank("wrack") > 0) spells.Add(wrack);

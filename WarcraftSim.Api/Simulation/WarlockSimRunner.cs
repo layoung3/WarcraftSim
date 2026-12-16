@@ -200,7 +200,18 @@ public sealed class WarlockSimRunner
             request.Specialization,request.Talents,request.Tuning,ownerBaseSpellPower,spirit).ToList();
         var zero = ForeverWarlockDpsSpellbook.Create(request.Specialization, request.Talents, request.Tuning, 0m, spirit);
         var unit = ForeverWarlockDpsSpellbook.Create(request.Specialization, request.Talents, request.Tuning, 1m, spirit);
-        var dynamicDirect = request.CombatItems.MajorSpellblastingPotionCharges > 0 ||
+        if (request.UseMajorSpellstone)
+        {
+            stats.Add("shadow-damage", 21m);
+            stats.Add("cast-haste-percent", 2m);
+            foreach (var spell in spells) spell.GlobalCooldownSeconds /= 1.02m;
+        }
+        var prePotion = request.ElementalPurgingPrePullSeconds;
+        if (prePotion != 0m && prePotion is < 1m or > 300m)
+            throw new ArgumentException("Use Potion of Elemental Purging 1–300 seconds before pull.");
+        var purging = prePotion is > 0m and < 300m &&
+            string.Equals(request.Character.Equipment.EnemyType, "elemental", StringComparison.OrdinalIgnoreCase);
+        var dynamicDirect = purging || request.CombatItems.MajorSpellblastingPotionCharges > 0 ||
             request.CombatItems.SuperiorSpellblastingPotionCharges > 0 || ForeverEquipmentEffectsCatalog.Select(request.Character.Equipment)
             .Any(x => x.StatBonuses.ContainsKey("spell-power") && x.DurationSeconds > 0m) ||
             request.UseRacialActive && request.Character.Race == "orc";
@@ -445,7 +456,7 @@ public sealed class WarlockSimRunner
                 replacement?.ApplyOwnerDynamicDelta(delta);
             });
         var processors=new List<ICombatEventProcessor>{
-            executor,auras,new WarlockWrackProcessor(),equipmentEffects,racialActive,externalDebuffs,decimation,nightfall,conflagrateConsumption,shadowAndFlame,destructionControl,improvedShadowBolt,baneOfHavoc,curses,
+            executor,auras,new WarlockWrackProcessor(request, executor, warlock),equipmentEffects,racialActive,externalDebuffs,decimation,nightfall,conflagrateConsumption,shadowAndFlame,destructionControl,improvedShadowBolt,baneOfHavoc,curses,
             healthDrains,shadowburnShards,drainSoulShards,drainMana,soulHarvest,amplifyCurse,demonicBrand,demonicEnergies,
             incoming,casterInterruption,auto,regen,items,adaptive,healthFunnel,new WarlockWaveRotation(request, rotation),priority,
             new ThreatManager(new WarlockDemonThreat(request.Talents.Rank("improved-health-funnel"))),prePull
@@ -461,6 +472,8 @@ public sealed class WarlockSimRunner
         if(summon is not null)processors.Insert(1,summon);
         processors.Insert(0,new SoloBossWindows(request.SoloEncounter,context,"warlock",executor,auras,request.ExternalModifiers));
         processors.Insert(0,new SoloDpsAddLifecycleProcessor(request.SoloEncounter,"warlock"));
+        if (prePotion > 0m) warlock.StartSharedCooldown("combat-potion", -prePotion, 120m);
+        if (purging) processors.Insert(0, new WarlockPurgingPotion(warlock, 300m - prePotion));
         var engine = new SimulationEngine(processors);
         regen.Initialize(context);
         var run = engine.Run(context, started =>
@@ -597,6 +610,11 @@ public sealed class WarlockSimRunner
         target.ActiveAuras.Any(a=>a.Definition.Key=="curse-of-the-elements" &&
             a.SourceActorKey=="warlock" && a.IsActiveAt(now));
 
+    internal static decimal SpellHit(WarlockSimRequest request, SimulationActorState source) =>
+        Math.Min(100m, request.BaseSpellHitPercent +
+            request.Talents.Rank("suppression") + source.Stats.Get("spell-hit-percent") +
+            source.Stats.Get("spell-hit-chance-percent"));
+
     private sealed class WarlockRollResolver(WarlockSimRequest request,Func<bool> petActive,
         Func<string?> sacrificedFamily,Func<string> activeDemonType,
         RulesetCombatRollResolver physicalRolls) : ICombatRollResolver
@@ -620,6 +638,14 @@ public sealed class WarlockSimRunner
                     AmountMultiplier=1m-.02m*request.Talents.Rank("molten-skin") };
             if (ability.Key == WarlockBaneOfHavocProcessor.EchoKey)
                 return CombatRollResult.Hit();
+            var windowBonus = 1m;
+            if (target.Key == "target" && request.SoloEncounter is { Enabled: true } encounter)
+                foreach (var window in encounter.DamageWindows)
+                {
+                    windowBonus *= window.Multiplier(context.CurrentTimeSeconds, effect.SchoolKey);
+                    if (windowBonus == 0m)
+                        return new CombatRollResult { Landed = false, ResultKey = CombatResultTypes.Immune, AmountMultiplier = 0m };
+                }
             var pet = source.Key is "warlock-pet" or "warlock-replacement";
             if(pet && effect.ResolutionType==ForeverCombatResolutionTypes.CreatureMeleeAuto)
             {
@@ -660,7 +686,7 @@ public sealed class WarlockSimRunner
                 if(HasCurseOfElements(target,context.CurrentTimeSeconds,effect.SchoolKey)) meleeBonus*=1.10m;
                 return new CombatRollResult{
                     Landed=true,IsCritical=melee.IsCritical,ResultKey=melee.ResultKey,
-                    AmountMultiplier=melee.AmountMultiplier*meleeBonus,
+                    AmountMultiplier=melee.AmountMultiplier*meleeBonus*windowBonus,
                     BlockValue=melee.BlockValue
                 };
             }
@@ -680,9 +706,7 @@ public sealed class WarlockSimRunner
                             ForeverCompanionHitInheritance.WarlockMeleeBonus(spellBonus))
                 : 0m;
             var hit = pet?petHit:
-                Math.Min(100m, request.BaseSpellHitPercent +
-                    request.Talents.Rank("suppression") + source.Stats.Get("spell-hit-percent") +
-                    source.Stats.Get("spell-hit-chance-percent"));
+                SpellHit(request, source);
             if (effect.CanMiss && (decimal)context.Random.NextDouble() * 100m >= hit)
                 return CombatRollResult.Miss();
             var inheritedPetCrit = request.SpellCritPercent+
@@ -783,14 +807,12 @@ public sealed class WarlockSimRunner
                 // Up to three OTHER Warlock-owned active Affliction effects.
                 var afflictionCount=target.ActiveAuras.Count(a=>
                     a.SourceActorKey=="warlock" && a.IsActiveAt(context.CurrentTimeSeconds) &&
-                    a.Definition.Key is "corruption" or "bane-of-agony" or
-                        "bane-of-doom" or "siphon-life" or "curse-of-the-elements" or
-                         "curse-of-recklessness");
+                    a.Definition.Key is "corruption" or "bane-of-agony" or "siphon-life");
                 bonus*=1m + .04m*request.Talents.Rank("soul-siphon")*Math.Min(3,afflictionCount);
             }
             return new CombatRollResult { Landed = true, IsCritical = baseRoll.IsCritical,
                 ResultKey = baseRoll.ResultKey,
-                AmountMultiplier = baseRoll.AmountMultiplier * bonus };
+                AmountMultiplier = baseRoll.AmountMultiplier * bonus * windowBonus };
         }
     }
 }

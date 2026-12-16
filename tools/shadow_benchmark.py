@@ -21,6 +21,7 @@ def benchmark(base, count):
     if "useShadowWordDeathOnCooldown" not in setup:
         raise RuntimeError("Rebuild the API with Shadow application support.")
     # Pull stats plus a time-weighted Spellblasting Potion contribution.
+    setup["statAssumptions"]["spiritManaRegenerationPerSecondPerPoint"] = .075  # Original baseline
     setup.update(durationSeconds=DURATION, priestMaximumHealth=5027, maintainCurseOfElements=True,
                  manaRegenerationWhileCastingFraction=0.15)
     setup["character"]["baseStats"]["values"] = {

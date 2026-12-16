@@ -122,6 +122,9 @@ public sealed class WarlockSimRequest
     public bool UseCorruption { get; set; } = true;
     public bool UseImmolate { get; set; } = true;
     public bool UseBaneOfAgony { get; set; } = true;
+    public bool ClipWrackForDots { get; set; } = true;
+    public bool UseMajorSpellstone { get; set; }
+    public decimal ElementalPurgingPrePullSeconds { get; set; }
     public bool UseWrack { get; set; } = true;
     public bool UseConflagrate { get; set; } = true;
     public bool UseIncinerate { get; set; } = true;

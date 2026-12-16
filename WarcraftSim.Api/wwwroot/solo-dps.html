@@ -307,6 +307,9 @@
       <details class="settings-group" id="warlockSettings" hidden><summary>Warlock health &amp; demon</summary><div class="settings-grid">
        <label class="check-row"><input id="warlockLifeTap" type="checkbox"> Use Life Tap (real health cost)</label>
        <label>Starting soul shards<input type="number" id="warlockShards" min="0" max="20" step="1" value="3"></label>
+       <label><input type="checkbox" id="wl-clipWrackForDots" checked> End Wrack after a tick to refresh DoTs (adaptive)</label>
+       <label><input type="checkbox" id="wl-useMajorSpellstone"> Major Spellstone (+21 Shadow, +2% haste)</label>
+       <label>Elemental Purging (seconds before pull)<input type="number" id="warlockPurging" min="1" max="300" step="any" placeholder="Off"></label>
        <label class="check-row"><input type="checkbox" id="wl-assumeExternalHealingForLifeTap"> Raid healers cover Life Tap</label>
        <label class="check-row"><input type="checkbox" id="wl-useSearingPain"> Searing Pain filler with Decimation</label>
        <label class="check-row"><input type="checkbox" id="wl-useBaneOfDoom"> Use Doom with 60 seconds left</label>

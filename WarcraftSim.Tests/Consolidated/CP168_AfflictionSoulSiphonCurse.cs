@@ -27,7 +27,8 @@ public sealed class Cp168AfflictionSoulSiphonCurse
     [Theory]
     [InlineData("curse-of-the-elements")]
     [InlineData("curse-of-recklessness")]
-    public void CurrentOwnedCurseCountsAsOneSoulSiphonEffect(string curse)
+    [InlineData("bane-of-doom")]
+    public void CursesAndDoomDoNotIncreaseSoulSiphon(string curse)
     {
         var baseline=new WarlockSimRunner().Run(Setup(0,curse));
         var talented=new WarlockSimRunner().Run(Setup(3,curse));
@@ -36,7 +37,7 @@ public sealed class Cp168AfflictionSoulSiphonCurse
             e.IsChannelTick && e.Amount is >0m).Amount!.Value;
         Assert.Contains(talented.Run.Timeline,e=>e.Type==CombatEventType.AuraApplied &&
             e.AbilityKey==curse);
-        Assert.Equal(Tick(baseline)*1.12m,Tick(talented));
+        Assert.Equal(Tick(baseline),Tick(talented));
         Assert.InRange(Math.Abs(talented.DamageDone-talented.DamageByAbility.Values.Sum()),
             0m,.000001m);
     }

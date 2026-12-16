@@ -32,8 +32,6 @@ internal sealed class ShamanClassWideRolls(EnhancementShamanSimRequest request,
             request.Talents.Rank("thundering-strikes")+effect.BonusCriticalChancePercent;
         if(melee)crit+=devastation.MeleeCriticalChanceBonus(source,context.CurrentTimeSeconds);
         if(healing)crit+=request.Talents.Rank("tidal-mastery");
-        else if(ShamanClassWideCombatProcessor.IsLightning(ability.Key)||ability.Key.StartsWith("lightning-overload-",StringComparison.Ordinal))
-            crit+=5m*request.Talents.Rank("call-of-thunder");
         var isCrit=effect.CanCrit&&(decimal)context.Random.NextDouble()*100m<Math.Clamp(crit,0m,100m);
         var multiplier=isCrit?(melee?2m:healing?1.5m:1.5m+.1m*request.Talents.Rank("elemental-fury")):1m;
         if(healing&&ability.Key=="chain-heal"&&target.ActiveAuras.Any(x=>x.Definition.Key=="riptide"&&

@@ -31,13 +31,25 @@ The runner still assumes one to three persistent enemies, immediate Bolt impact,
 
 The standalone runner now uses the [71427 spell data](https://github.com/wowsims/forever/blob/7f10bcf381a8bcfce5163a0b66085293f05437fb/sim/core/spelldata/spells_auto_gen.go) for Lightning Mastery's 120-second cooldown and zero GCD. The saved key remains elemental-mastery. Single-target adaptive Chain Lightning uses clearcasting or surplus mana outside Mastery. The reserve assumes Bolt filler at base talented cast speed and continuous MP5. Custom priorities retain explicit control. Rank 7 Bolt now triggers its own half-power Overload (408473).
 
-Run `python tools/elemental_ancient.py http://localhost:5080` against the local API. Seeds 1–50 use the observed mana pool (5,995), cast-weighted spell power (49 casts at 721 and 30 at 768), rank 5 Flame Shock (10448), no Lava Burst and no mana potion. The historical raid-sustain talents, assumed 99% hit and 20% crit, and constant spell power approximate the player's build. The comparison isolates the effects of changing mana availability.
+## Current lightning build and offline raid checks
 
-| Mana scenario | Previous mean DPS | Revised mean DPS | Revised Bolt / Chain / Flame Shock casts |
-|---|---:|---:|---:|
-| Visible returns only | 460.94 | 460.01 | 43.14 / 2.80 / 4.88 |
-| Nominal cost sensitivity | 708.46 | 749.49 | 56.90 / 20.02 / 8.08 |
+The original standalone profile used historical Lava Burst talents. The new `lightning` setup uses Call of Thunder in that slot. For raw API requests, select `call-of-thunder` instead of `lava-burst`. The historical key `elemental-mastery` still controls Lightning Mastery.
 
-Visible returns sum Blessing of Wisdom, Mana Spring and Judgement of Wisdom (1,166 + 734 + 1,947 mana) into 113.17 MP5. The second scenario assumes all logged nominal costs through the penultimate cast were paid. Subtracting the observed 1,035 mana deficit from those 18,096 costs implies 510.49 effective MP5 through 167.103 s. This is a sensitivity test only. Actual spend reductions and passive regeneration remain unresolved. Neither value changes the defaults.
+* [Spell 16120](https://github.com/wowsims/forever/blob/7f10bcf381a8bcfce5163a0b66085293f05437fb/sim/core/spelldata/spells_auto_gen.go) adds five critical percentage points to lightning spells and halves mana cost after Convection. Ancient shows 5,929 mana before Bolt, then 5,840 after a 10-mana return, implying 99 spent. Chain shows 5,776 before and 5,590 after a 36-mana return, implying 222 spent. The simulator retains fractional costs of 99 and 222.75. Rank 5 Flame Shock with Shamanistic Focus costs 170.775 against an observed 171. No artificial mana income is required to explain those costs.
+* [EV-0253](https://github.com/wowsims/forever/tree/main/docs/evidence) gives Spirit/4 per second up to 50, then 1/8 per additional point. The lightning setup enables `useSpiritManaRegen` and applies Mindfulness during casts. Historical profiles retain their configured regeneration rate. The benchmark adds logged resource gains as continuous MP5, including observed Mana Tide or Dark Rune when present. This smooths return timing and omits clipping.
+* [Totem of the Storm](https://github.com/wowsims/forever/blob/7f10bcf381a8bcfce5163a0b66085293f05437fb/sim/shaman/items.go) adds 33 flat lightning damage before Concussion and Overload scaling. The first three characters below wore it. Ancient also had Potion of Elemental Purging through 169.27 s. The benchmark weights its conditional 105 spell power by uptime.
+* Normal Lightning Bolts in the Ancient snapshot have damage about 1.10 times their unmitigated value. The optional `maintainCurseOfElements` setting assumes continuous 10% magic vulnerability on the primary boss only. Chain jumps to adds receive no curse bonus. The event ratio supports the multiplier but does not identify its source.
 
-The close second result masks an important disagreement. Normal Bolt hits averaged 1,216.78 in the log and predict 933.38 before raid damage multipliers in this setup. Extra simulated casts compensate for low per-hit damage. Raid debuffs, school-specific bonuses, equipment effects, dispel downtime, projectile timing and actual mana accounting still need verification. Elemental has yet to pass raid calibration.
+Run `python tools/elemental_ancient.py http://localhost:5080` against the local API. The four cached kills ranked at the 99th percentile. Seeds 1–50 use each fight's length, observed mana cap, Spirit, cast-weighted spell power and rank 5 Flame Shock. Hit is assumed at 99%, base crit at 10% before talents. Builds use selected DPS ranks. Gear and buffs are approximated by aggregate stats. These tests measure uninterrupted rotation potential.
+
+| Fight | Ranked DPS | Sim DPS | Gap | Bolt / Chain casts, log | Bolt / Chain casts, sim | Normal Bolt, log / sim |
+|---|---:|---:|---:|---:|---:|---:|
+| [Ancient of Decay](https://forever.warcraftlogs.com/reports/Dc3WbwNZ2L4mCpQ9#fight=21&source=4) | 753.72 | 906.96 | +20.33% | 49 / 14 | 56.90 / 20.02 | 1217 / 1151 |
+| [Gharalis](https://forever.warcraftlogs.com/reports/LWcMzQKG8R6TNFPt#fight=43&source=21) | 748.08 | 823.61 | +10.10% | 69 / 1 | 65.88 / 20.90 | 1149 / 1038 |
+| [Amethrax](https://forever.warcraftlogs.com/reports/823YcPMwmWFtv6JC#fight=25&source=11) | 753.42 | 798.70 | +6.01% | 91 / 2 | 69.60 / 24.56 | 1033 / 1020 |
+| [Old Gloomlurker](https://forever.warcraftlogs.com/reports/DFaAWnyg8RvJd39x#fight=44&source=8), one target | 959.34 | 682.93 | −28.81% | 29 / 19 | 53.64 / 13.58 | 971 / 939 |
+| Same fight, three targets | 959.34 | 960.66 | +0.14% | 29 / 19 | 45.28 / 21.52 | 971 / 939 |
+
+Normal Bolt uses rank 10 noncritical hits before partial resists. Gloomlurker cast counts include lower ranks. Its two static cases illustrate sensitivity to cleave. Neither reconstructs the changing target windows or Magma Totem.
+
+**Elemental remains provisional.** Ancient ends with 1,949 simulated mana on average against 4,960 observed late in the fight. The sim fits about 14 more lightning casts and omits three dispels. Its higher total DPS conceals lower per-hit damage. Gharalis needs transition and damage windows, and both Gharalis and Amethrax use far fewer Chains than the adaptive priority. These comparisons cannot establish full rotation or resource accuracy.

@@ -28,7 +28,7 @@ public sealed class ForeverPriestShadowTalentBuild
 
     private static readonly Dictionary<string, int> MaxRanks = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["inner-focus"] = 1, ["power-infusion"] = 1, ["penance"] = 1,
+        ["meditation"] = 3, ["inner-focus"] = 1, ["power-infusion"] = 1, ["penance"] = 1,
         ["shadow-focus"] = 5, ["spirit-tap"] = 5,
         ["improved-shadow-word-pain"] = 2, ["shadow-reach"] = 2,
         ["mind-flay"] = 1,
@@ -41,7 +41,7 @@ public sealed class ForeverPriestShadowTalentBuild
     // Declared validation keys, not proof of unrestricted cross-tree execution.
     public static IReadOnlyList<(string Key,string Tree,int MaxRank)> SupportedTalentMetadata =>
         MaxRanks.Select(x=>(x.Key,
-            x.Key is "inner-focus" or "power-infusion" or "penance" ? "discipline" : "shadow",
+            x.Key is "meditation" or "inner-focus" or "power-infusion" or "penance" ? "discipline" : "shadow",
             x.Value)).ToArray();
 
     public int Rank(string key) => Ranks.TryGetValue(key, out var value) ? value : 0;
@@ -55,11 +55,12 @@ public sealed class ForeverPriestShadowTalentBuild
         foreach (var (key, ranks) in Ranks)
             if (!MaxRanks.TryGetValue(key, out var cap) || ranks < 0 || ranks > cap)
                 throw new ArgumentException($"Invalid or unmodeled Shadow talent rank: {key}={ranks}.");
-        if (Ranks.Where(pair => pair.Key is not ("inner-focus" or "power-infusion" or "penance"))
+        if (Ranks.Where(pair => pair.Key is not ("meditation" or "inner-focus" or "power-infusion" or "penance"))
             .Sum(pair => pair.Value) > ShadowPointsSpent ||
-            Rank("inner-focus") + Rank("power-infusion") + Rank("penance") > DisciplinePointsSpent)
+            Rank("meditation") + Rank("inner-focus") + Rank("power-infusion") + Rank("penance") > DisciplinePointsSpent)
             throw new ArgumentException("Allocated Shadow ranks exceed points spent in Shadow.");
-        if (Rank("inner-focus") > 0 && DisciplinePointsSpent < 11 ||
+        if (Rank("meditation") > 0 && DisciplinePointsSpent - Rank("meditation") - Rank("inner-focus") < 10 ||
+            Rank("inner-focus") > 0 && DisciplinePointsSpent < 11 ||
             Rank("penance") > 0 && DisciplinePointsSpent < 21 ||
             Rank("power-infusion") > 0 && (DisciplinePointsSpent < 31 || Rank("penance") == 0) ||
             Rank("mind-flay") > 0 && ShadowPointsSpent < 11 ||

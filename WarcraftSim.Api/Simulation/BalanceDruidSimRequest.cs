@@ -29,6 +29,10 @@ public sealed class BalanceDruidSimRequest
     public bool UseFaerieFire {get;set;}=false;
     public bool UseThorns {get;set;}=false;
     public bool UseInnervate {get;set;}=true;
+    // Earliest decision for a self-cast. Null keeps the 35% mana threshold.
+    public decimal? InnervateAtSeconds {get;set;}
+    public bool UseSpiritBasedManaRegen {get;set;}
+    public bool MaintainCurseOfElements {get;set;}
     public bool UseBarkskin {get;set;}=false;
     // Explicitly modeled enemies and incoming swings; the default solo preset is unchanged.
     public int AdditionalTargets {get;set;}=0;

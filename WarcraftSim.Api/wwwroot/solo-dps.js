@@ -1927,8 +1927,8 @@ function validateElementalPurging(seconds){
   throw Error('Potion of Elemental Purging requires 1 to 300 seconds before pull. Leave blank to disable.');
  return seconds;
 }
-function elementalPurgingSeconds(){
- const input=$('elementalPurgingPrePullSeconds');
+function elementalPurgingSeconds(id='elementalPurgingPrePullSeconds'){
+ const input=$(id);
  if(input.validity?.badInput)throw Error('Enter seconds before pull for Potion of Elemental Purging.');
  return validateElementalPurging(Number(input.value));
 }
@@ -1962,6 +1962,7 @@ body=function(){
   }
   if(c==='warlock'){
    child.useLifeTap=$('warlockLifeTap').checked;
+   child.elementalPurgingPrePullSeconds=elementalPurgingSeconds('warlockPurging');
    child.startingSoulShards=Number($('warlockShards').value);
    if(!$('warlockShards').value||!Number.isInteger(child.startingSoulShards)||child.startingSoulShards<0||child.startingSoulShards>20)
     throw Error('Choose 0–20 starting soul shards.');
@@ -2169,6 +2170,7 @@ saveConfig=function(){
   magePrePullActions:$('classKey').value==='mage'?magePrepActions():[],
   magePrePullSpell:$('magePrePullSpell').value||null,
   ...($('classKey').value==='warlock'?{
+   elementalPurgingPrePullSeconds:elementalPurgingSeconds('warlockPurging'),
    startingSoulShards:Number($('warlockShards').value),
    ...Object.fromEntries(SoloDpsAssumptions.warlockFlags.map(key=>[key,$('wl-'+key).checked]))
   }:{}),
@@ -2185,7 +2187,7 @@ saveConfig=function(){
 const legacyApplyConfig=applyConfig;
 applyConfig=async function(data){
  const purging=data?.encounter?.classSettings?.elementalPurgingPrePullSeconds;
- if(data?.classKey==='mage'&&purging!==undefined)validateElementalPurging(purging);
+ if(['mage','warlock'].includes(data?.classKey)&&purging!==undefined)validateElementalPurging(purging);
  const missilesRank=data?.encounter?.classSettings?.mageMissilesRank;
  if(data?.classKey==='mage'&&missilesRank!==undefined&&![7,8].includes(missilesRank))
   throw Error('Choose Arcane Missiles rank 7 or 8.');
@@ -2224,6 +2226,7 @@ applyConfig=async function(data){
   if(data.classKey==='warlock'){
    if(c.startingSoulShards!==undefined&&(!Number.isInteger(c.startingSoulShards)||c.startingSoulShards<0||c.startingSoulShards>20))
     throw Error('Invalid starting soul shards.');
+   $('warlockPurging').value=purging?String(purging):'';
    $('warlockShards').value=String(c.startingSoulShards??request.startingSoulShards??3);
    for(const key of SoloDpsAssumptions.warlockFlags){
     if(c[key]!==undefined&&typeof c[key]!=='boolean')throw Error('Invalid Warlock setting '+key);
@@ -2367,6 +2370,7 @@ loadPreset=async function(token=generation){
  $('hunterDelay').value=request.petEngagementDelaySeconds||0;
  if($('classKey').value==='warlock'){
   request.assumeExternalHealingForLifeTap=false;
+  $('warlockPurging').value=request.elementalPurgingPrePullSeconds||'';
   $('warlockShards').value=String(request.startingSoulShards??3);
   for(const key of SoloDpsAssumptions.warlockFlags)$('wl-'+key).checked=!!request[key];
  }
@@ -2377,7 +2381,7 @@ loadPreset=async function(token=generation){
 };
 for(const id of ['warriorStance','warriorRage','warriorDance','warriorIncoming','warriorBerserkerRage','warriorArmor',
  'warriorTank','warriorManualShield','warriorWeaponMode','warriorWeaponMin','warriorWeaponMax','warriorWeaponSpeed','warriorBlockChance','warriorBlockValue',
- ...magePrepSpells.map(key=>'prep-'+key),'mageArmor','mageMissilesRank','magePrePullSpell','elementalPurgingPrePullSeconds','warlockLifeTap','warlockShards',...SoloDpsAssumptions.warlockFlags.map(k=>'wl-'+k),'warlockSacrifice','warlockTemporary','warlockRitual','hunterAspect','hunterSpecial','hunterDelay']){
+ ...magePrepSpells.map(key=>'prep-'+key),'mageArmor','mageMissilesRank','magePrePullSpell','elementalPurgingPrePullSeconds','warlockLifeTap','warlockShards','warlockPurging',...SoloDpsAssumptions.warlockFlags.map(k=>'wl-'+k),'warlockSacrifice','warlockTemporary','warlockRitual','hunterAspect','hunterSpecial','hunterDelay']){
  $(id).addEventListener('change',()=>{buildDirty=true;queueStatRefresh();});
 }
 $('warriorProtectionExample').addEventListener('click',()=>{

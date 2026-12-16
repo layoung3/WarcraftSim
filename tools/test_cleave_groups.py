@@ -29,6 +29,8 @@ def run(page, base, folder, caster):
         page.check("#wl-assumeExternalHealingForLifeTap")
         page.check("#wl-useBaneOfDoom")
         page.fill("#warlockShards", "17")
+        page.fill("#warlockPurging", "120")
+        page.check("#wl-useMajorSpellstone")
     page.fill("#duration", "45")
     page.click("#scriptedBossSection summary")
     page.fill("#soloAddGroupCount", "6")
@@ -56,6 +58,8 @@ def run(page, base, folder, caster):
     if caster == "warlock":
         assert request["assumeExternalHealingForLifeTap"] and request["useBaneOfDoom"]
         assert request["startingSoulShards"] == 17
+        assert request["elementalPurgingPrePullSeconds"] == 120
+        assert request["useMajorSpellstone"] and request["clipWrackForDots"]
     adds = request["soloEncounter"]["addWindows"]
     assert [a["cleaveGroup"] for a in adds] == [1]*3 + [2]*3 + [1]*3 + [2]*3
     spell = "arcane-explosion" if caster == "mage" else "rain-of-fire"

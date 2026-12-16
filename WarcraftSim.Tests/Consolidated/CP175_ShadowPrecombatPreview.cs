@@ -27,6 +27,7 @@ public sealed class Cp175ShadowPrecombatPreview
         request.Tuning = new() { LegacyPerTickHitAndWeaving = true, MindBlastDamage = 490m, ShadowWordDeathDamage = 420m,
             ShadowWordDeathMana = 245m, ShadowWordPainMana = 325m, DevouringPlagueMana = 790m,
             ImprovedMindFlayGrowthPercent = 20m, ShadowWeavingDamagePerStackPercent = 2m };
+        request.StatAssumptions.SpiritManaRegenerationPerSecondPerPoint = .075m;
         var r=new ShadowPriestSimRunner().Run(request);
         var evidence=JsonSerializer.Serialize(new {r.DamageDone,r.HealingDone,r.EndingMana,
             r.MaximumMana,r.MaximumHealth,r.EndingHealth,r.SpellPower,r.SpellCritPercent,

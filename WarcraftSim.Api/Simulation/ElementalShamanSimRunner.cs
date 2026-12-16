@@ -20,6 +20,10 @@ public sealed class ElementalShamanSimRunner
              prepared.MaximumMana,prepared.Baseline,prepared.Notes,prepared.Rotation);
         var t=request.Tuning;
         var aura=new AuraManager();
+        var raidDebuffs = new ForeverExternalTargetDebuffProcessor(new ForeverExternalModifierSelection {
+            TargetDebuffs = request.MaintainCurseOfElements ? ["curse-of-elements"] : [],
+            TargetDebuffMode = "maintained"
+        }, actor.Level, aura);
         var roll=new ForeverCasterSoloSupport.SpellRolls(
             prepared.SpellHitPercent,prepared.SpellCritPercent,
             1.5m+request.Talents.Rank("elemental-fury")*.1m);
@@ -37,7 +41,11 @@ public sealed class ElementalShamanSimRunner
             request.LightningShieldInternalCooldownSeconds);
         var devastation=new ShamanElementalDevastationProcessor(actor,aura,
             request.Talents.Rank("elemental-devastation"));
-        var regen=new FiveSecondManaRegenerationProcessor("shaman",t.ManaRegenPerSecond,
+        var spirit = Math.Max(0m, actor.Stats.Get("spirit"));
+        var spiritRate = request.UseSpiritManaRegen
+            ? Math.Min(spirit, 50m) / 4m + Math.Max(0m, spirit - 50m) / 8m
+            : t.ManaRegenPerSecond;
+        var regen=new FiveSecondManaRegenerationProcessor("shaman",spiritRate,
             Math.Max(0m,actor.Stats.Get("mp5")),
             // Historical source uses exact ranks, not linear thirds of 50%.
             request.Talents.Rank("mindfulness") switch {1=>.17m,2=>.33m,3=>.5m,_=>0m});
@@ -47,7 +55,7 @@ public sealed class ElementalShamanSimRunner
             ev => 1m-.05m*request.Talents.Rank("natural-grace"),
             ev => ev.AbilityKey is not
                 ("lightning-overload-bolt" or "lightning-overload-bolt-rank7" or "lightning-overload-chain")));
-        var engine=new SimulationEngine([executor,aura,fireTotem,totemSlots,shield,
+        var engine=new SimulationEngine([executor,aura,raidDebuffs,fireTotem,totemSlots,shield,
             new ScriptedEncounterDamageProcessor(new ForeverCasterSoloSupport.Unmitigated(),
                 modifyRawDamage:(context,defender,ev,raw)=>
                     defender.Key==actor.Key && ev.SchoolKey=="physical" &&
@@ -165,7 +173,10 @@ public sealed class ElementalShamanSimRunner
             // consistent with the corrected precombat starting resource.
             ctx.Summary.ActorSummaries["shaman"].StartingResources["mana"]=manaResource.Current;
         }
-        foreach(var ability in ForeverElementalShamanSpellbook.Create(request.Talents,t,sp))actor.AddAbility(ability);
+        var stormRelic = request.Character.Equipment.Items.Any(item => item.ItemId == 23199 ||
+            (item.ItemId is null && item.SlotKey == "relic" && item.Name == "Totem of the Storm"));
+        foreach (var ability in ForeverElementalShamanSpellbook.Create(request.Talents,t,sp,stormRelic))
+            actor.AddAbility(ability);
         var totemDiscount=1m-.05m*request.Talents.Rank("totemic-focus");
         foreach(var key in new[] {"strength-of-earth-totem","stoneskin-totem",
             "windfury-totem","mana-spring-totem"})

@@ -32,9 +32,15 @@ public sealed class ShadowPriestSimRunner
         var rotation = prepared.Rotation;
         var priority = new PriorityRotationExecutor(rotation, "priest", "target", executor,
             reactToTargetStateChanges: true);
+        // Spell 14521 grants 17/33/50%. The existing casting fraction is
+        // an independent contribution, capped with Meditation at 100%.
+        var meditation = request.Talents.Rank("meditation") switch {
+            1 => .17m, 2 => .33m, 3 => .50m, _ => 0m
+        };
+        var castingFraction = Math.Min(1m, request.ManaRegenerationWhileCastingFraction + meditation);
         var regen = new FiveSecondManaRegenerationProcessor("priest",
             derived.SpiritRegenerationPerSecond, derived.ManaPerFiveSeconds,
-            request.ManaRegenerationWhileCastingFraction);
+            castingFraction);
         var reactive = new ForeverPriestShadowReactiveProcessor("priest", auraManager,
             request.Talents, request.Tuning, baseDamageBonus);
         // Must precede AbilityExecutor so each channel tick uses its own growth
@@ -48,6 +54,8 @@ public sealed class ShadowPriestSimRunner
         var engine = new SimulationEngine(processors);
         regen.Initialize(context);
         var run = engine.Run(context);
+        run.CustomMetrics["priest-spirit-regen-per-second"] = derived.SpiritRegenerationPerSecond;
+        run.CustomMetrics["priest-casting-regen-fraction"] = castingFraction;
         var actorSummary = run.Summary.ActorSummaries["priest"];
         return new ShadowPriestSimResponse
         {
@@ -113,7 +121,8 @@ public sealed class ShadowPriestSimRunner
         var derived = ForeverPriestCharacterCalculator.Calculate(request.Character,
             request.StatAssumptions,
             observedNakedMaximumMana: baseline?.ObservedUnbuffedMaximumMana,
-            nakedIntellect: baseline?.ObservedUnbuffedMaximumMana.HasValue == true ? baseline.Intellect : null);
+            nakedIntellect: baseline?.ObservedUnbuffedMaximumMana.HasValue == true ? baseline.Intellect : null,
+            useShadowSpiritCurve: true);
         var maximumMana = derived.MaximumMana;
         var maximumHealth = request.PriestMaximumHealth;
         if (baseline is not null)

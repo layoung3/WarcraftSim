@@ -27,7 +27,7 @@ public sealed class ForeverElementalLightningTests
         foreach(var group in damage.GroupBy(e=>e.AbilityExecutionId))
         {
             Assert.Equal(3,group.Select(e=>e.TargetActorKey).Distinct().Count());
-            var expected=(523.2m+.714m*result.SpellPower)*
+            var expected=(523.2m+33m+.714m*result.SpellPower)*
                 (group.First().AbilityKey=="chain-lightning"?1m:.5m);
             foreach(var hit in group)
             {

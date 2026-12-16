@@ -23,6 +23,10 @@ public sealed class BalanceDruidSimRunner
         var t=request.Tuning;
         var state=new BalanceState(request,rotation,actor,sp,baseline is not null);
         var aura=new AuraManager();
+        var raidDebuffs=new ForeverExternalTargetDebuffProcessor(new ForeverExternalModifierSelection {
+            TargetDebuffs=request.MaintainCurseOfElements ? ["curse-of-elements"] : [],
+            TargetDebuffMode="maintained"
+        },actor.Level,aura);
         var roll=new ForeverCasterSoloSupport.SpellRolls(
             prepared.SpellHitPercent,prepared.SpellCritPercent,
             1.5m+request.Talents.Rank("vengeance")*.1m);
@@ -48,7 +52,7 @@ public sealed class BalanceDruidSimRunner
         var absorbs=new AbsorbManager();
         var regen=new FiveSecondManaRegenerationProcessor("druid",t.ManaRegenPerSecond,
             Math.Max(0m,actor.Stats.Get("mp5")),request.Talents.Rank("reflection")*.5m/3m);
-        var engine=new SimulationEngine([executor,aura,absorbs,
+        var engine=new SimulationEngine([executor,aura,absorbs,raidDebuffs,
             new ScriptedEncounterDamageProcessor(new ForeverCasterSoloSupport.Unmitigated(),absorbs,
                 modifyRawDamage: (context, defender, ev, raw) =>
                     ev.SchoolKey == "physical" && defender.ActiveAuras.Any(a =>
@@ -95,6 +99,7 @@ public sealed class BalanceDruidSimRunner
             ModelingNotes=[
                 ..ForeverCasterSoloSupport.BaselineModelingNotes(baseline,"druid"),
                 ..preparationNotes,
+                request.MaintainCurseOfElements ? "Curse of the Elements is maintained on the primary target." : "No external curse assumed.",
                 "Level 60 defaults use 97 base damage for Wrath, 533 for book Starfire VII, 139.6 plus 60 per tick for Moonfire and 31 per tick for Insect Swarm.",
                 request.Talents.UseBuild71427
                     ? "Build 71427 Balance ranks. Only Starlight Wrath reduces both cast times. Improved Starfire stuns, Roots, Dreamstate on allies and pushback protection have no effect in this solo scenario."
@@ -159,6 +164,13 @@ public sealed class BalanceDruidSimRunner
             "druid","balance",request.Seed,request.DurationSeconds,request.CaptureTimeline,
             request.MaximumHealth,request.TargetMaximumHealth,request.StartingManaPercent,cancellationToken,baseline,
             externalModifiers:request.ExternalModifiers,preparationNotes:preparationNotes);
+        // WoWSims Forever, sim/core/mana_regen_test.go. This is a private
+        // request snapshot. Only the Spirit component is multiplied by Innervate.
+        if(request.UseSpiritBasedManaRegen)
+        {
+            t.ManaRegenPerSecond=6.25m+Math.Max(0m,actor.Stats.Get("spirit"))/8m;
+            preparationNotes.Add($"Level 60 Spirit grants {t.ManaRegenPerSecond:0.###} mana/s outside the five-second rule. The manual rate is ignored.");
+        }
         for (var i=1;i<=request.AdditionalTargets;i++)
         {
             var add=new SimulationActorState {Key=$"target-{i}",TeamKey="enemy",
@@ -291,7 +303,10 @@ public sealed class BalanceDruidSimRunner
             var wrathCost=_baseCosts.GetValueOrDefault("wrath");
             var starfireCost=_baseCosts.GetValueOrDefault("starfire");
             var wrathCast=Math.Max(1.5m,2m-r.Talents.WrathSpeedRank()*.1m);
-            var regen=r.Tuning.ManaRegenPerSecond+Math.Max(0m,actor.Stats.Get("mp5"))/5m;
+            // Sustained casting suppresses Spirit. Avoid budgeting a whole horizon
+            // of out-of-combat regen or extending a temporary Innervate.
+            var regen=Math.Max(0m,actor.Stats.Get("mp5"))/5m+
+                r.Tuning.ManaRegenPerSecond*r.Talents.Rank("reflection")*.5m/3m;
             // Reserve a modest horizon of cheap Wrath casts; do not reserve the whole
             // 300s fight, which would incorrectly refuse all profitable Starfires.
             var horizon=Math.Min(35m,remaining);
