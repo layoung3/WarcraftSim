@@ -21,7 +21,7 @@ public sealed class Cp167JAreaSpells
         Assert.Equal(3m,spell.CastTimeSeconds);
         var impact=Assert.Single(spell.Effects,e=>e.Key=="flamestrike-impact");
         var ground=Assert.Single(spell.Effects,e=>e.Key=="flamestrike-ground-tick");
-        Assert.Equal(417m,impact.MinimumValue);
+        Assert.Equal(423.8m,impact.MinimumValue);
         Assert.Equal(15m,impact.BonusCriticalChancePercent);
         Assert.Equal(83m,ground.MinimumValue);
         Assert.Equal("flamestrike-impact",ground.DependsOnEffectKey);

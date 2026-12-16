@@ -6,6 +6,7 @@ using WarcraftSim.Core.Simulation.Building;
 using WarcraftSim.Core.Simulation.Engine;
 using WarcraftSim.Core.Simulation.Healing;
 using WarcraftSim.Data.Forever.Combat;
+using WarcraftSim.Data.Forever.Items;
 using WarcraftSim.Data.Forever.Simulation;
 using WarcraftSim.Data.Forever.Mage;
 
@@ -876,24 +877,16 @@ public sealed class MageSimRunner
                     {
                         // Snapshot additional spell damage when the cast starts.
                         // Do not mutate reactive Ignite, potions or item effects.
+                        decimal potionPower = 0m;
+                        foreach (var aura in _actor.ActiveAuras)
+                            if (aura.ExpiresAtSeconds > context.CurrentTimeSeconds)
+                                potionPower += ForeverCombatItemCatalog.SpellblastingPower(aura.Definition.Key);
                         foreach (var effect in castAbility.Definition.Effects)
                         {
                             var id=$"{castAbility.Definition.Key}:{effect.Key}";
                             if (!_baseMultipliers.TryGetValue(id,out var multiplier) ||
                                 !_baseAmounts.TryGetValue(id,out var raw) ||
                                 ev.AbilityKey is "mage-ignite" or "evocation") continue;
-                            if (ev.AbilityKey == "cone-of-cold")
-                            {
-                                // Only snapshot Arcane spell-damage and Power
-                                // on this cast. Winter's Chill is resolved
-                                // separately for EACH target by the roll
-                                // resolver and consumed on a landed hit.
-                                effect.MinimumValue=raw+.129m*_arcaneSpellDamage;
-                                effect.MaximumValue=effect.MinimumValue;
-                                effect.DamageMultiplier=multiplier*
-                                    (_arcanePower ? 1.3m : 1m);
-                                continue;
-                            }
                             effect.DamageMultiplier=multiplier*
                                 (_arcanePower ? 1.3m : 1m);
                             decimal coef=ev.AbilityKey switch
@@ -903,6 +896,9 @@ public sealed class MageSimRunner
                                 "fireball" => 1m,
                                 "frostbolt" => .814m, "frost-blast" => _r.Tuning.FrostBlastSpellPowerCoefficient,
                                 "fire-blast" => .429m, "scorch" => .429m, "pyroblast" => 1m,
+                                "arcane-explosion" => ForeverMageDpsSpellbook.ArcaneExplosionPower,
+                                "blizzard" => ForeverMageDpsSpellbook.BlizzardTickPower,
+                                "flamestrike" => ForeverMageDpsSpellbook.FlamestrikePower,
                                 "blast-wave" => .129m,
                                 "ice-lance" => .115m, "cone-of-cold" => .129m,
                                 "frostfire-bolt" => .814m,
@@ -918,6 +914,7 @@ public sealed class MageSimRunner
                                     // is not independently validated; never
                                     // apply its full direct coefficient per tick.
                                     "fireball" => 0m,
+                                    "flamestrike" => ForeverMageDpsSpellbook.FlamestrikeTickPower,
                                     "pyroblast" => _r.Tuning.PyroblastDotPowerPerTick,
                                     _ => coef
                                 };
@@ -931,7 +928,7 @@ public sealed class MageSimRunner
                                 var stacks = ArcaneStacksAt(context.CurrentTimeSeconds + castTime);
                                 bonus = Math.Min(4, stacks + 1) * _intellect * .12m;
                             }
-                            effect.MinimumValue = effect.MaximumValue = raw + coef * bonus;
+                            effect.MinimumValue = effect.MaximumValue = raw + coef * (bonus + potionPower);
                         }
                     }
                     RefreshRotation();

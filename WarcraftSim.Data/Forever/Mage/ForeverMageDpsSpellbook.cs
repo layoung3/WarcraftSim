@@ -11,6 +11,12 @@ public static class ForeverMageDpsSpellbook
     // Triggered missiles 10274 (trained rank 7) and 25346 (book rank 8).
     public const decimal ArcaneMissilesPowerPerTick = .286m;
 
+    // Rank 6 direct spells 10202, 10216 and triggered ticks 1279949, 1279990.
+    public const decimal ArcaneExplosionPower = .143m;
+    public const decimal FlamestrikePower = .157m;
+    public const decimal FlamestrikeTickPower = .032m;
+    public const decimal BlizzardTickPower = .042m;
+
     // EV-0253, including Mage observations at 36 and 136 Spirit.
     public static decimal SpiritManaPerSecond(decimal spirit) =>
         Math.Clamp(spirit,0m,50m)/4m + Math.Max(0m,spirit-50m)/8m;
@@ -220,11 +226,11 @@ public static class ForeverMageDpsSpellbook
         // Current 70532 client rank data: Arcane Explosion R6 232-252, 390 Mana;
         // Blizzard R6 1168 damage over eight ticks, 1400 Mana. Ground
         // geometry is an explicit target-set approximation (up to nine enemies).
-        // AoE spell-power coefficients remain unverified: no invented scaling.
+        // Base points include level gain through the rank cap at level 60.
         var arcaneExplosion = spell("arcane-explosion", "Arcane Explosion", 390m, 0m,
-            hit("arcane-explosion-impact", "arcane", 242m, arcane));
+            hit("arcane-explosion-impact", "arcane", 248.5m + arcaneSp * ArcaneExplosionPower, arcane));
         arcaneExplosion.Effects[0].MaxTargets = 9;
-        var blizzardTick = hit("blizzard-tick", "frost", 146m, frost);
+        var blizzardTick = hit("blizzard-tick", "frost", 146m + frostSp * BlizzardTickPower, frost);
         blizzardTick.MaxTargets = 9;
         blizzardTick.ApplyOnChannelTick = true;
         var blizzard = spell("blizzard", "Blizzard", 1400m * frostCostMultiplier, 0m, blizzardTick);
@@ -234,9 +240,9 @@ public static class ForeverMageDpsSpellbook
         // Only one target-area ground effect is intentionally allowed in the
         // solo rotation; the engine resolves each configured enemy independently.
         var flamestrike = spell("flamestrike", "Flamestrike", 990m, 3m,
-            hit("flamestrike-impact", "fire", 417m, fire),
+            hit("flamestrike-impact", "fire", 423.8m + fireSp * FlamestrikePower, fire),
             dot("flamestrike-ground-tick", "flamestrike", "fire",
-                83m * fire, 8m, 2m));
+                (83m + fireSp * FlamestrikeTickPower) * fire, 8m, 2m));
         flamestrike.Effects[0].MaxTargets = 9;
         flamestrike.Effects[0].BonusCriticalChancePercent =
             5m * t.Rank("improved-flamestrike");

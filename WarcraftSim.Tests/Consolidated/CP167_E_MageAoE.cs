@@ -16,14 +16,17 @@ public sealed class Cp167EMageAoe
             new ForeverMageTuning(), 200m);
         var arcane = Assert.Single(spells, x => x.Key == "arcane-explosion");
         Assert.Equal(390m, arcane.ResourceCosts.Single().Amount);
-        Assert.Equal(242m, arcane.Effects.Single().MinimumValue);
+        Assert.Equal(248.5m + 200m*.143m, arcane.Effects.Single().MinimumValue);
         Assert.Equal(9, arcane.Effects.Single().MaxTargets);
         var blizzard = Assert.Single(spells, x => x.Key == "blizzard");
         Assert.Equal(1400m * .85m, blizzard.ResourceCosts.Single().Amount);
         Assert.Equal(8m, blizzard.ChannelDurationSeconds);
         Assert.Equal(1m, blizzard.ChannelTickIntervalSeconds);
-        Assert.Equal(146m, blizzard.Effects.Single().MinimumValue);
+        Assert.Equal(146m + 200m*.042m, blizzard.Effects.Single().MinimumValue);
         Assert.True(blizzard.Effects.Single().ApplyOnChannelTick);
+        var flamestrike = Assert.Single(spells, x => x.Key == "flamestrike");
+        Assert.Equal(423.8m + 200m*.157m, flamestrike.Effects[0].MinimumValue);
+        Assert.Equal(83m + 200m*.032m, flamestrike.Effects[1].MinimumValue);
     }
 
     [Theory]

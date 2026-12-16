@@ -152,7 +152,7 @@ public sealed class Cp175F3B3MageFrostMechanics
         var ticks=sim.Run.Timeline.Where(e=>e.Type==CombatEventType.Damage &&
             e.AbilityKey=="blizzard"&&e.IsChannelTick&&e.TargetActorKey=="target").ToArray();
         Assert.Equal(8,ticks.Length);
-        Assert.Equal(1168m,ticks.Sum(e=>e.Amount??0m));
+        Assert.Equal(8m*(146m + .042m*sim.SpellPower),ticks.Sum(e=>e.Amount??0m));
         Assert.Contains(sim.Run.Timeline,e=>e.Type==CombatEventType.AuraApplied &&
             e.AbilityKey=="blizzard"&&e.EffectKey=="improved-blizzard-chill"&&
             e.TargetActorKey=="target");
