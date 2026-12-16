@@ -15,6 +15,7 @@ public sealed class ForeverExternalTargetDebuffProcessor : ICombatEventProcessor
     private readonly string _targetKey;
     private readonly IReadOnlyList<ForeverExternalModifierDefinition> _effects;
     private readonly bool _maintained;
+    private readonly bool _wisdom;
     private readonly Dictionary<Guid,ForeverExternalModifierDefinition> _active=[];
     public int Applications { get; private set; }
 
@@ -27,6 +28,7 @@ public sealed class ForeverExternalTargetDebuffProcessor : ICombatEventProcessor
         // Enforce valid policy and all the catalog's source/stacking/level gates.
         _effects=ForeverExternalModifierCatalog.Resolve(selection,level)
             .Where(x=>x.Category=="target-debuff").ToArray();
+        _wisdom=_effects.Any(x=>x.Key=="judgement-of-wisdom");
         _maintained=selection.TargetDebuffMode=="maintained";
     }
 
@@ -44,10 +46,40 @@ public sealed class ForeverExternalTargetDebuffProcessor : ICombatEventProcessor
         Applications++;
     }
 
+    // Spell 20355 rolls 50% per eligible landed spell hit. Each Arcane
+    // Missile is a separate triggered direct spell (10274 or 25346).
+    private void TryWisdom(SimulationContext context,CombatEvent ev)
+    {
+        if(ev.SourceActorKey!="mage" || ev.TargetActorKey!=_targetKey ||
+           ev.ResultKey is not ("hit" or "critical") || ev.IsPeriodic ||
+           ev.IsChannelTick && ev.AbilityKey!="arcane-missiles" || ev.AbilityKey is null)
+            return;
+        var mage=context.GetActor("mage");
+        var target=context.GetActor(_targetKey);
+        if(mage is null || target is null || !mage.IsAlive ||
+           !mage.Abilities.TryGetValue(ev.AbilityKey,out var spell) || spell.Definition.ClassKey!="mage" ||
+           !mage.Resources.TryGetValue("mana",out var mana) ||
+           !target.ActiveAuras.Any(a=>a.Definition.Key=="cp173-judgement-of-wisdom" &&
+               a.SourceActorKey=="configured-external" && a.IsActiveAt(context.CurrentTimeSeconds)) ||
+           context.Random.NextDouble()>=.5) return;
+        mana.AdvanceTo(context.CurrentTimeSeconds);
+        var restored=mana.Gain(target.Stats.Get("judgement-of-wisdom-mana"));
+        if(restored<=0m)return;
+        context.EmitEvent(new CombatEvent {
+            TimeSeconds=context.CurrentTimeSeconds,Type=CombatEventType.ResourceChanged,
+            SourceActorKey=mage.Key,TargetActorKey=mage.Key,AbilityKey="judgement-of-wisdom",
+            EffectKey="judgement-of-wisdom-mana",ResourceKey="mana",Amount=restored,
+            ResourceTotalAfter=mana.Current,Description=$"Judgement of Wisdom restored {restored:0.##} mana."
+        });
+    }
+
     public void Process(SimulationContext context,CombatEvent ev)
     {
+        if(_wisdom && ev.Type==CombatEventType.Damage)TryWisdom(context,ev);
         if(ev.Type==CombatEventType.SimulationStarted)
         {
+            if(_wisdom && context.GetActor("mage") is null)
+                throw new ArgumentException("External Judgement of Wisdom currently supports Mage spell hits only.");
             var target=context.GetActor(_targetKey) ??
                 throw new InvalidOperationException($"External debuff target '{_targetKey}' missing.");
             foreach(var selectedEffect in _effects)

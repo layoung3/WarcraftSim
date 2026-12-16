@@ -1085,6 +1085,8 @@ function installResponsiveTooltips(root=document,viewport=window){
 }
 installResponsiveTooltips();
 function modifierTooltip(m){
+ if(m.key==='judgement-of-wisdom')
+  return 'Judgement of Wisdom (Rank 3) · 40 seconds\nLanded direct Mage spells and each Arcane Missile have a 50% chance to restore 59 mana. Applies to the primary target only. Provisional.';
  const describe=stats=>Object.entries(stats||{}).map(([k,v])=>human(k)+': '+v).join(' · ');
  const stats=m.sharedStatGroup?['Independent: '+(describe(m.independentStats)||'None'),
   'Shared elixir critical chance (counted once across selected elixirs): '+describe(m.sharedStats)].join('\n'):
@@ -1128,6 +1130,7 @@ function renderMods(){
   }
   const tiles=document.createElement('div');tiles.className='modifier-tile-grid';
   for(const m of modifiers.filter(x=>x.category===group.category&&(!group.match||group.match(x)))){
+   if(m.key==='judgement-of-wisdom'&&$('classKey').value!=='mage')continue;
    if((m.stats?.['fire-spell-power']||m.stats?.['frost-spell-power'])&&$('classKey').value!=='mage')continue;
    const tile=modifierTile({name:m.name,selected:cfg.effects[group.field].includes(m.key),tooltip:modifierTooltip(m),
     disabled:isEnhancement()||m.modeled===false||(isRestrictedCaster()&&(m.category==='target-debuff'||!Object.keys(m.stats||{}).length)),iconKey:m.iconKey||null,sourceEntry:m,onToggle:checked=>{
@@ -1540,9 +1543,9 @@ async function replayLastResult(){
 }
 // [request field, label, optional required talent, optional starting spec]
 const magePriorityOptions=[
- ['useArcaneExplosion','Arcane Explosion during adds',null,'arcane'],
+ ['useArcaneExplosion','Arcane Explosion during adds'],
  ['useBlastWave','Blast Wave during adds','blast-wave','fire'],
- ['useFlamestrike','Flamestrike during adds',null,'fire'],
+ ['useFlamestrike','Flamestrike during adds'],
  ['useBlizzard','Blizzard during adds',null,'frost'],
  ['useFrostNova','Frost Nova during adds',null,'frost'],
  ['useIceBarrier','Ice Barrier','ice-barrier','frost'],
