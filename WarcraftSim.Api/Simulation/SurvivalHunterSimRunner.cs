@@ -155,7 +155,10 @@ public sealed class SurvivalHunterSimRunner
             HunterSharedHawkRuntime.Create(context,hunter):
             new List<SimulationActorState>();
         foreach (var ability in ForeverSurvivalHunterSpellbook.Create(talents, t))
+        {
+            ForeverHunterSharedAbilities.ApplyShotTalents(ability, mmTalents);
             hunter.AddAbility(ability);
+        }
         if(mmTalents.Rank("scatter-shot")>0 || mmTalents.Rank("sniper-shot")>0)
         {
             var shotTuning=new ForeverMarksmanshipHunterTuning {
@@ -182,13 +185,15 @@ public sealed class SurvivalHunterSimRunner
                 request.PetTalents,request.PetTuning);
             if(hawks.Count>0)
             {
-                hunter.AddAbility(bmSpells.Single(a=>a.Key=="summon-hawk"));
+                var summonHawk=bmSpells.Single(a=>a.Key=="summon-hawk");
+                ForeverHunterSharedAbilities.ApplyShotTalents(summonHawk, mmTalents);
+                hunter.AddAbility(summonHawk);
                 // The current client puts Summon Hawk and Arcane Shot on
-                // the same six-second shared cooldown across specs.
+                // the same category, with Improved Arcane Shot applying to Arcane casts.
                 if(hunter.Abilities.TryGetValue("arcane-shot",out var arcane))
                 {
                     arcane.Definition.SharedCooldownGroupKey="hunter-arcane-hawk";
-                    arcane.Definition.SharedCooldownSeconds=6m;
+                    arcane.Definition.SharedCooldownSeconds=arcane.Definition.CooldownSeconds;
                 }
             }
             if(pet is not null)

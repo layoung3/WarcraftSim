@@ -6,6 +6,38 @@ namespace WarcraftSim.Data.Forever.Hunter;
 /// <summary>Baseline abilities available to all Forever Hunter specializations.</summary>
 public static class ForeverHunterSharedAbilities
 {
+    // Apply once to newly created owner spells. These ranks belong to the
+    // allocation, regardless of which Hunter runner constructed the spell.
+    // Spell masks and curves: WoWSims Forever 7f10bcf, spells_auto_gen.go.
+    public static void ApplyShotTalents(AbilityDefinition spell, ForeverMarksmanshipHunterTalents talents)
+    {
+        // 19416 includes Volley (family flag 0x2000 in word 0) and
+        // Summon Hawk (0x2000 in word 2), but excludes Rapid Fire.
+        if (spell.Key is "aimed-shot" or "multi-shot" or "arcane-shot" or "serpent-sting" or
+            "scatter-shot" or "sniper-shot" or "volley" or "summon-hawk")
+            foreach (var cost in spell.ResourceCosts.Where(c => c.ResourceKey == "mana"))
+                cost.Amount *= 1m - .03m * talents.Rank("efficiency");
+
+        if (spell.Key == "rapid-fire")
+            spell.CooldownSeconds = Math.Max(0m, spell.CooldownSeconds - 60m * talents.Rank("rapid-killing"));
+        if (spell.Key == "arcane-shot")
+        {
+            spell.CooldownSeconds = Math.Max(0m, spell.CooldownSeconds - .30m * talents.Rank("improved-arcane-shot"));
+            if (spell.SharedCooldownGroupKey == "hunter-arcane-hawk")
+                spell.SharedCooldownSeconds = spell.CooldownSeconds;
+        }
+        if (spell.Key == "serpent-sting")
+        {
+            var tick = spell.Effects.Single(e => e.AuraKey == "serpent-sting");
+            var factor = talents.Rank("improved-stings") switch {
+                1 => 1.06m, 2 => 1.13m, 3 => 1.20m, _ => 1m
+            };
+            tick.MinimumValue *= factor;
+            tick.MaximumValue *= factor;
+            tick.ScalingCoefficient *= factor;
+        }
+    }
+
     /// <summary>Forever 70532 level-60 Rank 7, 120 Mana, +120 ranged AP until cancelled.</summary>
     public static AbilityDefinition CreateAspectOfTheHawk() => new()
     {

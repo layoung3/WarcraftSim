@@ -126,7 +126,11 @@ public sealed class BeastMasteryHunterSimRunner
         if(request.PetEnabled)
             pet=HunterCompanionComposition.Create(ctx,hunter,family,t,
                 talent.Rank("endurance-training"),talent.Rank("bestial-discipline"));
-        foreach(var spell in ForeverBeastMasteryHunterSpellbook.Hunter(talent,t))hunter.AddAbility(spell);
+        foreach(var spell in ForeverBeastMasteryHunterSpellbook.Hunter(talent,t))
+        {
+            ForeverHunterSharedAbilities.ApplyShotTalents(spell, mmTalents);
+            hunter.AddAbility(spell);
+        }
         var meleeTuning=new ForeverSurvivalHunterTuning {
             BaseMana=t.HunterBaseMana,MaximumMana=t.HunterMana,
             MeleeAttackPower=t.MeleeAttackPower,RangedAttackPower=t.RangedAttackPower,

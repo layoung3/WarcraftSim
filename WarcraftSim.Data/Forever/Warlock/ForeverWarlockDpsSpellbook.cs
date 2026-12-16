@@ -34,7 +34,7 @@ public static class ForeverWarlockDpsSpellbook
         const decimal periodicBonus = 1m;
         var shadowBonus = 1m + talents.Rank("shadow-mastery") * .10m / 5m;
         decimal cost(decimal mana, bool dest = false) => Math.Max(0m, mana *
-            (dest ? 1m - (talents.Rank("cataclysm") switch { 1 => .03m, 2 => .07m, 3 => .10m, _ => 0m }) : 1m));
+            (dest ? 1m - (talents.Rank("cataclysm") switch { 1 => .03m, 2 => .06m, 3 => .10m, _ => 0m }) : 1m));
         AbilityEffectDefinition hit(string key, string school, decimal amount) => new()
         {
             Key = key, EffectType = AbilityEffectTypes.DirectDamage, SchoolKey = school,

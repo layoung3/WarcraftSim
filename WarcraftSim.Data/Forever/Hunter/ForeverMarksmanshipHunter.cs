@@ -125,9 +125,7 @@ public static class ForeverMarksmanshipHunterSpellbook
         var lone = talent.Rank("lone-wolf") > 0 && !hasPet ? 1.15m : 1m;
         // Forever's 14 AP / weapon DPS normalization. Non-verified coefficients stay editable.
         var weaponBase = (t.WeaponMinDamage + t.WeaponMaxDamage) / 2m;
-        var efficiency = 1m - talent.Rank("efficiency") * .03m; // Forever 70532: 3/6/9/12/15%
         var barrage = 1m + .05m * talent.Rank("barrage"); // 70753: 5/10/15%, Aimed/Multi/Volley only
-        var stings = 1m + (talent.Rank("improved-stings") switch { 1 => .07m, 2 => .14m, 3 => .20m, _ => 0m });
         static AbilityEffectDefinition damage(string key, string school, decimal amount, bool canCrit = true) => new()
         {
             Key = key, EffectType = AbilityEffectTypes.DirectDamage,
@@ -156,22 +154,22 @@ public static class ForeverMarksmanshipHunterSpellbook
             ResolutionType = CombatResolutionTypes.Spell, CanMiss = false, CanCrit = true,
             AuraKey = "serpent-sting", DurationSeconds = 15m, TickIntervalSeconds = 3m,
             IncludeExpirationBoundaryTick = true, DependsOnEffectKey = "serpent-sting-impact",
-            MinimumValue = t.SerpentStingTickDamage * lone * stings,
-            MaximumValue = t.SerpentStingTickDamage * lone * stings
+            MinimumValue = t.SerpentStingTickDamage * lone,
+            MaximumValue = t.SerpentStingTickDamage * lone
         };
         // November 3 announced 5% ranged AP PER tick, on the common
         // live stat-scaling path rather than hardcoding current equipment.
         serpentTick.ScalingStatKey = "attack-power";
-        serpentTick.ScalingCoefficient = .05m * lone * stings;
-        var serpent = shot("serpent-sting", t.SerpentStingMana * efficiency, 0m, 0m,
+        serpentTick.ScalingCoefficient = .05m * lone;
+        var serpent = shot("serpent-sting", t.SerpentStingMana, 0m, 0m,
             serpentHit, serpentTick);
         var arcaneImpact = damage("arcane-shot-impact", "arcane",
             t.ArcaneShotDamage * lone);
         arcaneImpact.ScalingStatKey = "attack-power";
         arcaneImpact.ScalingCoefficient = .105m * lone; // EV-0068, post-hotfix RAP share.
-        var arcane = shot("arcane-shot", t.ArcaneShotMana * efficiency, 0m,
-            6m - .30m * talent.Rank("improved-arcane-shot"), arcaneImpact);
-        var aimed = shot("aimed-shot", t.AimedShotMana * efficiency, 2m, 6m,
+        var arcane = shot("arcane-shot", t.ArcaneShotMana, 0m,
+            6m, arcaneImpact);
+        var aimed = shot("aimed-shot", t.AimedShotMana, 2m, 6m,
             damage("aimed-shot-impact", "physical", (weaponBase + t.AimedShotBonusDamage) * lone * barrage));
         aimed.Effects[0].ScalingStatKey = "attack-power";
         aimed.Effects[0].ScalingCoefficient = t.WeaponSpeedSeconds / 14m * lone * barrage;
@@ -182,11 +180,11 @@ public static class ForeverMarksmanshipHunterSpellbook
         multiEffect.ScalingStatKey = "attack-power";
         multiEffect.ScalingCoefficient = t.WeaponSpeedSeconds / 14m * lone * barrage;
         multiEffect.MaxTargets = 3;
-        var multi = shot("multi-shot", t.MultiShotMana * efficiency, 0m, 6m, multiEffect);
+        var multi = shot("multi-shot", t.MultiShotMana, 0m, 6m, multiEffect);
         multi.SharedCooldownGroupKey = "hunter-aimed-multi";
         multi.SharedCooldownSeconds = 6m;
         var rapid = ForeverHunterSharedAbilities.CreateRapidFire(
-            Math.Max(0m, t.RapidFireCooldownSeconds - 60m * talent.Rank("rapid-killing")),
+            t.RapidFireCooldownSeconds,
             t.RapidFireDurationSeconds);
         var list = new List<AbilityDefinition> { serpent, arcane, aimed, multi, rapid,
             ForeverHunterSharedAbilities.CreateAspectOfTheHawk(),
@@ -194,7 +192,7 @@ public static class ForeverMarksmanshipHunterSpellbook
             ForeverHunterSharedAbilities.CreateVolley(barrage) };
         if (talent.Rank("sniper-shot") > 0)
         {
-            var sniper = shot("sniper-shot", t.SniperShotMana * efficiency, 4m, 15m,
+            var sniper = shot("sniper-shot", t.SniperShotMana, 4m, 15m,
                 damage("sniper-shot-impact", "physical", (weaponBase + t.SniperShotBonusDamage) * lone));
             sniper.Effects[0].ScalingStatKey = "attack-power";
             sniper.Effects[0].ScalingCoefficient = t.WeaponSpeedSeconds / 14m * lone; // Barrage excludes Sniper Shot
@@ -218,9 +216,10 @@ public static class ForeverMarksmanshipHunterSpellbook
                 AuraKey="hunter-scatter-shot-disorient",DurationSeconds=4m,
                 DependsOnEffectKey="scatter-shot-impact",CanMiss=false,CanCrit=false
             };
-            list.Add(shot("scatter-shot",t.BaseMana*.08m*efficiency,0m,30m,
+            list.Add(shot("scatter-shot",t.BaseMana*.08m,0m,30m,
                 hit,disorient));
         }
+        foreach (var spell in list) ForeverHunterSharedAbilities.ApplyShotTalents(spell, talent);
         return list;
     }
 }

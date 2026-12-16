@@ -24,3 +24,12 @@ The simulator retains the book rank convention for Shadow Bolt, Immolate and Cor
 | Searing Pain | 17923 | 116.4 | 168 |
 
 Corruption and Wrack use 0.20 and 0.2002 spell power per tick respectively. Wrack's interaction with other periodic damage remains approximate. Incinerate retains a single 25% multiplier while the caster's Immolate is present. [The upstream implementation](https://github.com/wowsims/forever/blob/30719d894e2140f8041bc0dbc976c8dfafbecade/sim/warlock/incinerate.go) also flags the application of this multiplier to spell power as provisional.
+
+## December talent curves
+
+The [generated spell rows and talent curves](https://github.com/wowsims/forever/blob/7f10bcf381a8bcfce5163a0b66085293f05437fb/sim/core/spelldata/spells_auto_gen.go) support these corrections. These are data comparisons. They do not establish exact server rounding or proc timing.
+
+* Hunter Improved Stings (1310661) increases Serpent Sting's tick base and ranged attack power contribution by 6%, 13% or 20%. All three starting specializations apply the selected rank.
+* Efficiency (19416) reduces mana costs by 3% per rank. Its class masks include Volley (14295, first word 8192) and Summon Hawk (1293527, third word 8192) in addition to Aimed, Arcane, Multi, Scatter and Sniper Shots and Serpent Sting. Rapid Fire keeps its original cost.
+* Rapid Killing (415405) reduces Rapid Fire's cooldown by 60 seconds per rank. Improved Arcane Shot (19454) reduces Arcane Shot's cooldown by 0.3 seconds per rank. Both apply across all three starting specializations. The model assumes category 1173 locks for the duration of the spell just used, so a Hawk cast still locks for six seconds. Live interaction between these two spells remains unverified. This change covers the cooldown portion of Rapid Killing. The kill-triggered buff remains specific to the Marksmanship runner.
+* Warlock Cataclysm (17778) reduces Destruction mana costs by 3%, 6% or 10%. At rank two, Conflagrate costs 239.7 mana before other modifiers. The simulator preserves fractional mana.

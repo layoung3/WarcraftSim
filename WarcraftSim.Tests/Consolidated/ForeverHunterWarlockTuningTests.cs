@@ -49,4 +49,55 @@ public sealed class ForeverHunterWarlockTuningTests
         Assert.Equal((decimal)mana,spell.ResourceCosts.Single(c=>c.ResourceKey=="mana").Amount);
         Assert.Equal((decimal)amount,spell.Effects.Single(e=>e.Key==effect).MinimumValue);
     }
+
+    [Theory]
+    [InlineData(0,100)]
+    [InlineData(1,106)]
+    [InlineData(2,113)]
+    [InlineData(3,120)]
+    public void MarksmanshipPassivesAffectAllThreeHunterSpellbooksOnce(int rank,int percent)
+    {
+        var mm=new ForeverMarksmanshipHunterTalents();
+        mm.Ranks["lone-wolf"]=0;
+        mm.Ranks["rapid-killing"]=2;
+        mm.Ranks["improved-stings"]=rank;
+        var marksmanship=ForeverMarksmanshipHunterSpellbook.Create(mm,new(),0m);
+        var beast=ForeverBeastMasteryHunterSpellbook.Hunter(new(),new());
+        var survival=ForeverSurvivalHunterSpellbook.Create(new(),new());
+        foreach(var spell in beast.Concat(survival))
+            ForeverHunterSharedAbilities.ApplyShotTalents(spell,mm);
+        foreach(var book in new[]{marksmanship,beast,survival})
+        {
+            var sting=book.Single(a=>a.Key=="serpent-sting");
+            var tick=sting.Effects.Single(e=>e.AuraKey=="serpent-sting");
+            Assert.Equal(135m*percent/100m,tick.MinimumValue);
+            Assert.Equal(.05m*percent/100m,tick.ScalingCoefficient);
+            Assert.Equal(212.5m,sting.ResourceCosts.Single().Amount);
+            Assert.Equal(416.5m,book.Single(a=>a.Key=="volley").ResourceCosts.Single().Amount);
+            Assert.Equal(4.5m,book.Single(a=>a.Key=="arcane-shot").CooldownSeconds);
+            var rapid=book.Single(a=>a.Key=="rapid-fire");
+            Assert.Equal(180m,rapid.CooldownSeconds);
+            Assert.Equal(100m,rapid.ResourceCosts.Single().Amount);
+        }
+        var hawk=beast.Single(a=>a.Key=="summon-hawk");
+        Assert.Equal(161.5m,hawk.ResourceCosts.Single().Amount);
+        Assert.Equal(6m,hawk.SharedCooldownSeconds);
+        Assert.Equal(4.5m,beast.Single(a=>a.Key=="arcane-shot").SharedCooldownSeconds);
+    }
+
+    [Theory]
+    [InlineData(0,100)]
+    [InlineData(1,97)]
+    [InlineData(2,94)]
+    [InlineData(3,90)]
+    public void CataclysmUsesRankCurveOnlyForDestructionMana(int rank,int percent)
+    {
+        var talents=ForeverWarlockTalentBuild.Default("destruction");
+        talents.Ranks["cataclysm"]=rank;
+        var book=ForeverWarlockDpsSpellbook.Create("destruction",talents,new(),0m,0m);
+        decimal Cost(string key)=>book.Single(a=>a.Key==key).ResourceCosts.Single(c=>c.ResourceKey=="mana").Amount;
+        Assert.Equal(380m*percent/100m,Cost("shadow-bolt"));
+        Assert.Equal(325m*percent/100m,Cost("incinerate"));
+        Assert.Equal(340m,Cost("corruption"));
+    }
 }

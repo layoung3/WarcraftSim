@@ -46,7 +46,7 @@ public sealed class Cp168DestructionRankAndProcOutcomes
     [Theory]
     [InlineData(0,255)]
     [InlineData(1,247.35)]
-    [InlineData(2,237.15)]
+    [InlineData(2,239.70)]
     [InlineData(3,229.5)]
     public void CataclysmRanksReduceRealConflagrateManaCost(int rank,double expected)
     {

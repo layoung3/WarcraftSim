@@ -183,11 +183,13 @@ public sealed class MarksmanshipHunterSimRunner
                 request.PetTalents,petTuning);
             if(hawks.Count>0)
             {
-                hunter.AddAbility(bmSpells.Single(a=>a.Key=="summon-hawk"));
+                var summonHawk=bmSpells.Single(a=>a.Key=="summon-hawk");
+                ForeverHunterSharedAbilities.ApplyShotTalents(summonHawk, talents);
+                hunter.AddAbility(summonHawk);
                 if(hunter.Abilities.TryGetValue("arcane-shot",out var arcane))
                 {
                     arcane.Definition.SharedCooldownGroupKey="hunter-arcane-hawk";
-                    arcane.Definition.SharedCooldownSeconds=6m;
+                    arcane.Definition.SharedCooldownSeconds=arcane.Definition.CooldownSeconds;
                 }
             }
             if(pet is not null)
