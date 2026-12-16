@@ -57,6 +57,28 @@ public sealed class ForeverMageFrostConeTests
         Assert.InRange(reset.TimeSeconds, cones[0].TimeSeconds, cones[0].TimeSeconds + 3m);
     }
 
+    [Theory]
+    [InlineData(100, 57, 62)]
+    [InlineData(900, 15, 20)]
+    public void ColdSnapOnlyEnablesEarlyBarrierReplacementWhenShieldBreaks(
+        int incoming, int earliest, int latest)
+    {
+        var request = Frost();
+        request.UseIceBarrier = true;
+        request.Talents.Ranks["ice-barrier"] = 1;
+        request.DurationSeconds = 65m;
+        request.IncomingDamageAtSeconds = 1m;
+        request.IncomingDamageAmount = incoming;
+        var events = new MageSimRunner().Run(request).Run.Timeline;
+        var casts = events.Where(e => e.Type == CombatEventType.AbilityCastStarted).ToArray();
+        var snap = Assert.Single(casts, e => e.AbilityKey == "cold-snap");
+        var barriers = casts.Where(e => e.AbilityKey == "ice-barrier").ToArray();
+        Assert.Equal(2, barriers.Length);
+        Assert.Equal(0m, barriers[0].TimeSeconds);
+        Assert.True(snap.TimeSeconds <= barriers[1].TimeSeconds);
+        Assert.InRange(barriers[1].TimeSeconds, (decimal)earliest, (decimal)latest);
+    }
+
     [Fact]
     public void NoWinterStacksMeansNoAutomaticSingleTargetConeOrReset()
     {
