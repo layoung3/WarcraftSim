@@ -65,6 +65,12 @@ public static class EffectTargetResolver
                         )
                     : _ => false;
 
+        if (maxTargets > 1 && context.AreaTargetFilter is { } inRange)
+        {
+            var eligible = isEligible;
+            isEligible = actor => eligible(actor) && inRange(effect, actor);
+        }
+
         var resolved =
             new List<SimulationActorState>(
                 maxTargets

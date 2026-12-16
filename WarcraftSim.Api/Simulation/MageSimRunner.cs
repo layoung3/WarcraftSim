@@ -168,6 +168,7 @@ public sealed class MageSimRunner
         }
         var rotation = MageAdaptiveRotation.Build(request);
         SoloDpsPriorityConditionBridge.Apply(rotation,request.PriorityConditions,request.CustomPriority,context.Actors.Keys);
+        var waves = new MageWaveRotation(request, rotation, mage, context);
         var auraManager = new AuraManager();
         var externalDebuffs=new ForeverExternalTargetDebuffProcessor(
             request.ExternalModifiers,request.Character.Level,auraManager);
@@ -238,7 +239,7 @@ public sealed class MageSimRunner
             new MageIgniteRollingProcessor(auraManager,
                 request.UseIgnite ? request.Talents.Rank("ignite") : 0),
             new MageOpeningCast(request.PrePullSpell, mage, executor, timing),
-            impact,frostbite,items, new ThreatManager(new MageDamageThreatResolver(request)), priority]);
+            impact,frostbite,items, new ThreatManager(new MageDamageThreatResolver(request)), waves, priority]);
         regen.Initialize(context);
         if (request.PrePullActions is null || request.PrePullActions.Count > 5 ||
             request.PrePullActions.Any(a => a is null || a.TimeSeconds is < -60m or >= 0m ||

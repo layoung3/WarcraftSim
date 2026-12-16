@@ -43,7 +43,13 @@ assert.equal(spans('Well of Sorrow',72),'[[32,47],[32,47],[32,47]]');
 assert.equal(spans('Well of Sorrow',120),'[[32,47],[32,47],[32,47],[72,87],[72,87],[72,87],[112,120],[112,120],[112,120]]');
 assert.equal(spans('Elder Minderel',130),'[[7,62],[7,88],[66,82],[66,82],[66,82],[66,82],[126,130],[126,130],[126,130],[126,130]]');
 assert.equal(raids.create('Bandalar',176).addWindows.length,21);
-assert.equal(raids.create('Kathris the Haunted',229).addWindows.length,24);
+const haunted=raids.create('Kathris the Haunted',200,'arcane').addWindows;
+assert.equal(haunted.length,23);
+for(const [start,count] of [[44.8,5],[98.6,8],[159.6,10]])
+ assert.equal(haunted.filter(a=>a.spawnTimeSeconds===start).length,count);
+assert.ok(haunted.every(a=>a.mageAoe.excludeBoss && a.mageAoe.mode==='priority' &&
+ a.mageAoe.priority[0]==='arcane-explosion'));
+assert.ok(raids.create('Kathris the Haunted',200,'fire').addWindows.every(a=>a.mageAoe.mode==='auto'));
 assert.equal(raids.create('Ancient of Decay',181).addWindows.length,0);
 const [swap,possession]=raids.create('Gharalis the Abyssal',200).damageWindows;
 assert.ok(swap.isTransition && swap.start===107.65 && swap.end===possession.start);

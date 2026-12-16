@@ -31,9 +31,9 @@ Across 142 matched player kills, the benchmark ran 14,200 simulations. There wer
 | Bandalar | Arcane | 4 | 1420.1 | 803.5 | 935.5 | -43.1% | 43.1% |
 | Bandalar | Fire | 4 | 1220.9 | 847.9 | 977.2 | -32.2% | 32.2% |
 | Bandalar | Frost | 3 | 1162.1 | 690.6 | 822.2 | -41.4% | 41.4% |
-| Kathris the Haunted | Arcane | 5 | 997.6 | 648.3 | 769.3 | -34.8% | 34.8% |
-| Kathris the Haunted | Fire | 4 | 904.0 | 872.4 | 973.7 | -2.8% | 3.6% |
-| Kathris the Haunted | Frost | 4 | 751.6 | 623.5 | 750.4 | -15.4% | 15.4% |
+| Kathris the Haunted | Arcane | 5 | 997.6 | 647.0 | 760.8 | -35.9% | 35.9% |
+| Kathris the Haunted | Fire | 4 | 904.0 | 803.4 | 928.6 | -10.5% | 10.5% |
+| Kathris the Haunted | Frost | 4 | 751.6 | 583.5 | 689.9 | -21.0% | 21.0% |
 | Old Gloomlurker | Arcane | 11 | 788.5 | 781.3 | 870.8 | -2.8% | 6.8% |
 | Old Gloomlurker | Fire | 10 | 734.1 | 807.2 | 905.7 | +7.5% | 7.6% |
 | Old Gloomlurker | Frost | 7 | 584.9 | 527.6 | 596.0 | -16.9% | 16.9% |
@@ -50,7 +50,7 @@ Across 142 matched player kills, the benchmark ran 14,200 simulations. There wer
 | Amethrax | Fire | 4 | 829.7 | 807.5 | 919.5 | -3.3% | 3.3% |
 | Amethrax | Frost | 4 | 650.4 | 656.2 | 753.7 | +2.7% | 7.2% |
 
-**12 of 27 comparisons met the working check.** 27 had at least three kills. The evidence does not support signing off all three specs.
+**11 of 27 comparisons met the working check.** 27 had at least three kills. The evidence does not support signing off all three specs.
 
 ### Cast totals
 
@@ -58,36 +58,36 @@ These counts compare observed actions with one representative run per player kil
 
 | Spec | Spell | Players using spell | Logged | Simulated |
 |---|---|---:|---:|---:|
-| Arcane | arcane-blast | 61/61 | 1588 | 1038 |
-| Arcane | fire-blast | 61/61 | 1288 | 1118 |
-| Arcane | arcane-wrath | 61/61 | 558 | 566 |
-| Arcane | scorch | 22/61 | 101 | 1019 |
-| Arcane | arcane-missiles | 61/61 | 668 | 419 |
-| Arcane | pyroblast | 61/61 | 499 | 470 |
-| Arcane | arcane-explosion | 21/61 | 513 | 270 |
+| Arcane | arcane-blast | 61/61 | 1588 | 1033 |
+| Arcane | fire-blast | 61/61 | 1288 | 1106 |
+| Arcane | arcane-wrath | 61/61 | 558 | 565 |
+| Arcane | scorch | 22/61 | 101 | 1007 |
+| Arcane | arcane-missiles | 61/61 | 668 | 427 |
+| Arcane | pyroblast | 61/61 | 499 | 460 |
+| Arcane | arcane-explosion | 21/61 | 513 | 298 |
 | Arcane | arcane-power | 61/61 | 75 | 82 |
 | Arcane | presence-of-mind | 60/61 | 72 | 71 |
 | Arcane | evocation | 22/61 | 22 | 61 |
-| Arcane | flamestrike | 9/61 | 31 | 42 |
+| Arcane | flamestrike | 9/61 | 31 | 38 |
 | Arcane | fireball | 16/61 | 60 | 0 |
-| Fire | scorch | 43/43 | 1524 | 1411 |
-| Fire | fire-blast | 43/43 | 1027 | 920 |
-| Fire | pyroblast | 43/43 | 558 | 516 |
-| Fire | arcane-blast | 39/43 | 302 | 304 |
-| Fire | fireball | 21/43 | 265 | 230 |
-| Fire | arcane-explosion | 13/43 | 159 | 292 |
-| Fire | arcane-missiles | 33/43 | 137 | 147 |
+| Fire | scorch | 43/43 | 1524 | 1404 |
+| Fire | fire-blast | 43/43 | 1027 | 909 |
+| Fire | pyroblast | 43/43 | 558 | 510 |
+| Fire | arcane-blast | 39/43 | 302 | 300 |
+| Fire | fireball | 21/43 | 265 | 226 |
+| Fire | arcane-explosion | 13/43 | 159 | 305 |
+| Fire | arcane-missiles | 33/43 | 137 | 140 |
 | Fire | flamestrike | 7/43 | 42 | 39 |
 | Fire | evocation | 11/43 | 11 | 43 |
 | Fire | combustion | 0/43 | 0 | 53 |
 | Fire | blast-wave | 13/43 | 30 | 0 |
 | Fire | cone-of-cold | 4/43 | 8 | 0 |
-| Frost | frostbolt | 38/38 | 1845 | 1560 |
-| Frost | cone-of-cold | 32/38 | 305 | 290 |
-| Frost | ice-lance | 38/38 | 282 | 244 |
+| Frost | frostbolt | 38/38 | 1845 | 1546 |
+| Frost | cone-of-cold | 32/38 | 305 | 287 |
+| Frost | ice-lance | 38/38 | 282 | 240 |
 | Frost | ice-barrier | 38/38 | 178 | 84 |
-| Frost | blizzard | 12/38 | 112 | 61 |
-| Frost | arcane-explosion | 12/38 | 92 | 69 |
+| Frost | blizzard | 12/38 | 112 | 64 |
+| Frost | arcane-explosion | 12/38 | 92 | 68 |
 | Frost | arcane-missiles | 13/38 | 94 | 0 |
 | Frost | evocation | 12/38 | 12 | 38 |
 | Frost | cold-snap | 6/38 | 6 | 38 |
@@ -116,7 +116,7 @@ Damage event times bound when the raid attacked each target. They cannot establi
 | Old Gloomlurker | Boss plus one intermittent add from 40 s every 42 s for 16 s, at most eight. No fog penalty. |
 | Gharalis the Abyssal | One active primary through swaps. Unstable Possession 1287664 appeared at 94.05–105.49 s in six raids. Direct-hit gaps across the return were 0.754, 0.349, 0.235, 0.133, 0.356 and 2.078 s. Use a 0.35 s damage block ending at 54% of duration, then +20% through 87.5%. Periodic damage may continue in logs. |
 | Bandalar | Seven staggered arrivals at offsets 0, 2, 4, 5, 7, 9 and 10 s from 26 s, recurring every 62 s. Estimate 18 s uptime, maximum four waves. |
-| Kathris the Haunted | 6, 8 and 10 adds at 23%, 52% and 85% of duration for 13 s each. Per-spell hit caps still apply. |
+| Kathris the Haunted | 5, 8 and 10 adds at 22.4%, 49.3% and 79.8% of duration for 14, 15 and 13 seconds. Only adds are in Mage area range. Arcane prioritizes Arcane Explosion, Fire and Frost use their normal rotations. See the [wave comparison](Forever-Mage-impact-audit.md). |
 | Anara Chillwind | Single target with uninterrupted casting. |
 | Elder Minderel | Two early adds plus Crystallize. Four raids showed 4–5 arrivals at 63–69 s with clusters near 125, 190 and 249 s. Model four adds from 66 s every 60 s for 16 s, at most seven waves. Raids had 36–47 distinct targets. This approximation misses much of the wave damage. |
 | Well of Sorrow | Three adds at 32 s and every 40 s for an assumed 15 s. Unusual mana recovery and short cast intervals remain unexplained. |

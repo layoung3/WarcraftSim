@@ -6,7 +6,26 @@ This experiment uses one Orc Mage’s five kills, all 17 logged items per kill, 
 
 Each simulation column is a mean over seeds 132001–132100 at the recorded kill duration. The simulated mean has no guaranteed relationship to the high-ranked sample. Using an upper-tail log for calibration and then forcing the mean above it would bias the result.
 
-### Equipped runs with inferred Greater Blessing of Kings
+### Kathris wave comparison
+
+Five of six [raid snapshots](Forever-Mage-benchmark.md) show 5, 8 and 10 distinct adds. The sixth ends with eight observed in the final wave. The 237.346-second equipped kill shows 7, 12 and 11 Arcane Explosion casts. All 155 recorded damage events from that spell hit adds. The template groups adds at median first-damage fractions and uses approximate median individual damage spans of 14, 15 and 13 seconds. Real adds arrived and died at different times. The full first-to-last damage spans were closer to 19–21 seconds.
+
+The following 100-seed runs use the equipped gear and Kings described below. Arcane Explosion has first priority during enabled waves. The boss is outside the pack. Changes use matching seeds relative to enabling all three waves.
+
+| Waves enabled | Mean DPS | Change ± paired standard error |
+|---|---:|---:|
+| 1, 2, 3 | 856.3 | Reference |
+| 2, 3 | 853.4 | −2.9 ± 8.1 |
+| 1, 2 | 841.3 | −15.0 ± 2.4 |
+| 2 | 825.8 | −30.5 ± 6.7 |
+| 1, 3 | 808.7 | −47.6 ± 7.3 |
+| 3 | 805.4 | −50.9 ± 9.0 |
+| 1 | 782.4 | −73.9 ± 5.6 |
+| None | 765.7 | −90.6 ± 7.0 |
+
+Skipping the first wave is within sampling error. Prioritizing Flamestrike ahead of Arcane Explosion on all three waves averaged 853.2 DPS with the same seeds. The simulation still averages 11.8% below the logged 971 DPS. Mana timing differs substantially. The player cast Evocation at 177.664 seconds and had 7,550 mana at the first Arcane Explosion of wave three. The representative all-wave run had about 217 mana at 188.6 seconds and cast no Arcane Explosions on the last pack. The 970.5 simulated P95 alone cannot establish rotation accuracy.
+
+### Equipped runs with inferred Greater Blessing of Kings before the wave correction
 
 The five pull snapshots show Flask of Supreme Power, Greater Arcane Elixir, Mongoose, Kreeg’s Stout Beatdown and spell damage food. All five weapons have Wizard Oil. Kreeg’s costs 5 Intellect. The two Blasted Lands auras are Gizzard Gum (+25 Spirit), never Cerebral Cortex Compound (+25 Intellect). Logged Spirit rises from 264 to 291 on those two pulls. Headmaster’s Charge grants +20 Intellect to the party on two pulls. The sim uses the player-reported Cat Familiar for all five and Potion of Elemental Purging only on Ancient. Arcane Intellect (+31), Mark (+16), Fortitude and boss-only Wisdom remain raid assumptions.
 

@@ -125,6 +125,10 @@
   const scale=t=>Math.round(t*ratio*1000)/1000;
   for(const phase of script?.bossHealthMilestones||[])phase.timeSeconds=scale(phase.timeSeconds);
   for(const add of script?.addWindows||[]){
+   if(add.mageAoe){
+    add.mageAoe.delaySeconds=scale(add.mageAoe.delaySeconds||0);
+    add.mageAoe.stopEarlySeconds=scale(add.mageAoe.stopEarlySeconds||0);
+   }
    add.spawnTimeSeconds=scale(add.spawnTimeSeconds);
    if(add.despawnTimeSeconds!=null)add.despawnTimeSeconds=scale(add.despawnTimeSeconds);
    for(const phase of add.healthMilestones||[])phase.timeSeconds=scale(phase.timeSeconds);
@@ -149,6 +153,22 @@
    for(const event of events)targets.set(event.targetActorKey,(targets.get(event.targetActorKey)||0)+event.amount);
    chart(panel,'Damage by target',[...targets].map(([key,v])=>[key==='target'?'Boss':human(key||'Unknown'),v,fmt(v)+' damage']));
    panel.append(node('p',events.filter(e=>e.resultKey==='miss').length+' misses across '+events.length+' damage events, including periodic ticks.','inline-note'));
+  }
+  const script=setup.mage.soloEncounter;
+  const waves=script?.enabled ? ForeverRaids.groupWaves(script.addWindows||[]) : [];
+  if(waves.length && events.length){
+   const rows=waves.map((group,i)=>{
+    const ids=new Set(group.map(add=>add.targetKey));
+    const hits=events.filter(e=>ids.has(e.targetActorKey)&&e.amount>0);
+    const damage=hits.reduce((sum,e)=>sum+e.amount,0);
+    const targets=new Set(hits.map(e=>e.targetActorKey));
+    const spells=new Map();
+    for(const e of hits)spells.set(e.abilityKey,(spells.get(e.abilityKey)||0)+e.amount);
+    return [i+1,fmt(group[0].spawnTimeSeconds),targets.size+' / '+group.length,fmt(damage),
+     [...spells].sort((a,b)=>b[1]-a[1]).map(([key])=>human(key||'Unknown')).join(', ')||'—'];
+   });
+   detailsTable(panel,'Add waves · representative run',['Wave','Start (s)','Adds hit','Damage','Spells by damage'],
+    rows,'Damage to the listed adds only. A skipped wave can still receive incidental damage.');
   }
   panel.append(node('h2','Mana & procs'));
   const metrics=node('div','','result-metrics');
@@ -178,19 +198,62 @@
   label.append(count);
   const stats=node('button','Stat scaling','subtle'),length=node('button','DPS by fight length','subtle'),stop=node('button','Stop','subtle');
   stop.hidden=true;stop.onclick=()=>pending?.abort();
-  controls.append(label,stats,length,stop);
+  const compare=node('button','Compare AoE waves','subtle'),waveResults=node('div');
+  compare.hidden=!waves.length;
+  controls.append(label,stats,length,compare,stop);
   const message=node('p','','inline-note'),scaling=node('div'),lengths=node('div');
-  message.setAttribute('role','status');panel.append(controls,message,scaling,lengths);
+  message.setAttribute('role','status');panel.append(controls,message,waveResults,scaling,lengths);
   async function calculate(mode){
    if(!count.value||!count.reportValidity())return;
    const iterations=count.valueAsNumber,controller=new AbortController();
-   pending=controller;stats.disabled=length.disabled=count.disabled=true;stop.hidden=false;
+   pending=controller;stats.disabled=length.disabled=compare.disabled=count.disabled=true;stop.hidden=false;
    const post=async(route,data)=>{
     const r=await fetch('/api/forever/'+route,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),signal:controller.signal});
     const result=await r.json();if(!r.ok)throw Error(result.error||JSON.stringify(result));return result;
    };
    try{
-    if(mode==='stats'){
+    if(mode==='waves'){
+     const current=waves.map(group=>group[0].mageAoe?.mode!=='skip');
+     const plans=[current];
+     if(waves.length<=4){
+      for(let mask=0;mask<2**waves.length;mask++){
+       const plan=current.map((_,i)=>!!(mask&(1<<i)));
+       if(plan.some((v,i)=>v!==current[i]))plans.push(plan);
+      }
+     }else{
+      // Bound the cost for staggered encounters with many independent spawns.
+      current.forEach((_,i)=>plans.push(current.map((on,j)=>i===j?!on:on)));
+     }
+     const results=[];
+     waveResults.replaceChildren();
+     for(const [index,plan] of plans.entries()){
+      message.textContent='Comparing AoE plans '+(index+1)+' / '+plans.length+'…';
+      const configuration=structuredClone(setup);
+      const groups=ForeverRaids.groupWaves(configuration.mage.soloEncounter.addWindows);
+      groups.forEach((group,i)=>{
+       if(plan[i]===current[i])return;
+       for(const add of group){
+        const p=add.mageAoe??={};
+        p.mode=plan[i]?(p.priority?.length?'priority':'auto'):'skip';
+       }
+      });
+      const data=await post('shared/simulate-iterations',{configuration,iterations});
+      const selected=plan.flatMap((on,i)=>on?[i+1]:[]);
+      const name=waves.length>4?(index?'Toggle '+index:'Current'):
+       (selected.length?'Waves '+selected.join(', '):'Skip all')+(index?'':' · current');
+      results.push({name,mean:data.dps.mean,samples:data.samples});
+     }
+     const base=results[0],paired=new Map(base.samples.map(s=>[s.seed,s.dps]));
+     const rows=results.sort((a,b)=>b.mean-a.mean).map(r=>{
+      const delta=r.mean-base.mean,n=r.samples.length;
+      const error=n>1?Math.sqrt(r.samples.reduce((v,s)=>v+(s.dps-paired.get(s.seed)-delta)**2,0)/(n*(n-1))):null;
+      return [r.name,delta,fmt(r.mean)+' DPS · '+signed(delta)+(error==null?'':' ± '+fmt(error))];
+     });
+     chart(waveResults,'AoE plans · '+iterations+' runs per plan',rows);
+     waveResults.append(node('p','Mean DPS and change from the current plan ± one paired standard error. '+
+      (waves.length>4?'Each row toggles one wave. ':'All on/off combinations tested. ')+
+      'Re-enabled waves use their saved spell list when available. Your build stays unchanged.','inline-note'));
+    }else if(mode==='stats'){
      message.textContent='Running six paired stat comparisons…';
      const report=await post('character/mage-scaling',{setup,iterations});
      scaling.replaceChildren();
@@ -210,8 +273,9 @@
     }
     message.textContent='';
    }catch(e){message.textContent=controller.signal.aborted?'Analysis stopped.':e.message;}
-   finally{stats.disabled=length.disabled=count.disabled=false;stop.hidden=true;}
+   finally{stats.disabled=length.disabled=compare.disabled=count.disabled=false;stop.hidden=true;}
   }
+  compare.onclick=()=>calculate('waves');
   stats.onclick=()=>calculate('stats');length.onclick=()=>calculate('length');
  });
 })();

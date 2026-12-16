@@ -61,6 +61,7 @@ public sealed class SoloDpsHealthMilestone
 
 public sealed class SoloDpsAddWindow
 {
+    public MageWavePlan? MageAoe { get; set; }
     public string TargetKey { get; set; } = "";
     public decimal SpawnTimeSeconds { get; set; }
     public decimal DespawnTimeSeconds { get; set; }

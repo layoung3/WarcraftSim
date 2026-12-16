@@ -5,6 +5,17 @@ See the [Mage benchmark and rotation audit](audits/Forever-Mage-benchmark.md) fo
 
 With .NET 10, run `dotnet run --project WarcraftSim.Api --no-launch-profile --urls http://localhost:5080` at the repository root. Open [Solo DPS](http://localhost:5080/solo-dps.html).
 
+## Add waves and AoE
+
+In **Encounter**, apply Kathris the Haunted or add scripted enemies. **Add waves & AoE rotation** groups enemies that share arrival, departure and Mage settings. Edit a group’s size or times together. Edit a single enemy under scripted boss health to split it off.
+
+* **Use normal rotation** keeps the current spell choices. **Skip AoE** keeps the enemies alive for encounter conditions and suppresses Mage area spells during that wave. Single-target spells can still hit the boss.
+* **Use spell priority** tries the listed spells from top to bottom before the ordinary rotation. Pick an existing spell to swap places. The list can include Arcane Explosion, Flamestrike, Blizzard, Cone of Cold, Frost Nova and talented Blast Wave. The normal rotation fills gaps when spells are unavailable.
+* Delay and early stop use seconds relative to arrival and departure. For example, a wave at 60–75 seconds with a two-second delay and one-second early stop allows AoE from 62 up to 74 seconds. Existing casts, cooldowns, input delay and mana costs still apply. Changing a priority does not cancel a channel already underway.
+* **No · adds only** excludes the boss from these area effects. For overlapping groups, active groups share one area. The earliest active priority list governs casting, skipped adds are excluded and boss exclusion takes precedence. The model does not track player movement between packs.
+
+After a run, open **Compare AoE waves** in Mage analysis. Up to four waves, the simulator tries every on/off combination with the same seeds. For larger encounters it toggles one group at a time. The chart shows mean DPS and the paired change from the saved plan. Use more runs if the gap is small. The representative wave table shows actual adds hit and damage. Change the ordered spells and rerun to compare different rotations.
+
 ## Raid buffs
 
 Mage builds can select Greater Blessing of Kings (+10% to all five primary attributes). The sim combines it multiplicatively with Arcane Mind and rounds down once. Choose Headmaster’s Charge separately when the party has its +20 Intellect effect. The [equipped raid audit](audits/Forever-Mage-impact-audit.md) lists the evidence for each selection.

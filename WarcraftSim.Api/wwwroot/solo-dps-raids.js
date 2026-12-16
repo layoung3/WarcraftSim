@@ -18,7 +18,7 @@ const ForeverRaids=(()=>{
   [hyjal,"Sylvestris Dusksong","Stormwraith shares health (1272446). Elune’s Grace reduces boss damage taken by 99%.","pair",1272794],
   [hyjal,"Old Gloomlurker","Renewing Fog (1289927). Assumes successful kiting out of healing range. One add every 42s from 40s for 16s, up to eight.","fog"],
   [hyjal,"Gharalis the Abyssal","A 0.35s target swap just before Unstable Possession, then +20% damage until the estimated second swap. One active damage target.",null,1287664],
-  [hyjal,"Kathris the Haunted","Aura of Fear (1294620). Waves of 6, 8 and 10 adds. No control loss assumed.","haunted"],
+  [hyjal,"Kathris the Haunted","Aura of Fear (1294620). Waves of 5, 8 and 10 adds outside boss AoE range. No control loss assumed.","haunted"],
   [hyjal,"Elder Minderel","Crystallize increases Fire damage taken by 25%. Estimated from 8 kills, first window at 106.1s (observed 97–253s). Two early adds plus four adds per wave every 60s from 66s, up to seven waves.","elders",1293889],
   [hyjal,"Anara Chillwind","Singularity (1293989). Assumes successful avoidance."],
   [hyjal,"Tracker Stillwind"],
@@ -57,7 +57,7 @@ const ForeverRaids=(()=>{
   return {raid,pattern,id,sample:samples.get(name),notes:notes||'No confirmed damage mechanic. Single-target benchmark only.',
    url:raid===onyxia?'https://wowfdb.com/zones/onyxia-s-lair/bosses/':'https://metammo.com/wow-forever/raids/'+path};
  }
- function create(profile,duration){
+ function create(profile,duration,spec){
   if(!profile)return {enabled:false,startingHealthPercent:100,bossHealthMilestones:[],addWindows:[]};
   const {raid,pattern,id}=describe(profile);
   if(!raid||!Number.isFinite(duration)||duration<1||duration>1200)throw Error('Check raid and fight duration.');
@@ -82,10 +82,15 @@ const ForeverRaids=(()=>{
      for(const offset of [0,2,4,5,7,9,10])timed(1,start+offset,start+offset+18);
     break;
    case 'haunted':
-    for(const [count,fraction] of [[6,.23],[8,.52],[10,.85]]){
+    // Median first damage and individual add lifetimes across six kills.
+    for(const [count,fraction,life] of [[5,.224,14],[8,.493,15],[10,.798,13]]){
      const start=time(fraction);
-     timed(count,start,start+13);
+     timed(count,start,start+life);
     }
+    for(const add of addWindows)add.mageAoe={
+     mode:spec==='arcane'?'priority':'auto',priority:['arcane-explosion'],
+     excludeBoss:true,delaySeconds:0,stopEarlySeconds:0
+    };
     break;
    case 'fog':
     for(let start=40;start<duration&&addWindows.length<8;start+=42)timed(1,start,start+16);
@@ -115,5 +120,14 @@ const ForeverRaids=(()=>{
   }else if(id)damageWindows.push({spellId:id,start:time(.4),end:time(.5)});
   return {profile,enabled:true,startingHealthPercent:100,bossHealthMilestones,addWindows,damageWindows};
  }
- return {roster,describe,create};
+ function groupWaves(windows){
+  const groups=new Map();
+  for(const add of windows){
+   const key=JSON.stringify([add.spawnTimeSeconds,add.despawnTimeSeconds,add.mageAoe]);
+   if(!groups.has(key))groups.set(key,[]);
+   groups.get(key).push(add);
+  }
+  return [...groups.values()].sort((a,b)=>a[0].spawnTimeSeconds-b[0].spawnTimeSeconds);
+ }
+ return {roster,describe,create,groupWaves};
 })();

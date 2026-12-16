@@ -2424,7 +2424,7 @@ $('addRaidWindow').addEventListener('click',()=>{
 $('applyRaid').addEventListener('click',()=>{
  try{
   const name=$('raidProfile').value;
-  const script=ForeverRaids.create(name,Number($('duration').value));
+  const script=ForeverRaids.create(name,Number($('duration').value),$('classKey').value==='mage'?$('spec').value:undefined);
   while(soloScript.addWindows?.length)removeSoloEnemy(soloScript.addWindows.length-1);
   soloScript=script;
   cfg.equipment.enemyType=name==='Onyxia'?'dragonkin':name==='Ancient of Decay'?'elemental':'';
@@ -2466,7 +2466,7 @@ function renderSoloScript(){
  });
 }
 $('scriptedBossEnabled').addEventListener('change',()=>{
- soloScript.enabled=$('scriptedBossEnabled').checked;buildDirty=true;renderRaidSettings();
+ soloScript.enabled=$('scriptedBossEnabled').checked;buildDirty=true;renderRaidSettings();renderMageWaves();
 });
 $('scriptedBossStart').addEventListener('change',()=>{
  soloScript.startingHealthPercent=Number($('scriptedBossStart').value);buildDirty=true;
@@ -2811,11 +2811,96 @@ function removeSoloEnemy(index){
   'Actions targeting the removed enemy are disabled. Select a new target, enable and Apply to use them again.';
 }
 
+const mageAreaSpells=['arcane-explosion','flamestrike','blast-wave','blizzard','frost-nova','cone-of-cold'];
+
+function renderMageWaves(){
+ const panel=$('mageWaves'),root=$('mageWaveList'),windows=soloScript.addWindows;
+ root.replaceChildren();
+ panel.hidden=$('classKey').value!=='mage'||!soloScript.enabled||!windows.length;
+ if(panel.hidden)return;
+ const waves=ForeverRaids.groupWaves(windows);
+ waves.forEach((adds,index)=>{
+  const first=adds[0],name='Wave '+(index+1);
+  const plan={mode:'auto',excludeBoss:false,delaySeconds:0,stopEarlySeconds:0,...clone(first.mageAoe||{})};
+  if(!plan.priority?.length)plan.priority=['arcane-explosion'];
+  function save(){
+   for(const add of adds)add.mageAoe=clone(plan);
+   buildDirty=true;
+  }
+  const compact=waves.length>4;
+  const section=document.createElement(compact?'details':'section'),heading=document.createElement(compact?'summary':'h3');
+  heading.textContent=compact?name+' · '+adds.length+' at '+first.spawnTimeSeconds+' s':name;
+  const grid=document.createElement('div');grid.className='settings-grid';
+  section.append(heading,grid);root.append(section);
+  function field(parent,label,control){
+   const wrap=document.createElement('label');wrap.textContent=label;wrap.append(control);parent.append(wrap);
+   control.setAttribute('aria-label',name+' '+label);
+   return control;
+  }
+  function number(label,value,max,change,integer=false){
+   const input=field(grid,label,document.createElement('input'));
+   input.type='number';input.step=integer?'1':'any';input.min=integer?'1':'0';input.max=max;input.required=true;input.value=value;
+   input.addEventListener('change',()=>{
+    if(!input.reportValidity()){input.value=value;return;}
+    change(input.valueAsNumber);
+    value=input.value;
+   });
+   return input;
+  }
+  number('Adds',adds.length,32-windows.length+adds.length,count=>{
+   // Remove highest indices first so priority targets keep their identities.
+   for(let i=adds.length-1;i>=count;i--)removeSoloEnemy(soloScript.addWindows.indexOf(adds[i]));
+   for(let i=adds.length;i<count;i++)windows.push({...clone(first),targetKey:'target-'+(windows.length+1)});
+   buildDirty=true;renderSoloScript();drawPriorityRows();
+  },true);
+  for(const [key,label] of [['spawnTimeSeconds','Spawns at (s)'],['despawnTimeSeconds','Leaves at (s)']]){
+   number(label,first[key],1200,time=>{
+    for(const add of adds)add[key]=time;
+    buildDirty=true;renderSoloScript();
+   });
+  }
+  const mode=field(grid,'AoE rotation',document.createElement('select'));
+  mode.append(option('auto','Use normal rotation'),option('skip','Skip AoE'),option('priority','Use spell priority'));
+  mode.value=plan.mode;
+  const delay=number('Delay from spawn (s)',plan.delaySeconds,1200,value=>{plan.delaySeconds=value;save();});
+  const early=number('Stop before departure (s)',plan.stopEarlySeconds,1200,value=>{plan.stopEarlySeconds=value;save();});
+  const boss=field(grid,'Boss in AoE range',document.createElement('select'));
+  boss.append(option('yes','Yes · boss and adds'),option('no','No · adds only'));
+  boss.value=plan.excludeBoss?'no':'yes';
+  boss.onchange=()=>{plan.excludeBoss=boss.value==='no';save();};
+  const order=document.createElement('div');order.className='wave-order settings-grid';section.append(order);
+  function drawOrder(){
+   for(const control of [delay,early,boss])control.disabled=plan.mode==='skip';
+   order.replaceChildren();
+   if(plan.mode!=='priority')return;
+   const keys=plan.priority;
+   for(let i=0;i<Math.min(keys.length+1,mageAreaSpells.length);i++){
+    const select=field(order,'Spell '+(i+1),document.createElement('select'));
+    if(i>0)select.append(option('',i===keys.length?'Add another spell…':'Remove spell'));
+    for(const spell of mageAreaSpells)select.append(option(spell,human(spell)));
+    select.value=keys[i]||'';
+    select.onchange=()=>{
+     const key=select.value,other=keys.indexOf(key);
+     if(!key)keys.splice(i,1);
+     else if(other<0)keys[i]=key;
+     else if(i<keys.length)[keys[i],keys[other]]=[key,keys[i]];
+     else keys.push(...keys.splice(other,1));
+     save();drawOrder();
+    };
+   }
+  }
+  mode.onchange=()=>{plan.mode=mode.value;save();drawOrder();};
+  drawOrder();
+ });
+}
+
 const baseSoloAddRender=renderSoloScript;
 renderSoloScript=function(){
  baseSoloAddRender();
  const root=$('soloAddWindows');root.replaceChildren();
  soloScript.addWindows ||= [];
+ $('soloAddGroupCount').max=$('classKey').value==='mage'?32:$('classKey').value==='warrior'?3:8;
+ renderMageWaves();
  for(const [i,add] of soloScript.addWindows.entries()){
   const section=document.createElement('details');section.open=true;section.className='settings-group';
   const summary=document.createElement('summary');summary.textContent='Add '+(i+1)+': '+add.targetKey;
@@ -2829,7 +2914,7 @@ renderSoloScript=function(){
    const field=document.createElement('input');field.type='number';field.step='1';
    field.min=String(minimum);field.max=String(maximum);field.value=add[key];
    field.setAttribute('aria-label','Add '+(i+1)+' '+label);
-   field.addEventListener('change',()=>{add[key]=Number(field.value);buildDirty=true;});
+   field.addEventListener('change',()=>{add[key]=Number(field.value);buildDirty=true;renderMageWaves();});
    const wrap=document.createElement('label');wrap.textContent=label;wrap.append(field);grid.append(wrap);
   }
   section.append(grid);

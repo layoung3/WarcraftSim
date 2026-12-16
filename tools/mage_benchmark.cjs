@@ -76,7 +76,7 @@ async function main() {
     assert.equal(equipped.filter(i=>kill.items.includes(i)).length, kill.shared);
     assert(kill.shared >= 10 && kill.items.filter(i=>i>=226929 && i<=226936).length >= 6);
     const configuration = structuredClone(builds[spec]);
-    const soloEncounter = raids.create(profile,seconds);
+    const soloEncounter = raids.create(profile,seconds,spec);
     Object.assign(configuration.mage, {durationSeconds:seconds, soloEncounter,
       additionalTargets:soloEncounter.addWindows.length});
     const observed = analyze({events:kill.casts.map(([timestamp,abilityGameID]) =>

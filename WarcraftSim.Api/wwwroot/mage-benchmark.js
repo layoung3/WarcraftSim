@@ -20,7 +20,7 @@ function download(profile,row) {
   build.modifiers = row.modifiers;
   build.encounter.combatItems = row.combatItems;
   Object.assign(build.encounter,{
-    duration:row.seconds, soloScript:ForeverRaids.create(row.boss,row.seconds), magePriority:row.flags
+    duration:row.seconds, soloScript:ForeverRaids.create(row.boss,row.seconds,row.spec), magePriority:row.flags
   });
   const link = document.createElement('a');
   link.download = [row.spec,row.boss,row.fight,row.source].join('-')+'.json';

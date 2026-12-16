@@ -4,6 +4,9 @@ namespace WarcraftSim.Core.Simulation.Engine;
 
 public sealed class SimulationContext
 {
+    // Optional encounter geometry, applied before a multi-target effect consumes its target slots.
+    public Func<Abilities.AbilityEffectDefinition, SimulationActorState, bool>? AreaTargetFilter { get; set; }
+
     private readonly PriorityQueue<
         CombatEvent,
         (decimal TimeSeconds, long Sequence)
