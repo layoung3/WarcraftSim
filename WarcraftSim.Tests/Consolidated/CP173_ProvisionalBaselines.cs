@@ -43,8 +43,8 @@ public sealed class Cp173ProvisionalBaselines(ITestOutputHelper output)
     }
 
     [Theory]
-    [InlineData("human","mage",30,35,45,125,120,2788)]
-    [InlineData("orc","mage",33,32,47,122,123,2743)]
+    [InlineData("human","mage",30,35,45,125,120,2808)]
+    [InlineData("orc","mage",33,32,47,122,123,2763)]
     [InlineData("human","warlock",45,50,65,110,115,2723)]
     [InlineData("dwarf","hunter",57,121,93,64,69,2380)]
     public void SourcePinnedClassicStatsAndForeverBaseManaStaySeparate(
@@ -63,6 +63,21 @@ public sealed class Cp173ProvisionalBaselines(ITestOutputHelper output)
         Assert.NotEqual("reviewed-forever-in-game",b.VerificationStatus);
         if(race=="orc" && cls=="mage")
             Assert.StartsWith("low-offset",b.ConfidenceClassification);
+    }
+
+    [Theory]
+    [InlineData(10,1223)]
+    [InlineData(20,1233)]
+    [InlineData(459,7818)]
+    [InlineData(484,8193)]
+    public void MageManaIncludesOneManaForEachOfTheFirstTwentyIntellect(int intellect,int expected)
+    {
+        var request=MageSimRequest.CreatePreset("fire");
+        request.Character.Race="orc";
+        request.Character.BaseStats.Set("intellect",intellect);
+        request.Talents.Ranks.Remove("arcane-mind");
+        request.DurationSeconds=3m;
+        Assert.Equal((decimal)expected,new MageSimRunner().Run(request).MaximumMana);
     }
 
     [Fact]

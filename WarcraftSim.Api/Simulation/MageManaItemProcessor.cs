@@ -84,8 +84,9 @@ public sealed class MageManaItemProcessor : ICombatEventProcessor
             var loss = mindtap ? Math.Min(60m, intellect) : 0m;
             // Match the level-60 Mage mana formula. Require enough headroom
             // after Tapped Mind to avoid immediately discarding restored mana.
-            var capLoss = Math.Min(mana.Maximum, 15m * Math.Min(loss * _mindMultiplier,
-                Math.Max(0m, intellect * _mindMultiplier - 20m)));
+            var capLoss = Math.Min(mana.Maximum,
+                MageSimRunner.MageManaFromIntellect(intellect * _mindMultiplier) -
+                MageSimRunner.MageManaFromIntellect((intellect-loss) * _mindMultiplier));
             if (mana.Maximum - mana.Current - capLoss < item.Tick * e.DurationSeconds) continue;
 
             var ready = mage.GetSharedCooldownReadyAt(e.SharedCooldownGroup, now);

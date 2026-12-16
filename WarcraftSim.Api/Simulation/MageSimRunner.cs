@@ -15,6 +15,11 @@ namespace WarcraftSim.Api.Simulation;
 /// Fire, Frost proc states. All damage calibration remains provisional.</summary>
 public sealed class MageSimRunner
 {
+    // At level 60 the first 20 Intellect each grant one mana. A measured
+    // naked pool already contains this contribution.
+    internal static decimal MageManaFromIntellect(decimal intellect) =>
+        Math.Min(20m,intellect)+Math.Max(0m,intellect-20m)*15m;
+
     public MageSimResponse Run(MageSimRequest request, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -86,7 +91,7 @@ public sealed class MageSimRunner
         var maxMana = observedBaseline?.ObservedUnbuffedMaximumMana is { } observedMana ?
                 observedMana+15m*(intellect-observedBaseline.Intellect) :
                 ForeverClientBaseManaCatalog.GetBaseMana("mage",60)+
-                    Math.Max(0m,intellect-20m)*15m;
+                    MageManaFromIntellect(intellect);
         maxMana+=stats.Get("mana");
         if(observedBaseline is not null && observedBaseline.ObservedUnbuffedMaximumHealth is { } observedHealth)
             request.MageMaximumHealth=observedHealth+
