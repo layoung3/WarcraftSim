@@ -1131,7 +1131,7 @@ function renderMods(){
   }
   const tiles=document.createElement('div');tiles.className='modifier-tile-grid';
   for(const m of modifiers.filter(x=>x.category===group.category&&(!group.match||group.match(x)))){
-   if(m.key==='judgement-of-wisdom'&&$('classKey').value!=='mage')continue;
+   if((m.key==='judgement-of-wisdom'||m.exclusiveGroup==='mage-familiar')&&$('classKey').value!=='mage')continue;
    if((m.stats?.['fire-spell-power']||m.stats?.['frost-spell-power'])&&$('classKey').value!=='mage')continue;
    const tile=modifierTile({name:m.name,selected:cfg.effects[group.field].includes(m.key),tooltip:modifierTooltip(m),
     disabled:isEnhancement()||m.modeled===false||(isRestrictedCaster()&&(m.category==='target-debuff'||!Object.keys(m.stats||{}).length)),iconKey:m.iconKey||null,sourceEntry:m,onToggle:checked=>{

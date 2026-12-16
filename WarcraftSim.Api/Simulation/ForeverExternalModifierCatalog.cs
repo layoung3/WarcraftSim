@@ -59,6 +59,11 @@ public static class ForeverExternalModifierCatalog
     private static Dictionary<string,decimal> Stats(params (string Key,decimal Value)[] values)=>
         values.ToDictionary(x=>x.Key,x=>x.Value,StringComparer.OrdinalIgnoreCase);
     public static IReadOnlyList<ForeverExternalModifierDefinition> Entries { get; }=[
+        // Item 277493 summons a familiar. Its stat aura is provisionally
+        // independent of ordinary Intellect scrolls and Arcane Intellect.
+        new("scroll-of-cat-familiar","Scroll of Cat Familiar","consumable",1302303,277493,25,
+            3600m,"mage-familiar","wowsims-forever-7f10bcf",SpellData,"client-spell-stacking-provisional",
+            Stats(("intellect",12m))),
         new("headmasters-charge","Headmaster's Charge (party)","external-buff",18264,null,1,
             900m,"headmasters-charge","wowsims-forever-7f10bcf",SpellData,"client-spell-provisional",
             Stats(("intellect",20m))),
@@ -476,6 +481,9 @@ public static class ForeverExternalModifierCatalog
         IReadOnlyList<(ForeverExternalModifierDefinition Effect,string Key)> self)
     {
         if(self.Count==0)return source;
+        if (self.Any(x=>x.Effect.ExclusiveGroup=="mage-familiar") &&
+            !string.Equals(source.ClassKey,"mage",StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException("Familiar scrolls require a Mage.");
         var copy=System.Text.Json.JsonSerializer.Deserialize<CharacterProfile>(
             System.Text.Json.JsonSerializer.Serialize(source))
             ?? throw new InvalidOperationException("Character profile source copy failed.");

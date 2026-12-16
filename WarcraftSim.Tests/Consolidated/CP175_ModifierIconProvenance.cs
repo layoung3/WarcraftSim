@@ -12,7 +12,7 @@ public sealed class Cp175ModifierIconProvenance
         var entries = ForeverExternalModifierCatalog.Entries;
         var icons = entries.Where(x => x.IconKey is not null).ToArray();
         Assert.Equal(25, icons.Length);
-        Assert.Equal(77, entries.Count);
+        Assert.Equal(78, entries.Count);
         foreach (var entry in icons)
         {
             Assert.Matches("^[a-z0-9_]+$", entry.IconKey!);
@@ -20,6 +20,7 @@ public sealed class Cp175ModifierIconProvenance
             Assert.Equal(ForeverExternalModifierIconCatalog.VerificationStatus, entry.IconSourceStatus);
             Assert.Contains(ForeverExternalModifierIconCatalog.SourceCommit, entry.IconSourceUrl!);
         }
+        Assert.Null(ForeverExternalModifierCatalog.Find("scroll-of-cat-familiar").IconKey);
         Assert.Equal("spell_holy_magicalsentry", ForeverExternalModifierCatalog.Find("arcane-intellect").IconKey);
         Assert.Equal("inv_potion_41", ForeverExternalModifierCatalog.Find("flask-of-supreme-power").IconKey);
         Assert.Equal("inv_misc_fish_13", ForeverExternalModifierCatalog.Find("grilled-squid").IconKey);
