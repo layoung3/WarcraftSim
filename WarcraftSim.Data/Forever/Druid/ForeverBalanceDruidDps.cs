@@ -101,10 +101,12 @@ public sealed class ForeverBalanceDruidTuning
 public static class ForeverBalanceDruidSpellbook
 {
     public static IReadOnlyList<AbilityDefinition> Create(ForeverBalanceDruidTalents t,
-        ForeverBalanceDruidTuning v, decimal spellPower)
+        ForeverBalanceDruidTuning v, decimal spellPower, decimal arcaneBonus = 0m, decimal natureBonus = 0m)
     {
         ArgumentNullException.ThrowIfNull(t);ArgumentNullException.ThrowIfNull(v);
         if(spellPower<0m)throw new ArgumentException("Spell power must be nonnegative.");
+        var arcanePower = spellPower + arcaneBonus;
+        var naturePower = spellPower + natureBonus;
         static AbilityEffectDefinition hit(string key,string school,decimal damage)=>new()
         {
             Key=key,EffectType=AbilityEffectTypes.DirectDamage,TargetType=AbilityTargetTypes.Enemy,
@@ -143,16 +145,16 @@ public static class ForeverBalanceDruidSpellbook
         var durationBonus=t.Rank("natures-splendor")>0?3m:0m;
         var wrath=spell("wrath","Wrath",wrathMana,
             Math.Max(1m,2m-t.WrathSpeedRank()*.1m),
-            hit("wrath-impact","nature",(v.WrathDamage+spellPower*.571m)*damageBonus));
+            hit("wrath-impact","nature",(v.WrathDamage+naturePower*.571m)*damageBonus));
         if (t.UseBuild71427)
             wrath.Effects[0].BonusCriticalChancePercent = BalanceTalentTree71427.EclipseWrathCrit(t.Rank("eclipse"));
         var starfire=spell("starfire","Starfire",v.StarfireMana*moonglow,
             Math.Max(1.5m,3.5m-t.StarfireSpeedRank()*.1m),
-            hit("starfire-impact","arcane",(v.StarfireDamage+spellPower*1m)*damageBonus));
+            hit("starfire-impact","arcane",(v.StarfireDamage+arcanePower*1m)*damageBonus));
         var moonfire=spell("moonfire","Moonfire",v.MoonfireMana*moonglow,0m,
-            hit("moonfire-impact","arcane",(v.MoonfireDirectDamage+spellPower*.15m)*damageBonus*moonBonus),
+            hit("moonfire-impact","arcane",(v.MoonfireDirectDamage+arcanePower*.15m)*damageBonus*moonBonus),
             dot("moonfire-tick","moonfire","arcane",
-                (v.MoonfireTickDamage+spellPower*.13m)*damageBonus*dotBonus*moonBonus,12m+durationBonus));
+                (v.MoonfireTickDamage+arcanePower*.13m)*damageBonus*dotBonus*moonBonus,12m+durationBonus));
         // The DoT is attached to the direct Moonfire hit, not independently
         // reapplied after that initial spell is resisted.
         moonfire.Effects[1].DependsOnEffectKey = "moonfire-impact";
@@ -160,13 +162,13 @@ public static class ForeverBalanceDruidSpellbook
             effect.BonusCriticalChancePercent=moonRank*5m;
         var swarm=spell("insect-swarm","Insect Swarm",v.InsectSwarmMana*moonglow,0m,
             dot("insect-swarm-tick","insect-swarm","nature",
-                (v.InsectSwarmTickDamage+spellPower*.158m)*damageBonus*dotBonus,12m+(durationBonus>0m?2m:0m),2m));
+                (v.InsectSwarmTickDamage+naturePower*.158m)*damageBonus*dotBonus,12m+(durationBonus>0m?2m:0m),2m));
         // A standalone DoT rolls spell hit on application. The executor
         // disables further miss rolls on periodic ticks.
         swarm.Effects[0].CanMiss = true;
         var hurricane=spell("hurricane","Hurricane",v.HurricaneMana*moonglow,0m,
             hit("hurricane-tick","nature",
-                (v.HurricaneTickDamage+spellPower*.03m)*damageBonus));
+                (v.HurricaneTickDamage+naturePower*.03m)*damageBonus));
         hurricane.Effects[0].ApplyOnChannelTick=true;
         hurricane.ChannelDurationSeconds=10m;
         hurricane.ChannelTickIntervalSeconds=1m;

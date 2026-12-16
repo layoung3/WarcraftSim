@@ -27,6 +27,48 @@ public sealed class ForeverWarlockManaAndPriority
         Assert.Equal(28.75m, result.Run.CustomMetrics["warlock-spirit-regen-per-second"]);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void FinalAffordableWrackDoesNotSpendAGlobalOnLifeTap(bool timeline)
+    {
+        var r = WarlockSimRequest.CreatePreset("affliction");
+        r.DurationSeconds = 6;
+        r.EnablePet = false;
+        r.CaptureTimeline = timeline;
+        r.BaseSpellHitPercent = 100;
+        r.StartingManaPercent = 10;
+        var result = new WarlockSimRunner().Run(r);
+        Assert.Equal(0, result.LifeTapCasts);
+        Assert.Equal(200m, result.Run.CustomMetrics["warlock-mana-spent"]);
+        Assert.Equal(0m, result.Run.CustomMetrics["warlock-mana-life-tap"]);
+        Assert.True(result.DamageByAbility["wrack"] > 0);
+    }
+
+    [Fact]
+    public void ManaTotalsSeparateReturnsFromContinuousRegeneration()
+    {
+        var r = WarlockSimRequest.CreatePreset("affliction");
+        r.EnablePet = false;
+        r.DurationSeconds = 90;
+        r.StartingManaPercent = 5;
+        r.AssumeExternalHealingForLifeTap = true;
+        r.ExternalModifiers.TargetDebuffs = ["judgement-of-wisdom"];
+        r.CombatItems.MajorManaPotionCharges = 1;
+        var run = new WarlockSimRunner().Run(r).Run;
+        var changes = run.Timeline.Where(e => e.Type == CombatEventType.ResourceChanged &&
+            e.TargetActorKey == "warlock" && e.ResourceKey == "mana").ToArray();
+        foreach (var key in new[] { "life-tap", "judgement-of-wisdom", "major-mana-potion" })
+        {
+            var metric = key == "major-mana-potion" ? "other-gains" : key;
+            var gained = changes.Where(e => e.AbilityKey == key).Sum(e => e.Amount ?? 0);
+            Assert.True(gained > 0);
+            Assert.Equal(gained, run.CustomMetrics["warlock-mana-" + metric]);
+        }
+        Assert.Equal(-changes.Where(e => e.Amount < 0).Sum(e => e.Amount ?? 0),
+            run.CustomMetrics["warlock-mana-spent"]);
+    }
+
     [Fact]
     public void SavedOverridesStillControlLifeTapAndRegeneration()
     {

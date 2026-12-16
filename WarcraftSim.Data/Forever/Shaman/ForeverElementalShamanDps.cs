@@ -132,6 +132,7 @@ public static class ForeverElementalShamanSpellbook
         chainEffect.MaxTargets=3;
         var chain = spell("chain-lightning", "Chain Lightning",v.ChainLightningMana*convection,
             Math.Max(1m,2.5m-alacrityReduction),6m,chainEffect);
+        chain.CooldownOnCastCompletion = true;
         var rank7=spell("lightning-bolt-rank7","Lightning Bolt Rank 7",v.Rank7LightningBoltMana*convection,
             Math.Max(1m,2.5m-alacrityReduction),0m,
             impact("rank7-impact","nature",(v.Rank7LightningBoltDamage+stormBonus+spellPower*.714m*v.Rank7SpellPowerRetention)*nature));

@@ -97,7 +97,9 @@
         "Major Spellblasting Potion",
         156.689
       ]
-    ]
+    ],
+    "passiveMp5": 20,
+    "manaSpent": 16695
   },
   {
     "boss": 3338,
@@ -200,7 +202,9 @@
         "Restore Mana",
         141.543
       ]
-    ]
+    ],
+    "passiveMp5": 20,
+    "manaSpent": 15310
   },
   {
     "boss": 3345,
@@ -296,7 +300,9 @@
         "Restore Mana",
         73.664
       ]
-    ]
+    ],
+    "passiveMp5": 20,
+    "manaSpent": 19000
   },
   {
     "boss": 3484,
@@ -390,6 +396,8 @@
         "Demonic Rune",
         38.26
       ]
-    ]
+    ],
+    "passiveMp5": 0,
+    "manaSpent": 14305
   }
 ]

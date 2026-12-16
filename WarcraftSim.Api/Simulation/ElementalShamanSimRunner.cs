@@ -34,7 +34,11 @@ public sealed class ElementalShamanSimRunner
         var potion=baseline is null ? new CasterManaPotionProcessor(actor,executor,
             request.MajorManaPotionCharges,request.MajorManaPotionBelowManaPercent) : null;
         var items=new CombatUseItemProcessor(request.CombatItems,executor,actor,"target","shaman");
-        var priority=new PriorityRotationExecutor(rotation,"shaman","target",executor,true);
+        var priority=new PriorityRotationExecutor(rotation,"shaman","target",executor,true)
+        {
+            ResumeRotationAt = request.RotationPauses.Count == 0 ? null :
+                now => request.RotationPauses.FirstOrDefault(p => p.Start <= now && now < p.End)?.End
+        };
         var fireTotem=new ShamanFireTotemProcessor(actor,aura);
         var totemSlots=new ShamanTotemLifecycleProcessor(actor,aura);
         var shield=new ShamanLightningShieldProcessor(actor,aura,executor,
@@ -123,6 +127,15 @@ public sealed class ElementalShamanSimRunner
         request=CasterSimulationRequestSnapshot.Create(request);
         if(request.Talents is null||request.Tuning is null||request.CombatItems is null||request.Character is null||request.ExternalModifiers is null)
             throw new ArgumentException("Elemental requires talents, tuning, items and a character.");
+        if (request.RotationPauses is null || request.RotationPauses.Count > 100)
+            throw new ArgumentException("Specify up to 100 rotation pauses.");
+        decimal previousEnd = 0;
+        foreach (var pause in request.RotationPauses)
+        {
+            if (pause is null || pause.Start < previousEnd || pause.End <= pause.Start || pause.End > request.DurationSeconds)
+                throw new ArgumentException("Rotation pauses must be ordered, non-overlapping and within the fight.");
+            previousEnd = pause.End;
+        }
         request.Talents.Validate();request.CombatItems.Validate("shaman");
         if(request.MajorManaPotionCharges is <0 or >20 ||
             request.MajorManaPotionBelowManaPercent is <0m or >100m)

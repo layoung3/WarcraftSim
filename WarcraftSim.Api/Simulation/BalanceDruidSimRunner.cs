@@ -30,7 +30,7 @@ public sealed class BalanceDruidSimRunner
         var roll=new ForeverCasterSoloSupport.SpellRolls(
             prepared.SpellHitPercent,prepared.SpellCritPercent,
             1.5m+request.Talents.Rank("vengeance")*.1m);
-        var executor=new AbilityExecutor(aura,roll,new ForeverCasterSoloSupport.Unmitigated(),
+        var executor=new AbilityExecutor(aura,new BalanceSpellPiercing(roll),new ForeverCasterSoloSupport.Unmitigated(),
             abilityTimingProvider:baseline is null ? state : new ForeverEquipmentCastHasteTimingProvider(state));
         var potion=baseline is null ? new CasterManaPotionProcessor(actor,executor,
             request.MajorManaPotionCharges,request.MajorManaPotionBelowManaPercent) : null;
@@ -38,7 +38,7 @@ public sealed class BalanceDruidSimRunner
         var priority=new PriorityRotationExecutor(rotation,"druid","target",executor,true);
         var hurricane=new BalanceHurricaneCleaveProcessor("druid",executor,
             request.HurricaneSecondaryTargetLimit);
-        var thornsDamage=t.ThornsBaseDamage + sp*t.ThornsSpellPowerCoefficient;
+        var thornsDamage=t.ThornsBaseDamage + (sp+actor.Stats.Get("nature-power"))*t.ThornsSpellPowerCoefficient;
         // Balance-only historical Naturalist and Nature-school Moonfury scaling.
         // Base/power conventions remain provisional; shared Feral is unchanged.
         // Restoration currently has no Thorns wiring.
@@ -177,7 +177,8 @@ public sealed class BalanceDruidSimRunner
                 Level=63,Name="Hurricane target",MaximumHealth=request.TargetMaximumHealth};
             add.InitializeHealth(add.MaximumHealth);ctx.AddActor(add);
         }
-        foreach (var spell in ForeverBalanceDruidSpellbook.Create(request.Talents, t, sp))
+        foreach (var spell in ForeverBalanceDruidSpellbook.Create(request.Talents, t, sp,
+            actor.Stats.Get("arcane-power"), actor.Stats.Get("nature-power")))
         {
             if (request.Talents.UseBuild71427 && !request.UseEclipse && spell.Key == "wrath")
                 spell.Effects[0].BonusCriticalChancePercent = 0m;
@@ -323,8 +324,8 @@ public sealed class BalanceDruidSimRunner
                 return false;
             if(r.RotationPolicy=="legacy")return CanAffordStarfireOverRemainingFight(ctx);
             if(!CanAffordStarfireOverRemainingFight(ctx))return false;
-            var wrathDamage=(r.Tuning.WrathDamage+spellPower*.571m);
-            var starfireDamage=(r.Tuning.StarfireDamage+spellPower);
+            var wrathDamage=(r.Tuning.WrathDamage+(spellPower+actor.Stats.Get("nature-power"))*.571m);
+            var starfireDamage=(r.Tuning.StarfireDamage+spellPower+actor.Stats.Get("arcane-power"));
             var wrathTime=Math.Max(1.5m,2m-r.Talents.WrathSpeedRank()*.1m);
             var starfireTime=Math.Max(1.5m,3.5m-r.Talents.StarfireSpeedRank()*.1m-
                 (stacks>0?_eclipseReduction:0m));

@@ -15,18 +15,20 @@ class Snapshot(NamedTuple):
     dps: float
     seconds: float
     mana: int
+    piercing: int
     spirit: int
     spell_power: int
+    arcane_bonus: int
     spellblasting_seconds: float
     support_mana: int
     innervate_at: float | None
 
 
 KILLS = [
-    Snapshot("Ancient of Decay", "vQ26kbGZcRVp7jNK", 7, 20, 816.7573, 202.622, 6154, 228, 727, 59.74, 5491, 64.21),
-    Snapshot("Old Gloomlurker", "gcZ41CFmfQBz96kY", 21, 24, 870.8011, 169.359, 6634, 234, 734, 30.01, 2865, None),
-    Snapshot("Gharalis the Abyssal", "9CXdhgPHz3JKAFaw", 19, 39, 775.6578, 161.588, 6994, 254, 754, 30.01, 2922, 138.96),
-    Snapshot("Amethrax", "nYRJNFKTVLW7jgMc", 31, 4, 793.6782, 180.456, 5374, 216, 745, 60.01, 5068, 93.93),
+    Snapshot("Ancient of Decay", "vQ26kbGZcRVp7jNK", 7, 20, 816.7573, 202.622, 6154, 14, 228, 727, 20, 59.74, 5491, 64.21),
+    Snapshot("Old Gloomlurker", "gcZ41CFmfQBz96kY", 21, 24, 870.8011, 169.359, 6634, 6, 234, 734, 0, 30.01, 2865, None),
+    Snapshot("Gharalis the Abyssal", "9CXdhgPHz3JKAFaw", 19, 39, 775.6578, 161.588, 6994, 8, 254, 754, 0, 30.01, 2922, 138.96),
+    Snapshot("Amethrax", "nYRJNFKTVLW7jgMc", 31, 4, 793.6782, 180.456, 5374, 8, 216, 745, 0, 60.01, 5068, 93.93),
 ]
 
 
@@ -43,8 +45,11 @@ def measure(base_url, seeds=40, kill=KILLS[0], curse=True):
     # over the fight. These are approximations, not an event replay.
     character = request["character"]
     character["baseStats"]["values"].update({
+        "spell-penetration": kill.piercing,
         "spirit": kill.spirit,
-        "spell-power": kill.spell_power + 47 * kill.spellblasting_seconds / seconds,
+        # Assume WCL reports the strongest school. Ancient wears +20 Arcane gloves.
+        "arcane-power": kill.arcane_bonus,
+        "spell-power": kill.spell_power - kill.arcane_bonus + 47 * kill.spellblasting_seconds / seconds,
         "intellect": 20 + (kill.mana - 1376) / 15,
         "mp5": 20 + kill.support_mana * 5 / seconds,
     })

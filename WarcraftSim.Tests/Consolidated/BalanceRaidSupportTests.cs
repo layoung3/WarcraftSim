@@ -64,4 +64,49 @@ public sealed class BalanceRaidSupportTests
         request.InnervateAtSeconds = request.DurationSeconds;
         Assert.Throws<ArgumentException>(() => runner.Run(request));
     }
+
+    [Theory]
+    [InlineData("starfire", "starfire-impact", true)]
+    [InlineData("wrath", "wrath-impact", true)]
+    [InlineData("insect-swarm", "insect-swarm-tick", true)]
+    [InlineData("moonfire", "moonfire-impact", true)]
+    [InlineData("moonfire", "moonfire-tick", false)]
+    [InlineData("hurricane", "hurricane-tick", false)]
+    public void PiercingRespectsDeliveryAndPreservesCriticalHits(string spell, string effect, bool eligible)
+    {
+        var request = new BalanceDruidSimRequest
+        {
+            Talents = BalanceTalentTree71427.CreatePreset(), DurationSeconds = 11m,
+            CustomPriority = [spell], BaseSpellHitPercent = 100m, SpellCritPercent = 100m,
+            UseOmenOfClarity = false
+        };
+        var runner = new BalanceDruidSimRunner();
+        CombatEvent First() => runner.Run(request).Run.Timeline.First(e =>
+            e.Type == CombatEventType.Damage && e.EffectKey == effect);
+        var baseline = First();
+        request.Character.BaseStats.Set("spell-penetration", 499m);
+        var hit = First();
+        Assert.True(hit.IsCritical);
+        // 499 piercing at level 60 centers the distribution on 50%.
+        if (eligible) Assert.Contains(hit.Amount!.Value / baseline.Amount!.Value, new[] {1.4m, 1.5m, 1.6m});
+        else Assert.Equal(baseline.Amount, hit.Amount);
+    }
+
+    [Fact]
+    public void ArcaneGlovesOnlyRaiseStarfireAndMoonfire()
+    {
+        var request = new BalanceDruidSimRequest
+        {
+            Talents = BalanceTalentTree71427.CreatePreset(), DurationSeconds = 25m,
+            BaseSpellHitPercent = 100m, UseOmenOfClarity = false
+        };
+        var runner = new BalanceDruidSimRunner();
+        var normal = runner.Run(request).DamageByAbility;
+        request.Character.BaseStats.Set("arcane-power", 20m);
+        var enchanted = runner.Run(request).DamageByAbility;
+        Assert.True(enchanted["starfire"] > normal["starfire"]);
+        Assert.True(enchanted["moonfire"] > normal["moonfire"]);
+        Assert.Equal(normal["wrath"], enchanted["wrath"]);
+        Assert.Equal(normal["insect-swarm"], enchanted["insect-swarm"]);
+    }
 }

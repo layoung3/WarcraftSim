@@ -7,6 +7,10 @@ public sealed class PriorityRotationExecutor :
     ICombatEventProcessor,
     ISimulationDefinitionValidationParticipant
 {
+    // Optional actor downtime blocks new decisions only. Existing casts, DoTs,
+    // autonomous procs, cooldowns and regeneration keep their own clocks.
+    public Func<decimal, decimal?>? ResumeRotationAt { get; init; }
+
     private readonly RotationProfile _rotation;
     private readonly string _actorKey;
     private readonly string _defaultTargetKey;
@@ -176,6 +180,14 @@ public sealed class PriorityRotationExecutor :
         actor.RefreshResources(
             context.CurrentTimeSeconds
         );
+
+        if (ResumeRotationAt?.Invoke(context.CurrentTimeSeconds) is decimal resume &&
+            resume > context.CurrentTimeSeconds)
+        {
+            context.EndResourceStarvation(actor.Key, context.CurrentTimeSeconds);
+            ScheduleDecision(context, resume);
+            return;
+        }
 
         TryExecuteNextSwingEntry(
             context,

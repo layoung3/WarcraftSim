@@ -103,7 +103,8 @@ public sealed class AbilityExecutor : ICombatEventProcessor
             context.GetAbilityExecution(liveCastId) is
             { IsCancelled: false, CastCompletionProcessed: false } liveCast &&
             liveCast.SourceActorKey == source.Key && liveCast.Timing.CastTimeSeconds > 0m &&
-            _completionOrderedAbilityKeys.Contains(liveCast.AbilityKey);
+            (_completionOrderedAbilityKeys.Contains(liveCast.AbilityKey) ||
+                source.Abilities[liveCast.AbilityKey].Definition.CooldownOnCastCompletion);
         if (!source.IsCastReady(
                 context.CurrentTimeSeconds) || hasPendingCastCompletion)
         {
@@ -288,9 +289,8 @@ public sealed class AbilityExecutor : ICombatEventProcessor
             execution
         );
 
-        abilityState.ConsumeCharge(
-            context.CurrentTimeSeconds
-        );
+        if (!ability.CooldownOnCastCompletion || timing.CastTimeSeconds <= 0m)
+            abilityState.ConsumeCharge(context.CurrentTimeSeconds);
         source.StartSharedCooldown(ability.SharedCooldownGroupKey,
             context.CurrentTimeSeconds, ability.SharedCooldownSeconds);
 
@@ -730,6 +730,9 @@ public sealed class AbilityExecutor : ICombatEventProcessor
 
             return;
         }
+
+        if (ability.CooldownOnCastCompletion && execution.Timing.CastTimeSeconds > 0m)
+            abilityState.ConsumeCharge(context.CurrentTimeSeconds);
 
         // Successful completion owns the opportunity. An interrupted or
         // unaffordable cast must never consume it.

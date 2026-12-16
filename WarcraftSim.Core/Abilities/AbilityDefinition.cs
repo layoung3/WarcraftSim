@@ -16,6 +16,10 @@ public sealed class AbilityDefinition
 
     public decimal CooldownSeconds { get; set; }
 
+    // Only hardcasts can defer their personal cooldown. Instant actions still
+    // reserve a charge immediately, including duplicate decisions on one tick.
+    public bool CooldownOnCastCompletion { get; set; }
+
     public decimal GlobalCooldownSeconds { get; set; } = 1.5m;
 
     public decimal CastTimeSeconds { get; set; }

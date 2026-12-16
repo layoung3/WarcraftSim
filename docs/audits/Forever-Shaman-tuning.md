@@ -44,12 +44,32 @@ Run `python tools/elemental_ancient.py http://localhost:5080` against the local 
 
 | Fight | Ranked DPS | Sim DPS | Gap | Bolt / Chain casts, log | Bolt / Chain casts, sim | Normal Bolt, log / sim |
 |---|---:|---:|---:|---:|---:|---:|
-| [Ancient of Decay](https://forever.warcraftlogs.com/reports/Dc3WbwNZ2L4mCpQ9#fight=21&source=4) | 753.72 | 906.96 | +20.33% | 49 / 14 | 56.90 / 20.02 | 1217 / 1151 |
-| [Gharalis](https://forever.warcraftlogs.com/reports/LWcMzQKG8R6TNFPt#fight=43&source=21) | 748.08 | 823.61 | +10.10% | 69 / 1 | 65.88 / 20.90 | 1149 / 1038 |
-| [Amethrax](https://forever.warcraftlogs.com/reports/823YcPMwmWFtv6JC#fight=25&source=11) | 753.42 | 798.70 | +6.01% | 91 / 2 | 69.60 / 24.56 | 1033 / 1020 |
-| [Old Gloomlurker](https://forever.warcraftlogs.com/reports/DFaAWnyg8RvJd39x#fight=44&source=8), one target | 959.34 | 682.93 | −28.81% | 29 / 19 | 53.64 / 13.58 | 971 / 939 |
-| Same fight, three targets | 959.34 | 960.66 | +0.14% | 29 / 19 | 45.28 / 21.52 | 971 / 939 |
+| [Ancient of Decay](https://forever.warcraftlogs.com/reports/Dc3WbwNZ2L4mCpQ9#fight=21&source=4) | 753.72 | 902.31 | +19.71% | 49 / 14 | 60.94 / 15.96 | 1217 / 1151 |
+| [Gharalis](https://forever.warcraftlogs.com/reports/LWcMzQKG8R6TNFPt#fight=43&source=21) | 748.08 | 822.87 | +10.00% | 69 / 1 | 69.36 / 17.56 | 1149 / 1038 |
+| [Amethrax](https://forever.warcraftlogs.com/reports/823YcPMwmWFtv6JC#fight=25&source=11) | 753.42 | 794.23 | +5.42% | 91 / 2 | 74.18 / 19.86 | 1033 / 1020 |
+| [Old Gloomlurker](https://forever.warcraftlogs.com/reports/DFaAWnyg8RvJd39x#fight=44&source=8), one target | 959.34 | 681.31 | −28.98% | 29 / 19 | 55.74 / 11.32 | 971 / 939 |
+| Same fight, three targets | 959.34 | 943.74 | −1.63% | 29 / 19 | 46.62 / 18.96 | 971 / 939 |
 
 Normal Bolt uses rank 10 noncritical hits before partial resists. Gloomlurker cast counts include lower ranks. Its two static cases illustrate sensitivity to cleave. Neither reconstructs the changing target windows or Magma Totem.
 
-**Elemental remains provisional.** Ancient ends with 1,949 simulated mana on average against 4,960 observed late in the fight. The sim fits about 14 more lightning casts and omits three dispels. Its higher total DPS conceals lower per-hit damage. Gharalis needs transition and damage windows, and both Gharalis and Amethrax use far fewer Chains than the adaptive priority. These comparisons cannot establish full rotation or resource accuracy.
+### Chain Lightning timing and player downtime
+
+Chain Lightning starts its six-second cooldown at successful completion. On Ancient the shortest repeated intervals outside Lightning Mastery were 7.948–7.966 seconds for roughly 1.96-second casts. On Gloomlurker the intervals inside Mastery fell to 1.95–2.02 seconds. The implementation defers personal charge consumption for Chain alone. Instant casts and shared cooldowns retain their existing behavior.
+
+On Ancient the previous unrestricted run averaged 56.90 Bolts and 20.02 Chains. The corrected cooldown produces 60.94 and 15.96. The player used 49 and 14. The cooldown explains much of the split, while total cast count depends on time available.
+
+The direct Elemental API accepts optional ordered `rotationPauses` with inclusive `start` and exclusive `end` in seconds. Existing casts complete and mana regeneration, procs and damage continue. The default is uninterrupted play. Append `--pauses` to the benchmark to block new rotation actions during observed gaps of at least 1.5 seconds from offensive completion or instant GCD end to the next start. Utility, movement and player choices all contribute. The three Cure Disease casts on Ancient occupy time but do not consume mana in this approximation.
+
+| Fight | DPS with pauses | Gap | Bolt / Chain casts | Mana left |
+|---|---:|---:|---:|---:|
+| Ancient | 765.02 | +1.50% | 47.06 / 15.92 | 3,672 |
+| Gharalis | 725.24 | −3.05% | 58.94 / 16.00 | 1,896 |
+| Amethrax | 779.17 | +3.42% | 72.20 / 19.82 | 1,023 |
+| Gloomlurker, one target | 594.27 | −38.05% | 42.14 / 12.96 | 316 |
+| Gloomlurker, three targets | 845.98 | −11.82% | 32.34 / 19.52 | 272 |
+
+Adding `--bolt-filler` disables Chain on Gharalis and Amethrax to approximate the observed one and two uses. The resulting 74.92 and 92 Bolts yield 719.13 and 769.60 DPS. This comparison leaves the default adaptive priorities intact.
+
+Adding `--observed-regen` tests an inferred passive mana source. For each rank 10 Bolt followed by a cast 1.85–2.10 seconds later, take the mana difference, add the discounted Bolt cost, subtract recorded gains and divide by elapsed time. The median rates were 22.3, 17.6, 19.6 and 24.3 mana/s across 22, 41, 55 and 9 intervals respectively in the order above. After removing expected Spirit regeneration with Mindfulness, the residuals are approximately 24.9, 9.3, 24.3 and 35.6 MP5. Clearcasts and small samples limit precision. No passive bonus was added to class defaults.
+
+**Elemental remains provisional.** Ancient ends with 2,432 mana uninterrupted, 3,672 with pauses and 4,326 with pauses and inferred regeneration, against 4,960 observed late in combat. The normal Bolt still hits about 5.4% low. These comparisons cannot separate every player decision from encounter downtime or independently verify gear and buff effects.

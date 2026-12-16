@@ -284,6 +284,13 @@ public sealed class WarlockAdaptivePriorityProcessor(WarlockSimRequest request,R
         resource?.AdvanceTo(now);
         var mana = resource?.Current ?? 0m;
         var manaPercent=resource is not null&&resource.Maximum>0m ? mana*100m/resource.Maximum:100m;
+        // Save the GCD if the final channel is already affordable. A target swap
+        // is not the end of combat, and an explicit priority keeps its own rules.
+        var canFinishWithWrack = request.UseWrack && request.Talents.Rank("wrack") > 0 &&
+            request.PriorityConditions.Count == 0 && actor.Abilities.TryGetValue("wrack", out var wrack) &&
+            request.DurationSeconds - now <= wrack.Definition.ChannelDurationSeconds &&
+            (context.DefaultBossEnd ?? request.DurationSeconds) >= request.DurationSeconds &&
+            wrack.Definition.ResourceCosts.All(cost => actor.Resources[cost.ResourceKey].Current >= cost.Amount);
         // Minimum remaining time for useful periodic applications; no late Life Tap.
         foreach(var entry in rotation.Entries)
         {
@@ -316,7 +323,7 @@ public sealed class WarlockAdaptivePriorityProcessor(WarlockSimRequest request,R
                     actor.ActiveAuras.Any(a => a.Definition.Key == "warlock-decimation" && a.IsActiveAt(now)) &&
                     remaining >= actor.Abilities["soul-fire"].Definition.CastTimeSeconds * (1m - .2m * request.Talents.Rank("decimation")),
                 "soul-fire" => remaining>=4m && (remaining<=20m || manaPercent>=40m),
-                "life-tap" => remaining>=3m && actor.CurrentHealth >
+                "life-tap" => !canFinishWithWrack && remaining>=3m && actor.CurrentHealth >
                     actor.Abilities["life-tap"].Definition.Effects.Single(e => e.Key == "life-tap-health").MinimumValue,
                 "incinerate" => remaining>=2.5m && (!request.UseImmolate ||
                     context.GetActor(target)?.ActiveAuras.Any(a => a.Definition.Key == "immolate" &&

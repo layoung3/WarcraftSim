@@ -49,16 +49,31 @@ Run `python tools/balance_ancient.py http://localhost:5080` against the API. App
 
 | Encounter and source | Log DPS | No curse | Maintained curse | Delta with curse | Mean mana left |
 |---|---:|---:|---:|---:|---:|
-| [Ancient of Decay](https://forever.warcraftlogs.com/reports/vQ26kbGZcRVp7jNK#fight=7&source=20) | 816.76 | 718.34 | 790.17 | −3.3% | 658 |
-| [Old Gloomlurker](https://forever.warcraftlogs.com/reports/gcZ41CFmfQBz96kY#fight=21&source=24) | 870.80 | 700.74 | 770.82 | −11.5% | 97 |
-| [Gharalis the Abyssal](https://forever.warcraftlogs.com/reports/9CXdhgPHz3JKAFaw#fight=19&source=39) | 775.66 | 729.27 | 802.19 | +3.4% | 2,704 |
-| [Amethrax](https://forever.warcraftlogs.com/reports/nYRJNFKTVLW7jgMc#fight=31&source=4) | 793.68 | 725.25 | 797.78 | +0.5% | 874 |
+| [Ancient of Decay](https://forever.warcraftlogs.com/reports/vQ26kbGZcRVp7jNK#fight=7&source=20) | 816.76 | 735.63 | 809.19 | −0.9% | 649 |
+| [Old Gloomlurker](https://forever.warcraftlogs.com/reports/gcZ41CFmfQBz96kY#fight=21&source=24) | 870.80 | 712.58 | 783.84 | −10.0% | 119 |
+| [Gharalis the Abyssal](https://forever.warcraftlogs.com/reports/9CXdhgPHz3JKAFaw#fight=19&source=39) | 775.66 | 749.11 | 824.02 | +6.2% | 2,621 |
+| [Amethrax](https://forever.warcraftlogs.com/reports/nYRJNFKTVLW7jgMc#fight=31&source=4) | 793.68 | 744.18 | 818.60 | +3.1% | 855 |
 
 The direct build 71427 defaults enable `useSpiritBasedManaRegen`. Level 60 Druids regenerate [6.25 + Spirit / 8](https://github.com/wowsims/forever/blob/7f10bcf381a8bcfce5163a0b66085293f05437fb/sim/core/mana_regen_test.go) mana per second outside the five-second rule. Set the flag to false to use the manual tuning rate. Starfire conservation now budgets sustained casting regen. The previous forecast included all Spirit during continuous spending. Set `innervateAtSeconds` to allow a self-cast at the first eligible rotation decision from that time onward. A null value retains the 35% mana trigger. The comparison schedules the observed Innervate windows at 64.21, 138.96 and 93.93 seconds respectively and disables Innervate on Gloomlurker. This approximates any shared Dreamstate return as a full self-cast.
 
 The script uses each kill's duration, maximum mana, Spirit, Spellblasting uptime, spell power, Starfire VI and Swarming Idol. Observed resource gains from Wisdom, Nature's Bounty and totems are spread across the fight on top of an assumed 20 MP5. Manual hit and crit remain at 92% and 15%. The optional `maintainCurseOfElements` uses the shared 10% primary-target debuff. The snapshots do not establish its uptime. Both runs use the same 31-point preset and a continuously attackable target. They omit Gharalis's vulnerability and transition, add damage, utility casts such as Rebirth, exact gear procs and rank IX Moonfire.
 
-**Balance remains provisional.** On Ancient, adding the curse brings nominal noncritical Starfire to 1,474 versus a logged median of 1,690. The sim compensates in part by completing 49 Starfires versus 41. On Gloomlurker, the sim averages 30 Starfires and 45 Wraths versus 38 and 20 in the log. The last logged cast reports 1,506 mana, while the sim ends near empty. These cast mixes and mana differences still need investigation even where total DPS looks close.
+### Starfire and Spell Piercing
+
+The Ancient snapshot has 26 noncritical Starfires with positive pre-mitigation damage. Dividing actual by unmitigated damage gives 23 at approximately 1.10, two at 1.21 and one at 1.32. These steps are consistent with a 10% target multiplier and occasional 10% or 20% piercing rolls. The training boss has zero resistance. Curse cannot lower that below zero. Following [WoWSims Forever EV-0142](https://github.com/wowsims/forever/blob/7f10bcf381a8bcfce5163a0b66085293f05437fb/sim/core/spell_resistances.go), the level-60 roll is centered on P / (P + 499) for P points of Spell Piercing, with shares under 1% ignored. Direct Wrath, Starfire, Moonfire impact and Insect Swarm ticks roll independently. Hurricane and Moonfire ticks are exempt.
+
+The script uses 14, 6, 8 and 8 points of `spell-penetration` from equipment in table order. Balance also reads `arcane-power` and `nature-power` separately from generic `spell-power`. Ancient's glove enchant 7647 adds 20 Arcane damage. The benchmark assumes the displayed 727 includes that bonus, leaving 707 generic.
+
+To isolate the remaining gap, select noncritical spell 9876 hits with positive `unmitigatedAmount` and the most recent Starfire cast reporting baseline spell power. Compare the median before target modifiers with the rank VI mean (477.4 + Arcane power) × 1.10 for Moonkin. Moonfire's most frequent baseline unmitigated tick provides a cross-check.
+
+| Encounter | Power | Starfire log | Starfire model | Moonfire tick log | Tick model |
+|---|---:|---:|---:|---:|---:|
+| Ancient | 727 | 1,520.5 | 1,324.8 | 233 | 205.7 |
+| Gloomlurker | 734 | 1,646.5 | 1,332.5 | 251 | 206.9 |
+| Gharalis | 754 | 1,516 | 1,354.5 | 236 | 210.3 |
+| Amethrax | 745 | 1,436 | 1,344.6 | 222 | 208.8 |
+
+**Balance remains provisional.** The discrepancy varies by kill and also affects periodic damage. There is insufficient evidence to change Starfire's coefficient. On Ancient the sim averages 49 Starfires against 41 logged, compensating for lower per-hit damage. On Gloomlurker, the sim averages 29 Starfires and 47 Wraths versus 38 and 20 in the log. The last logged cast reports 1,506 mana while the sim ends near empty. These cast mixes and mana differences still need investigation even where total DPS looks close.
 
 ## Rogue
 

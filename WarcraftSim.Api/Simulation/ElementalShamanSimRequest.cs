@@ -5,6 +5,8 @@ using WarcraftSim.Data.Forever.Shaman;
 
 namespace WarcraftSim.Api.Simulation;
 
+public sealed record RotationPause(decimal Start, decimal End);
+
 public sealed class ElementalShamanSimRequest
 {
     // Optional observed or explicitly provisional naked level-60 preparation.
@@ -21,6 +23,7 @@ public sealed class ElementalShamanSimRequest
     public decimal MaximumHealth {get;set;}=3500m;
     public decimal StartingManaPercent {get;set;}=100m;
     public decimal BaseSpellHitPercent {get;set;}=83m;
+    public List<RotationPause> RotationPauses {get;set;} = [];
     public bool UseSpiritManaRegen {get;set;}
     public bool MaintainCurseOfElements {get;set;}
     public decimal SpellCritPercent {get;set;}=15m;

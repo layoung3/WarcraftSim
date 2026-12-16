@@ -455,8 +455,9 @@ public sealed class WarlockSimRunner
                 demon?.ApplyOwnerDynamicDelta(delta);
                 replacement?.ApplyOwnerDynamicDelta(delta);
             });
+        var manaAccounting = new WarlockManaAccounting();
         var processors=new List<ICombatEventProcessor>{
-            executor,auras,new WarlockWrackProcessor(request, executor, warlock),equipmentEffects,racialActive,externalDebuffs,decimation,nightfall,conflagrateConsumption,shadowAndFlame,destructionControl,improvedShadowBolt,baneOfHavoc,curses,
+            manaAccounting,executor,auras,new WarlockWrackProcessor(request, executor, warlock),equipmentEffects,racialActive,externalDebuffs,decimation,nightfall,conflagrateConsumption,shadowAndFlame,destructionControl,improvedShadowBolt,baneOfHavoc,curses,
             healthDrains,shadowburnShards,drainSoulShards,drainMana,soulHarvest,amplifyCurse,demonicBrand,demonicEnergies,
             incoming,casterInterruption,auto,regen,items,adaptive,healthFunnel,new WarlockWaveRotation(request, rotation),priority,
             new ThreatManager(new WarlockDemonThreat(request.Talents.Rank("improved-health-funnel"))),prePull
@@ -510,6 +511,10 @@ public sealed class WarlockSimRunner
         run.CustomMetrics["warlock-imp-fire-shield-procs"]=demon?.FireShieldProcs??0;
         run.CustomMetrics["warlock-voidwalker-sacrifice-shields"]=demon?.VoidwalkerShields??0;
         run.CustomMetrics["warlock-spirit-regen-per-second"] = spiritRate;
+        run.CustomMetrics["warlock-mana-spent"] = manaAccounting.Spent;
+        run.CustomMetrics["warlock-mana-life-tap"] = manaAccounting.LifeTap;
+        run.CustomMetrics["warlock-mana-judgement-of-wisdom"] = manaAccounting.Wisdom;
+        run.CustomMetrics["warlock-mana-other-gains"] = manaAccounting.OtherGains;
         run.CustomMetrics["warlock-demonic-energies-pet-mana"]=demonicEnergies.PetManaGained;
         run.CustomMetrics["warlock-health-funnel-ticks"]=healthFunnel.SuccessfulTicks;
         run.CustomMetrics["warlock-health-funnel-health-spent"]=healthFunnel.HealthSpent;

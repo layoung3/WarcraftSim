@@ -52,7 +52,7 @@ def setup(kill, body, purging=False, no_clip=False):
     body["character"]["baseStats"]["values"] = {
         "intellect": intellect, "spirit": kill["spirit"], "mana": mana_delta,
         "spell-power": kill["spellPower"]-21, "hit-rating": kill["hitRating"],
-        "critical-strike-rating": kill["critRating"], "mp5": extra*5/seconds}
+        "critical-strike-rating": kill["critRating"], "mp5": extra*5/seconds + kill["passiveMp5"]}
     buffs = [name.lower().replace(" ", "-") for name in ("Greater Blessing of Wisdom", "Blessing of Wisdom")
              if name in resources]
     debuffs = ["judgement-of-wisdom"] if "Judgement of Wisdom" in resources else []
@@ -70,12 +70,22 @@ def setup(kill, body, purging=False, no_clip=False):
 def measure(connection, kill, args):
     body = setup(kill, api(connection, "defaults?spec=affliction"), args.purging, args.no_clip)
     results, casts, ticks, uses = [], Counter(), Counter(), Counter()
+    mana = Counter()
+    if args.auto_mana:
+        items = body["combatItems"]
+        items["manaItemTimings"] = [t for t in items["manaItemTimings"]
+                                    if t["itemKey"] == "major-spellblasting-potion"]
+    if args.no_passive:
+        body["character"]["baseStats"]["values"]["mp5"] -= kill["passiveMp5"]
     for seed in range(1, args.seeds+1):
         body.update(seed=seed, captureTimeline=False)
         data = api(connection, "run", body)
         if abs(data["maximumMana"] - kill["mana"]) > 1:
             raise ValueError("Mana cap mismatch")
         results.append(data["dps"])
+        for key in ("spent", "life-tap", "judgement-of-wisdom", "other-gains"):
+            mana[key] += data["run"]["customMetrics"]["warlock-mana-" + key]
+        mana["ending"] += data["endingMana"]
         uses.update(data["combatItemUses"])
         abilities = data["run"]["summary"]["abilities"]
         for name in (*DOTS, "Shadow Bolt", "Life Tap"):
@@ -87,6 +97,10 @@ def measure(connection, kill, args):
     print(ENCOUNTERS[kill["boss"]], kill["rank"], "logged", round(kill["dps"], 2),
           "mean", round(mean(results), 2), "SD", round(pstdev(results), 2),
           "gap %", round(100*(mean(results)/kill["dps"]-1), 2), "items", dict(uses))
+    returns = kill["resources"]
+    print("  Mana log", {"spent": kill["manaSpent"], "life-tap": returns["Life Tap"],
+                         "judgement-of-wisdom": returns["Judgement of Wisdom"]},
+          "sim", {key: round(value/args.seeds) for key, value in mana.items()})
     for name in casts:
         if name in kill["casts"] or casts[name]:
             print(" ", name, "casts log/sim", kill["casts"].get(name, 0), round(casts[name]/args.seeds, 2),
@@ -98,6 +112,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("host")
     parser.add_argument("--seeds", type=int, default=50)
+    parser.add_argument("--auto-mana", action="store_true", help="Let the sim time mana potions and runes")
+    parser.add_argument("--no-passive", action="store_true", help="Omit passive MP5 inferred from cast balances")
     parser.add_argument("--purging", action="store_true", help="Assume pre-pull Elemental Purging on Ancient and Gloom")
     parser.add_argument("--no-clip", action="store_true", help="Disable Wrack clipping for DoTs")
     args = parser.parse_args()
