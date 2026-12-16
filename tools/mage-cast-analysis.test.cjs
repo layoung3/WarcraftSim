@@ -19,3 +19,13 @@ assert.equal(counts(log.casts).get('fireball'),2);
 assert.throws(()=>analyze({events:{nextPageTimestamp:6001,data}}),/paginated/);
 assert.throws(()=>analyze([]),/No completed/);
 console.log('Cast order, rank, source attribution, pagination and unknown-event checks passed.');
+const [channels]=analyze({startTime:0,endTime:9000,dps:850,events:
+ [0,500,1000,1500,2000,2500,3000,5000].map(timestamp=>({
+   type:'cast',timestamp,abilityGameID:timestamp?10274:400589,sourceID:2
+ }))});
+assert.equal(channels.pulses,7);
+assert.equal(channels.barrages,1);
+assert.equal(channels.casts.length,3);
+assert.deepEqual(channels.priority,['arcane-missiles']);
+assert.equal(channels.dps,850);
+assert.equal(channels.duration,9);

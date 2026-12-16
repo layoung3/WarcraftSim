@@ -27,6 +27,7 @@ public static class ForeverSharedEquipmentResolver
         ArgumentNullException.ThrowIfNull(loadout.Items);
         if (string.IsNullOrWhiteSpace(classKey) || level is <1 or >60)
             throw new ArgumentException("Valid class and level 1–60 required.");
+        classKey=classKey.Trim().ToLowerInvariant();
         if(loadout.Items.Count>Slots.Length)
             throw new ArgumentException("Equipment contains more than 17 slot selections.");
 
@@ -247,8 +248,11 @@ public static class ForeverSharedEquipmentResolver
            slot=="main-hand" && weapon.Hand=="ranged" ||
            slot=="off-hand" && weapon.Hand!="one-hand")
             throw new ArgumentException($"{item.Name} has incompatible weapon hand.");
+        if(slot=="off-hand" && classKey is "mage" or "warlock" or "priest" or "paladin" or "druid")
+            throw new ArgumentException($"{classKey} cannot dual wield.");
         if(classKey is "mage" or "warlock" &&
-           weapon.Type is not ("staff" or "sword" or "dagger" or "wand"))
+           (weapon.Type is not ("staff" or "sword" or "dagger" or "wand") ||
+            weapon.Hand=="two-hand" && weapon.Type!="staff"))
             throw new ArgumentException($"{classKey} cannot equip {weapon.Type}.");
         if(classKey=="hunter" && weapon.Type=="shield")
             throw new ArgumentException("Hunters cannot equip shields.");

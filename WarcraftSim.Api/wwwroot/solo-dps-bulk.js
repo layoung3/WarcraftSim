@@ -66,7 +66,11 @@ window.createBulkPlanner = function({$, human, setup, equipment, catalog, enchan
    row.append(node('strong',name),source,remove);list.append(row);
   });
   const equipped=equipment().items;
-  $('bulkTier').hidden=classKey()!=='mage';
+  $('bulkBaselineLabel').textContent=equipped.length?
+   'Comparing against current gear · '+equipped.length+' equipped · view items and enchants':
+   'Comparing against empty slots · equip your gear for a personal comparison';
+  $('bulkEquipped').replaceChildren(...equipped.map(item=>node('li',label(item))));
+  $('gearStarter').hidden=classKey()!=='mage';
   $('bulkTier').disabled=!tierItems().length;
   $('bulkSet').textContent=classKey()==='mage'?
    equipped.filter(c=>(tierIds.includes(c.itemId)||c.itemId>=226937&&c.itemId<=226944)).length+' / 8 Forever Sorcerer pieces equipped':'';
@@ -91,7 +95,7 @@ window.createBulkPlanner = function({$, human, setup, equipment, catalog, enchan
     if(queue.length===32)break;
     const candidate={slotKey,itemId:item.id,source:['dungeon','quest'].includes(item.acquisition)?'dungeon':'raid',
      enchantSpellId:current?.enchantSpellId||null,temporaryEnchantSpellId:current?.temporaryEnchantSpellId||null};
-    if(!catalog().some(i=>i.id===item.id)||current&&same(current,candidate)||queue.some(c=>same(c,candidate)))continue;
+    if(!catalog().some(i=>i.id===item.id&&i.allowedSlots.includes(slotKey))||current&&same(current,candidate)||queue.some(c=>same(c,candidate)))continue;
     queue.push(candidate);
    }
    refresh();panel.open=true;
@@ -165,6 +169,8 @@ window.createBulkPlanner = function({$, human, setup, equipment, catalog, enchan
   for(const result of report.results){
    const card=node('article',''), direct=result.direct;
    card.append(node('strong',label(queue[result.candidateIndex])+' — '+labels[result.status]));
+   const current=equipment().items.find(i=>i.slotKey===queue[result.candidateIndex].slotKey);
+   card.append(node('p','Currently equipped · '+(current?label(current):'Empty slot')));
    if(direct){
     const uncertain=direct.standardError==null||Math.abs(direct.delta)<2*direct.standardError;
     card.append(node('p','Alone '+delta(direct.delta)+' DPS'+(direct.standardError==null?'':' ± '+direct.standardError.toFixed(2))+

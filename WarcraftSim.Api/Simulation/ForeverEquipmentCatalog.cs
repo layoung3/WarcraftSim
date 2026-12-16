@@ -422,6 +422,13 @@ public sealed class ForeverEquipmentItem
     public List<string> Notes { get; set; } = [];
     // Linked spell/equip/proc metadata, not automatically executable combat bonuses.
     public List<ForeverEquipmentEffectReference> Effects { get; set; } = [];
+
+    internal ForeverEquipmentItem WithSlots(List<string> slots)
+    {
+        var result=(ForeverEquipmentItem)MemberwiseClone();
+        result.AllowedSlots=slots;
+        return result;
+    }
 }
 
 /// <summary>Pinned ItemSparse restriction evidence, not independent in-game

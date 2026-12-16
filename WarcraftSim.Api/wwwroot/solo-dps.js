@@ -718,11 +718,13 @@ function showItemIcon(container,item){
  container.append(img);
 }
 const slotSymbols={'head':'◉','neck':'◇','shoulder':'◆','back':'▧','chest':'▤','wrist':'⌁','hands':'✥','waist':'▰','legs':'▥','feet':'▱','finger1':'◌','finger2':'◌','trinket1':'✦','trinket2':'✦','main-hand':'⚔','off-hand':'⛨','ranged':'➶'};
-const bulk=window.createBulkPlanner?.({
+const plannerOptions={
  $, human, setup:()=>body(), equipment:()=>cfg.equipment,
  catalog:()=>catalog, enchants:()=>enchants, api,
  apply:items=>{cfg.equipment.items=items;buildDirty=true;renderGear();renderMods();}
-});
+};
+const bulk=window.createBulkPlanner?.(plannerOptions);
+const bis=window.createBisPlanner?.(plannerOptions);
 let gearSetBonuses=[];
 function renderGearConditions(){
  const panel=$('gearConditions');
@@ -773,6 +775,7 @@ function renderGear(){
  renderGearConditions();
  renderRaidSettings();
  bulk?.refresh();
+ bis?.refresh();
  queueStatRefresh();
  const root=$('gearRows');root.replaceChildren();
  for(const slot of slots){
@@ -813,9 +816,9 @@ function setPickerTab(tab){
 $('enableMageEstimate').onclick=()=>{
  $('provisional').checked=true;$('provisional').dispatchEvent(new Event('change',{bubbles:true}));
 };
-$('itemSource').onchange=()=>{pickerPage=1;renderPicker();};
+$('itemMaxLevel').oninput=$('itemSource').onchange=()=>{pickerPage=1;renderPicker();};
 function openPicker(slot,tab='items'){
- $('itemSource').value='';$('itemSource').parentElement.hidden=$('classKey').value!=='mage';
+ $('itemMaxLevel').value='';$('itemSource').value='';$('itemSource').parentElement.hidden=$('classKey').value!=='mage';
  if(isRestrictedCaster()){note(restrictedCasterName()+' equipment is pending eligibility evidence. No item is permanently prohibited.');return;}
  activeSlot=slot;pickerPage=1;pickerSelected=null;pickerCompatible=null;pickerDetailsLoad++;
  $('pickerDetails').classList.remove('is-loading');$('pickerDetails').removeAttribute('aria-busy');
@@ -826,14 +829,14 @@ function openPicker(slot,tab='items'){
  if(pickerSelected)renderPickerDetails().catch(showError);
  if(tab==='items')$('itemSearch').focus();else $('pickerTabEnchants').focus();
 }
-function pickerCandidates(){const q=$('itemSearch').value.trim().toLowerCase();return (showCatalogAll?catalogAll:catalog).filter(i=>slotsFor(i).includes(activeSlot)&&(!$('itemSource').value||(i.acquisition||'unknown')===$('itemSource').value)&&(!q||i.name.toLowerCase().includes(q)||String(i.id).includes(q)));}
+function pickerCandidates(){const q=$('itemSearch').value.trim().toLowerCase();return (showCatalogAll?catalogAll:catalog).filter(i=>slotsFor(i).includes(activeSlot)&&(!$('itemMaxLevel').value||i.requiredLevel<=Number($('itemMaxLevel').value))&&(!$('itemSource').value||(i.acquisition||'unknown')===$('itemSource').value)&&(!q||i.name.toLowerCase().includes(q)||String(i.id).includes(q)));}
 function renderPicker(){
  const matches=pickerCandidates(),pageSize=12,pages=Math.max(1,Math.ceil(matches.length/pageSize));pickerPage=Math.max(1,Math.min(pages,pickerPage));
  const root=$('pickerItems');root.replaceChildren();for(const item of matches.slice((pickerPage-1)*pageSize,pickerPage*pageSize)){
   const b=document.createElement('button');b.type='button';b.className='picker-item'+(pickerSelected?.id===item.id?' selected':'');b.dataset.itemId=String(item.id);
   const name=document.createElement('strong');name.className=qualityClass(item.quality);name.textContent=item.name;
-  const sub=document.createElement('small');sub.textContent='Lv '+(item.itemLevel||item.requiredLevel||60)+' · '+
-    (item.quality||'Unclassified')+(catalog.some(x=>x.id===item.id)?'':' · Inspect only: unavailable');const icon=document.createElement('span');icon.className='slot-icon';icon.textContent='◇';showItemIcon(icon,item);b.append(icon,name,sub);attachSourceIndicators(b,item);
+  const sub=document.createElement('small');sub.textContent='Requires '+(item.requiredLevel||1)+' · '+(item.itemSubclass||'Gear')+' · '+
+    (item.quality||'Unclassified')+(catalog.some(x=>x.id===item.id&&x.allowedSlots.includes(activeSlot))?'':' · Inspect only: unavailable');const icon=document.createElement('span');icon.className='slot-icon';icon.textContent='◇';showItemIcon(icon,item);b.append(icon,name,sub);attachSourceIndicators(b,item);
   b.addEventListener('click',()=>{pickerCompatible=null;pickerSelected=item;for(const row of root.querySelectorAll('.picker-item'))row.classList.toggle('selected',row.dataset.itemId===String(item.id));renderPickerDetails().catch(showError);});root.append(b);
  }
  if(!matches.length){const p=document.createElement('p');p.className='empty-hint';p.textContent='No eligible catalog items match this search.';root.append(p);}
@@ -905,7 +908,7 @@ async function renderPickerDetails(){
  }
  const actions=document.createElement('div');actions.className='picker-actions';
  const equip=document.createElement('button');equip.type='button';equip.className='simulate';
-  const usable=catalog.some(x=>x.id===item.id);
+  const usable=catalog.some(x=>x.id===item.id&&x.allowedSlots.includes(activeSlot));
   equip.textContent=usable?'Equip item':'Unavailable for this class/race/source';
   equip.disabled=!usable;
   equip.title=usable?'Server validates all restrictions before equip':'Discoverable record only; cannot bypass class/race/source rules';
@@ -993,7 +996,7 @@ async function renderPickerEnchants(){
  search.addEventListener('input',drawChoices);
  drawChoices();layout.append(fields,inspection);root.append(layout);
  const apply=document.createElement('button');apply.type='button';apply.className='simulate';apply.textContent='Apply enchants';apply.addEventListener('click',()=>commitPicker(item));root.append(apply);
- if(catalog.some(x=>x.id===item.id))bulk?.offer(root,item,slot,()=>pickerEnchantSelection,pickerCompatible.enchants);
+ if(catalog.some(x=>x.id===item.id&&x.allowedSlots.includes(activeSlot)))bulk?.offer(root,item,slot,()=>pickerEnchantSelection,pickerCompatible.enchants);
 }
 // Shared source confidence and mechanical execution disclosure, reusable by talents.
 function sourceStatusInfo(entry){
@@ -1803,6 +1806,15 @@ function restoreWarriorAssumptions(){
  $('warriorBlockChance').value=request.playerBlockPercent??5;$('warriorBlockValue').value=request.playerBlockValue??60;
 }
 const legacyBody=body;
+const magePrepSpells=['mage-armor','mana-shield','ice-barrier','arcane-power','combustion'];
+function magePrepActions(){
+ return magePrepSpells.flatMap(spell=>{
+  const field=$('prep-'+spell);
+  if(field.validity?.badInput)throw Error('Enter negative seconds for '+spell+'.');
+  return field.value===''?[]:[{spell,timeSeconds:Number(field.value)}];
+ }).sort((a,b)=>a.timeSeconds-b.timeSeconds);
+}
+
 body=function(){
  if($('classKey').value!=='warrior'){
   const result=legacyBody(),c=$('classKey').value,s=$('spec').value;
@@ -2161,14 +2173,6 @@ replayLastResult=async function(){
  note('Warrior seeded replay matched all sampled DPS values and representative seed.');
 };
 const originalLoadNonWarrior=loadPreset;
-const magePrepSpells=['mage-armor','mana-shield','ice-barrier','arcane-power','combustion'];
-function magePrepActions(){
- return magePrepSpells.flatMap(spell=>{
-  const field=$('prep-'+spell);
-  if(field.validity?.badInput)throw Error('Enter negative seconds for '+spell+'.');
-  return field.value===''?[]:[{spell,timeSeconds:Number(field.value)}];
- }).sort((a,b)=>a.timeSeconds-b.timeSeconds);
-}
 function restoreMagePrep(actions=[]){
  if(!Array.isArray(actions)||actions.some(a=>!magePrepSpells.includes(a?.spell)||!Number.isFinite(a.timeSeconds))||
     new Set(actions.map(a=>a.spell)).size!==actions.length)throw Error('Invalid Mage pre-pull sequence.');
@@ -2240,12 +2244,25 @@ loadPreset=async function(token=generation){
 for(const [zone,name] of ForeverRaids.roster)
  $('raidProfile').append(option(name,zone+' · '+name));
 function explainRaid(){
- const {raid,notes,url}=ForeverRaids.describe($('raidProfile').value);
+ const {raid,notes,url,sample}=ForeverRaids.describe($('raidProfile').value);
+ const button=$('applyLogDuration');
+ button.hidden=!sample;
+ if(sample){
+  const [seconds,kills,size]=sample;
+  button.textContent='Replace script at '+Math.round(seconds)+'s · WCL median, '+kills+' top Mage kills ('+size+' players)';
+ }
  $('raidDescription').textContent=raid?notes:'Clear all scripted targets, health milestones and damage windows.';
  $('raidSource').hidden=!raid;
  $('raidSource').href=url;
 }
 $('raidProfile').addEventListener('change',explainRaid);
+$('applyLogDuration').addEventListener('click',()=>{
+ const {sample}=ForeverRaids.describe($('raidProfile').value);
+ if(!sample)return;
+ $('duration').value=Math.round(sample[0]);
+ $('duration').dispatchEvent(new Event('change',{bubbles:true}));
+ $('applyRaid').click();
+});
 function renderRaidSettings(){
  $('mageRaid').hidden=$('classKey').value!=='mage';
  if($('mageRaid').hidden)return;

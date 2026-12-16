@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using WarcraftSim.Core.Characters.Equipment;
 using WarcraftSim.Api.Simulation;
 using WarcraftSim.Core.Simulation.Engine;
 using static WarcraftSim.Api.Controllers.ForeverSharedIterationsController;
@@ -82,6 +83,59 @@ public sealed class ForeverBulkUpgradesController : ControllerBase
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
             return StatusCode(499, new { error = "Upgrade search cancelled." });
+        }
+        catch (SimulationEventLimitExceededException ex) { return UnprocessableEntity(new { error = ex.Message }); }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException) { return BadRequest(new { error = ex.Message }); }
+    }
+
+    public sealed record BestInSlotRequest(ForeverLevel60SimulationRequest Setup, int Iterations = 5,
+        bool ExcludeRaid = false, bool ExcludeClientOnly = false);
+
+    [HttpPost("best-in-slot")]
+    public async Task<IActionResult> BestInSlot([FromBody] BestInSlotRequest request, CancellationToken token)
+    {
+        try
+        {
+            token.ThrowIfCancellationRequested();
+            if (request?.Setup is null || request.Iterations is < 1 or > 20)
+                throw new ArgumentException("Provide a level-60 build and 1–20 iterations.");
+            var setup = Clone(request.Setup);
+            var (seed, cls, _) = SetSeed(setup, null, false);
+            var gear = setup.Mage?.Character?.Equipment ?? setup.Warlock?.Character?.Equipment ??
+                setup.Marksmanship?.Equipment ?? setup.Survival?.Equipment ?? setup.BeastMastery?.Equipment;
+            var race = setup.Mage?.Character?.Race ?? setup.Warlock?.Character?.Race ??
+                setup.Marksmanship?.Race ?? setup.Survival?.Race ?? setup.BeastMastery?.Race;
+            if (gear?.Items is null || gear.Items.Any(i => i?.ItemId is null ||
+                !ForeverSharedEquipmentResolver.Slots.Contains(i.SlotKey)) || string.IsNullOrWhiteSpace(race))
+                throw new ArgumentException("Choose a race and use catalog items in standard slots.");
+
+            var equipped = gear.Items;
+            var first = await One(setup, seed, false, token);
+            var baseline = Measure(setup, seed, request.Iterations, token,
+                first.GetProperty("sim").GetProperty("dps").GetDecimal());
+            var pool = ForeverEquipmentController.Available(cls, race, 60)
+                .Where(i => (!request.ExcludeRaid || i.Acquisition != "raid") &&
+                            (!request.ExcludeClientOnly || i.VerificationStatus != "client"));
+            decimal[] Evaluate(List<CharacterEquipmentItem> items, int runs)
+            {
+                if (items.SequenceEqual(equipped) && runs == baseline.Length) return baseline;
+                gear.Items = items;
+                return Measure(setup, seed, runs, token);
+            }
+            var result = BestInSlotSearch.Run(cls, equipped, pool, Evaluate, request.Iterations, token);
+            var before = BulkUpgradeSearch.ActiveBonuses(equipped);
+            var after = BulkUpgradeSearch.ActiveBonuses(result.Items);
+            return Ok(new {
+                result.BaselineDps, BestDps = result.Dps, result.StandardError, result.EligibleItems,
+                Tested = result.LoadoutsTested, Invalid = result.InvalidLoadouts, result.Iterations,
+                result.BudgetReached,
+                Items = result.Items.Select(i => new { i.SlotKey, i.ItemId, i.EnchantSpellId, i.TemporaryEnchantSpellId }),
+                LostBonuses = before.Except(after), GainedBonuses = after.Except(before)
+            });
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            return StatusCode(499, new { error = "Best-in-slot search cancelled." });
         }
         catch (SimulationEventLimitExceededException ex) { return UnprocessableEntity(new { error = ex.Message }); }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException) { return BadRequest(new { error = ex.Message }); }

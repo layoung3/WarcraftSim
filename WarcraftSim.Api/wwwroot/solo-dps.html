@@ -9,6 +9,7 @@
 <script src="/solo-dps-assumptions.js" defer></script>
 <script src="/solo-dps-comparison.js" defer></script>
 <script src="/solo-dps-events.js" defer></script>
+<script src="/solo-dps-bis.js" defer></script>
 <script src="/solo-dps-bulk.js" defer></script>
 <script src="/solo-dps-insights.js" defer></script>
 <script src="/solo-dps-raids.js" defer></script>
@@ -53,10 +54,17 @@
         No verified level-60 stats for this Mage. Use historical estimates to simulate gear and talents.
         <button class="subtle" type="button" id="enableMageEstimate">Use historical baseline</button>
       </div>
+      <details id="bisPanel" class="settings-group" hidden>
+        <summary>Determine BiS</summary>
+        <div id="bisControls"></div>
+      </details>
       <details id="bulkPanel" class="settings-group" hidden>
         <summary>Bulk upgrades <span id="bulkCount"></span></summary>
         <p class="inline-note">Equip your current gear first. In any slot, choose an item and optional enchant, then select “Add to bulk”. Add several versions of the same slot to compare enchants. Each row gets a turn as the new drop. Check the source for each supporting piece. Unknown sources default to raid. “Add page to bulk” uses the slot’s current enchants.</p>
-        <div class="bulk-line"><button type="button" class="subtle" id="bulkTier">Fill empty slots with Sorcerer’s Regalia</button><span id="bulkSet"></span></div>
+        <details id="bulkBaseline">
+          <summary id="bulkBaselineLabel">Currently equipped gear and enchants</summary>
+          <ul id="bulkEquipped"></ul>
+        </details>
         <div id="bulkQueue"></div>
         <div class="bulk-line">
           <label>Max swaps<input id="bulkDepth" type="number" min="1" max="8" value="3"></label>
@@ -68,6 +76,10 @@
         </div>
         <p id="bulkStatus" role="status" class="inline-note"></p>
         <div id="bulkResults"></div>
+      </details>
+      <details id="gearStarter" class="settings-group" hidden>
+        <summary>Optional Mage starter gear</summary>
+        <div class="bulk-line"><button type="button" class="subtle" id="bulkTier">Fill empty slots with Sorcerer’s Regalia</button><span id="bulkSet"></span></div>
       </details>
       <div class="gear-board"><div class="paper-doll"><div class="doll-ring" aria-hidden="true"><span>60</span><small>EQUIPMENT</small></div><div id="gearRows" class="slot-grid"></div></div></div>
       <div id="gearConditions" hidden>
@@ -117,6 +129,7 @@
         <label>Fight template<select id="raidProfile"><option value="">Custom / clear script</option></select></label>
         <button type="button" id="applyRaid" class="subtle">Replace script at current duration</button>
        </div>
+       <button type="button" id="applyLogDuration" class="subtle" hidden></button>
        <p class="inline-note"><span id="raidDescription"></span> <a id="raidSource" target="_blank" rel="noopener">Fight source</a></p>
        <p class="inline-note">Estimated times and pack sizes. Reapply after changing duration. Edit HP steps and enemies below. Paired targets start with matching HP scripts. Incoming damage and movement are excluded.</p>
        <strong id="activeRaid"></strong>
@@ -302,7 +315,7 @@
     <button type="button" role="tab" id="pickerTabEnchants" aria-controls="pickerEnchantsPanel" aria-selected="false">Enchants</button>
   </div>
   <div id="pickerItemsPanel" class="picker-items-panel" role="tabpanel" aria-labelledby="pickerTabItems">
-    <div class="picker-search"><label>Search items<input id="itemSearch" type="search" placeholder="Name or item ID"></label><label>Source<select id="itemSource"><option value="">All sources</option><option value="raid">Raid</option><option value="dungeon">Dungeon</option><option value="quest">Quest</option><option value="other">Other</option><option value="unknown">Unknown</option></select></label><label class="check-row"><input id="showCatalogAll" type="checkbox"> Browse all catalog records (unavailable items inspect-only)</label><button id="unequip" class="subtle" type="button">Unequip slot</button></div>
+    <div class="picker-search"><label>Search items<input id="itemSearch" type="search" placeholder="Name or item ID"></label><label>Max required level<input id="itemMaxLevel" type="number" min="1" max="60" placeholder="60"></label><label>Source<select id="itemSource"><option value="">All sources</option><option value="raid">Raid</option><option value="dungeon">Dungeon</option><option value="quest">Quest</option><option value="other">Other</option><option value="unknown">Unknown</option></select></label><label class="check-row"><input id="showCatalogAll" type="checkbox"> Browse all catalog records (unavailable items inspect-only)</label><button id="unequip" class="subtle" type="button">Unequip slot</button></div>
     <div class="picker-columns">
       <div class="picker-catalog"><div id="pickerItems" class="picker-list"></div><div id="pickerPagination" class="picker-pagination"></div></div>
       <div id="pickerDetails" class="picker-details"><p class="empty-hint">Select an item to inspect its details.</p></div>

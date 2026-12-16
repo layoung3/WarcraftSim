@@ -31,12 +31,16 @@ The following IDs use the 71346 snapshot tooltips and [WoWSims Forever item data
 
 | Item ID | Effect in Mage DPS | Personal cooldown | Shared trinket lockout |
 | --- | --- | --- | --- |
+| Weakness Analyzer 272438 | +18 passive spell power and +5% spell crit until first direct crit or 20s | 360s | 20s |
 | Eye of the Beast 13968 | +1% passive crit and +7% spell hit for 20s on use (1287840) | 300s | 20s |
 | Heart of the Primeval 274615 | +19 spell power for 30s (1295233) | 360s | 30s |
 | Eye of Moam 21473 | +50 spell power and +100 spell penetration for 30s (26166) | 180s | 30s |
 | Warmth of Forgiveness 23027 | +10 MP5 and 500 mana on use (28760) | 180s | None |
-| Draconic Infused Emblem 22268 | 8% chance per direct damaging spell hit to gain 35 spell power for 10s, or 70 against Dragonkin (1318931 → 1318930) | None | None |
+| Draconic Infused Emblem 22268 | 8% chance per direct damaging spell hit, Arcane Missiles start or landed missile to gain 35 spell power for 10s, or 70 against Dragonkin (1318931 → 1318930) | None | None |
 
 The first ready trinket in loadout order activates at combat start. Others wait for their shared category and personal cooldowns. Warmth waits until at least 500 mana is missing. Heart uses the category and cooldown in spell 1295233. Penetration has no damage impact while the Mage simulator assumes no mitigation. Timed spell power uses the existing live direct spell scaling path. Periodic effects keep their existing snapshots.
 
-The [Emblem proc rate](https://github.com/wowsims/forever/blob/7f10bcf381a8bcfce5163a0b66085293f05437fb/sim/common/forever/items_trinkets.go#L601) is a community estimate. A second proc refreshes the buff. Direct hits on multiple targets each qualify. Channel ticks, periodic damage and spells with no damage event are excluded. The encounter-wide enemy type controls the doubling.
+The [Emblem proc check](Forever-Mage-logs.md) supports 8%. A second proc refreshes the buff. Direct hits on multiple targets each qualify. Other channel ticks, periodic damage and casts with no damage event are excluded. Blizzard cast-time rolls and duplicate Emblems remain unsupported. The encounter-wide enemy type controls the doubling.
+
+
+Headmaster’s Charge 13937 adds 90 passive spell power. Its on-use grants the wearer 20 Intellect for 900s on a 600s cooldown. It activates at combat start. The simulator does not model party coverage, pre-buff weapon swapping or interactions with other Intellect auras. The activation increases capacity without filling the new mana. Weakness Analyzer consumes on direct spell crits, excluding periodic and channel ticks. See [spell tooltips](https://github.com/wowsims/forever/blob/7f10bcf381a8bcfce5163a0b66085293f05437fb/assets/database/tooltips.json) for 18264 and 1291101.

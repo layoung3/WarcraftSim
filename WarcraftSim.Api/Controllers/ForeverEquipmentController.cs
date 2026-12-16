@@ -53,9 +53,9 @@ public sealed class ForeverEquipmentController : ControllerBase
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<
         (string Class, string Race), Lazy<ForeverEquipmentItem[]>> Eligible = new();
 
-    private static ForeverEquipmentItem[] Available(string cls, string race, int level)
+    internal static ForeverEquipmentItem[] Available(string cls, string race, int level)
     {
-        bool CanEquip(ForeverEquipmentItem item) => item.AllowedSlots.Any(slot =>
+        bool CanEquip(ForeverEquipmentItem item, string slot)
         {
             try
             {
@@ -68,8 +68,18 @@ public sealed class ForeverEquipmentController : ControllerBase
             {
                 return false;
             }
-        });
-        ForeverEquipmentItem[] Compute() => ForeverEquipmentCatalog.GetCatalog().Items.Where(CanEquip).ToArray();
+        }
+        ForeverEquipmentItem[] Compute()
+        {
+            var results=new List<ForeverEquipmentItem>();
+            foreach(var item in ForeverEquipmentCatalog.GetCatalog().Items)
+            {
+                var slots=item.AllowedSlots.Where(slot=>CanEquip(item,slot)).ToList();
+                if(slots.Count>0)
+                    results.Add(slots.Count==item.AllowedSlots.Count ? item : item.WithSlots(slots));
+            }
+            return results.ToArray();
+        }
         if (level != 60 || cls is not ("mage" or "hunter" or "warlock" or "warrior") ||
             race is not ("gnome" or "human" or "dwarf" or "night-elf" or "troll" or "orc" or "tauren" or "undead"))
             return Compute();

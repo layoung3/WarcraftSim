@@ -1,6 +1,6 @@
 "use strict";
 // Roster and spell IDs from https://metammo.com/wow-forever/raids/{zone}.
-// All time fractions are editable modeling assumptions, never kill-log samples.
+// Fractional templates are assumptions. Crystallize uses measured event times.
 const ForeverRaids=(()=>{
  const barrow="Barrow Deeps",hyjal="Hyjal Summit",onyxia="Onyxia’s Lair";
  const roster=[
@@ -19,7 +19,7 @@ const ForeverRaids=(()=>{
   [hyjal,"Old Gloomlurker","Renewing Fog (1289927). Assumes successful kiting out of healing range."],
   [hyjal,"Gharalis the Abyssal","Unstable Possession increases boss damage taken by 20%.",null,1287664],
   [hyjal,"Kathris the Haunted","Aura of Fear (1294620). No control loss assumed."],
-  [hyjal,"Elder Minderel","Crystallize increases Fire damage taken by 25%.",null,1293889],
+  [hyjal,"Elder Minderel","Crystallize increases Fire damage taken by 25%. Estimated from 8 kills, first window at 106.1s (observed 97–253s).",null,1293889],
   [hyjal,"Anara Chillwind","Singularity (1293989). Assumes successful avoidance."],
   [hyjal,"Tracker Stillwind"],
   [hyjal,"Council of Thorns","Council size and co-target uptime are assumptions.","pack"],
@@ -27,10 +27,34 @@ const ForeverRaids=(()=>{
   [hyjal,"Nythus the Dreambound","Unstable Dream (1270810) mana bonus excluded pending uptime."],
   [onyxia,"Onyxia","Dragonkin. Air phase at 65–40% with two whelp waves. Mage retains ranged uptime. Fear and movement excluded.","whelps"]
  ];
+ // WCL zones 3001–3003, 2026-12-16. Seconds, distinct kills, players.
+ // See docs/audits/Forever-Mage-logs.md for selection and limitations.
+ const samples=new Map(Object.entries({
+  "Onyxia": [607.0, 92, 40],
+  "Bandalar": [176.2, 98, 20],
+  "Old Gloomlurker": [154.7, 87, 20],
+  "Gharalis the Abyssal": [175.9, 97, 20],
+  "Kathris the Haunted": [229.0, 97, 20],
+  "Ancient of Decay": [181.0, 98, 20],
+  "Time-Lost Battalion": [308.4, 97, 20],
+  "Sylvestris Dusksong": [269.3, 95, 20],
+  "Anara Chillwind": [134.3, 97, 20],
+  "Elder Minderel": [310.8, 93, 20],
+  "Tracker Stillwind": [238.6, 89, 20],
+  "Council of Thorns": [288.9, 79, 20],
+  "Nythus the Dreambound": [282.8, 79, 20],
+  "The Wild King": [470.5, 66, 20],
+  "Elder Tangleclaw": [177.7, 99, 10],
+  "Khalith the Dreadspinner": [183.4, 100, 10],
+  "Well of Sorrow": [161.4, 99, 10],
+  "Amethrax": [179.0, 99, 10],
+  "Del'lynar Songwood": [235.8, 97, 10],
+  "Ravus and Darlissa": [298.3, 75, 10]
+}));
  function describe(name){
   const [raid,,notes,pattern,id]=roster.find(r=>r[1]===name)||[];
   const path=raid===barrow?'barrow-deeps':raid===hyjal?'hyjal-summit':'onyxias-lair';
-  return {raid,pattern,id,notes:notes||'No confirmed damage mechanic. Single-target benchmark only.',
+  return {raid,pattern,id,sample:samples.get(name),notes:notes||'No confirmed damage mechanic. Single-target benchmark only.',
    url:raid===onyxia?'https://wowfdb.com/zones/onyxia-s-lair/bosses/':'https://metammo.com/wow-forever/raids/'+path};
  }
  function create(profile,duration){
@@ -54,8 +78,13 @@ const ForeverRaids=(()=>{
    case 'whelps':wave(5,time(.35),time(.45));wave(3,time(.5),time(.6));break;
    case 'spirits':for(let t=8;t<duration&&t<=64;t+=8)wave(1,t,Math.min(duration,t+6));break;
   }
-  return {profile,enabled:true,startingHealthPercent:100,bossHealthMilestones,addWindows,
-   damageWindows:id?[{spellId:id,start:time(.4),end:time(.5)}]:[]};
+  const damageWindows=[];
+  if(id===1293889){
+   // Crystallize first application varies by pull. Later intervals stabilize.
+   for(let start=106.1;start<duration;start=start===106.1?147.5:start+45)
+    damageWindows.push({spellId:id,start,end:Math.min(duration,start+10)});
+  }else if(id)damageWindows.push({spellId:id,start:time(.4),end:time(.5)});
+  return {profile,enabled:true,startingHealthPercent:100,bossHealthMilestones,addWindows,damageWindows};
  }
  return {roster,describe,create};
 })();

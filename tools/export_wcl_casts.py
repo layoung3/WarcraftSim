@@ -39,7 +39,7 @@ def credential(key, label):
     return value
 
 
-def client(check=False):
+def client(check=False, *, root=False):
     pair = credential("WCL_CLIENT_ID", "Client ID") + ":" + credential("WCL_CLIENT_SECRET", "Client Secret")
     auth = "Basic " + base64.b64encode(pair.encode()).decode()
     token = post("oauth/token", auth, b"grant_type=client_credentials",
@@ -53,11 +53,12 @@ def client(check=False):
         return
 
     def query(fields):
-        body = json.dumps({"query": "{reportData{" + fields + "}}"}).encode()
+        selection = fields if root else "reportData{" + fields + "}"
+        body = json.dumps({"query": "{" + selection + "}"}).encode()
         response = post("api/v2/client", "Bearer " + token, body, "application/json")
         if response.get("errors"):
             raise ValueError("Warcraft Logs rejected the query. Check the report and its visibility.")
-        return response["data"]["reportData"]["report"]
+        return response["data"] if root else response["data"]["reportData"]["report"]
     return query
 
 
@@ -69,6 +70,12 @@ def export(query, code, fight, source):
     row = next((item for item in fights if item["id"] == fight), None)
     if row is None:
         raise ValueError("Fight not found.")
+    return casts(query, code, row, source)
+
+
+def casts(query, code, row, source):
+    fight = row["id"]
+    report = f'report(code:"{code}")'
     start, end = row["startTime"], row["endTime"]
     cursor = start
     events = []
@@ -85,7 +92,7 @@ def export(query, code, fight, source):
         cursor = following
     if not events:
         raise ValueError("No casts found for that source in this fight.")
-    return {"label": f"{code} fight {fight}", "sourceID": source, "startTime": start, "events": events}
+    return {"label": f"{code} fight {fight}", "sourceID": source, "startTime": start, "endTime": end, "events": events}
 
 
 if __name__ == "__main__":

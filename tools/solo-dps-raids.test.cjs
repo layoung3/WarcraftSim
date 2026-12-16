@@ -30,3 +30,10 @@ assert.ok(dragon.addWindows.every(a=>a.spawnTimeSeconds>=35&&a.despawnTimeSecond
 assert.equal(raids.create("The Wild King",120).addWindows[7].spawnTimeSeconds,64);
 assert.equal(raids.create("",120).enabled,false);
 console.log("22 Forever encounter presets passed at four fight lengths.");
+assert.equal(raids.roster.filter(([,name])=>raids.describe(name).sample).length,20);
+assert.deepEqual(Array.from(raids.describe("Onyxia").sample),[607,92,40]);
+assert.equal(raids.describe("Sonya Darkhallow").sample,undefined);
+assert.equal(raids.describe("Deepscar Matriarch").sample,undefined);
+const crystal=raids.create("Elder Minderel",195).damageWindows;
+assert.equal(JSON.stringify(crystal.map(w=>[w.start,w.end])),JSON.stringify([[106.1,116.1],[147.5,157.5],[192.5,195]]));
+assert.equal(raids.create("Elder Minderel",90).damageWindows.length,0);

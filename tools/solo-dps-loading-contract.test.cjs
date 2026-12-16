@@ -47,6 +47,7 @@ function environment(){
   fs.readFileSync('WarcraftSim.Api/wwwroot/solo-dps-raids.js','utf8'),
   part('const magePriorityOptions=', 'function saveConfig(){'),
   part('const $=','const pretty='),part('const option=','const slots='),part('// Strict historical/manual fixed-Cat contract.','function resetSelections()'),part('function resetSelections(){','async function augmentItemizedCatalog()'),part('async function validateTalentSelection(){','function renderTalents()'),part('async function checkBaseline(){','async function loadCatalog()'),part('async function loadCatalog(){','function showItemIcon('),part('async function augmentItemizedCatalog(){','const talentTrees='),saveCode,part('const legacyLoadPreset=loadPreset;','const legacyValidateTalents='),part('const legacyBaseline=checkBaseline;','const legacyPreview='),
+  part('const magePrepSpells=', 'body=function(){'),
   part('const originalLoadNonWarrior=loadPreset;',"for(const id of ['warriorStance'"),part('async function refreshPriorityActionSelect(){','function renderSoloScript()'),part('const originalSoloPreset=loadPreset;','const previousConditionalBody='),part('const oldIconLoadPreset=loadPreset;','// Add actor keys'),part('const beforeElementalPreset=loadPreset;',"$('shadowPreviewRotation').addEventListener"),part('function validateRestrictedCasterImport(data){','const beforeElementalImport='),imports];
  // New readiness boundary is deliberately included only when production has it:
  // the same test first reproduced the old early-ready defect before the fix.

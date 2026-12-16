@@ -20,6 +20,23 @@ public sealed class ForeverMageAdaptivePriorityTests
         new MageSimRunner().Run(r).Run.Timeline
             .Where(e=>e.Type==CombatEventType.AbilityCastStarted).ToArray();
 
+    [Theory]
+    [InlineData(1,17)]
+    [InlineData(2,33)]
+    [InlineData(3,50)]
+    public void MeditationRetainsRankSpecificSpiritRegen(int rank,int percent)
+    {
+        var r=Setup("arcane");
+        r.DurationSeconds=2m;
+        r.CustomPriority=["fire-blast"];
+        r.UseMageArmor=false;
+        r.Talents.Ranks["arcane-meditation"]=0;
+        var baseline=new MageSimRunner().Run(r).EndingMana;
+        r.Talents.Ranks["arcane-meditation"]=rank;
+        var actual=new MageSimRunner().Run(r).EndingMana;
+        Assert.Equal(2m*r.Tuning.ManaRegenPerSecond*percent/100m,actual-baseline);
+    }
+
     [Fact]
     public void PrecastWrathHoldsPresenceUntilWrathCanConsumeIt()
     {

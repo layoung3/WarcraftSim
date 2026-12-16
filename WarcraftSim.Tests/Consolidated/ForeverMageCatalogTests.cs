@@ -5,6 +5,29 @@ namespace WarcraftSim.Tests.Consolidated;
 
 public sealed class ForeverMageCatalogTests
 {
+    [Theory]
+    [InlineData(12936,"wrist")]
+    [InlineData(13142,"waist")]
+    [InlineData(13358,"shoulder")]
+    [InlineData(18521,"feet")]
+    [InlineData(12939,"off-hand")]
+    [InlineData(279259,"off-hand")]
+    [InlineData(22514,"head")]
+    public void MageCannotBypassArmorHandOrClassRestriction(int id,string slot)
+    {
+        var gear=new CharacterEquipmentLoadout { Items=[new(){ItemId=id,SlotKey=slot}] };
+        Assert.Throws<ArgumentException>(()=>ForeverSharedEquipmentResolver.Resolve(gear,"Mage"));
+    }
+
+    [Fact]
+    public void AstralthornDaggerKeepsConditionalDamageSeparate()
+    {
+        var gear=new CharacterEquipmentLoadout { Items=[new(){ItemId=278454,SlotKey="main-hand"}] };
+        Assert.Equal(98,ForeverSharedEquipmentResolver.Resolve(gear,"mage").RawStats.Get("spell-power"));
+        gear.EnemyType="elemental";
+        Assert.Equal(126,ForeverSharedEquipmentResolver.Resolve(gear,"mage").RawStats.Get("spell-power"));
+    }
+
     [Fact]
     public void ObservedSorcererGearHasSeparateIdsFromHistoricalSet()
     {

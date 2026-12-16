@@ -30,6 +30,21 @@
  };
  const byId=new Map(Object.entries(spells).flatMap(([key,ids])=>ids.map(id=>[id,key])));
  const orderable=new Set(Object.keys(spells).filter(k=>k!=='evocation'));
+ // WCL emits triggered events alongside player actions. In the sampled
+ // Forever reports 10274 occurs in bursts of up to five missiles.
+ function actions(group){
+  let lastPulse=-Infinity,pulses=0;
+  group.pulses=0;group.barrages=0;
+  group.casts=group.casts.filter(c=>{
+   if(c.id===400589){group.barrages++;return false;}
+   if(c.id!==10274)return true;
+   group.pulses++;
+   if(c.time-lastPulse>1200||pulses===5)pulses=0;
+   lastPulse=c.time;
+   c.ability='arcane-missiles';
+   return ++pulses===1;
+  });
+ }
  function analyze(input){
   const parses=input?.parses??[input],result=[];
   if(!Array.isArray(parses))throw Error('Expected an array of parses.');
@@ -49,10 +64,17 @@
     const id=event.abilityGameID??event.ability?.guid;
     const name=event.ability?.name??event.abilityName;
     const ability=byId.get(Number(id))||String(name??('#'+(id??'?'))).trim().toLowerCase().replace(/\s+/g,'-');
-    groups.get(key).casts.push({time:event.timestamp,ability});
+    groups.get(key).casts.push({time:event.timestamp,ability,id:Number(id)});
    }
    for(const group of groups.values()){
     group.casts.sort((a,b)=>a.time-b.time);
+    actions(group);
+    if(!group.casts.length)continue;
+    if(groups.size===1){
+     if(Number.isFinite(parse.dps)&&parse.dps>=0)group.dps=parse.dps;
+     if(Number.isFinite(parse.endTime)&&Number.isFinite(parse.startTime)&&parse.endTime>parse.startTime)
+      group.duration=(parse.endTime-parse.startTime)/1000;
+    }
     const rank=parse.rankPercent;
     // Never propagate one rank to unrelated players/fights in the same report.
     group.rank=groups.size===1&&Number.isFinite(rank)&&rank>=0&&rank<=100?rank:null;
@@ -87,6 +109,12 @@
   root.append(node('h3','Opener from '+(group.hasPull?'pull':'first cast')),node('p',opener),
    node('p',casts.length+' completed casts · '+((casts.at(-1).time-casts[0].time)/1000).toFixed(1)+'s from first to last cast. '+
     (sim?'Last simulation · '+sim.spec+' · '+sim.duration+'s. Compare raw counts only for similar fight lengths.':'Run with timeline capture to compare counts.')));
+  if(group.dps!=null){
+   const comparison=Number.isFinite(sim?.dps)?' · Simulation '+sim.dps.toFixed(1)+' DPS. Gear, buffs, targets and scoring can differ.':'';
+   root.append(node('p','Log '+group.dps.toFixed(1)+' DPS'+(group.duration?' over '+group.duration.toFixed(1)+'s':'')+comparison));
+  }
+  if(group.pulses||group.barrages)root.append(node('p',group.barrages+' Missile Barrage events excluded. '+
+   group.pulses+' missile pulses grouped into estimated channels of up to five. Timing uses the first pulse.'));
   const wrap=node('div','');wrap.className='table-wrap';
   const table=node('table','');
   const header=table.createTHead().insertRow();
@@ -132,7 +160,7 @@
   const setup=detail.originalSimulationRequest?.mage;
   const casts=(detail.rawServerResponse?.sim?.run?.timeline||[]).filter(e=>e.type===4&&e.sourceActorKey==='mage')
    .map(e=>({ability:e.abilityKey}));
-  sim=setup&&casts.length?{casts,spec:setup.specialization,duration:setup.durationSeconds}:null;
+  sim=setup&&casts.length?{casts,spec:setup.specialization,duration:setup.durationSeconds,dps:detail.combatSummary?.dps}:null;
   draw();
  });
  const sync=()=>{$('mageCasts').hidden=$('mageSettings').hidden;};

@@ -2,7 +2,7 @@
 
 Select Mage, set duration in Encounter, choose a raid template and use **Replace script at current duration**. The editor materializes independent target windows, health steps and any boss damage modifiers in the saved build. Changing duration later leaves times in seconds intact. Reapply to regenerate them. Replacing a script disables rotation actions bound to deleted adds.
 
-These are DPS scenarios. None of the times or pack sizes below are measured kill-log statistics. Trigger times, add lifetimes, health progression, positioning, enemy subtypes and biomes should be checked against your own pulls. Only Onyxia defaults to a creature type. Equipped item conditions apply across all targets. Presets consume no incoming boss attacks, movement time or control loss. Health is time-driven. Paired actors have matching initial timelines that can be independently edited and no damage transfer.
+These are DPS scenarios. Twenty templates now offer [measured Mage kill durations](Forever-Mage-logs.md). Crystallize uses observed timings. Pack sizes and other timing fractions remain provisional. Trigger times, add lifetimes, health progression, positioning, enemy subtypes and biomes should be checked against your own pulls. Only Onyxia defaults to a creature type. Equipped item conditions apply across all targets. Presets consume no incoming boss attacks, movement time or control loss. Health is time-driven. Paired actors have matching initial timelines that can be independently edited and no damage transfer.
 
 ## Evidence and implementation
 
@@ -12,7 +12,7 @@ These are DPS scenarios. None of the times or pack sizes below are measured kill
 * Other encounters provide a single-target stepwise HP baseline. Their notes flag unimplemented or unverified effects. All scenarios assume a level 63 boss.
 * [WarlockSIM trinket data](https://xnwlk.github.io/WarlockSIM/data/trinkets.js) provides community labels for equipment conditions. Suggested types do not imply every item effect is implemented.
 
-The following primary-target modifiers initially span 40% to 50% of elapsed time. Edit, remove or repeat their windows in the Mage editor. Windows include the start and exclude the end. The spell ID fixes the multiplier on the server. Ignite inherits the critical hit's modifier once. The model permits casts during immunity and models the outgoing damage reduction only.
+The following primary-target modifiers initially span 40% to 50% of elapsed time except for Crystallize, which uses recurring 10s windows starting at 106.1s, 147.5s and every 45s thereafter. Edit, remove or repeat their windows in the Mage editor. Windows include the start and exclude the end. The spell ID fixes the multiplier on the server. Ignite inherits the critical hit's modifier once. The model permits casts during immunity and models the outgoing damage reduction only.
 
 | Boss | Spell | Effect |
 |---|---|---|

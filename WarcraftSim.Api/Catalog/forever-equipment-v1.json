@@ -75,6 +75,8 @@
     },
     {
       "id": 13142,
+      "itemClass": "armor",
+      "itemSubclass": "plate",
       "name": "Brigam Girdle",
       "allowedSlots": [
         "waist"
@@ -271,6 +273,8 @@
     },
     {
       "id": 13358,
+      "itemClass": "armor",
+      "itemSubclass": "leather",
       "name": "Wyrmtongue Shoulders",
       "allowedSlots": [
         "shoulder"
@@ -304,6 +308,8 @@
     },
     {
       "id": 12936,
+      "itemClass": "armor",
+      "itemSubclass": "plate",
       "name": "Battleborn Armbraces",
       "allowedSlots": [
         "wrist"
@@ -447,6 +453,8 @@
     },
     {
       "id": 18521,
+      "itemClass": "armor",
+      "itemSubclass": "plate",
       "name": "Grimy Metal Boots",
       "allowedSlots": [
         "feet"

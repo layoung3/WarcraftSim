@@ -14,6 +14,11 @@ internal static class ForeverMageCatalog
         using var data = JsonDocument.Parse(input);
         var root = data.RootElement;
         var rows = root.GetProperty("items").Deserialize<List<ForeverEquipmentItem>>(JsonSerializerOptions.Web)!;
+        // Explicit class allowlists in the pinned Forever database take
+        // precedence over inferred compatibility in the older snapshot.
+        HashSet<int> excluded = [18762,19982,20006,20082,20505,20530,20536,20556,
+            20707,20717,22458,22513,22514,22515,22516,22517,22518,22519,
+            22630,22631,22632,219343,277205];
         var existing = document.Items.ToDictionary(i => i.Id);
         foreach (var item in rows)
         {
@@ -31,8 +36,43 @@ internal static class ForeverMageCatalog
             item.DataConfidence = "provisional";
             item.ImplementationStatus = item.VerificationStatus is "client" or "observed" &&
                 item.Effects.Count == 0 ? "static" : "pending";
+            if (item.Id==13937) item.Stats["spell-power"]=90;
+            if (excluded.Contains(item.Id))
+            {
+                item.ImplementationStatus = "pending";
+                item.Notes.Add("WoWSims Forever 7f10bcf class allowlist excludes Mage. Inspection only.");
+            }
             document.Items.Add(item);
         }
+        // Two later Council / Hyjal records absent from the 71346 index.
+        void Hyjal(ForeverEquipmentItem item)
+        {
+            if (document.Items.Any(i=>i.Id==item.Id)) return;
+            item.MageSnapshot=true;
+            item.AllowedClasses=["mage"];
+            item.SourceBuild="1.60.1.71427";
+            item.SourceUrl="https://github.com/wowsims/forever/blob/7f10bcf381a8bcfce5163a0b66085293f05437fb/assets/database/db.json";
+            item.VerificationStatus="client";
+            item.SourceStatus="published-mage-client";
+            item.ImplementationStatus="static";
+            item.DataConfidence="provisional";
+            item.RequiredLevel=60;
+            item.Quality="epic";
+            item.Acquisition="raid";
+            document.Items.Add(item);
+        }
+        Hyjal(new() {
+            Id=278454,Name="Astralthorn Dagger",ItemClass="weapon",ItemSubclass="dagger",
+            AllowedSlots=["main-hand"],Weapon=new() { Hand="one-hand",Type="dagger",
+                MinimumDamage=40,MaximumDamage=76,SpeedSeconds=1.7m },
+            Stats=new() { ["stamina"]=6,["spell-power"]=98,["spell-penetration"]=3,
+                ["spell-power-vs-elemental"]=28 }
+        });
+        Hyjal(new() {
+            Id=280208,Name="Bracers of the Unmade King",ItemClass="armor",ItemSubclass="cloth",
+            AllowedSlots=["wrist"],Stats=new() { ["stamina"]=13,["intellect"]=12,
+                ["spell-power"]=18,["spell-penetration"]=3,["armor"]=48 }
+        });
         // Source effect.sp is the use spell, not the inventory item ID.
         // These last longer than the 20-minute solo simulation maximum.
         void Oil(int item, int spell, string name, string stat, decimal amount)

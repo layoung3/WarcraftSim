@@ -26,3 +26,10 @@ python tools/ForeverEquipmentImportCli/mage_catalog.py path/to/snapshot > Warcra
 ## Enchants
 
 The [ForeverChanges enchanting table](https://foreverchanges.pro/professions/enchanting) for 1.60.1.71427 supplies English effect text and target groups. Exact unambiguous English spell names from [Bind on Forever](https://bindonforever.com/data/search.json) for 1.60.1.71346 supply spell IDs. The two source digests are in forever-enchants-71427.json. Existing curated entries retain precedence. Enchant Bracer - Agility had two possible IDs and was omitted. Of 116 additional rows, 83 support static application, including the three Mage glove school bonuses. The other 33 are discoverable and disabled. Five weapon oils from the 71346 item snapshot bring the total to 175 entries. Blessed Wizard Oil adds 60 spell damage only against undead. Mana oils model mana regeneration only. Profession effects, on-hit effects, and movement benefits require separate modeling. A static non-DPS attribute may have no impact on a particular rotation.
+
+
+## December 16 eligibility review
+
+The [pinned Forever item table](https://github.com/wowsims/forever/blob/7f10bcf381a8bcfce5163a0b66085293f05437fb/assets/database/db.json) supplied 23 explicit non-Mage masks for snapshot records, four missing legacy armor types, Astralthorn Dagger and Bracers of the Unmade King. The dagger adds 28 spell damage against Elementals. Client records remain provisional. The compatible catalog checks each hand separately. Inspect-only browsing still shows incompatible items.
+
+6,306 items are listed. A Human Mage at level 60 can select 4,201, including 2,882 with a listed requirement of 1–59. This includes leveling gear and is independent of which items appeared in the sampled raids. 770 records still reference unmodeled effects. A catalog entry cannot guarantee a current drop source, faction, profession or reputation requirement.

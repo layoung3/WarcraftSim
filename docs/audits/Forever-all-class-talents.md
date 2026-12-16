@@ -1,6 +1,6 @@
 # Forever talents across all nine classes
 
-**December 16, 2026.** The [comparison by talent](Forever-all-class-talents.csv) covers all 467 nodes in 27 reference trees. The first Mage correction to investigate is Arcane Meditation. The cap matches, but the runtime gives 15% casting regeneration at three points where the reference gives 50%. Several other classes have substantial changes in the latest tuning pass.
+**December 16, 2026.** The [comparison by talent](Forever-all-class-talents.csv) covers all 467 nodes in 27 reference trees. The audit identified a Mage Arcane Meditation discrepancy. The runtime has since been corrected to 50% casting regeneration at three points. Several other classes have substantial changes in the latest tuning pass.
 
 ## Rank caps
 
@@ -46,7 +46,7 @@ A match means every catalog listed for that node agrees on its maximum rank. The
 | Class | Comparison against the pinned reference |
 |---|---|
 | Hunter | MarksmanshipHunterSimRunner.cs applies 20% for Lone Wolf without an active pet. Spell 415370 gives 15%. Lethal Attacks agrees at 1% crit per point. |
-| Mage | MageSimRunner.cs passes 5/10/15% to FiveSecondManaRegenerationProcessor for Arcane Meditation. Spell 18462 gives 17/33/50%. The local historical text already agrees with the reference. |
+| Mage | Before correction, MageSimRunner.cs passed 5/10/15% to FiveSecondManaRegenerationProcessor for Arcane Meditation. Spell 18462 gives 17/33/50%. The local historical text already agrees with the reference. |
 | Mage | Arcane Concentration rolls once per execution on qualifying damage at 2% per point. [EV-0098](https://github.com/wowsims/forever/blob/7f10bcf381a8bcfce5163a0b66085293f05437fb/docs/evidence/EV-0098-arcane-concentration-chance-split-hotfix.md) supports six split opportunities on a full Arcane Missiles channel, one at start and five on missiles. At rank 5 that gives about 9.6% overall and fewer chances on clipped channels. |
 | Mage | Improved Scorch agrees at 33/67/100% in MageImprovedScorchProcessor.cs. Fingers of Frost uses a flat 15% base chance with one or two charges in MageSimRunner.cs. Impact agrees at 3/7/10% in MageImpactProcProcessor.cs. |
 | Priest | ShadowPriestSimRunner.cs gives Darkness 2% per rank, matching spell 15259. |

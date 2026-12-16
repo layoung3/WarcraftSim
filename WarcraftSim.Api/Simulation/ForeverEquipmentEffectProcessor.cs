@@ -179,8 +179,17 @@ public sealed class ForeverEquipmentEffectProcessor : ICombatEventProcessor
             }
             return;
         }
-        if(ev.Type is not (CombatEventType.Damage or CombatEventType.Healing or
-            CombatEventType.ResourceChanged) || ev.Amount is not >0m || ev.IsInternal)
+        if(ev.Type==CombatEventType.Damage && ev.SourceActorKey==_actorKey &&
+           ev.IsCritical && !ev.IsPeriodic && !ev.IsChannelTick && _active.Count>0)
+        {
+            foreach(var analyzer in _effects.Where(x=>x.Effect.ItemId==272438 && _active.ContainsKey(x.Id)))
+                _auras.RemoveAuras(context,context.GetActor(_actorKey)!,"equipment-"+analyzer.Id,
+                    _actorKey,"Analyzing Weaknesses consumed by a critical hit.");
+        }
+        // The Emblem also rolls on channel initiation, before any damage.
+        var missileStart=ev.Type==CombatEventType.AbilityChannelStarted && ev.AbilityKey=="arcane-missiles";
+        if(ev.IsInternal || (!missileStart && (ev.Type is not (CombatEventType.Damage or
+            CombatEventType.Healing or CombatEventType.ResourceChanged) || ev.Amount is not >0m)))
             return;
 
         foreach(var effect in _effects.Where(x=>x.Effect.Kind.StartsWith("proc",StringComparison.Ordinal)))
@@ -230,6 +239,9 @@ public sealed class ForeverEquipmentEffectProcessor : ICombatEventProcessor
         if(e.Trigger=="resource-gain")
             return ev.Type==CombatEventType.ResourceChanged && ownerSource && ownerTarget;
         if(!ownerSource)return false; // Pets and other raid actors never trigger owner gear.
+        if(e.ItemId==22268 && ev.AbilityKey=="arcane-missiles")
+            return ev.Type==CombatEventType.AbilityChannelStarted ||
+                (ev.Type==CombatEventType.Damage && ev.IsChannelTick);
         if(ev.Type==CombatEventType.Healing)
             return e.Trigger=="healing" || e.Trigger=="periodic-healing" &&
                 (ev.IsPeriodic || ev.IsChannelTick);

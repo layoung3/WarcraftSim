@@ -176,7 +176,8 @@ public sealed class MageSimRunner
         var priority = new PriorityRotationExecutor(rotation, "mage", "target", executor, true);
         var regen = new FiveSecondManaRegenerationProcessor("mage",
             request.Tuning.ManaRegenPerSecond, Math.Max(0m, stats.Get("mp5")),
-            request.Talents.Rank("arcane-meditation") * .05m,
+            // Spell 18462 rank values, build 71427.
+            request.Talents.Rank("arcane-meditation") switch { 1=>.17m,2=>.33m,3=>.50m,_=>0m },
             ()=>mage.ActiveAuras.Any(a=>a.Definition.Key=="mage-armor" &&
                 a.IsActiveAt(context.CurrentTimeSeconds)) ? .5m : 0m);
         var armorState=new MageArmorResistanceProcessor(

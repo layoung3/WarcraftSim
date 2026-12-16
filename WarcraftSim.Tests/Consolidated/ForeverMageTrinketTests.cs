@@ -57,10 +57,56 @@ public sealed class ForeverMageTrinketTests
     }
 
     [Fact]
+    public void AnalyzerExpiresOnFirstDirectCritAndStaffAppliesIntellect()
+    {
+        var r=MageSimRequest.CreatePreset("fire");
+        r.Character.Equipment=Gear(272438);
+        r.Character.Equipment.Items.Add(new(){ItemId=13937,SlotKey="main-hand"});
+        r.DurationSeconds=30;
+        r.CaptureTimeline=true;
+        r.SpellCritPercent=100;
+        r.BaseSpellHitPercent=100;
+        r.CustomPriority=["fireball"];
+        var run=new MageSimRunner().Run(r).Run;
+        var crit=run.Timeline.First(e=>e.Type==CombatEventType.Damage && e.IsCritical && !e.IsPeriodic);
+        Assert.Equal(crit.TimeSeconds,run.CustomMetrics["equipment-weakness-analyzer@trinket1-uptime-seconds"]);
+        Assert.Equal(30,run.CustomMetrics["equipment-headmasters-charge@main-hand-uptime-seconds"]);
+        Assert.Equal(90,ForeverEquipmentCatalog.FindItem(13937).Stats["spell-power"]);
+    }
+
+    [Fact]
     public void WarmthRestoresManaAfterSpending()
     {
         var sim=Sim(Gear(23027));
         Assert.Equal(500,sim.Run.CustomMetrics["equipment-warmth-of-forgiveness@trinket1-resource"]);
+    }
+
+    [Fact]
+    public void EmblemCanProcOnChannelStartAndIndividualMissiles()
+    {
+        var r=MageSimRequest.CreatePreset("arcane");
+        r.Character.Equipment=Gear(22268);
+        r.DurationSeconds=5.1m;
+        r.CaptureTimeline=true;
+        r.CustomPriority=["arcane-missiles"];
+        r.BaseSpellHitPercent=100;
+        r.UseMissileBarrage=false;
+        bool start=false, missile=false;
+        for(int seed=1;seed<=100 && !(start&&missile);seed++)
+        {
+            r.Seed=seed;
+            var events=new MageSimRunner().Run(r).Run.Timeline;
+            foreach(var proc in events.Where(x=>x.Type==CombatEventType.AuraApplied &&
+                x.EffectKey=="draconic-infused-emblem@trinket1"))
+            {
+                var simultaneous=events.Where(e=>e.TimeSeconds==proc.TimeSeconds &&
+                    e.AbilityKey=="arcane-missiles").ToList();
+                start |= simultaneous.Any(e=>e.Type==CombatEventType.AbilityChannelStarted);
+                missile |= simultaneous.Any(e=>e.Type==CombatEventType.Damage && e.IsChannelTick);
+            }
+        }
+        Assert.True(start);
+        Assert.True(missile);
     }
 
     [Fact]

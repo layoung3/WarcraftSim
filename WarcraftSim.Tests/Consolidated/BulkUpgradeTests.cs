@@ -21,6 +21,44 @@ public sealed class BulkUpgradeTests
     }
 
     [Fact]
+    public async Task BisUsesCurrentMageBuildAndCanStartFromLevelFiveGear()
+    {
+        var setup = Setup();
+        var mage = setup.Mage!;
+        mage.Character.Equipment.Items.Add(new() { SlotKey="chest", ItemId=2572 });
+        var baseline = new MageSimRunner().Run(mage).Dps;
+        var controller = new ForeverBulkUpgradesController();
+        var result = await controller.BestInSlot(new(setup, 1, true, true), default);
+        var response = Assert.IsType<OkObjectResult>(result);
+        var report = System.Text.Json.JsonSerializer.SerializeToElement(response.Value,
+            System.Text.Json.JsonSerializerOptions.Web);
+        Assert.Equal(baseline, report.GetProperty("baselineDps").GetDecimal());
+        Assert.True(report.GetProperty("bestDps").GetDecimal() > baseline);
+        Assert.InRange(report.GetProperty("tested").GetInt32(), 2, 300);
+        Assert.Equal(2572, Assert.Single(mage.Character.Equipment.Items).ItemId);
+        var items=report.GetProperty("items").EnumerateArray().ToArray();
+        Assert.Contains(items, i=>i.GetProperty("enchantSpellId").ValueKind==System.Text.Json.JsonValueKind.Number);
+        foreach(var i in items)
+        {
+            var item=ForeverEquipmentCatalog.FindItem(i.GetProperty("itemId").GetInt32());
+            Assert.NotEqual("raid",item.Acquisition);
+            Assert.NotEqual("client",item.VerificationStatus);
+        }
+        Assert.IsType<BadRequestObjectResult>(await controller.BestInSlot(new(setup, 21), default));
+    }
+
+    [Fact]
+    public void BisCanFindSetThresholdFromEmptyGearEvenWhenSinglesLose()
+    {
+        var pool=Enumerable.Range(226929,8).Select(ForeverEquipmentCatalog.FindItem);
+        var result=BestInSlotSearch.Run("mage",[],pool,
+            (items,runs)=>[items.Count>=6 ? 120m : items.Count==0 ? 100m : 80m],1,default);
+        Assert.Equal(120m,result.Dps);
+        Assert.True(result.Items.Count>=6);
+        Assert.Equal(100m,result.BaselineDps);
+    }
+
+    [Fact]
     public async Task SameStaffCanBeReenchantedAndOiledWithoutCrossCombiningVariants()
     {
         var setup = Setup();
@@ -40,6 +78,35 @@ public sealed class BulkUpgradeTests
         Assert.True(report.Results[2].Direct!.Delta > report.Results[1].Direct!.Delta);
         Assert.Null(gear.Items[0].EnchantSpellId);
         Assert.Null(gear.Items[0].TemporaryEnchantSpellId);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task BaselineTracksEquippedGearAndBothEnchantsAcrossComparisons(bool screen)
+    {
+        var setup = Setup();
+        var mage = setup.Mage!;
+        var gear = mage.Character.Equipment;
+        gear.Items.Add(new() { SlotKey = "main-hand", ItemId = 19102, EnchantSpellId = 22749,
+            TemporaryEnchantSpellId = 25122 });
+        gear.Items.Add(new() { SlotKey = "chest", ItemId = 2572 }); // Red Linen Robe
+        var search = new ForeverBulkUpgradesController.SearchRequest(setup,
+            [new("main-hand", 19102, "owned"), new("chest", 3292, "owned")], 1, 2, screen);
+        var controller = new ForeverBulkUpgradesController();
+        async Task<UpgradeReport> Compare()
+        {
+            var action = await controller.Search(search, default);
+            return Assert.IsType<UpgradeReport>(Assert.IsType<OkObjectResult>(action).Value);
+        }
+        var enchanted = await Compare();
+        Assert.Equal(new MageSimRunner().Run(mage).Dps, enchanted.BaselineDps);
+        Assert.True(enchanted.Results[0].Direct!.Delta < 0);
+        gear.Items[0].EnchantSpellId = null;
+        gear.Items[0].TemporaryEnchantSpellId = null;
+        var plain = await Compare();
+        Assert.Equal(enchanted.Results[0].Direct!.Dps, plain.BaselineDps);
+        Assert.Equal(0m, plain.Results[0].Direct!.Delta);
     }
 
     [Fact]

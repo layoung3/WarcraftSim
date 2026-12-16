@@ -1338,6 +1338,44 @@
   ],
   "effects": [
     {
+      "key": "weakness-analyzer",
+      "itemId": 272438,
+      "spellId": 1291101,
+      "kind": "on-use",
+      "trigger": "manual",
+      "modeled": true,
+      "provisional": true,
+      "sourceBuild": "1.60.1.71346",
+      "sourceUrl": "https://github.com/wowsims/forever/blob/7f10bcf381a8bcfce5163a0b66085293f05437fb/assets/database/db.json",
+      "statBonuses": {
+        "spell-critical-chance-percent": 5
+      },
+      "durationSeconds": 20,
+      "cooldownSeconds": 360,
+      "sharedCooldownGroup": "trinket-on-use",
+      "sharedCooldownSeconds": 20,
+      "autoUse": true,
+      "description": "+5% spell crit for 20s or until the first nonperiodic critical hit. 360s cooldown."
+    },
+    {
+      "key": "headmasters-charge",
+      "itemId": 13937,
+      "spellId": 18264,
+      "kind": "on-use",
+      "trigger": "manual",
+      "modeled": true,
+      "provisional": true,
+      "sourceBuild": "1.60.1.71346",
+      "sourceUrl": "https://github.com/wowsims/forever/blob/7f10bcf381a8bcfce5163a0b66085293f05437fb/assets/database/db.json",
+      "statBonuses": {
+        "intellect": 20
+      },
+      "durationSeconds": 900,
+      "cooldownSeconds": 600,
+      "autoUse": true,
+      "description": "+20 Intellect for 15 minutes. Self only. 600s cooldown."
+    },
+    {
       "key": "eye-of-the-beast",
       "itemId": 13968,
       "spellId": 1287840,
@@ -1433,7 +1471,7 @@
       "durationSeconds": 10,
       "procRateMode": "chance",
       "procChancePercent": 8,
-      "description": "8% per direct spell damage hit to gain 35 spell power for 10s, doubled against Dragonkin. Refreshes without stacking."
+      "description": "8% per direct spell damage hit, Arcane Missiles channel start or landed missile to gain 35 spell power for 10s, doubled against Dragonkin. Refreshes without stacking."
     },
     {
       "key": "ephemeral-power",

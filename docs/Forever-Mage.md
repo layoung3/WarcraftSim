@@ -2,13 +2,19 @@
 
 With .NET 10, run `dotnet run --project WarcraftSim.Api --no-launch-profile --urls http://localhost:5080` at the repository root. Open [Solo DPS](http://localhost:5080/solo-dps.html).
 
-## Compare a new drop with Sorcerer’s Regalia
+## Determine BiS
+
+Open **Equipment → Determine BiS** on a Mage, Hunter or Warlock. Set talents, consumes, buffs and the encounter first. The search compares against your equipped gear and current enchants. Empty slots are allowed. You can exclude known raid drops or client-only items from new proposals. Availability and class coverage are incomplete, particularly for Hunter and Warlock.
+
+The planner tries up to 300 builds including rejected combinations, using 1–20 runs per legal build. Static scores shortlist items, then the combat simulator compares whole builds at matched seeds. It tests set thresholds, paired slots, weapon configurations and enchant variants. **Best found** can miss combinations. Only **Equip recommended loadout** changes your equipment. Save your existing build first if you want to restore it later.
+
+## Compare drops with your current gear
 
 1. Select your Mage spec and race. Choose **Use historical baseline** if there is no verified level-60 record. This uses provisional base stats. Confirm your talent ranks, rotation, buffs, consumable inventory and encounter.
-2. In **Equipment → Bulk upgrades**, fill empty slots with Sorcerer’s Regalia. Equip the rest of your gear and adjust enchants, including temporary oils in **Buffs & Consumables**. Save your build. The comparison queue is separate from saved gear and lasts for this page session.
+2. Equip what you wear, including leveling items, and adjust enchants, including temporary oils in **Buffs & Consumables**. Use **Max required level** to narrow the picker. The character remains level 60. **Optional Mage starter gear** fills empty slots with Sorcerer’s Regalia only if selected. Save your build and verify the item list in **Bulk upgrades**. The comparison queue is separate from saved gear and lasts for this page session.
 3. Click the slot for your new drop. Search by name or ID. **Add to bulk** queues the specific selection. Use the Enchants tab to add a different version, including variants of your current item. **Add page to bulk** queues eligible search results with the slot’s current enchants. Check for incompatible weapon enchants.
 4. Include alternatives you own, can farm or would need from another raid. Check each source label. Drop sources are approximate and unknown sources default to raid. Source means how you can obtain the entire item and enchant combination.
-5. Start with three swaps and 20 runs. Every candidate is tested alone and with all selected alternatives up to that depth, with one choice per slot and the same sequence of seeds. Increase runs for close results. Maximums are 32 candidates, six simultaneous changes, 100 runs per build and 10,000 simulations including the baseline.
+5. Start with three swaps and 20 runs. In Exact mode every candidate is tested alone and with all selected alternatives up to that depth, with one choice per slot and the same sequence of seeds. Increase runs for close results. Maximums are 32 candidates, eight simultaneous changes, 100 runs per build and 10,000 simulations including the baseline. For large searches see [screening and availability](audits/Forever-Mage-upgrades.md).
 6. **Compare to equipped** leaves your build intact. Check the direct gain, set losses, easiest positive combination and highest sampled DPS with the item. **Equip this combination** replaces the specified slots after validation. Save the new build separately if you want to keep both.
 
 The planner treats each candidate as the drop you just received. Its recommendation depends on what else you need. A combination must beat the current gear and the best legal subset of its supporting changes without that drop. Hold means no positive contribution in this search. A different enchant, untested item or deeper search could change that. A two-handed swap clears an existing off-hand. To replace a staff with a one-handed weapon and off-hand, queue both.
@@ -17,7 +23,7 @@ The live Sorcerer’s set has its last modeled DPS threshold at six pieces. Star
 
 ## Interpret results
 
-**Simulate** produces a report. The Mage charts show a representative run. Stat scaling reruns the build with one stat increment at a time. The duration chart retimes scripted phases and adds proportionally. Real cooldowns, item schedules and rotation thresholds retain their times. Damage by target requires timeline capture. The comparison and scaling errors describe seed variability only. Testing many combinations increases the chance of a lucky result. Confirm a close upgrade with a fresh seed and more iterations.
+**Simulate** produces a report. The Mage charts show a representative run. Enable timeline capture for mana after individual events, cooldown starts and spell outcomes. Interpolated lines omit continuous regeneration details. Interrupted starts count. Stat scaling reruns the build with one stat increment at a time. The duration chart retimes scripted phases and adds proportionally. Real cooldowns, item schedules and rotation thresholds retain their times. Damage by target requires timeline capture. The comparison and scaling errors describe seed variability only. Testing many combinations increases the chance of a lucky result. Confirm a close upgrade with a fresh seed and more iterations.
 
 See [gear and conditions](audits/Forever-Mage-gear-conditions.md), [catalog](audits/forever-mage-catalog.md), [encounter assumptions](audits/Forever-mage-raid-benchmarks.md) and [consumables](audits/Forever-Mage-consumables.md) for sources and gaps.
 
@@ -29,7 +35,7 @@ Run `dotnet test -c Release`, `node tools/solo-dps-raids.test.cjs` and `node too
 
 Under **Encounter**, pick **Custom / clear script** and **Replace script at current duration** to clear a template. Set the duration, target health, enemy type, biome and optional equipment flags. Enable scripted boss health for health milestones and timed add waves. Save or export the build to retain the fight. Replacing the script clears old add windows and resets enemy type.
 
-**Talents → WoWSims Forever talents** offers eight starting builds across three specializations, pinned to [WoWSims Forever 91da52d](https://github.com/wowsims/forever/blob/91da52dadbb1f20782331d737e4e748df5d854c1/ui/specs/mage/dps/presets.ts). Apply replaces talents and custom priority, retains gear and consumes, and uses the local adaptive rotation with selected cooldowns. Exact WoWSims priority conditions, reaction delay, projectile flight and sequences of pre-pull actions are outside this implementation. Change or disable the single opening cast under **Encounter → Mage opening & armor**.
+**Talents → WoWSims Forever talents** offers eight starting builds across three specializations, pinned to [WoWSims Forever 91da52d](https://github.com/wowsims/forever/blob/91da52dadbb1f20782331d737e4e748df5d854c1/ui/specs/mage/dps/presets.ts). Apply replaces talents and custom priority, retains gear and consumes, and uses the local adaptive rotation with selected cooldowns. See [adaptive priorities and reaction time](audits/Forever-Mage-rotation.md) for modeled conditions. Configure timed preparation buffs and one opening spell under **Encounter → Mage opening & armor**. Projectile travel is still excluded.
 
 ## Compare logs
 
@@ -47,4 +53,8 @@ Run with timeline capture to compare an exported player's cast counts to the mos
 
 ### Optional public report export
 
-The standalone Python helper expects a Warcraft Logs API client for public data. Run `python tools/export_wcl_casts.py --check` from the repository root in a local terminal. Both prompts hide your input. The helper checks OAuth and the public API without saving credentials. For automation, it also accepts WCL_CLIENT_ID and WCL_CLIENT_SECRET from the process environment. Keep credentials out of the browser, shared builds and source control. Run `python tools/export_wcl_casts.py REPORT_CODE FIGHT_ID SOURCE_ID > casts.json` with the 16-character report code, fight number and player's report actor ID. This fetches the fight's cast pages, without adding a rank. Use the JSON importer above. Live service access is unverified. Offline tests cover page traversal and event filtering with mock results.
+The standalone Python helper expects a Warcraft Logs API client for public data. Run `python tools/export_wcl_casts.py --check` from the repository root in a local terminal. Both prompts hide your input. The helper checks OAuth and the public API without saving credentials. For automation, it also accepts WCL_CLIENT_ID and WCL_CLIENT_SECRET from the process environment. Keep credentials out of the browser, shared builds and source control. Run `python tools/export_wcl_casts.py REPORT_CODE FIGHT_ID SOURCE_ID > casts.json` with the 16-character report code, fight number and player's report actor ID. This fetches the fight's cast pages, without adding a rank. Use the JSON importer above. Public OAuth and report export verified on December 16, 2026.
+
+For automatic ranked import use `python tools/forever_wcl.py 251084 3337 3486 3342 > casts.json`. See the [35-player-fight study](audits/Forever-Mage-logs.md) for sampling, observed cooldowns, equipment and encounter timings. **Replace script at … WCL median** uses the top Mage sample for that encounter.
+
+The [ability audit](audits/Forever-all-class-abilities.md) and [talent audit](audits/Forever-all-class-talents.md) cover all nine classes and identify unresolved December balance changes.

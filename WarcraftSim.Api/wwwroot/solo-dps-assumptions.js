@@ -110,12 +110,18 @@
   if(tuning.mindNumbingPoisonCastTimeMultiplier<1||tuning.mindNumbingPoisonCastTimeMultiplier>3)throw Error('Legacy Rogue tuning mindNumbingPoisonCastTimeMultiplier must be from 1 through 3.');
   return tuning;
  }
+ // Previous reports predate the four extra Mage explosive options. Accept
+ // either complete inventory schema, keeping partial and active loads invalid.
+ const previousInventory={...inactiveRequestDefaults.combatItems};
+ for(const field of ['thoriumGrenadeCharges','ironGrenadeCharges','crystalChargeCharges','stratholmeHolyWaterCharges'])
+  delete previousInventory[field];
  function validateLegacyRogueRequest(request){
   if(!record(request)||requestKeys.some(key=>!own(request,key))||
    Object.keys(request).some(key=>!requestKeys.includes(key)&&!own(inactiveRequestDefaults,key)))
    throw Error('Legacy Rogue required typed request fields are missing or unsupported.');
   for(const [key,value] of Object.entries(inactiveRequestDefaults))
-   if(own(request,key)&&!exactDefault(request[key],value))
+   if(own(request,key)&&!exactDefault(request[key],value)&&
+      !(key==='combatItems'&&exactDefault(request[key],previousInventory)))
     throw Error('Legacy Rogue '+key+' must be absent or its complete inactive default.');
   validateLegacyRogueReportTuning(request.tuning);
   return request;

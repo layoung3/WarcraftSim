@@ -287,3 +287,15 @@
 #mageInsights details {margin-top:.75rem}
 #mageInsights details summary {cursor:pointer;color:var(--gold2)}
 #mageInsights td {white-space:normal;font-variant-numeric:tabular-nums;min-width:5rem}
+
+#bisPanel, #gearStarter {margin:0 0 1rem;padding:1rem;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+#bisPanel summary, #gearStarter summary {color:var(--gold2);font-weight:700;cursor:pointer}
+#bisControls .toolbar, #gearStarter .bulk-line {display:flex;flex-wrap:wrap;align-items:center;gap:.7rem;margin:.65rem 0}
+#bisControls label {display:flex;align-items:center;gap:.4rem}
+#bisControls input[type=checkbox] {width:auto}
+#bisResults .table-wrap {overflow:auto;max-width:100%}
+#bisResults td {white-space:normal;min-width:9rem}
+#bisResults th {text-align:left}
+#bisStatus {color:var(--gold2)}
+#itemDialog .picker-search {flex-wrap:wrap}
+#itemMaxLevel {max-width:7rem}
