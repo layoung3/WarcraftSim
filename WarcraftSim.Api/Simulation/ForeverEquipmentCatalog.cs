@@ -271,16 +271,6 @@ public static class ForeverEquipmentCatalog
         // checked by the existing resolver.
         var cp172=ForeverEquipmentEffectsCatalog.GetCatalog();
         ValidateAdditiveIdentifiers(document,cp172);
-        foreach(var sourceEffect in cp172.Effects.Where(x=>x.ItemId is not null))
-        {
-            var sourceItem=cp172.Items.FirstOrDefault(x=>x.Id==sourceEffect.ItemId) ??
-                document.Items.FirstOrDefault(x=>x.Id==sourceEffect.ItemId);
-            if(sourceItem is null)
-                throw new InvalidOperationException($"Equipment effect {sourceEffect.Key} references unknown item {sourceEffect.ItemId}.");
-            foreach(var linked in sourceItem.Effects.Where(x=>x.SpellId==sourceEffect.SpellId &&
-                sourceEffect.SpellId.HasValue))
-                linked.ExecutionStatus=sourceEffect.Modeled?"modeled":"not-modeled";
-        }
         document.Items.AddRange(cp172.Items);
         document.Enchants.AddRange(cp172.Enchants);
         document.CatalogVersion=cp172.CatalogVersion;
@@ -345,6 +335,28 @@ public static class ForeverEquipmentCatalog
             }
         }
         ForeverMageCatalog.Register(document);
+        foreach(var sourceEffect in cp172.Effects.Where(x=>x.ItemId is not null))
+        {
+            var sourceItem=document.Items.FirstOrDefault(x=>x.Id==sourceEffect.ItemId);
+            if(sourceItem is null)
+                throw new InvalidOperationException($"Equipment effect {sourceEffect.Key} references unknown item {sourceEffect.ItemId}.");
+            // Mage snapshot rows carry tooltip text, without spell IDs. Only
+            // bind reviewed single-effect items from an executable snapshot.
+            if(sourceItem.MageSnapshot && sourceItem.VerificationStatus is "observed" or "client" &&
+               sourceItem.Effects.Count==1 && sourceEffect.Modeled && sourceEffect.SpellId.HasValue)
+            {
+                var reference=sourceItem.Effects.Single();
+                reference.SpellId=sourceEffect.SpellId;
+                reference.Kind=sourceEffect.Kind;
+                sourceItem.ImplementationStatus="dynamic";
+                sourceItem.UniqueEquipped=true;
+                if(sourceItem.Id==13968) sourceItem.Acquisition="quest";
+                sourceItem.Notes.Add(sourceEffect.Description);
+            }
+            foreach(var linked in sourceItem.Effects.Where(x=>x.SpellId==sourceEffect.SpellId &&
+                sourceEffect.SpellId.HasValue))
+                linked.ExecutionStatus=sourceEffect.Modeled?"modeled":"not-modeled";
+        }
         if (document.Items.Select(x => x.Id).Distinct().Count() != document.Items.Count ||
             document.Enchants.Select(x => x.SpellId).Distinct().Count() != document.Enchants.Count)
             throw new InvalidOperationException("The equipment catalog contains duplicate item or enchant IDs.");
@@ -370,6 +382,8 @@ public sealed class ForeverEquipmentItem
     public string Acquisition { get; set; } = "unknown";
     [System.Text.Json.Serialization.JsonIgnore]
     internal bool MageSnapshot { get; set; }
+    internal bool MageExecutable => ImplementationStatus is "static" or "dynamic" &&
+        Effects.All(e=>e.ExecutionStatus=="modeled");
     public int Id { get; set; }
     public string Name { get; set; } = "";
     public int RequiredLevel { get; set; }

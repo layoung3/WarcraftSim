@@ -16,9 +16,9 @@ public static class ForeverEquipmentEligibility
         if(item.MageSnapshot)
         {
             var mage = classKey == "mage";
-            var available = item.ImplementationStatus == "static";
+            var available = item.MageExecutable;
             return new(item.Id,classKey,mage ? "provisional" : "pending",mage ? "provisional" : "pending",
-                item.Effects.Count == 0 ? "supported" : "unimplemented",mage && available,
+                item.Effects.All(e=>e.ExecutionStatus=="modeled") ? "supported" : "unimplemented",mage && available,
                 item.SourceBuild,item.SourceUrl,null,null,null,null,null,"provisional",
                 !mage ? ["The published simulation slice covers Mage only."] :
                 !available ? ["Pending values or unsupported equipment effects."] :

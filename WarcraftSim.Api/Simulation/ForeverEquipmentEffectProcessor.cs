@@ -18,6 +18,7 @@ public sealed class ForeverEquipmentEffectProcessor : ICombatEventProcessor
         decimal WeaponSpeedSeconds,Random Rng);
     private sealed record Active(Guid AuraInstanceId,Dictionary<string,decimal> StatBonuses,
         int Stacks,decimal StartedAt);
+    private readonly string _enemyType;
     private readonly List<Instance> _effects=[];
     private readonly Dictionary<string,Active> _active=new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string,decimal> _nextAvailable=new(StringComparer.OrdinalIgnoreCase);
@@ -51,6 +52,7 @@ public sealed class ForeverEquipmentEffectProcessor : ICombatEventProcessor
     {
         ArgumentNullException.ThrowIfNull(loadout);
         ArgumentNullException.ThrowIfNull(loadout.Items);
+        _enemyType=loadout.EnemyType;
         _actorKey=actorKey;_targetKey=targetKey;_auras=auras;_executor=executor;
         _seed=seed;_autoAttacks=autoAttacks;
         _classKey=classKey;_onStatDelta=onStatDelta;
@@ -375,10 +377,16 @@ public sealed class ForeverEquipmentEffectProcessor : ICombatEventProcessor
             MaxStacks=max
         },_actorKey,"equipment-"+instance.Id,instance.Id);
         var oldHaste=actor.Stats.Get("haste-percent");
+        // Resolve conditional aura bonuses on a private copy. The catalog is
+        // shared across simultaneous gear comparisons with different targets.
+        var raw=new WarcraftSim.Core.Stats.StatCollection {
+            Values=new(e.StatBonuses,StringComparer.OrdinalIgnoreCase)
+        };
+        ForeverGearConditions.ResolveEnemy(raw,_enemyType);
         var derived=_classKey is null ?
-            new Dictionary<string,decimal>(e.StatBonuses,StringComparer.OrdinalIgnoreCase) :
+            raw.Values :
             new Dictionary<string,decimal>(ForeverEquipmentDynamicStatResolver.ResolveDelta(
-                _classKey,actor.Level,e.StatBonuses),StringComparer.OrdinalIgnoreCase);
+                _classKey,actor.Level,raw.Values),StringComparer.OrdinalIgnoreCase);
         if(previous is null || previous.Stacks<stacks)
             ApplyDelta(context,actor,derived);
         _autoAttacks?.RescheduleForHasteChange(context,_actorKey,

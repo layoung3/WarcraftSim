@@ -1,0 +1,81 @@
+using WarcraftSim.Api.Simulation;
+using WarcraftSim.Core.Characters.Equipment;
+using WarcraftSim.Core.Simulation.Engine;
+
+namespace WarcraftSim.Tests.Consolidated;
+
+public sealed class ForeverMageTrinketTests
+{
+    private static CharacterEquipmentLoadout Gear(params int[] ids) =>
+        new() { Items=ids.Select((id,index)=>new CharacterEquipmentItem {
+            ItemId=id,SlotKey=$"trinket{index+1}"
+        }).ToList() };
+
+    private static MageSimResponse Sim(CharacterEquipmentLoadout gear,int seed=42)
+    {
+        var request=MageSimRequest.CreatePreset("fire");
+        request.Character.Equipment=gear;
+        request.Seed=seed;
+        request.CaptureTimeline=true;
+        request.DurationSeconds=75;
+        request.BaseSpellHitPercent=100;
+        request.SpellCritPercent=0;
+        request.TargetMaximumHealth=5000000;
+        return new MageSimRunner().Run(request);
+    }
+
+    [Theory]
+    [InlineData(13968,1287840)]
+    [InlineData(274615,1295233)]
+    [InlineData(21473,26166)]
+    [InlineData(22268,1318931)]
+    [InlineData(23027,28760)]
+    public void DynamicEffectsAreLinkedOnceAndRestrictedToMages(int id,int spell)
+    {
+        var item=ForeverEquipmentCatalog.FindItem(id);
+        Assert.True(ForeverEquipmentEligibility.Assess(item,"mage").CanExecute);
+        Assert.Equal("modeled",Assert.Single(item.Effects).ExecutionStatus);
+        var gear=ForeverSharedEquipmentResolver.Resolve(Gear(id),"mage");
+        Assert.Equal(0,gear.RawStats.Get("spell-power"));
+        Assert.Equal(spell,Assert.Single(ForeverEquipmentEffectsCatalog.Select(gear.Loadout)).SpellId);
+        Assert.Throws<ArgumentException>(()=>ForeverSharedEquipmentResolver.Resolve(Gear(id,id),"mage"));
+        Assert.Throws<ArgumentException>(()=>ForeverSharedEquipmentResolver.Resolve(Gear(id),"warlock"));
+    }
+
+    [Theory]
+    [InlineData(274615,"heart-of-the-primeval")]
+    [InlineData(21473,"obsidian-insight")]
+    public void SharedTrinketLockoutDelaysDamageBuff(int id,string key)
+    {
+        var sim=Sim(Gear(13968,id));
+        Assert.True(sim.DamageDone>Sim(Gear(13968)).DamageDone);
+        Assert.Equal(20,sim.Run.CustomMetrics["equipment-eye-of-the-beast@trinket1-uptime-seconds"]);
+        Assert.Equal(30,sim.Run.CustomMetrics[$"equipment-{key}@trinket2-uptime-seconds"]);
+        var applied=Assert.Single(sim.Run.Timeline,e=>e.EffectKey==key+"@trinket2" &&
+            e.Type==CombatEventType.AuraApplied);
+        Assert.Equal(20,applied.TimeSeconds);
+    }
+
+    [Fact]
+    public void WarmthRestoresManaAfterSpending()
+    {
+        var sim=Sim(Gear(23027));
+        Assert.Equal(500,sim.Run.CustomMetrics["equipment-warmth-of-forgiveness@trinket1-resource"]);
+    }
+
+    [Fact]
+    public void EmblemDoublesOnlyTheProcBonusAgainstDragonkin()
+    {
+        var gear=Gear(22268);
+        var baseline=Sim(Gear()).DamageDone;
+        var normal=Sim(gear);
+        Assert.True(normal.DamageDone>baseline);
+        gear.EnemyType="Dragonkin";
+        var dragon=Sim(gear);
+        Assert.Equal(normal.Run.CustomMetrics["equipment-draconic-infused-emblem@trinket1-activations"],
+            dragon.Run.CustomMetrics["equipment-draconic-infused-emblem@trinket1-activations"]);
+        Assert.Equal(2*(normal.DamageDone-baseline),dragon.DamageDone-baseline,2);
+        gear.EnemyType="humanoid";
+        Assert.Equal(normal.DamageDone,Sim(gear).DamageDone);
+    }
+}

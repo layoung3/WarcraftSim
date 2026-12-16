@@ -72,7 +72,7 @@ public static class ForeverSharedEquipmentResolver
                 throw new ArgumentException("Catalog equipment cannot override item stats or modifiers.");
 
             var item=ForeverEquipmentCatalog.FindItem(selection.ItemId.Value);
-            if(item.MageSnapshot && item.ImplementationStatus != "static")
+            if(item.MageSnapshot && !item.MageExecutable)
                 throw new ArgumentException($"Item {item.Id} is listed for reference only ({item.VerificationStatus}, {item.Effects.Count} unsupported effects).");
             ForeverPaladinEquipmentCatalog.ValidateReviewedExecutionScope(item,classKey);
             if(item.SourceStatus.StartsWith("classic-proxy",StringComparison.OrdinalIgnoreCase))

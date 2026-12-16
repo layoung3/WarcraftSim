@@ -1338,6 +1338,104 @@
   ],
   "effects": [
     {
+      "key": "eye-of-the-beast",
+      "itemId": 13968,
+      "spellId": 1287840,
+      "kind": "on-use",
+      "trigger": "manual",
+      "modeled": true,
+      "provisional": true,
+      "sourceBuild": "1.60.1.71346",
+      "sourceUrl": "https://github.com/wowsims/forever/blob/7f10bcf381a8bcfce5163a0b66085293f05437fb/assets/database/db.json",
+      "statBonuses": {
+        "spell-hit-chance-percent": 7
+      },
+      "durationSeconds": 20,
+      "cooldownSeconds": 300,
+      "sharedCooldownGroup": "trinket-on-use",
+      "sharedCooldownSeconds": 20,
+      "autoUse": true,
+      "description": "+7% spell hit for 20s, 300s cooldown."
+    },
+    {
+      "key": "heart-of-the-primeval",
+      "itemId": 274615,
+      "spellId": 1295233,
+      "kind": "on-use",
+      "trigger": "manual",
+      "modeled": true,
+      "provisional": true,
+      "sourceBuild": "1.60.1.71346",
+      "sourceUrl": "https://github.com/wowsims/forever/blob/7f10bcf381a8bcfce5163a0b66085293f05437fb/sim/core/spelldata/spells_auto_gen.go",
+      "statBonuses": {
+        "spell-power": 19
+      },
+      "durationSeconds": 30,
+      "cooldownSeconds": 360,
+      "sharedCooldownGroup": "trinket-on-use",
+      "sharedCooldownSeconds": 30,
+      "autoUse": true,
+      "description": "+19 spell power for 30s, 360s cooldown."
+    },
+    {
+      "key": "obsidian-insight",
+      "itemId": 21473,
+      "spellId": 26166,
+      "kind": "on-use",
+      "trigger": "manual",
+      "modeled": true,
+      "provisional": true,
+      "sourceBuild": "1.60.1.71346",
+      "sourceUrl": "https://github.com/wowsims/forever/blob/7f10bcf381a8bcfce5163a0b66085293f05437fb/assets/database/db.json",
+      "statBonuses": {
+        "spell-power": 50,
+        "spell-penetration": 100
+      },
+      "durationSeconds": 30,
+      "cooldownSeconds": 180,
+      "sharedCooldownGroup": "trinket-on-use",
+      "sharedCooldownSeconds": 30,
+      "autoUse": true,
+      "description": "+50 spell power and +100 spell penetration for 30s, 180s cooldown. Mage mitigation does not consume penetration yet."
+    },
+    {
+      "key": "warmth-of-forgiveness",
+      "itemId": 23027,
+      "spellId": 28760,
+      "kind": "on-use",
+      "trigger": "manual",
+      "modeled": true,
+      "provisional": true,
+      "sourceBuild": "1.60.1.71346",
+      "sourceUrl": "https://github.com/wowsims/forever/blob/7f10bcf381a8bcfce5163a0b66085293f05437fb/assets/database/db.json",
+      "resourceKey": "mana",
+      "resourceMinimum": 500,
+      "resourceMaximum": 500,
+      "activationMissingResourceMinimum": 500,
+      "cooldownSeconds": 180,
+      "autoUse": true,
+      "description": "Restores 500 mana when missing at least 500, 180s cooldown."
+    },
+    {
+      "key": "draconic-infused-emblem",
+      "itemId": 22268,
+      "spellId": 1318931,
+      "kind": "proc-stats",
+      "trigger": "spell-hit",
+      "modeled": true,
+      "provisional": true,
+      "sourceBuild": "1.60.1.71346",
+      "sourceUrl": "https://github.com/wowsims/forever/blob/7f10bcf381a8bcfce5163a0b66085293f05437fb/sim/common/forever/items_trinkets.go",
+      "statBonuses": {
+        "spell-power": 35,
+        "spell-power-vs-dragonkin": 35
+      },
+      "durationSeconds": 10,
+      "procRateMode": "chance",
+      "procChancePercent": 8,
+      "description": "8% per direct spell damage hit to gain 35 spell power for 10s, doubled against Dragonkin. Refreshes without stacking."
+    },
+    {
       "key": "ephemeral-power",
       "itemId": 18820,
       "kind": "on-use",

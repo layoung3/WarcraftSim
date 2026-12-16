@@ -24,3 +24,19 @@ These four trinkets have no random combat proc, no on-use effect and no cooldown
 | [Seal of the Dawn](https://foreverchanges.pro/item/13209/seal-of-the-dawn) | +78 attack power against undead only. Does not increase Mage spell damage. |
 
 Rune and Seal share the unique-equipped group Trinket of the Dawn. Either can occupy one trinket slot. Equipping both fails validation. Collecting Scourgestones is outside combat simulation. The raw item snapshot contains doubled aggregate values for Rune and Seal, corrected during catalog registration.
+
+## Mage trinket effects
+
+The following IDs use the 71346 snapshot tooltips and [WoWSims Forever item data](https://github.com/wowsims/forever/blob/7f10bcf381a8bcfce5163a0b66085293f05437fb/assets/database/db.json) with [spell data](https://github.com/wowsims/forever/blob/7f10bcf381a8bcfce5163a0b66085293f05437fb/sim/core/spelldata/spells_auto_gen.go). Durations and amounts are source-backed. Auto-use and proc eligibility remain simulation assumptions pending Mage log verification. Client-only entries do not certify that a boss or item is currently available.
+
+| Item ID | Effect in Mage DPS | Personal cooldown | Shared trinket lockout |
+| --- | --- | --- | --- |
+| Eye of the Beast 13968 | +1% passive crit and +7% spell hit for 20s on use (1287840) | 300s | 20s |
+| Heart of the Primeval 274615 | +19 spell power for 30s (1295233) | 360s | 30s |
+| Eye of Moam 21473 | +50 spell power and +100 spell penetration for 30s (26166) | 180s | 30s |
+| Warmth of Forgiveness 23027 | +10 MP5 and 500 mana on use (28760) | 180s | None |
+| Draconic Infused Emblem 22268 | 8% chance per direct damaging spell hit to gain 35 spell power for 10s, or 70 against Dragonkin (1318931 → 1318930) | None | None |
+
+The first ready trinket in loadout order activates at combat start. Others wait for their shared category and personal cooldowns. Warmth waits until at least 500 mana is missing. Heart uses the category and cooldown in spell 1295233. Penetration has no damage impact while the Mage simulator assumes no mitigation. Timed spell power uses the existing live direct spell scaling path. Periodic effects keep their existing snapshots.
+
+The [Emblem proc rate](https://github.com/wowsims/forever/blob/7f10bcf381a8bcfce5163a0b66085293f05437fb/sim/common/forever/items_trinkets.go#L601) is a community estimate. A second proc refreshes the buff. Direct hits on multiple targets each qualify. Channel ticks, periodic damage and spells with no damage event are excluded. The encounter-wide enemy type controls the doubling.
