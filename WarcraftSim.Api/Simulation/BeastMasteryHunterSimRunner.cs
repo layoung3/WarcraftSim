@@ -572,7 +572,7 @@ public sealed class BeastMasteryHunterSimRunner
             var focused=activePet?1m+.01m*talents.Rank("focused-fire"):1m;
             if(sourceKey==hunter.Key)
                 return focused*(req.TargetIsTracked?1m+.01m*trackingRank:1m)*
-                    (!activePet && mmTalents.Rank("lone-wolf")>0?1.20m:1m);
+                    (!activePet && mmTalents.Rank("lone-wolf")>0?1.15m:1m);
             var petOrHawk=sourceKey==pet?.Key || sourceKey.StartsWith("hawk-",StringComparison.Ordinal);
             if(!petOrHawk)return 1m;
             var value=focused*(1m+.03m*talents.Rank("unleashed-fury"));

@@ -381,7 +381,7 @@ public sealed class MarksmanshipHunterSimRunner
                 "CP167 Hawk: opt-in rank-7 +120 ranged Attack Power and 120 Mana via exclusive source aura. Volley: 6x Arcane area pulses on configured fixed enemies; 8-yard geometry remains unmodeled.",
                 "Aimed Shot and Multi-Shot use the shared engine cooldown; Arcane Shot is independent.",
                 "Lone Wolf, Careful Aim, level-60 Trueshot Aura, improved stings, Barrage, Sniper Shot, Rapid Fire, Rapid Killing, and 15-second conditional recuperation are connected.",
-                "70753 hotfix source data: Aimed Shot 2s/350 rank-6 bonus, Sniper Shot rank-3 590 bonus/365 Mana, Trueshot Aura rank-5 100 RAP, Arcane Shot rank-8 280 + 15% RAP and Serpent Sting rank-9 135/tick + 5% RAP; dynamic coefficients and encounters still require live logs.",
+                "Rank defaults: Aimed Shot 2s/350 rank-6 bonus, Sniper Shot rank-3 590 bonus/365 Mana, Trueshot Aura rank-5 100 RAP, Arcane Shot rank-8 196 + 10.5% RAP (EV-0068) and Serpent Sting rank-9 135/tick + 5% RAP; dynamic coefficients and encounters still require live logs.",
                 "Rapid Killing is supported on eligible owner kills and source-owned Serpent Sting target deaths; raid-party kill attribution is encounter-limited.",
                 "Scatter Shot spell 19503: real weapon/AP damage, 8% base Mana, 30s cooldown, landed 4s damage-break disorient, Auto Shot stop. The 15-yard range and enemy disorientation AI are not simulated.",
                 "Trueshot Aura grants 100 live RAP by source-owned aura application, with clean reversal and pet inheritance; raid-wide distribution is not represented. Ammo, trap geometry and range remain deferred."
@@ -579,7 +579,7 @@ public sealed class MarksmanshipHunterSimRunner
                 source.Abilities.TryGetValue(ability.Key,out var registered) &&
                 registered.Definition.ClassKey=="hunter" && !registered.Definition.IsPassive;
             if(source.Key=="hunter" && ownerClassAttack && !activePet && talents.Rank("lone-wolf")>0)
-                rawAmount*=1.20m;
+                rawAmount*=1.15m;
             // Ranged Weapon Specialization is a ranged-weapon damage modifier,
             // not a blanket bonus to magical Stings, Arcane Shot or Volley.
             if (effect.SchoolKey == "physical" &&

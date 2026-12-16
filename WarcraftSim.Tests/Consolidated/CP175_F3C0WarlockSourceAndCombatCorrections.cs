@@ -29,10 +29,10 @@ public sealed class Cp175F3C0WarlockSourceAndCombatCorrections
     }
 
     [Theory]
-    [InlineData(0,86)]
-    [InlineData(100,114.6)]
-    [InlineData(200,143.2)]
-    public void AnnouncedWrackUsesEightySixPerTickAndPointTwoEightSixSpellPower(decimal sp,double expected)
+    [InlineData(0,60.2)]
+    [InlineData(100,80.22)]
+    [InlineData(200,100.24)]
+    public void WrackUsesLevelSixtyBaseAndSpellPowerPerTick(decimal sp,double expected)
     {
         var r=Owner("affliction","wrack");
         r.Talents.Ranks["shadow-mastery"]=0;
@@ -70,11 +70,11 @@ public sealed class Cp175F3C0WarlockSourceAndCombatCorrections
         r.Character.BaseStats.Values["spell-power"]=0m;
         var spell=ForeverWarlockDpsSpellbook.Create(r.Specialization,r.Talents,r.Tuning,0m,0m)
             .Single(x=>x.Key=="wrack");
-        Assert.Equal(86m,spell.Effects.Single(x=>x.Key=="wrack-tick").MinimumValue);
+        Assert.Equal(60.2m,spell.Effects.Single(x=>x.Key=="wrack-tick").MinimumValue);
         r.DurationSeconds=7m;
         var sim=new WarlockSimRunner().Run(r);
         Assert.Contains(sim.Run.Timeline,e=>e.AbilityKey=="wrack" &&
-            e.Type==CombatEventType.Damage && e.IsChannelTick && e.Amount==86m);
+            e.Type==CombatEventType.Damage && e.IsChannelTick && e.Amount==60.2m);
         Assert.DoesNotContain(sim.Run.Timeline,e=>e.AbilityKey=="drain-mana");
     }
 

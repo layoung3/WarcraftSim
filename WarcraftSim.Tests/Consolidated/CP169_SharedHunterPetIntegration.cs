@@ -106,7 +106,7 @@ public sealed class Cp169CrossSpecSharedPetIntegration
                 e.Amount>0m && (afterDeath?e.TimeSeconds>died.TimeSeconds:
                     e.TimeSeconds<died.TimeSeconds)).Amount!.Value;
         Assert.Equal(Shot(alive,false),Shot(dead,false));
-        Assert.InRange(Math.Abs(Shot(alive,true)*1.20m-Shot(dead,true)),0m,.000001m);
+        Assert.InRange(Math.Abs(Shot(alive,true)*1.15m-Shot(dead,true)),0m,.000001m);
         Assert.Equal(1m,dead.Run.CustomMetrics["hunter-no-pet-lone-wolf"]);
         Assert.Equal(0m,alive.Run.CustomMetrics["hunter-no-pet-lone-wolf"]);
     }

@@ -55,9 +55,9 @@ public sealed class Cp175F3D0HunterSourceAndCombatCertification
         var ranks=new ForeverMarksmanshipHunterTalents();
         var book=ForeverMarksmanshipHunterSpellbook.Create(ranks,t,1000m,hasPet:true);
         var arcane=Assert.Single(book,x=>x.Key=="arcane-shot").Effects.Single();
-        Assert.Equal(280m,arcane.MinimumValue);
+        Assert.Equal(196m,arcane.MinimumValue);
         Assert.Equal("attack-power",arcane.ScalingStatKey);
-        Assert.Equal(.15m,arcane.ScalingCoefficient);
+        Assert.Equal(.105m,arcane.ScalingCoefficient);
         var serpent=Assert.Single(book,x=>x.Key=="serpent-sting")
             .Effects.Single(x=>x.Key=="serpent-sting-tick");
         Assert.Equal(162m,serpent.MinimumValue); // 135 x Improved Stings rank 3 1.20
@@ -102,8 +102,8 @@ public sealed class Cp175F3D0HunterSourceAndCombatCertification
         var aimed=Assert.Single(spells,x=>x.Key=="aimed-shot").Effects.Single();
         var serpent=Assert.Single(spells,x=>x.Key=="serpent-sting")
             .Effects.Single(x=>x.Key=="serpent-tick");
-        Assert.Equal(280m,arcane.MinimumValue);
-        Assert.Equal(.15m,arcane.ScalingCoefficient);
+        Assert.Equal(196m,arcane.MinimumValue);
+        Assert.Equal(.105m,arcane.ScalingCoefficient);
         Assert.Equal(590m,aimed.MinimumValue);
         Assert.Equal(135m,serpent.MinimumValue);
         Assert.Equal(.05m,serpent.ScalingCoefficient);
@@ -121,8 +121,8 @@ public sealed class Cp175F3D0HunterSourceAndCombatCertification
         var arcane=Assert.Single(spells,x=>x.Key=="arcane-shot").Effects.Single();
         var serpent=Assert.Single(spells,x=>x.Key=="serpent-sting")
             .Effects.Single(x=>x.Key=="serpent-tick");
-        Assert.Equal(280m,arcane.MinimumValue);
-        Assert.Equal(.15m,arcane.ScalingCoefficient);
+        Assert.Equal(196m,arcane.MinimumValue);
+        Assert.Equal(.105m,arcane.ScalingCoefficient);
         Assert.Equal("hunter-ranged-attack-power",arcane.ScalingStatKey);
         Assert.Equal(135m,serpent.MinimumValue);
         Assert.Equal(.05m,serpent.ScalingCoefficient);
@@ -203,7 +203,7 @@ public sealed class Cp175F3D0HunterSourceAndCombatCertification
         var petUnavailable=new MarksmanshipHunterSimRunner().Run(Make(1,true,20m));
         Assert.Equal(0m,petUnavailable.PetDamage);
         Assert.Equal(0m,petUnavailable.PetUptimeSeconds);
-        Assert.InRange(Math.Abs(FirstAuto(petUnavailable)-FirstAuto(noTalent)*1.20m),
+        Assert.InRange(Math.Abs(FirstAuto(petUnavailable)-FirstAuto(noTalent)*1.15m),
             0m,.000001m);
         var activeBaseline=new MarksmanshipHunterSimRunner().Run(Make(0,true,0m));
         var active=new MarksmanshipHunterSimRunner().Run(Make(1,true,0m));
@@ -211,7 +211,7 @@ public sealed class Cp175F3D0HunterSourceAndCombatCertification
         Assert.Equal(FirstAuto(activeBaseline),FirstAuto(active));
         var petless=new MarksmanshipHunterSimRunner().Run(Make(1,false,0m));
         Assert.Equal(0m,petless.PetDamage);
-        Assert.InRange(Math.Abs(FirstAuto(petless)-FirstAuto(noTalent)*1.20m),
+        Assert.InRange(Math.Abs(FirstAuto(petless)-FirstAuto(noTalent)*1.15m),
             0m,.000001m);
     }
 

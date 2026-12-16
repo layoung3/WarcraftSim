@@ -79,8 +79,13 @@ public sealed class ForeverMarksmanshipHunterTuning
     public decimal SpiritRegenPerSecond { get; set; } = 10m;
     public decimal ManaPerFiveSeconds { get; set; } = 20m;
     public decimal TargetArmor { get; set; } = 3800m;
-    public decimal ArcaneShotDamage { get; set; } = 280m; // Forever 70753 rank 8 (Nov 3 hotfix)
-    public decimal ArcaneShotMana { get; set; } = 190m; // Forever 70532 rank 8, level 60
+    public decimal ArcaneShotDamage { get; set; } = 196m; // 14287, December 4 hotfix
+    // Retain an explicit flat override for saved tunings.
+    private decimal? _arcaneShotMana;
+    public decimal ArcaneShotMana {
+        get => _arcaneShotMana ?? BaseMana * .11m;
+        set => _arcaneShotMana = value;
+    }
     public decimal AimedShotBonusDamage { get; set; } = 350m; // 70753 rank 6
     public decimal AimedShotMana { get; set; } = 310m;
     public decimal MultiShotBonusDamage { get; set; } = 0m; // Forever single rank: removed old flat-damage ranks
@@ -117,7 +122,7 @@ public static class ForeverMarksmanshipHunterSpellbook
     {
         talent.Validate(); t.Validate();
         if (ap < 0m) throw new ArgumentOutOfRangeException(nameof(ap));
-        var lone = talent.Rank("lone-wolf") > 0 && !hasPet ? 1.20m : 1m;
+        var lone = talent.Rank("lone-wolf") > 0 && !hasPet ? 1.15m : 1m;
         // Forever's 14 AP / weapon DPS normalization. Non-verified coefficients stay editable.
         var weaponBase = (t.WeaponMinDamage + t.WeaponMaxDamage) / 2m;
         var efficiency = 1m - talent.Rank("efficiency") * .03m; // Forever 70532: 3/6/9/12/15%
@@ -163,7 +168,7 @@ public static class ForeverMarksmanshipHunterSpellbook
         var arcaneImpact = damage("arcane-shot-impact", "arcane",
             t.ArcaneShotDamage * lone);
         arcaneImpact.ScalingStatKey = "attack-power";
-        arcaneImpact.ScalingCoefficient = .15m * lone; // Nov 3: 15% AP.
+        arcaneImpact.ScalingCoefficient = .105m * lone; // EV-0068, post-hotfix RAP share.
         var arcane = shot("arcane-shot", t.ArcaneShotMana * efficiency, 0m,
             6m - .30m * talent.Rank("improved-arcane-shot"), arcaneImpact);
         var aimed = shot("aimed-shot", t.AimedShotMana * efficiency, 2m, 6m,

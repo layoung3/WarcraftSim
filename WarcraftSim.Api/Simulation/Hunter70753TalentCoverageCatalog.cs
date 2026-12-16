@@ -37,7 +37,7 @@ public static class Hunter70753TalentCoverageCatalog
         new("careful-aim","marksmanship",5,2,"fully-modeled","D","20%/rank Intellect contribution to owner Attack Power"),
         new("rapid-killing","marksmanship",2,3,"partially-modeled","C,E","Cooldown reduction and valid kill-triggered next-shot buff; raid kill attribution limited"),
         new("improved-arcane-shot","marksmanship",5,3,"fully-modeled","","0.3 sec/rank Arcane Shot independent cooldown reduction"),
-        new("lone-wolf","marksmanship",1,3,"fully-modeled","C","20% owner attack damage only without active pet; includes before engage and after loss"),
+        new("lone-wolf","marksmanship",1,3,"fully-modeled","C","15% owner attack damage only without active pet; includes before engage and after loss"),
         new("trueshot-aura","marksmanship",1,4,"partially-modeled","C,D","Rank-5 +100 owner live ranged AP through aura apply/remove and shared pet inheritance; party/raid distribution unmodeled"),
         new("mortal-shots","marksmanship",5,4,"fully-modeled","D","6%/rank ranged ability critical bonus"),
         new("rapid-recuperation","marksmanship",2,5,"fully-modeled","C","Conditional 15-second casting Mana regeneration after Serpent Sting"),

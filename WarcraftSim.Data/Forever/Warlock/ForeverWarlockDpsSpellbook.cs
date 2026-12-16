@@ -62,7 +62,7 @@ public static class ForeverWarlockDpsSpellbook
         var corruption = spell("corruption", "Corruption", cost(tuning.CorruptionMana),
             Math.Max(0m, 2m - .4m * talents.Rank("improved-corruption")),
             dot("corruption-tick", "corruption", "shadow",
-                (tuning.CorruptionTick + spellPower * .17m) * periodicBonus * shadowBonus *
+                (tuning.CorruptionTick + spellPower * .20m) * periodicBonus * shadowBonus *
                 (1m + talents.Rank("improved-corruption") * .02m), 18m));
         var bane = spell("bane-of-agony", "Bane of Agony", cost(tuning.BaneMana), 0m,
             dot("bane-tick", "bane-of-agony", "shadow",
@@ -249,7 +249,7 @@ public static class ForeverWarlockDpsSpellbook
                     dot("siphon-life-tick", "siphon-life", "shadow",
                         (tuning.SiphonLifeTick + spellPower * tuning.SiphonLifeCoefficientPerTick) *
                         shadowBonus, 30m, 3m)));
-            var wrackTick = hit("wrack-tick", "shadow", (tuning.WrackTick + spellPower * .286m) *
+            var wrackTick = hit("wrack-tick", "shadow", (tuning.WrackTick + spellPower * .2002m) *
                 periodicBonus * shadowBonus);
             wrackTick.ApplyOnChannelTick = true;
             var wrack = spell("wrack", "Wrack", cost(tuning.WrackMana), 0m, wrackTick,
@@ -303,9 +303,10 @@ public static class ForeverWarlockDpsSpellbook
 
 public sealed class ForeverWarlockTuning
 {
-    // Explicit, provisional level-60 beta values (not guaranteed client ranks).
-    public decimal CorruptionTick { get; set; } = 130m;
-    public decimal CorruptionMana { get; set; } = 320m;
+    // Level 60 averages. Corruption, Immolate and Shadow Bolt use book ranks
+    // 25311, 25309 and 25307. See the Hunter and Warlock tuning audit.
+    public decimal CorruptionTick { get; set; } = 73m;
+    public decimal CorruptionMana { get; set; } = 340m;
     // Current Forever 70532 rank 6: 552 base Shadow over 24s/12 ticks,
     // or 46 unmodified average per tick. It ramps instead of hitting flat.
     public decimal BaneTick { get; set; } = 46m;
@@ -313,29 +314,28 @@ public sealed class ForeverWarlockTuning
     // Client tooltip: 5% base Mana (approximately 43 at level 60);
     // kept tunable because derived base Mana differs from equipped maximum.
     public decimal BaneOfHavocMana { get; set; } = 43m;
-    public decimal ImmolateDirect { get; set; } = 230m;
-    public decimal ImmolateTick { get; set; } = 78m;
+    public decimal ImmolateDirect { get; set; } = 158m;
+    public decimal ImmolateTick { get; set; } = 55m;
     public decimal ImmolateMana { get; set; } = 380m;
     public decimal ShadowBoltDamage { get; set; } = 268m;
-    public decimal ShadowBoltMana { get; set; } = 360m;
+    public decimal ShadowBoltMana { get; set; } = 380m;
     public decimal DrainLifeTick { get; set; } = 51m; // Forever level-54 rank 6.
     public decimal DrainLifeMana { get; set; } = 300m;
     public decimal DrainLifeCoefficientPerTick { get; set; } = .1m; // provisional
     public decimal SiphonLifeTick { get; set; } = 41m; // Forever level-58 rank 4.
     public decimal SiphonLifeMana { get; set; } = 365m;
     public decimal SiphonLifeCoefficientPerTick { get; set; } = .1m; // provisional
-    public decimal SearingPainDamage { get; set; } = 114m; // Forever rank 6, 105-123
+    public decimal SearingPainDamage { get; set; } = 116.4m; // 17923, 114 + 2 levels at 1.2
     public decimal SearingPainMana { get; set; } = 168m;
-    public decimal ShadowburnDamage { get; set; } = 266m; // Forever rank 6, 251-281
+    public decimal ShadowburnDamage { get; set; } = 273.2m; // 18871, 266 + 4 levels at 1.8
     public decimal ShadowburnMana { get; set; } = 365m;
-    // Announced Nov 2 for release (not verified in client 70753): level 60
-    // 86 Shadow/sec and 0.286 SP coefficient per channel tick.
-    public decimal WrackTick { get; set; } = 86m;
-    public decimal WrackMana { get; set; } = 240m;
-    public decimal SoulFireDamage { get; set; } = 431m;
+    // Wrack 1316697, 25.2 + 20 levels at 1.75 per channel tick.
+    public decimal WrackTick { get; set; } = 60.2m;
+    public decimal WrackMana { get; set; } = 200m;
+    public decimal SoulFireDamage { get; set; } = 438.6m; // 17924, 431 + 4 levels at 1.9
     public decimal SoulFireMana { get; set; } = 335m;
-    public decimal IncinerateDamage { get; set; } = 320m;
-    public decimal IncinerateMana { get; set; } = 365m;
+    public decimal IncinerateDamage { get; set; } = 217m;
+    public decimal IncinerateMana { get; set; } = 325m;
     public decimal ConflagrateDamage { get; set; } = 282m; // 70532 rank 6: 251-313, midpoint
     public decimal ConflagrateMana { get; set; } = 255m; // 70532 level-60 rank 6
     public decimal LifeTapMana { get; set; } = 550m;

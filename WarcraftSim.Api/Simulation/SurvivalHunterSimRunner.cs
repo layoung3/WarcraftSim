@@ -605,7 +605,7 @@ public sealed class SurvivalHunterSimRunner
                     a.Definition.Key=="hunter-pet-active" &&
                     a.IsActiveAt(context.CurrentTimeSeconds))==true;
             if(source.Key=="hunter" && !activePet && mmTalents.Rank("lone-wolf")>0)
-                rawAmount*=1.20m;
+                rawAmount*=1.15m;
             if(source.Key=="hunter" && effect.SchoolKey=="physical" &&
                ability.Key is ("auto-shot" or "aimed-shot" or "multi-shot" or
                    "sniper-shot" or "scatter-shot"))

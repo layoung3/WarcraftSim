@@ -116,7 +116,7 @@ public sealed class Cp158HunterCorrectionsTests
     }
 
     [Fact]
-    public void LoneWolfIncreasesIdenticalAutoShotDamageByExactlyTwentyPercent()
+    public void LoneWolfIncreasesIdenticalAutoShotDamageByExactlyFifteenPercent()
     {
         static MarksmanshipHunterSimRequest Setup(bool lone) {
             var build = Talents();
@@ -131,7 +131,7 @@ public sealed class Cp158HunterCorrectionsTests
         var b = new MarksmanshipHunterSimRunner().Run(Setup(true));
         var baseline = a.Run.Summary.Abilities["auto-shot"].DamageDone;
         var buffed = b.Run.Summary.Abilities["auto-shot"].DamageDone;
-        Assert.InRange(buffed / baseline, 1.199999m, 1.200001m);
+        Assert.InRange(buffed / baseline, 1.149999m, 1.150001m);
     }
 
     [Fact]
@@ -175,7 +175,7 @@ public sealed class Cp158HunterCorrectionsTests
         Assert.True(result.Run.CustomMetrics["hunter-rapid-killing-consumes"] > 0m);
         Assert.Contains(result.Run.Timeline, e => e.AbilityKey == "rapid-killing" &&
             e.EffectKey == "hunter-rapid-killing-consumed");
-        // 217 Arcane * 1.2 Lone Wolf * 1.2 Rapid Killing = 312.48 raw damage.
+        // Arcane Shot now scales from 196 + 10.5% RAP before modifiers.
         Assert.Contains(result.Run.Timeline, e => e.Type == CombatEventType.Damage &&
             e.AbilityKey == "arcane-shot" && e.RawAmount is >= 312.48m);
         Assert.Contains(result.Run.Timeline, e => e.AbilityKey == "rapid-recuperation" &&

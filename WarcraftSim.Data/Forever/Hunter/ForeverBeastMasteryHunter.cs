@@ -223,10 +223,10 @@ public static class ForeverBeastMasteryHunterSpellbook
         multi.Effects[0].ScalingCoefficient=tuning.HunterWeaponSpeed/14m;
         multi.SharedCooldownGroupKey="hunter-aimed-multi";
         multi.SharedCooldownSeconds=6m;
-        var arcaneHit=Damage("arcane-impact","arcane",280m,280m);
+        var arcaneHit=Damage("arcane-impact","arcane",196m,196m);
         arcaneHit.ScalingStatKey="attack-power";
-        arcaneHit.ScalingCoefficient=.15m; // Nov 3: 15% ranged AP.
-        var arcane=Action("arcane-shot","hunter","mana",190m,6m,arcaneHit);
+        arcaneHit.ScalingCoefficient=.105m; // EV-0068, post-hotfix RAP share.
+        var arcane=Action("arcane-shot","hunter","mana",tuning.HunterBaseMana*.11m,6m,arcaneHit);
         arcane.SharedCooldownGroupKey="hunter-arcane-hawk";
         arcane.SharedCooldownSeconds=6m;
         var list=new List<AbilityDefinition>{ForeverHunterSharedAbilities.CreateRapidFire(),

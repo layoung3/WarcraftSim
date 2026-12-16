@@ -110,7 +110,7 @@ public sealed class Cp175HunterCrossTreeLoneWolf
         foreach(var key in action=="survival"?
             new[]{"mongoose-bite","lacerating-strikes","wing-clip","explosive-trap","melee-auto"}:
             new[]{"immolation-trap","auto-shot"})
-            EqualEvents(Damage(baseline,key),Damage(talented,key),1.20m);
+            EqualEvents(Damage(baseline,key),Damage(talented,key),1.15m);
         if(action=="survival") {
             Assert.All(Damage(talented,"mongoose-bite"),x=>Assert.Equal(356.4m,x.Amount));
             Assert.All(Damage(talented,"wing-clip"),x=>Assert.Equal(60m,x.Amount));
@@ -126,8 +126,8 @@ public sealed class Cp175HunterCrossTreeLoneWolf
     {
         var baseline=new MarksmanshipHunterSimRunner().Run(Request(0,action)).Run;
         var talented=new MarksmanshipHunterSimRunner().Run(Request(1,action)).Run;
-        EqualEvents(Damage(baseline,action),Damage(talented,action),1.20m);
-        EqualEvents(Damage(baseline,"auto-shot"),Damage(talented,"auto-shot"),1.20m);
+        EqualEvents(Damage(baseline,action),Damage(talented,action),1.15m);
+        EqualEvents(Damage(baseline,"auto-shot"),Damage(talented,"auto-shot"),1.15m);
     }
 
     [Theory]
@@ -141,7 +141,7 @@ public sealed class Cp175HunterCrossTreeLoneWolf
         EqualEvents(Damage(baseline).Where(x=>x.TimeSeconds>0m).ToArray(),
             Damage(talented).Where(x=>x.TimeSeconds>0m).ToArray(),1m);
         if(action=="survival")EqualEvents(Damage(baseline).Where(x=>x.TimeSeconds==0m).ToArray(),
-            Damage(talented).Where(x=>x.TimeSeconds==0m).ToArray(),1.20m);
+            Damage(talented).Where(x=>x.TimeSeconds==0m).ToArray(),1.15m);
         EqualEvents(Damage(baseline,actor:"hunter-pet"),Damage(talented,actor:"hunter-pet"),1m);
     }
 
@@ -171,7 +171,7 @@ public sealed class Cp175HunterCrossTreeLoneWolf
             var inactive=petState=="dead"
                 ? hit.TimeSeconds>30m || hit.TimeSeconds==0m && hit.AbilityKey=="melee-auto"
                 : hit.TimeSeconds<30m;
-            Assert.Equal(before[i].Amount!.Value*(inactive?1.20m:1m),hit.Amount!.Value,23);
+            Assert.Equal(before[i].Amount!.Value*(inactive?1.15m:1m),hit.Amount!.Value,23);
         }
         EqualEvents(Damage(baseline,actor:"hunter-pet"),Damage(talented,actor:"hunter-pet"),1m);
     }

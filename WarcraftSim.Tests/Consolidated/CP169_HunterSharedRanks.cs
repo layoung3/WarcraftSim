@@ -19,8 +19,8 @@ public sealed class Cp169HunterCrossSpecSpellRanks
         foreach(var spellbook in new[]{s,b})
         {
             var arcane=spellbook.Single(x=>x.Key=="arcane-shot");
-            Assert.Equal(190m,arcane.ResourceCosts.Single().Amount);
-            Assert.Equal(280m,arcane.Effects.Single().MinimumValue);
+            Assert.Equal(462m,arcane.ResourceCosts.Single().Amount);
+            Assert.Equal(196m,arcane.Effects.Single().MinimumValue);
             var serpent=spellbook.Single(x=>x.Key=="serpent-sting");
             Assert.Equal(250m,serpent.ResourceCosts.Single().Amount);
             var dot=serpent.Effects.Single(x=>x.AuraKey=="serpent-sting");

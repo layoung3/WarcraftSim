@@ -67,7 +67,7 @@ public sealed class ForeverSurvivalHunterTuning
     public decimal SpiritRegenPerSecond { get; set; } = 10m;
     public decimal ManaPerFiveSeconds { get; set; } = 20m;
     public decimal TargetArmor { get; set; } = 3800m;
-    public decimal ArcaneShotDamage { get; set; } = 280m; // 70753 rank 8, Nov 3
+    public decimal ArcaneShotDamage { get; set; } = 196m; // 14287, December 4 hotfix
     public decimal SerpentStingTickDamage { get; set; } = 135m; // 70753 rank 9: 675/5 ticks
     public decimal RaptorStrikeBonusDamage { get; set; } = 70m; // verified rank 8, level 56
     public decimal MongooseBiteBonusDamage { get; set; } = 57m; // rank 4 at level 58
@@ -154,7 +154,7 @@ public static class ForeverSurvivalHunterSpellbook
                     weapon + t.MongooseBiteBonusDamage, melee:true)),
             Spell("wing-clip", 80m * cost, 0m,
                 Damage("wing-clip-impact", t.WingClipDamage, t.WingClipDamage, melee:true)),
-            Spell("arcane-shot", 190m, 6m,
+            Spell("arcane-shot", t.BaseMana*.11m, 6m,
                 new AbilityEffectDefinition {
                     Key="arcane-shot-impact",EffectType=AbilityEffectTypes.DirectDamage,
                     TargetType=AbilityTargetTypes.Enemy,SchoolKey="arcane",
@@ -162,7 +162,7 @@ public static class ForeverSurvivalHunterSpellbook
                     CanMiss=true,CanCrit=true,MinimumValue=t.ArcaneShotDamage,
                     MaximumValue=t.ArcaneShotDamage,
                     ScalingStatKey="hunter-ranged-attack-power",
-                    ScalingCoefficient=.15m // Nov 3 announced ranged AP coefficient
+                    ScalingCoefficient=.105m // EV-0068, post-hotfix RAP share
                 }),
             Spell("serpent-sting", 250m, 0m,
                 new AbilityEffectDefinition {

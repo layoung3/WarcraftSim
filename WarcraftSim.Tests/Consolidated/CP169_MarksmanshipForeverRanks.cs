@@ -17,7 +17,7 @@ public sealed class Cp169MarksmanshipForeverRankCorrections
     }
 
     [Fact]
-    public void RankEightArcaneRankNineSerpentAndMultiShotUseForever70753Hotfix()
+    public void RankEightArcaneRankNineSerpentAndMultiShotUseForeverLevelSixtyValues()
     {
         var t=new ForeverMarksmanshipHunterTuning();
         var talent=Talents(0);
@@ -26,8 +26,8 @@ public sealed class Cp169MarksmanshipForeverRankCorrections
         talent.Ranks["improved-arcane-shot"]=0;
         var b=ForeverMarksmanshipHunterSpellbook.Create(talent,t,1000m);
         var arcane=Assert.Single(b,a=>a.Key=="arcane-shot");
-        Assert.Equal(190m,arcane.ResourceCosts.Single().Amount);
-        Assert.Equal(280m,arcane.Effects.Single().MinimumValue);
+        Assert.Equal(462m,arcane.ResourceCosts.Single().Amount);
+        Assert.Equal(196m,arcane.Effects.Single().MinimumValue);
         Assert.Equal(6m,arcane.CooldownSeconds);
 
         var sting=Assert.Single(b,a=>a.Key=="serpent-sting");
@@ -60,7 +60,7 @@ public sealed class Cp169MarksmanshipForeverRankCorrections
         var book=ForeverMarksmanshipHunterSpellbook.Create(Talents(rank),
             new ForeverMarksmanshipHunterTuning(),1000m);
         decimal Cost(string key)=>book.Single(a=>a.Key==key).ResourceCosts.Single().Amount;
-        Assert.Equal(190m*(decimal)factor,Cost("arcane-shot"));
+        Assert.Equal(462m*(decimal)factor,Cost("arcane-shot"));
         Assert.Equal(250m*(decimal)factor,Cost("serpent-sting"));
         Assert.Equal(310m*(decimal)factor,Cost("aimed-shot"));
         Assert.Equal(365m*(decimal)factor,Cost("sniper-shot"));
