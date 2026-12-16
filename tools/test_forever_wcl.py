@@ -3,7 +3,7 @@ import unittest
 from unittest.mock import Mock
 
 from forever_wcl import collect, match
-from mage_benchmark_logs import qualify, summarize_events
+from mage_benchmark_logs import innervate_times, qualify, summarize_events
 
 
 class RankedCasts(unittest.TestCase):
@@ -64,6 +64,14 @@ class RankedCasts(unittest.TestCase):
         gear[0]["itemLevel"] = 62
         reference.clear()
         self.assertIsNone(check())
+
+    def test_only_incoming_innervate_applications_during_this_kill(self):
+        row = dict(startMs=1000, source=7, fight=9, seconds=30)
+        buff = dict(type="applybuff", timestamp=9701, sourceID=1, targetID=7, fight=9, abilityGameID=29166)
+        events = [buff, dict(buff, sourceID=2, timestamp=5010), dict(buff, targetID=2),
+                  dict(buff, type="cast"), dict(buff, type="removebuff"), dict(buff, fight=8),
+                  dict(buff, timestamp=999), dict(buff, timestamp=31000), dict(buff, abilityGameID=12042)]
+        self.assertEqual(innervate_times(row, events), [4.01, 8.701])
 
     def test_snapshot_separates_instances_and_ignores_foreign_casts(self):
         row = dict(startMs=50, source=7, fight=9)

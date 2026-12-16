@@ -610,7 +610,9 @@
       ["Iterations",enc.iterations,request.iterations],["Base seed",typed.seed,batch?.baseSeed]])
       consistent(label,x,y,number);
     if(build.classKey!=="warrior")consistent("Target health",enc.targetHealth,typed.targetMaximumHealth,number);
-    consistent("Scripted encounter",enc.soloScript,typed.soloEncounter);
+    // Older build files omit the empty profile and damage window defaults.
+    const normalizeScript=script=>record(script)?{profile:null,damageWindows:[],...script}:script;
+    consistent("Scripted encounter",enc.soloScript,typed.soloEncounter,normalizeScript);
     consistent("Target armor",enc.warrior?.targetArmor,typed.targetArmor,number);
     if(typedKey==="enhancement"){
       for(const [key,value] of Object.entries(enc.enhancement||{}))consistent("Enhancement "+key,value,typed[key]);
@@ -665,6 +667,34 @@
       }
     }
     const scenario=encounterScenario(typed,build.classKey);
+    if(typedKey==="mage"){
+      const times=value=>{
+        if(value===undefined)return [];
+        if(!Array.isArray(value)||value.length>20||value.some(t=>!Number.isFinite(t)||t<0||t>=typed.durationSeconds))
+          reject("Invalid Innervate schedule.");
+        return [...value].sort((x,y)=>x-y);
+      };
+      const recorded=times(enc.classSettings?.innervateAtSeconds);
+      scenario.innervateAtSeconds=times(typed.innervateAtSeconds);
+      consistent("Innervate",recorded,scenario.innervateAtSeconds);
+      for(const key of ["projectileMode","projectileDistanceYards","inputLatencyMs"]){
+        consistent(key,enc[key],typed[key]);
+        if(key!=="projectileDistanceYards"||typed.projectileMode==="distance")
+          scenario[key]=typed[key]??enc[key];
+      }
+    }
+    const scriptedEncounter=normalizeScript(enc.soloScript??typed.soloEncounter??null);
+    // The complete build and request must agree above. Across runs, separate
+    // player priorities from the pack's size, lifetime, range and movement.
+    const waveChoices=[];
+    if(typedKey==="mage"&&Array.isArray(scriptedEncounter?.addWindows)){
+      scriptedEncounter.addWindows=scriptedEncounter.addWindows.map(add=>{
+        if(!record(add?.mageAoe))return add;
+        const {mode,priority,delaySeconds,stopEarlySeconds,flamestrikeClearcastingOnly,...environment}=add.mageAoe;
+        waveChoices.push({start:add.spawnTimeSeconds,mode,priority,delaySeconds,stopEarlySeconds,flamestrikeClearcastingOnly});
+        return {...add,mageAoe:environment};
+      });
+    }
     const encounter={
       duration:number(enc.duration??typed.durationSeconds),iterations,
       seed:number(enc.seed??typed.seed),
@@ -672,7 +702,7 @@
       targetLevel:number(typed.targetLevel??typed.bossLevel??typed.target?.level??(["enhancement","rogue"].includes(typedKey)?63:null)),
       targetArmor:number(typed.targetArmor??typed.bossArmor??typed.target?.armor??typed.tuning?.targetArmor),
       resistances:typed.targetResistances??typed.resistances??null,
-      scriptedEncounter:enc.soloScript??typed.soloEncounter??null,
+      scriptedEncounter,
       additionalTargets:typed.additionalTargets??null,
       scenario,seedStrategy:statistics?batch?.seedStrategy??null:null,
       sampleSeeds:statistics&&Array.isArray(batch?.samples)?batch.samples.map(sample=>number(sample.seed)):null,
@@ -711,7 +741,7 @@
     if(damage!==null&&representativeDps!==null&&encounter.duration>0&&
        !close(damage,representativeDps*encounter.duration))
       integrityWarnings.push("Representative damage does not reconcile with DPS and duration");
-    return {report,build,summary,encounter,statistics,iterations,dps,damage,
+    return {report,build,summary,encounter,statistics,iterations,dps,damage,waveChoices,
       ownerDamage,petDamage,hawkDamage,sources,reconciliation,abilityReconciliation,integrityWarnings,integrityCaveats,
       dpsLabel:statistics?"Mean DPS ("+iterations+" runs)":
         iterations===null?"DPS (iteration count unavailable)":"DPS (single seed)",
@@ -741,6 +771,25 @@
     if(left.specialization!==right.specialization)
       changes.push("Preset: "+left.specialization+" → "+right.specialization);
     if(left.race!==right.race)changes.push("Race: "+left.race+" → "+right.race);
+    if(left.classKey==="mage"&&right.classKey==="mage"){
+      const x=a.encounter.scenario,y=b.encounter.scenario;
+      if(!equal(a.waveChoices,b.waveChoices)){
+        const changed=a.waveChoices.filter((choice,i)=>!equal(choice,b.waveChoices[i])).map(choice=>choice.start);
+        const times=[...new Set(changed)].filter(Number.isFinite);
+        changes.push("AoE priority or timing changed"+(times.length?" for waves at "+times.join("s, ")+"s":""));
+      }
+      const schedule=times=>times.map(time=>time+"s").join(", ")||"none";
+      if(!equal(x.innervateAtSeconds,y.innervateAtSeconds))
+        changes.push("Innervate "+schedule(x.innervateAtSeconds)+" → "+schedule(y.innervateAtSeconds));
+      for(const [key,label] of [["inputLatencyMs","Input latency (ms)"],["projectileMode","Projectile timing"],
+          ["projectileDistanceYards","Distance (yards)"]])
+        if(x[key]!==y[key])changes.push(label+" "+(x[key]??"unknown")+" → "+(y[key]??"unknown"));
+      const timing=m=>m.useEvocation===false?"off":m.evocationAtSeconds==null?"automatic":m.evocationAtSeconds+"s";
+      const l=a.report.originalSimulationRequest.mage,r=b.report.originalSimulationRequest.mage;
+      if(timing(l)!==timing(r))changes.push("Evocation "+timing(l)+" → "+timing(r));
+      if((l.planWaveMana!==false)!==(r.planWaveMana!==false))
+        changes.push("Wave mana planning "+(l.planWaveMana===false?"off → on":"on → off"));
+    }
     const ar=left.talents?.ranks||{},br=right.talents?.ranks||{};
     for(const key of new Set([...Object.keys(ar),...Object.keys(br)])){
       const x=number(ar[key])??0,y=number(br[key])??0;
@@ -786,6 +835,27 @@
     if(!equal(a.encounter.scenario,b.encounter.scenario))changes.push("Encounter assumptions differ");
     changes.push(...feralScenarioDetails(a,b));
     return changes;
+  }
+  // Called only after validating both sample arrays and their seed order.
+  function pairedDps(a,b){
+    if(!a.statistics||!b.statistics)return null;
+    const left=a.report.iterationStatistics.samples,right=b.report.iterationStatistics.samples;
+    const changes=right.map((sample,i)=>Number(sample.dps)-Number(left[i].dps));
+    const count=changes.length,mean=changes.reduce((sum,x)=>sum+x,0)/count;
+    const standardError=Math.sqrt(changes.reduce((sum,x)=>sum+(x-mean)**2,0)/(count*(count-1)));
+    if(!Number.isFinite(standardError))return null;
+    return {count,mean,standardError,wins:changes.filter(x=>x>0).length,ties:changes.filter(x=>x===0).length};
+  }
+  function abilityDps(a,b){
+    if([a,b].some(x=>x.abilityReconciliation?.status!=="reconciled"))return [];
+    const sources=x=>new Map(x.sources.map(s=>[s.name,s.damage/x.encounter.duration]));
+    const left=sources(a),right=sources(b);
+    const sameSeed=!a.statistics||number(a.report.iterationStatistics.representativeSeed)===
+      number(b.report.iterationStatistics.representativeSeed);
+    return [...new Set([...left.keys(),...right.keys()])].map(name=>{
+      const x=left.get(name)??0,y=right.get(name)??0;
+      return {name,a:x,b:y,delta:sameSeed?y-x:null};
+    }).sort((x,y)=>Math.abs(y.delta)-Math.abs(x.delta)||y.a+y.b-x.a-x.b);
   }
   function compareReports(left,right){
     const a=inspectReport(left),b=inspectReport(right),warnings=[],caveats=[];
@@ -853,6 +923,7 @@
       caveats.push("Independent owner/companion reconciliation is unavailable for at least one run");
     const comparable=warnings.length===0,delta=comparable?b.dps-a.dps:null;
     return {a,b,comparable,warnings,caveats,changes:differences(a,b),
+      paired:comparable?pairedDps(a,b):null,abilities:comparable?abilityDps(a,b):[],
       dpsDelta:delta,dpsDeltaPercent:delta===null||a.dps===0?null:100*delta/a.dps,
       damageDelta:comparable&&!a.statistics&&!b.statistics&&
         a.damage!==null&&b.damage!==null?b.damage-a.damage:null};
@@ -862,20 +933,39 @@
   if(root)root.WarcraftSimComparison=api;
   if(typeof document==="undefined")return;
   const $=id=>document.getElementById(id),slots={A:null,B:null};
-  let current=null,pendingImport=null,importGeneration=0;
+  // Browser memory only. Keep accepted slots pinned when history rolls over.
+  const recent=[];
+  let current=null,pendingImport=null,importGeneration=0,runNumber=0;
+  function refreshRecent(){
+    for(const slot of ["A","B"]){
+      const select=$("compareRecent"+slot);
+      const placeholder=document.createElement("option");
+      placeholder.textContent=recent.length?"Choose a recent run…":"No recent runs";
+      placeholder.value="";
+      select.replaceChildren(placeholder);
+      for(const entry of recent){
+        const option=document.createElement("option");
+        option.value=String(entry.id);
+        option.textContent="#"+entry.id+" · "+fmt(entry.data.dps)+" DPS · "+entry.data.build.specialization+
+          " · "+entry.data.encounter.duration+"s · "+(entry.data.iterations===1?"1 run":entry.data.iterations+" runs");
+        select.append(option);
+      }
+      select.disabled=!recent.length;
+    }
+  }
   const fmt=(value,digits=1)=>value===null||value===undefined?"Unavailable":
     Number(value).toLocaleString("en-US",{maximumFractionDigits:digits,
       minimumFractionDigits:digits});
   function line(text){
     const item=document.createElement("div");item.textContent=text;return item;
   }
-  function appendMetric(label,l,r,delta){
+  function appendMetric(label,l,r,delta,table="compareRows"){
     const row=document.createElement("tr");
     for(const item of [label,l,r,delta]){
       const cell=document.createElement("td");cell.textContent=String(item);
       row.append(cell);
     }
-    $("compareRows").append(row);
+    $(table).append(row);
   }
   function render(){
     for(const slot of ["A","B"])
@@ -883,6 +973,9 @@
     $("compareUseA").disabled=$("compareUseB").disabled=!current;
     $("compareRows").replaceChildren();$("compareWarnings").replaceChildren();
     $("compareChanges").replaceChildren();
+    $("compareAbilityRows").replaceChildren();
+    $("compareAbilities").hidden=true;
+    $("comparePaired").hidden=true;
     if(!slots.A||!slots.B){
       $("compareDetails").hidden=true;
       $("compareStatus").textContent="Set A and B from successful runs, or import exported Solo DPS reports.";
@@ -911,6 +1004,25 @@
     appendMetric("Reported top abilities (representative)",
       a.sources.slice(0,5).map(x=>x.name+" "+fmt(x.damage,0)).join(" · ")||"Unavailable",
       b.sources.slice(0,5).map(x=>x.name+" "+fmt(x.damage,0)).join(" · ")||"Unavailable","—");
+    if(c.paired){
+      const {count,wins,ties,standardError,mean}=c.paired;
+      const context=count<20?"Use more seeds before judging a small change.":
+        standardError===0?"The DPS difference was constant across these seeds.":
+        Math.abs(mean)<=2*standardError?"The gap is within two standard errors of zero.":
+        "The gap exceeds two standard errors. Model assumptions still apply.";
+      $("comparePaired").hidden=false;
+      $("comparePaired").textContent=count+" matched seeds · B ahead on "+wins+" · A ahead on "+
+        (count-wins-ties)+" · "+ties+" tied · Paired standard error "+fmt(standardError,2)+" DPS. "+context;
+    }
+    if(c.abilities.length){
+      $("compareAbilities").hidden=false;
+      $("compareAbilityNote").textContent=!a.statistics?"Each ability’s damage divided by fight length.":
+        c.abilities[0].delta===null?"Representative seeds differ. Deltas are hidden.":
+        "Representative seed "+a.report.iterationStatistics.representativeSeed+" only. These changes explain one run, not the average.";
+      for(const {name,a:x,b:y,delta} of c.abilities)
+        appendMetric(name.replaceAll("-"," ").replace(/\b\w/g,c=>c.toUpperCase()),fmt(x,2),fmt(y,2),
+          delta===null?"—":(delta>0?"+":"")+fmt(delta,2),"compareAbilityRows");
+    }
     const changes=c.changes;
     if(!changes.length)$("compareChanges").append(line("No tracked selections differ."));
     else for(const change of changes.slice(0,18))$("compareChanges").append(line(change));
@@ -922,10 +1034,21 @@
   document.addEventListener("warcraftsim:simulation-complete",event=>{
     try{
       current=api.inspectReport(event.detail);
+      recent.unshift({id:++runNumber,data:current});
+      if(recent.length>5)recent.pop();
+      refreshRecent();
       render();
     }catch(error){current=null;render();$("compareDetails").hidden=true;$("compareRows").replaceChildren();$("compareStatus").textContent=error.message;}
   });
   for(const slot of ["A","B"]){
+    $("compareRecent"+slot).addEventListener("change",event=>{
+      const chosen=recent.find(entry=>entry.id===Number(event.target.value));
+      event.target.value="";
+      if(!chosen)return;
+      importGeneration++;pendingImport=null;$("compareFile").value="";
+      slots[slot]={...chosen.data,label:"#"+chosen.id+" · "+chosen.data.label};
+      render();
+    });
     $("compareUse"+slot).addEventListener("click",()=>{
       if(current){
         importGeneration++;pendingImport=null;$("compareFile").value="";
@@ -952,5 +1075,6 @@
         $("compareStatus").textContent="Report import rejected: "+error.message+" Slot "+target+" was not changed. Displayed reports and comparison remain the previous selections.";
     }finally{if(generation===importGeneration)$("compareFile").value="";}
   });
+  refreshRecent();
   render();
 })(typeof window!=="undefined"?window:null);

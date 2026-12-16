@@ -47,10 +47,14 @@ public sealed class FiveSecondManaRegenerationProcessor : ICombatEventProcessor
             throw new ArgumentException("Invalid five-second rule configuration.");
     }
 
+    public decimal NormalRate { get; private set; }
+    public decimal InnervatedRate { get; private set; }
+
     public void Initialize(SimulationContext context)
     {
         var mana = context.GetActor(_actorKey)?.Resources.GetValueOrDefault("mana");
-        if (mana is not null) mana.RegenerationPerSecond = _mp5PerSecond + _spiritPerSecond;
+        if (mana is not null) mana.RegenerationPerSecond = NormalRate = _mp5PerSecond + _spiritPerSecond;
+        InnervatedRate = _mp5PerSecond + 5m * _spiritPerSecond;
     }
 
     public void RefreshRate(SimulationContext context)
@@ -68,9 +72,11 @@ public sealed class FiveSecondManaRegenerationProcessor : ICombatEventProcessor
         var innervate = context.GetActor(_actorKey)?.ActiveAuras.Any(a =>
             a.Definition.Key == "druid-innervate" &&
             a.IsActiveAt(context.CurrentTimeSeconds)) == true;
-        mana.RegenerationPerSecond = _mp5PerSecond +
-            Math.Max(0m,_spiritPerSecond+(_additionalSpiritPerSecond?.Invoke() ?? 0m)) * (innervate ? 5m : fraction) *
-            Math.Max(0m,_spiritRegenMultiplier?.Invoke() ?? 1m);
+        var spirit = Math.Max(0m, _spiritPerSecond + (_additionalSpiritPerSecond?.Invoke() ?? 0m));
+        var multiplier = Math.Max(0m, _spiritRegenMultiplier?.Invoke() ?? 1m);
+        NormalRate = _mp5PerSecond + spirit * fraction * multiplier;
+        InnervatedRate = _mp5PerSecond + spirit * 5m * multiplier;
+        mana.RegenerationPerSecond = innervate ? InnervatedRate : NormalRate;
     }
 
     public void Process(SimulationContext context, CombatEvent e)

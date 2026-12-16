@@ -109,7 +109,37 @@ assert.equal(inspectReport(multi).dps,110,"Mean must not be representative-run D
 assert.equal(inspectReport(multi).damage,8000);
 assert.equal(compareReports(multi,multi2).dpsDelta,10);
 assert.equal(compareReports(multi,multi2).damageDelta,null,"Representative damage is not a multi-run mean");
-blocked(a,multi,/Iterations/);
+const paired=compareReports(multi,multi2);
+assert.deepEqual(paired.paired,{count:3,mean:10,standardError:Math.sqrt(300),wins:2,ties:0});
+assert.deepEqual(paired.abilities,[{name:"arcane-blast",a:100,b:110,delta:10}]);
+const otherRepresentative=distribution(120,180,[70,110,180]);
+otherRepresentative.iterationStatistics.representativeSeed=44;
+const otherComparison=compareReports(multi,otherRepresentative);
+assert.deepEqual(otherComparison.paired,paired.paired);
+assert.equal(otherComparison.abilities[0].delta,null);
+assert.equal(compared.paired,null);
+const wave=(mode,coverage=25)=>report(x=>{
+ const adds=[{spawnTimeSeconds:15,despawnTimeSeconds:30,mageAoe:{mode,excludeBoss:true,flamestrikeCoveragePercent:coverage}}];
+ x.build.encounter.soloScript.addWindows=adds;
+ x.originalSimulationRequest.mage.soloEncounter.addWindows=clone(adds);
+});
+const waveComparison=compareReports(wave("auto"),wave("skip"));
+assert.ok(waveComparison.comparable);
+assert.ok(waveComparison.changes.some(x=>x.includes("15s")));
+blocked(wave("auto"),wave("auto",100),/Scripted encounter/);
+const differentMode=blocked(a,multi,/Iterations/);
+assert.equal(differentMode.paired,null);
+assert.deepEqual(differentMode.abilities,[]);
+const supported=report(x=>{
+ x.build.encounter.classSettings={innervateAtSeconds:[10,20]};
+ x.originalSimulationRequest.mage.innervateAtSeconds=[20,10];
+});
+assert.ok(compareReports(supported,supported).comparable);
+assert.ok(blocked(a,supported,/Encounter assumptions/).changes.includes("Innervate none → 10s, 20s"));
+const staleSupport=clone(supported);staleSupport.build.encounter.classSettings.innervateAtSeconds=[];
+blocked(a,staleSupport,/Innervate disagrees/);
+const alteredTiming=report(x=>x.originalSimulationRequest.mage.inputLatencyMs=120);
+blocked(a,alteredTiming,/Encounter assumptions/);
 for(const change of [
  x=>{x.iterationStatistics.iterations=2;},
  x=>{x.iterationStatistics.samples[2].seed=43;},
@@ -240,6 +270,16 @@ for(const [left,right] of [[a,multi],[multi,a],[multi,multi2]]){
  assert.ok(row[2].textContent.includes(inspectReport(right).dpsLabel));
  assert.equal(page.get("compareRows").children[1].children[3].textContent,"Not compared");
 }
+const historyPage=ui();
+historyPage.select("A",a);
+for(let i=0;i<6;i++)historyPage.select("B",b);
+const recent=historyPage.get("compareRecentA");
+assert.deepEqual(recent.children.slice(1).map(option=>option.value),["7","6","5","4","3"]);
+assert.equal(historyPage.get("compareLabelA").textContent,inspectReport(a).label);
+recent.value="4";
+recent.handlers.change({target:recent});
+assert.match(historyPage.get("compareLabelA").textContent,/^#4/);
+assert.equal(historyPage.get("compareAbilityRows").children[0].children[0].textContent,"Arcane Blast");
 const page=ui();page.select("A",hunter);page.select("B",hunter);
 assert.ok(page.get("compareRows").children.some(row=>row.children[0].textContent.includes("Hawk")));
 

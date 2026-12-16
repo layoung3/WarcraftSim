@@ -82,6 +82,7 @@ public sealed class MageSimRequest
     // User assumption for newly observed adaptive rotation procs. Zero preserves immediate response.
     public int ProcReactionMilliseconds { get; set; }
     public bool PlanWaveMana { get; set; } = true;
+    public List<decimal> InnervateAtSeconds { get; set; } = [];
     public decimal? EvocationAtSeconds { get; set; }
     public bool UseEvocation { get; set; } = true;
     public decimal EvocationBelowManaPercent { get; set; } = 30m;

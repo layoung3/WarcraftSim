@@ -130,4 +130,30 @@ public sealed class ForeverMageWaveManaTests
         Assert.Equal((0m, 0m), Damage(100, true));
         Assert.Throws<ArgumentException>(() => Damage(101));
     }
+
+    [Fact]
+    public void ExternalInnervatesUseOnlyTheirCombinedDurationAndLeaveFlatRegenAlone()
+    {
+        var r = Setup();
+        r.UseEvocation = false;
+        r.StartingManaPercent = 0;
+        r.Tuning.ManaRegenPerSecond = 1;
+        r.CustomPriority = ["arcane-blast"];
+        r.AdditionalTargets = 0;
+        r.SoloEncounter.AddWindows.Clear();
+        r.DurationSeconds = 30;
+        var runner = new MageSimRunner();
+        var baseline = runner.Run(r);
+        r.InnervateAtSeconds = [5, 0];
+        var supported = runner.Run(r);
+        Assert.Equal(100m, supported.EndingMana - baseline.EndingMana);
+        Assert.Equal(new decimal[] {0, 5}, supported.Run.Timeline
+            .Where(e => e.Type == CombatEventType.AuraApplied && e.AbilityKey == "innervate")
+            .Select(e => e.TimeSeconds));
+        Assert.Equal(new decimal[] {20, 25}, supported.Run.Timeline
+            .Where(e => e.Type == CombatEventType.AuraRemoved && e.AbilityKey == "innervate")
+            .Select(e => e.TimeSeconds));
+        r.InnervateAtSeconds = [30];
+        Assert.Throws<ArgumentException>(() => runner.Run(r));
+    }
 }

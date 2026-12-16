@@ -1,0 +1,31 @@
+.damage-timeline{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;margin:16px 0;font-variant-numeric:tabular-nums;min-width:0}
+.damage-timeline h2{margin:0 0 12px}
+.damage-timeline p,.dt-axis,.dt-filters label{font-size:12px;color:var(--muted)}
+.dt-filters,.dt-stats,.dt-axis{display:flex;gap:10px;align-items:end;flex-wrap:wrap}
+.dt-filters label{display:grid;gap:4px;min-width:0;flex:1 1 82px}
+.dt-filters label:nth-child(-n+3){flex:2 1 112px}
+.dt-filters :is(select,input){width:100%;min-width:0;height:34px;padding:6px;font-size:13px}
+.dt-stats{color:var(--muted);margin:15px 0 8px;align-items:baseline;gap:6px 16px;font-size:13px}
+.dt-stats strong{font-size:18px;color:var(--green)}
+.dt-chart{height:96px;display:flex;background:repeating-linear-gradient(to top,var(--line) 0 1px,transparent 1px 24px)}
+.dt-chart button{min-width:0;width:auto;flex:1;min-height:0;height:100%;border:0;border-right:1px solid var(--panel);border-radius:0;padding:0;background:transparent;display:flex;align-items:end}
+.dt-chart button:after{content:"";width:100%;height:max(2px,var(--height));border-radius:2px 2px 0 0;background:linear-gradient(var(--green),#498c93)}
+.dt-chart button.outside:after{opacity:.28}
+.dt-chart button:is(:hover,:focus-visible):after{background:var(--gold2);opacity:1}
+.dt-axis{justify-content:space-between;margin-top:6px;font-size:11px}
+.dt-list{overflow:auto;max-height:208px;scrollbar-gutter:stable}
+.dt-list details{margin:0;border-top:1px solid var(--line);padding:0;min-height:0}
+.dt-list details[open]{background:var(--shell)}
+.dt-list summary{display:grid;grid-template-columns:12px 1fr 2.5fr 1.5fr 1.6fr 1fr;gap:8px;align-items:center;padding:9px 5px;color:var(--muted);font-size:12px;overflow-wrap:anywhere}
+.dt-list summary:before{content:"▸";color:var(--gold)}
+.dt-list details[open] summary:before{content:"▾"}
+.dt-list summary:hover{background:var(--panel2)}
+.dt-list strong,.dt-list b{color:var(--text)}
+.dt-list b{text-align:right}
+.dt-list p{padding:0 10px 0 25px;margin:0 0 8px}
+.dt-crit{color:var(--gold2)}
+@media(max-width:680px){
+ .dt-list summary{grid-template-columns:10px 1.3fr 2.5fr 1fr}
+ .dt-list summary span:not(:first-child){display:none}
+ .dt-axis span:not(:nth-child(2)){display:none}
+}

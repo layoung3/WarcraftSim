@@ -5,6 +5,8 @@
 <title>WarcraftSim | Solo DPS Planner</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="/solo-dps.css">
+<link rel="stylesheet" href="/solo-dps-library.css">
+<script src="/solo-dps-library.js" defer></script>
 <script src="/solo-dps-combat-identity.js" defer></script>
 <script src="/solo-dps-assumptions.js" defer></script>
 <script src="/solo-dps-comparison.js" defer></script>
@@ -15,6 +17,10 @@
 <script src="/solo-dps-raids.js" defer></script>
 <script src="/mage-cast-analysis.js" defer></script>
 <script src="/solo-dps-presets.js" defer></script>
+<link rel="stylesheet" href="/solo-dps-results.css">
+<link rel="stylesheet" href="/solo-dps-timeline.css">
+<script src="/solo-dps-timeline.js" defer></script>
+<script src="/solo-dps-results.js" defer></script>
 <script src="/solo-dps.js" defer></script>
 </head>
 <body>
@@ -27,8 +33,22 @@
     <span class="level-chip">LVL <strong>60</strong></span>
     <label class="baseline-switch" title="Historical Classic proxy stats are not verified Forever stats"><input id="provisional" type="checkbox"> Historical baseline</label>
   </div>
-  <div class="header-actions"><button id="save" type="button" class="subtle">Save</button><button id="load" type="button" class="subtle">Load</button><button id="run" type="button" class="simulate">Simulate <span aria-hidden="true">▶</span></button></div>
+  <div class="header-actions"><button id="library" type="button" class="subtle" aria-haspopup="dialog" disabled>Library</button><button id="save" type="button" class="subtle">Save</button><button id="load" type="button" class="subtle">Load</button><button id="run" type="button" class="simulate">Simulate <span aria-hidden="true">▶</span></button></div>
 </header>
+<dialog id="libraryDialog" aria-labelledby="libraryTitle">
+  <div class="dialog-head">
+    <div><span class="eyebrow">THIS BROWSER</span><h2 id="libraryTitle">Builds &amp; encounters</h2></div>
+    <button type="button" class="subtle" id="closeLibrary" aria-label="Close library">✕</button>
+  </div>
+  <form id="libraryForm">
+    <label>Save current<select id="libraryType"><option value="build">Full build</option><option value="encounter">Encounter only</option></select></label>
+    <label>Name<input id="libraryName" placeholder="e.g. Kathris progression" maxlength="64" required></label>
+    <button type="submit" class="simulate">Save as</button>
+  </form>
+  <p id="libraryHint" class="inline-note"></p>
+  <p id="libraryStatus" role="status"></p>
+  <div id="libraryRows"></div>
+</dialog>
 <div class="status-line"><span id="status" role="status" aria-live="polite">Loading character data…</span><span id="baselineStatus" class="source-chip" aria-live="polite"></span></div>
 <div class="app-shell">
   <aside class="sidebar" aria-label="Character summary">
@@ -122,6 +142,7 @@
     </section>
     <section class="view" id="view-encounter" role="tabpanel" aria-labelledby="tab-encounter" hidden>
       <div class="section-heading"><div><span class="eyebrow">SIMULATION SETUP</span><h1>Encounter</h1><p>Adjust supported conditions without touching JSON.</p></div></div>
+      <div class="settings-group"><h2>Target &amp; timing</h2><p id="iterationHelp" class="inline-note">One run is deterministic debugging; choose 2–100 independently seeded runs for DPS statistics.</p><div class="settings-grid"><label>Duration (seconds)<input id="duration" type="number" min="1" max="1200" value="120"></label><label>Simulation seed<input id="seed" type="number" step="1" value="132001"></label><label>Iterations<input id="iterations" type="number" min="1" max="100" value="1" aria-describedby="iterationHelp"></label><label id="targetHealthRow">Target maximum health<input id="targetHealth" type="number" min="1" value="200000"></label><label class="check-row"><input id="timeline" type="checkbox"> Capture combat timeline</label></div></div>
       <p id="classCapabilityNotes" class="inline-note" role="status">Class controls are resolved from current engine capability metadata.</p>
       <div class="settings-group" id="mageRaid" hidden>
        <h2>Raid benchmark</h2>
@@ -189,7 +210,6 @@
        </div>
        <button type="button" id="addSoloEnemy" class="subtle">Add enemy or group</button>
       </details>
-      <div class="settings-group"><h2>Target &amp; timing</h2><p id="iterationHelp" class="inline-note">One run is deterministic debugging; choose 2–100 independently seeded runs for DPS statistics.</p><div class="settings-grid"><label>Duration (seconds)<input id="duration" type="number" min="1" max="1200" value="120"></label><label>Simulation seed<input id="seed" type="number" step="1" value="132001"></label><label>Iterations<input id="iterations" type="number" min="1" max="100" value="1" aria-describedby="iterationHelp"></label><label id="targetHealthRow">Target maximum health<input id="targetHealth" type="number" min="1" value="200000"></label><label class="check-row"><input id="timeline" type="checkbox"> Capture combat timeline</label></div></div>
       <div id="feralSettings" class="settings-group" hidden><h2>Fixed Cat historical/manual assumptions</h2>
        <p>Partial historical-provisional 0/31/5 starting allocation: 36 allocated, 15 unspent. Not optimized, complete Feral mechanics or current-client certification. Fixed Cat, level 60, one full-health level-63 target, starting Energy 0. No transitions, seeded combos, incoming attacks or tank/Bear controls.</p>
        <p>The historical baseline owns all five primary attributes and pre-talent Health/Mana. Night Elf and Tauren are historical proxies; Troll is extrapolated. Explicit Historical baseline opt-in is required. Reviewed and observed modes are unavailable. Racial effects, including Tauren Endurance Health, are omitted.</p>
@@ -311,23 +331,48 @@
     <section class="view" id="view-results" role="tabpanel" aria-labelledby="tab-results" hidden>
       <div class="section-heading"><div><span class="eyebrow">COMBAT ANALYSIS</span><h1>Simulation results</h1><p>All figures are returned by the combat engine.</p></div><div class="toolbar"><button id="replayResult" type="button" class="subtle" disabled>Replay same seed</button><button id="exportResults" type="button" class="subtle" disabled>Export full report JSON</button></div></div>
       <div id="results" hidden>
+        <nav id="reportNav" aria-label="Jump to report section"></nav>
+        <div id="runHeadline"></div>
+        <details id="spreadDetails"><summary>Distribution statistics</summary>
         <p id="distributionNotice" class="inline-note" role="status">One deterministic run. Distribution statistics require multiple iterations.</p>
         <div id="distributionSummary" class="result-metrics" hidden aria-label="DPS distribution"></div>
-        <section id="resultWarnings" class="settings-group" aria-labelledby="resultWarningsHeading" hidden><h2 id="resultWarningsHeading">Warnings &amp; modeling notes</h2><div id="resultWarningList" class="compare-warnings" role="status" aria-live="polite"></div></section>
+        </details>
+        <details id="resultWarnings" hidden><summary id="resultWarningsHeading">Warnings &amp; modeling notes</summary><div id="resultWarningList" class="compare-warnings" role="status" aria-live="polite"></div></details>
+        <section id="spellReport">
+          <div class="section-heading"><h2>Ability damage &amp; usage</h2>
+            <div class="toolbar"><input id="spellSearch" type="search" placeholder="Find ability" aria-label="Find ability">
+              <button id="toggleStats" class="subtle" aria-pressed="false">More columns</button>
+              <button id="spellCsv" class="subtle">Export CSV</button></div>
+          </div>
+          <p id="spellNote" class="inline-note"></p>
+          <div class="table-wrap"><table aria-describedby="spellNote"><thead id="spellHeaders"></thead><tbody id="spellRows"></tbody></table></div>
+        </section>
+        <div id="damageTimeline"></div>
         <section id="mageInsights" hidden aria-label="Mage analysis"></section>
-        <div id="metrics" class="result-metrics"></div><h2>Ability damage &amp; usage</h2><p id="abilityCountNote" class="inline-note">Damage events include misses, zero-damage results and periodic ticks. Crits are included in this count.</p><div class="table-wrap"><table aria-describedby="abilityCountNote"><thead><tr><th>Ability</th><th>Uses</th><th>Damage events</th><th>Crits</th><th>Damage</th></tr></thead><tbody id="abilities"></tbody></table></div><details><summary>Raw simulation response</summary><pre id="raw"></pre></details><h2>Combat events</h2><label>Show events<select id="reportEventFilter"><option value="all">All supported events</option><option value="resources">Resource changes</option><option value="actions">Actions and cooldown usage</option><option value="auras">Buffs and debuffs</option><option value="encounter">Encounter phases and targets</option><option value="damage">Damage impacts</option></select></label><p id="reportEventStatus" class="inline-note" role="status"></p><div class="table-wrap"><table><thead><tr><th>Seconds</th><th>Event</th><th>Actor</th><th>Target</th><th>Ability</th><th>Details</th></tr></thead><tbody id="reportEvents"></tbody></table></div><details><summary>Captured combat timeline</summary><pre id="eventLog"></pre></details></div>
+        <details><summary>Additional run metrics</summary><div id="metrics" class="result-metrics"></div></details>
+        <details><summary>Ability keys and completed casts</summary><p id="abilityCountNote" class="inline-note">Damage events include misses, zero-damage results and periodic ticks. Crits are included in this count.</p><div class="table-wrap"><table aria-describedby="abilityCountNote"><thead><tr><th>Ability</th><th>Uses</th><th>Damage events</th><th>Crits</th><th>Damage</th></tr></thead><tbody id="abilities"></tbody></table></div></details>
+        <details><summary>Raw simulation response</summary><pre id="raw"></pre></details><h2 id="combatEventsHeading">Combat events</h2><label>Show events<select id="reportEventFilter"><option value="all">All supported events</option><option value="resources">Resource changes</option><option value="actions">Actions and cooldown usage</option><option value="auras">Buffs and debuffs</option><option value="encounter">Encounter phases and targets</option><option value="damage">Damage impacts</option></select></label><p id="reportEventStatus" class="inline-note" role="status"></p><div class="table-wrap"><table><thead><tr><th>Seconds</th><th>Event</th><th>Actor</th><th>Target</th><th>Ability</th><th>Details</th></tr></thead><tbody id="reportEvents"></tbody></table></div><details><summary>Captured combat timeline</summary><pre id="eventLog"></pre></details></div>
       <p id="resultEmpty" class="empty-state">No simulation yet. Configure your character and select <strong>Simulate</strong>.</p>
       <section class="comparison-workspace" aria-labelledby="compareHeading">
         <div class="section-heading"><div><span class="eyebrow">BUILD COMPARISON</span><h2 id="compareHeading">Compare two simulation reports</h2><p>Use a completed run or import a previously exported report. Mismatched encounters are not ranked.</p></div></div>
         <div class="compare-selection">
-          <div class="compare-slot"><strong>Report A — baseline</strong><span id="compareLabelA">No report selected</span><div class="toolbar"><button type="button" id="compareUseA" class="subtle" disabled>Use current run</button><button type="button" id="compareImportA" class="subtle">Import report A</button></div></div>
-          <div class="compare-slot"><strong>Report B — candidate</strong><span id="compareLabelB">No report selected</span><div class="toolbar"><button type="button" id="compareUseB" class="subtle" disabled>Use current run</button><button type="button" id="compareImportB" class="subtle">Import report B</button></div></div>
+          <div class="compare-slot"><strong>Report A — baseline</strong><span id="compareLabelA">No report selected</span><select aria-label="Choose a recent run for report A" id="compareRecentA" disabled></select><div class="toolbar"><button type="button" id="compareUseA" class="subtle" disabled>Use current run</button><button type="button" id="compareImportA" class="subtle">Import report A</button></div></div>
+          <div class="compare-slot"><strong>Report B — candidate</strong><span id="compareLabelB">No report selected</span><select aria-label="Choose a recent run for report B" id="compareRecentB" disabled></select><div class="toolbar"><button type="button" id="compareUseB" class="subtle" disabled>Use current run</button><button type="button" id="compareImportB" class="subtle">Import report B</button></div></div>
         </div>
         <input id="compareFile" type="file" accept=".json,application/json" hidden>
         <p id="compareStatus" class="inline-note" role="status" aria-live="polite">Set A and B from successful runs, or import exported Solo DPS reports.</p>
         <div id="compareDetails" hidden>
+          <p id="comparePaired" role="status" hidden></p>
           <div id="compareWarnings" class="compare-warnings" aria-label="Comparison validity and coverage warnings"></div>
           <div class="table-wrap"><table><thead><tr><th>Measure</th><th>Report A</th><th>Report B</th><th>Difference B − A</th></tr></thead><tbody id="compareRows"></tbody></table></div>
+          <details id="compareAbilities" hidden>
+            <summary>Ability DPS by source</summary>
+            <p class="inline-note" id="compareAbilityNote"></p>
+            <div class="table-wrap"><table aria-describedby="compareAbilityNote">
+              <thead><tr><th>Ability</th><th>A DPS</th><th>B DPS</th><th>Change in DPS</th></tr></thead>
+              <tbody id="compareAbilityRows"></tbody>
+            </table></div>
+          </details>
           <h3>Build selections that differ</h3><div id="compareChanges" class="compare-changes"></div>
           <p class="inline-note">Multi-iteration DPS is the mean of seeded runs; total damage, companion damage, and ability sources refer to the representative run only. Single-seed differences are not statistically conclusive.</p>
         </div>

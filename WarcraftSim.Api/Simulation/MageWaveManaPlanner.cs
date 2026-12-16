@@ -9,6 +9,7 @@ internal sealed class MageWaveManaPlanner : ICombatEventProcessor
 {
     private sealed record Wave(decimal Start, decimal End, decimal Cost, int Adds);
     private readonly List<Wave> _waves = [];
+    private readonly MageInnervate _innervate;
     private readonly MageSimRequest _request;
     private readonly SimulationActorState _mage;
     private readonly RotationEntry _evocation;
@@ -21,8 +22,9 @@ internal sealed class MageWaveManaPlanner : ICombatEventProcessor
     private decimal? _plannedFor;
     private readonly Dictionary<decimal, decimal> _arrivalMana = [];
 
-    public MageWaveManaPlanner(MageSimRequest request, RotationProfile rotation, SimulationActorState mage, MageWaveRotation waves)
+    public MageWaveManaPlanner(MageSimRequest request, RotationProfile rotation, SimulationActorState mage, MageWaveRotation waves, MageInnervate innervate)
     {
+        _innervate = innervate;
         _request = request;
         _mage = mage;
         _rotation = rotation;
@@ -121,7 +123,7 @@ internal sealed class MageWaveManaPlanner : ICombatEventProcessor
                     w.Start < ready + ability.Definition.CooldownSeconds + _channel)
                 .MaxBy(w => w.Cost * w.Adds);
             var due = !active && next != null && now >= next.Start - _lead && now + _channel <= next.Start;
-            var shortfall = next != null && pool.Current < next.Cost - pool.RegenerationPerSecond * (next.End - now);
+            var shortfall = next != null && pool.Current < next.Cost - _innervate.Forecast(now, next.End);
             var needsRefill = pool.Current <= pool.Maximum * _request.EvocationBelowManaPercent / 100m ||
                 pool.Maximum - pool.Current >= ability.Definition.Effects[0].MinimumValue * 2m;
             var use = due && ready <= now && needsRefill && (shortfall || best == next);
@@ -130,9 +132,8 @@ internal sealed class MageWaveManaPlanner : ICombatEventProcessor
                 ForceEvocation(use);
         }
         if (next == null || active || _request.CustomPriority.Count != 0 || _request.RotationPolicy != "adaptive") return;
-        var regen = pool.RegenerationPerSecond;
-        var reserve = Math.Min(pool.Maximum, next.Cost - regen * (next.End - next.Start));
-        var margin = pool.Current + regen * (next.Start - now) - reserve;
+        var reserve = Math.Min(pool.Maximum, next.Cost - _innervate.Forecast(next.Start, next.End));
+        var margin = pool.Current + _innervate.Forecast(now, next.Start) - reserve;
         var fillerCost = _mage.Abilities["scorch"].Definition.ResourceCosts.FirstOrDefault()?.Amount ?? 0m;
         var canRefill = _request.UseEvocation && (_request.EvocationAtSeconds is decimal atSeconds
             ? _started == null && atSeconds + _channel <= next.Start

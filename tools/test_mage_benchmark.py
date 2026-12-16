@@ -12,18 +12,18 @@ def replay(page, base, folder):
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     rows = page.request.get(base + "/mage-benchmark.json").json()["rows"]
-    for spec, prep in (("arcane", True), ("arcane", False), ("fire", False), ("frost", False)):
+    for spec, boss in (("arcane", "Ancient of Decay"), ("arcane", "Kathris the Haunted"),
+                       ("arcane", "Bandalar"), ("fire", "Bandalar"), ("frost", "Bandalar")):
         page.goto(base + "/mage-benchmark.html")
         page.select_option("#spec", spec)
         bosses = list(dict.fromkeys(r["boss"] for r in rows if r["spec"] == spec))
         expect(page.locator("#summary button")).to_have_text(bosses)
-        boss = "Bandalar" if "Bandalar" in bosses else bosses[0]
-        if prep:
-            boss = "Ancient of Decay"
         page.get_by_role("button", name=boss, exact=True).click()
         matches = [r for r in rows if r["spec"] == spec and r["boss"] == boss]
         index = next((i for i,r in enumerate(matches) if r["combatItems"].get("darkRuneCharges") or r["combatItems"].get("demonicRuneCharges")), 0)
-        if prep:
+        if boss == "Kathris the Haunted":
+            index = next(i for i, r in enumerate(matches) if len(r["innervateAtSeconds"]) == 3)
+        if boss == "Ancient of Decay":
             index = next(i for i, r in enumerate(matches) if r["elementalPurgingPrePullSeconds"] == 120)
         row = matches[index]
         page.select_option("#kill", str(index))
@@ -42,6 +42,8 @@ def replay(page, base, folder):
             page.click("#run")
         response = result.value
         assert response.ok, response.text()[:500]
+        mage = response.request.post_data_json["configuration"]["mage"]
+        assert mage["innervateAtSeconds"] == row["innervateAtSeconds"]
         samples = response.json()["samples"]
         mean = sum(s["dps"] for s in samples) / len(samples)
         print(spec, boss, len(samples), mean, row["mean"], flush=True)

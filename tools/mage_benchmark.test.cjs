@@ -17,6 +17,7 @@ for (const [index,kill] of kills.entries()) {
   for (const field of ['spec','seconds','dps','rank','shared','itemLevel','report','fight','source'])
     assert.equal(row[field],kill[field],key);
   assert.equal(row.boss,kill.profile);
+  assert.deepEqual(row.innervateAtSeconds,kill.innervateAtSeconds||[],key);
   assert.equal(row.modifiers.targetDebuffMode,'maintained');
   assert.ok(row.modifiers.targetDebuffs.includes('judgement-of-wisdom'));
   assert.equal(row.enemyType==='elemental',kill.profile==='Ancient of Decay');

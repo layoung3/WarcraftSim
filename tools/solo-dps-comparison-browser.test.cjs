@@ -152,6 +152,10 @@ async function main(){
  const b=await run("candidate");
  assert.notDeepEqual(a.data.build.gear,b.data.build.gear,"Independent builds must genuinely differ");
  assert.notEqual(a.data.combatSummary.dps,b.data.combatSummary.dps,"The selected equipment change must affect actual DPS");
+ await setInput("#compareRecentA",await evaluate("document.querySelector('#compareRecentA').options[2].value"));
+ await setInput("#compareRecentB",await evaluate("document.querySelector('#compareRecentB').options[1].value"));
+ await assertComparison(a.data,b.data);
+ assert.match(await text("#compareAbilityRows"),/Frostfire Bolt/);
  await importReport("A",a.file);await importReport("B",b.file);
  await assertComparison(a.data,b.data);
  await screenshot("cp175-comparison-distinct-builds",".comparison-workspace");
@@ -201,7 +205,10 @@ async function main(){
  const multiAgain=await run("three-iterations-restored");
  assert.deepEqual(multiAgain.data.iterationStatistics.samples,multi.data.iterationStatistics.samples);
  assert.equal(multiAgain.data.iterationStatistics.representativeSeed,multi.data.iterationStatistics.representativeSeed);
+ await importReport("A",multi.file);await importReport("B",multiAgain.file);
+ assert.match(await text("#comparePaired"),/3 matched seeds.*3 tied.*0.00 DPS/);
  await importReport("A",a.file);await importReport("B",multi.file);
+ assert.equal(await evaluate("document.querySelector('#comparePaired').hidden"),true);
  assert.match(await text("#compareWarnings"),/Iterations differs/);
  assert.equal((await rows())[0][3],"Not comparable");checks++;
  console.log("CP175 build round-trip, single-seed replay, three-seed replay and scenario/iteration rejection passed.");

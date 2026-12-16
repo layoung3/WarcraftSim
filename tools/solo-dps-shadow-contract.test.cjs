@@ -30,7 +30,7 @@ console.log(`Shadow exact partial36 and strict unavailable-control contracts pas
 
 // Execute actual body generation and all installed body wrappers for every admitted route.
 const fragment=(from,to)=>{const a=source.indexOf(from),b=source.indexOf(to,a);assert.ok(a>=0&&b>a,from);return source.slice(a,b);};
-const bodyCode=[fragment("function body(){","function resetSelections()"),
+const bodyCode=[fragment("function validateInnervateTimes(","function saveConfig(){"),fragment("function body(){","function resetSelections()"),
  fragment("function readWarriorAssumptions(){","function restoreWarriorAssumptions()"),
  fragment("const legacyBody=body;","const legacyLoadPreset="),
  fragment("const originalSoloBody=body;","const originalSoloSave="),

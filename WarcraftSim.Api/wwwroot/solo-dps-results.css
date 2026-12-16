@@ -1,0 +1,27 @@
+#reportNav,#runHeadline{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+#reportNav button{padding:6px 12px;font-size:13px}
+#view-results,#view-results :is(h2,.toolbar,#damageTimeline,#spellReport){scroll-margin-top:var(--report-offset,158px)}
+@media(max-width:540px){.topbar{position:relative}#view-results{--report-offset:10px}}
+#runHeadline>div,#runHeadline figure{margin:0;flex:1 1 110px;padding:12px;background:var(--panel);border:1px solid var(--line);border-radius:8px}
+#runHeadline span,#runHeadline figcaption{font-size:12px;color:var(--muted)}
+#runHeadline strong{display:block;font-size:21px;font-variant-numeric:tabular-nums}
+#runHeadline>div:first-child{border-color:#866b3d;background:linear-gradient(135deg,#352e23,var(--panel));color:var(--gold2)}
+#runHeadline figure{flex:2 1 200px}
+.sample-bars{display:flex;gap:3px;height:35px;align-items:stretch}
+.sample-bars span{flex:1;text-align:center;background:linear-gradient(to top,#366277 var(--fill),transparent var(--fill));line-height:35px;color:var(--text)!important}
+#results>details{margin:10px 0}
+#spellReport{margin:22px 0}
+#spellReport .section-heading{flex-wrap:wrap;margin:0;align-items:center}
+#spellReport h2{margin:0}
+#spellSearch{width:150px}
+#spellReport :is(td,th){text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+#spellReport :is(td,th):first-child{text-align:left;position:sticky;left:0;background:var(--panel)}
+#spellReport th button{color:inherit;font:inherit;background:none;border:0;padding:3px 0}
+#spellReport th[aria-sort] button{color:var(--gold2)}
+#spellReport th[aria-sort=descending] button:after{content:" ↓"}
+#spellReport th[aria-sort=ascending] button:after{content:" ↑"}
+#spellReport td:nth-child(4){background:linear-gradient(to right,#224053 var(--share),transparent var(--share))}
+#spellReport tbody tr:hover{background:#203140}
+#spellReport .table-wrap{max-height:400px;overflow:auto}
+#spellReport thead{position:sticky;top:0;background:var(--panel2);z-index:1}
+#spellReport .spell-link{padding:0;color:#acd6f6;background:none;border:0;font:inherit}#spellReport .spell-link:hover{text-decoration:underline}

@@ -67,7 +67,7 @@ for(const [change,detail] of scenarioDetails){
 const positionCandidate=variant(b=>b.scenario.targetBehind=false),positionDetail='Encounter assumptions: Position behind target (targetBehind): true → false';
 assert.deepEqual(compareReports(a,positionCandidate),{a:inspectReport(a),b:inspectReport(positionCandidate),comparable:false,
  warnings:['Encounter assumptions differs',positionDetail],caveats:[],changes:['Encounter assumptions differ',positionDetail],
- dpsDelta:null,dpsDeltaPercent:null,damageDelta:null},'Complete analysis retains classification, inspected source receipts and all numeric values; only diagnostic arrays gain detail');
+ paired:null,abilities:[],dpsDelta:null,dpsDeltaPercent:null,damageDelta:null},'Complete analysis retains classification, inspected source receipts and all numeric values; only diagnostic arrays gain detail');
 const combinedScenario=variant(b=>{b.scenario.targetBehind=false;b.scenario.startInProwl=true;b.scenario.preferredCatOpener='pounce';});
 const combinedResult=blocked(a,combinedScenario,/Encounter assumptions/);
 assert.equal(combinedResult.warnings.filter(x=>x.startsWith('Encounter assumptions: ')).length,3,'Every changed dimension is shown without duplicating the generic category');

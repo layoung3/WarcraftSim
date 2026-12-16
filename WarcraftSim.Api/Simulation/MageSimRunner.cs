@@ -169,7 +169,7 @@ public sealed class MageSimRunner
         var rotation = MageAdaptiveRotation.Build(request);
         SoloDpsPriorityConditionBridge.Apply(rotation,request.PriorityConditions,request.CustomPriority,context.Actors.Keys);
         var waves = new MageWaveRotation(request, rotation, mage, context);
-        var manaPlanner = new MageWaveManaPlanner(request, rotation, mage, waves);
+
         var auraManager = new AuraManager();
         var externalDebuffs=new ForeverExternalTargetDebuffProcessor(
             request.ExternalModifiers,request.Character.Level,auraManager);
@@ -218,6 +218,8 @@ public sealed class MageSimRunner
             additionalSpiritPerSecond:()=>request.Tuning.ManaRegenPerSecond.HasValue ? 0m :
                 ForeverMageDpsSpellbook.SpiritManaPerSecond(mage.Stats.Get("spirit"))-spiritRate);
         state.Attach(auraManager,regen);
+        var innervate = new MageInnervate(request, auraManager, mage, regen);
+        var manaPlanner = new MageWaveManaPlanner(request, rotation, mage, waves, innervate);
         var armorState=new MageArmorResistanceProcessor(
             mage,request.Talents.Rank("arcane-shielding"));
         var equipmentEffects=new ForeverEquipmentEffectProcessor(request.Character.Equipment,
@@ -235,7 +237,7 @@ public sealed class MageSimRunner
                 }
             });
         var manaItems = new MageManaItemProcessor(request, kings.TappedMindLoss);
-        var engine = new SimulationEngine([new SoloDpsAddLifecycleProcessor(request.SoloEncounter,"mage"),revelation,executor, auraManager, equipmentEffects, manaItems, racialActive, externalDebuffs, regen, state,scorchVulnerability,armorState,
+        var engine = new SimulationEngine([new SoloDpsAddLifecycleProcessor(request.SoloEncounter,"mage"),revelation,executor, auraManager, equipmentEffects, manaItems, racialActive, externalDebuffs, innervate, regen, state,scorchVulnerability,armorState,
             incoming,firePushback,magicAbsorption,improvedChanneling,
             new MageIgniteRollingProcessor(auraManager,
                 request.UseIgnite ? request.Talents.Rank("ignite") : 0),

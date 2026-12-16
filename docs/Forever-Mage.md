@@ -5,6 +5,14 @@ See the [Mage benchmark and rotation audit](audits/Forever-Mage-benchmark.md) fo
 
 With .NET 10, run `dotnet run --project WarcraftSim.Api --no-launch-profile --urls http://localhost:5080` at the repository root. Open [Solo DPS](http://localhost:5080/solo-dps.html).
 
+## Manage and inspect simulations
+
+* **Library** saves named builds and encounter templates in the current browser. Reuse an encounter between Mage specs or within the same spec on other classes. A template includes wave instructions. Check the area spell choices when switching specs. A full build also carries gear, talents, consumables and rotation settings. Use JSON export for a portable copy.
+* **Encounter** starts with duration, seed, iteration count, target health and timeline capture. Enable capture for individual casts. Choose multiple seeds for a DPS distribution.
+* **Results** shows the mean, P95 and sample damage. Sort or filter the ability table and use **More columns** for per-event and per-start damage, misses, ticks and starts per minute. **Export CSV** includes every ability and column. Cast starts include cancelled attempts. The detailed completion table preserves raw ability keys.
+* Select a linked ability to inspect its impacts. Narrow the timeline by source, target and time. Select a bar to inspect its interval, then expand a cast for its timing and hits. Damage with no matching execution ID stays separate. Per-spell totals and the timeline describe the representative run.
+* **Compare** accepts the five most recent runs in the open page and exported reports. A/B uses matched seed differences where possible. Check the standard error and the list of changes before treating a small gain as meaningful. Different Innervate schedules change external support and prevent a like-for-like ranking.
+
 ## Add waves and AoE
 
 In **Encounter**, apply Kathris the Haunted or add scripted enemies. **Add waves & AoE rotation** groups enemies that share arrival, departure and Mage settings. Edit a group’s size or times together. Edit a single enemy under scripted boss health to split it off.
@@ -18,7 +26,9 @@ After a run, open **Compare AoE waves** in Mage analysis. Up to four waves, the 
 
 ## Mana and Evocation
 
-**Rotation → Ability priority** has two independent settings.
+**Rotation → Ability priority** includes mana planning and external support.
+
+* **External Innervate at (s)** accepts up to 20 comma-separated times. Leave it blank for no support. Each application gives 20 seconds of fivefold Spirit regeneration while casting. Flat MP5 is unchanged. Overlap extends coverage. Evocation uses its own Spirit ticks during its channel. The planner accounts for the scheduled intervals when estimating wave reserves.
 
 * **Plan mana for add waves** is on by default. The planner estimates each enabled window’s costs using spell priority, cast and channel times, cooldowns and input delay. Skipped waves and permanent cleave targets need no advance reservation. Adaptive rotations favor cheaper spells or pause spending if the next wave needs the mana. Custom spell priorities retain their spending choices.
 * Leave **Evocation at (s)** empty for automatic timing. The planner looks for a gap before a high-cost pack, accounting for target count, the eight-second channel and cooldown availability. An earlier pack can take priority if projected mana falls short. Without a planned wave, normal mana thresholds apply. Turn off planning and leave the time empty for the previous threshold behavior.

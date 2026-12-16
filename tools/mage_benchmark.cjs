@@ -84,6 +84,7 @@ async function main() {
     const used = key=>observed.some(c=>c.ability===key);
     {
       const m = configuration.mage;
+      m.innervateAtSeconds = kill.innervateAtSeconds;
       if (kill.temporaryEnchantSpellId)
         m.character.equipment.items.find(i=>i.slotKey==='main-hand').temporaryEnchantSpellId = kill.temporaryEnchantSpellId;
       Object.assign(m,matchConsumes(kill,support[spec],process.argv.includes('--schedule-mana')));

@@ -7,7 +7,7 @@ const plain=x=>JSON.parse(JSON.stringify(x));
 const part=(from,to)=>{const a=source.indexOf(from),b=source.indexOf(to,a);assert.ok(a>=0&&b>a,from);return source.slice(a,b);};
 const identities=part('const specMap=','const slots=');
 const helpers=part('const enhancementNumericKeys=','function resetSelections()');
-const bodies=[part('function body(){','const enhancementNumericKeys='),
+const bodies=[part("function validateInnervateTimes(","function saveConfig(){"),part('function body(){','const enhancementNumericKeys='),
  part('function readWarriorAssumptions(){','function restoreWarriorAssumptions()'),
  part('const legacyBody=body;','const legacyLoadPreset='),
  part('const originalSoloBody=body;','const originalSoloSave='),

@@ -17,6 +17,7 @@ function download(profile,row) {
     build.gear.items.find(i=>i.slotKey==='main-hand').temporaryEnchantSpellId = row.temporaryEnchantSpellId;
   if (row.enemyType) build.gear.enemyType=row.enemyType;
   build.encounter.classSettings.elementalPurgingPrePullSeconds=row.elementalPurgingPrePullSeconds;
+  build.encounter.classSettings.innervateAtSeconds = row.innervateAtSeconds || [];
   build.modifiers = row.modifiers;
   build.encounter.combatItems = row.combatItems;
   Object.assign(build.encounter,{
@@ -38,7 +39,8 @@ function inspect(row,profile) {
   const list = keys=>keys.map(key=>key.replaceAll('-',' ')).join(', ');
   byId('support').textContent = 'Pull consumables · '+list(row.modifiers.consumables)+(row.temporaryEnchantSpellId===25121?', Wizard Oil':'')+
     (row.elementalPurgingPrePullSeconds?', Potion of Elemental Purging at −'+row.elementalPurgingPrePullSeconds+'s':'')+
-    '. Raid support · '+list([...row.modifiers.buffs,...row.modifiers.targetDebuffs])+'.';
+    '. Raid support · '+list([...row.modifiers.buffs,...row.modifiers.targetDebuffs])+
+    (row.innervateAtSeconds?.length?', Innervate at '+row.innervateAtSeconds.join('s, ')+'s':'')+'.';
   byId('download').onclick = ()=>download(profile,row);
   const mana = events => events.map(([time,label,gain])=>
     time.toFixed(2)+'s '+label+(gain?' (+'+gain+')':'')).join(' → ') || 'No recorded uses';

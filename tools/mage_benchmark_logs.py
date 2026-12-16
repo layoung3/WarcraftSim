@@ -45,6 +45,25 @@ def qualify(data, candidate, encounter, spec, reference):
                 pullAuras=sorted({a["ability"] for a in snapshots[0].get("auras", [])}))
 
 
+def innervate_times(row, events):
+    """Incoming applications only. Different druids can overlap on the same mage."""
+    return sorted((e["timestamp"] - row["startMs"]) / 1000 for e in events
+                  if e.get("fight") == row["fight"] and e.get("targetID") == row["source"]
+                  and e.get("abilityGameID") == 29166 and e["type"] == "applybuff"
+                  and 0 <= e["timestamp"] - row["startMs"] < round(row["seconds"] * 1000))
+
+
+def refresh_innervates(rows, directory):
+    """Merge cached support events without overwriting reviewed gear and aura annotations."""
+    for row in rows:
+        path = directory / f"actions-{row['report']}-{row['fight']}-{row['source']}.json"
+        times = innervate_times(row, json.loads(path.read_text()))
+        if times:
+            row["innervateAtSeconds"] = times
+        else:
+            row.pop("innervateAtSeconds", None)
+
+
 def summarize_events(row, events):
     """Keep relative cast timings, mana and damage totals, omitting raw character data."""
     from collections import Counter
@@ -64,13 +83,15 @@ def summarize_events(row, events):
                       mana.get("amount"), mana.get("max"), e.get("spellPower")])
     if not casts or not damage:
         raise ValueError("Missing player events")
+    times = innervate_times(row, events)
     return dict(casts=casts, damage=dict(damage), targets=len(targets),
+                **({"innervateAtSeconds": times} if times else {}),
                 secondaryShare=round(100*(1-max(targets.values())/sum(targets.values())), 2))
 
 
 def snapshot(query, row):
     selection = ('reportData{report(code:"%s"){events(fightIDs:[%d],sourceID:%d,limit:10000,'
-                 'includeResources:true,filterExpression:"type = \'cast\' OR type = \'damage\'"){data nextPageTimestamp}}}'
+                 'includeResources:true,filterExpression:"type = \'cast\' OR type = \'damage\' OR type = \'applybuff\'"){data nextPageTimestamp}}}'
                  % (row["report"], row["fight"], row["source"]))
     events = query(selection)["reportData"]["report"]["events"]
     if events.get("nextPageTimestamp") is not None:
@@ -102,11 +123,22 @@ def collect(query, encounter, spec, reference, indices):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("encounter", type=int, choices=BOSSES)
-    parser.add_argument("spec", choices=SPECS)
+    parser.add_argument("encounter", nargs="?", type=int, choices=BOSSES)
+    parser.add_argument("spec", nargs="?", choices=SPECS)
+    parser.add_argument("--cached-innervates", type=Path, metavar="DIRECTORY",
+                        help="Print the full snapshot with Innervate timings from cached actions files")
     parser.add_argument("--positions", choices=["spread", "even", "odd"], default="spread")
     parser.add_argument("--events", action="store_true", help="Include compact cast and damage snapshots")
     args = parser.parse_args()
+    if args.cached_innervates:
+        rows = json.loads(Path(__file__).with_name("mage_benchmark_kills.json").read_text())
+        refresh_innervates(rows, args.cached_innervates)
+        print("[")
+        print(",\n".join("  " + json.dumps(row, separators=(",", ":")) for row in rows))
+        print("]")
+        raise SystemExit
+    if args.encounter is None or args.spec is None:
+        parser.error("encounter and spec are required for live queries")
     gear = json.loads(Path(__file__).with_name("mage_benchmark_gear.json").read_text())
     ids = {item["itemId"] for item in gear[args.spec.lower()]["items"]}
     indices = {"spread": [37*i % 100 for i in range(10)], "even": [1, 3, 5, 7], "odd": [2, 4, 6, 8]}

@@ -122,6 +122,7 @@
   const copy=structuredClone(config),mage=copy.mage,script=mage.soloEncounter;
   const ratio=duration/mage.durationSeconds;
   mage.durationSeconds=duration;mage.captureTimeline=false;
+  if(mage.innervateAtSeconds)mage.innervateAtSeconds=mage.innervateAtSeconds.filter(t=>t<duration);
   if(mage.evocationAtSeconds!=null&&mage.evocationAtSeconds>=duration){
    mage.evocationAtSeconds=null;
    mage.useEvocation=false;
@@ -147,15 +148,14 @@
   panel.replaceChildren();panel.hidden=!setup?.mage;
   if(panel.hidden)return;
   const sim=detail.rawServerResponse.sim,summary=sim.run.summary,actor=summary.actorSummaries.mage;
-  const duration=setup.mage.durationSeconds,damage=Object.entries(sim.damageByAbility||{}).filter(([,v])=>v>0);
-  const total=damage.reduce((v,[,amount])=>v+amount,0);
-  chart(panel,'Damage by spell · representative run',damage.sort((a,b)=>b[1]-a[1]).map(([key,v])=>
-   [human(key),v,fmt(v/duration)+' DPS · '+fmt(100*v/total)+'%']));
+  const duration=setup.mage.durationSeconds;
   const events=(sim.run.timeline||[]).filter(e=>e.type===6&&e.sourceActorKey==='mage');
   if(events.length){
    const targets=new Map();
    for(const event of events)targets.set(event.targetActorKey,(targets.get(event.targetActorKey)||0)+event.amount);
-   chart(panel,'Damage by target',[...targets].map(([key,v])=>[key==='target'?'Boss':human(key||'Unknown'),v,fmt(v)+' damage']));
+   const targetPanel=node('details');
+   targetPanel.append(node('summary','Damage by target · '+targets.size+' targets'));panel.append(targetPanel);
+   chart(targetPanel,'Damage by target',[...targets].map(([key,v])=>[key==='target'?'Boss':human(key||'Unknown'),v,fmt(v)+' damage']));
    panel.append(node('p',events.filter(e=>e.resultKey==='miss').length+' misses across '+events.length+' damage events, including periodic ticks.','inline-note'));
   }
   const script=setup.mage.soloEncounter;
@@ -189,6 +189,9 @@
   }
   panel.append(metrics);
   const values=sim.run.customMetrics||{};
+  if(setup.mage.innervateAtSeconds?.length)
+   panel.append(node('p','External Innervate · '+setup.mage.innervateAtSeconds.map(t=>t+' s').join(', ')+
+    ' · Increases Spirit regeneration. Passive gains are included in the mana balance.','inline-note'));
   const requested=values['mage-evocation-requested'],actual=values['mage-evocation-start'],wave=values['mage-evocation-wave-start'];
   if(requested!=null||actual!=null){
    const reason=requested!=null?'Manual request at '+fmt(requested)+' s':wave!=null?'Planned for AoE at '+fmt(wave)+' s':'Automatic';

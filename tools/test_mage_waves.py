@@ -1,5 +1,7 @@
 """Exercise a saved Kathris build through the real encounter editor and simulation API."""
+import csv
 import json
+import math
 import os
 from pathlib import Path
 import shutil
@@ -31,6 +33,7 @@ def check(page, base, folder):
         return page.get_by_label(name, exact=True)
 
     load()
+    page.check("#timeline")
     for i, size in enumerate([5, 8, 10], 1):
         expect(field(f"Wave {i} Adds")).to_have_value(str(size))
     field("Wave 1 AoE rotation").select_option("skip")
@@ -44,6 +47,7 @@ def check(page, base, folder):
     page.click("#tab-rotation")
     expect(page.locator("#planWaveMana")).to_be_checked()
     page.uncheck("#planWaveMana")
+    page.fill("#innervateAtSeconds", "70,131.78")
     page.fill("#evocationAtSeconds", "177.664")
     with page.expect_download() as download:
         page.click("#exportBuild")
@@ -60,16 +64,35 @@ def check(page, base, folder):
     page.click("#tab-rotation")
     expect(page.locator("#planWaveMana")).not_to_be_checked()
     expect(page.locator("#evocationAtSeconds")).to_have_value("177.664")
+    expect(page.locator("#innervateAtSeconds")).to_have_value("70, 131.78")
     page.check("#planWaveMana")
     with page.expect_response("**/shared/simulate-iterations", timeout=45000) as result:
         page.click("#run")
     assert result.value.ok, result.value.text()[:500]
     assert result.value.request.post_data_json["configuration"]["mage"]["soloEncounter"]["addWindows"] == adds
     mage = result.value.request.post_data_json["configuration"]["mage"]
+    assert mage["innervateAtSeconds"] == [70, 131.78]
     assert mage["planWaveMana"] and mage["evocationAtSeconds"] == 177.664
     metrics = result.value.json()["representative"]["sim"]["run"]["customMetrics"]
     assert 177.664 <= metrics["mage-evocation-start"] < 183
     expect(page.locator("#mageInsights")).to_contain_text("Manual request at 177.66 s")
+    sim = result.value.json()["representative"]["sim"]
+    expect(page.locator("#runHeadline")).to_contain_text("Mean DPS")
+    expect(page.locator("#mageInsights")).to_contain_text("External Innervate")
+    page.fill("#spellSearch", "arcane explosion")
+    expect(page.locator("#spellRows tr")).to_have_count(1)
+    page.click("#toggleStats")
+    page.click("#spellRows button")
+    expect(page.locator("#damageTimeline select").nth(1)).to_have_value("arcane-explosion")
+    page.locator(".dt-chart button").first.click()
+    expect(page.locator(".dt-stats")).to_contain_text("0s –")
+    with page.expect_download() as download:
+        page.click("#spellCsv")
+    with download.value.path().open() as stream:
+        rows = list(csv.DictReader(stream))
+    assert len(rows) == len(sim["damageByAbility"])
+    assert math.isclose(sum(float(r["Damage"]) for r in rows), sim["damageDone"])
+    assert math.isclose(sum(float(r["DPS"]) for r in rows), sim["dps"])
     field("Runs per point").fill("2")
     page.get_by_text("Compare AoE waves", exact=True).click()
     panel = page.locator("#mageInsights")

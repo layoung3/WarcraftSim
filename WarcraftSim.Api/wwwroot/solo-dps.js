@@ -1390,7 +1390,9 @@ async function preview(refreshToken){
  for(const [key,value] of Object.entries(values)){
   if(value==null||typeof value==='object')continue;
   const el=document.createElement('div');const name=document.createElement('span');name.textContent=isRogue()&&key==='energy'?'Maximum Energy':isRogue()&&key==='health'?'Maximum player Health':human(key);
-  const number=document.createElement('strong');number.textContent=isRestrictedCaster()?formatResultNumber(value,key.includes('percent')?'percent':'duration'):String(value);el.append(name,number);
+  const number=document.createElement('strong');number.title=String(value);number.textContent=isRestrictedCaster()?formatResultNumber(value,key.includes('percent')?'percent':'duration'):String(value);
+  if($('classKey').value==='mage'&&typeof value==='number')number.textContent=String(Number(value.toFixed(2)));
+  el.append(name,number);
   $('stats').append(el);
  }
  if(isRogue()){
@@ -1569,6 +1571,11 @@ const magePriorityOptions=[
  ['useScorchFiller','Replace Fireball with Scorch (adaptive Fire, enable Scorch and disable Frostfire Bolt)',null,'fire'],
  ['useEvocation','Evocation for mana']
 ];
+function validateInnervateTimes(times=[],duration){
+ if(!Array.isArray(times)||times.length>20||times.some(t=>!Number.isFinite(t)||t<0||t>=duration))
+  throw Error('Enter up to 20 comma-separated Innervate times from pull until before the fight ends.');
+ return times;
+}
 function validateEvocationTime(time,duration,enabled){
  if(time==null)return null;
  if(!enabled)throw Error('Enable Evocation for mana or clear its manual time.');
@@ -1654,10 +1661,12 @@ async function applyConfig(data){
    if(typeof value!=='boolean')throw Error('Invalid Mage priority setting '+key);
    request[key]=value;
   }
-  const {planWaveMana=true,evocationAtSeconds=null}=data.encounter?.classSettings||{};
+  const {planWaveMana=true,evocationAtSeconds=null,innervateAtSeconds}=data.encounter?.classSettings||{};
   if(typeof planWaveMana!=='boolean')throw Error('Wave mana planning must be enabled or disabled.');
   request.planWaveMana=planWaveMana;
-  request.evocationAtSeconds=validateEvocationTime(evocationAtSeconds,Number(data.encounter?.duration??$('duration').value),request.useEvocation);
+  const duration=Number(data.encounter?.duration??$('duration').value);
+  request.evocationAtSeconds=validateEvocationTime(evocationAtSeconds,duration,request.useEvocation);
+  request.innervateAtSeconds=validateInnervateTimes(innervateAtSeconds,duration);
   // Old exports contain no prepared Major Mana Potion selection; default OFF.
   const charges=Number(data.encounter?.majorManaPotionCharges??0);
   if(!Number.isInteger(charges)||charges<0||charges>20)throw Error('Invalid prepared Mana Potion quantity.');
@@ -1821,7 +1830,19 @@ function renderPriorityConditions(){
   const hint=document.createElement('p');hint.className='inline-note';hint.id='mageWaveManaHint';
   hint.textContent='Plan ahead for upcoming AoE waves. Leave Evocation blank for automatic timing. When wave planning is on, the Mage can save mana and channel before an AoE window. Without waves the mana threshold applies. A time overrides the threshold for one cast at the first legal opportunity at or after that second. Disabling Evocation clears its time.';
   time.setAttribute('aria-describedby',hint.id);
-  root.append(planLabel,timeLabel,hint);
+  const innervate=document.createElement('input'),innervateLabel=document.createElement('label');
+  innervate.id='innervateAtSeconds';innervate.placeholder='None';
+  innervate.value=(request.innervateAtSeconds??[]).join(', ');
+  innervateLabel.append('External Innervate at (s)',innervate);
+  innervate.addEventListener('input',()=>{
+   const value=innervate.value.trim();
+   request.innervateAtSeconds=value?value.split(',').map(t=>t.trim()?Number(t):NaN):[];
+   buildDirty=true;
+  });
+  const help=document.createElement('p');help.className='inline-note';help.id='mageInnervateHint';
+  help.textContent='Enter the seconds when a Druid gives you Innervate, separated by commas (e.g. 70, 131.78). Leave blank for no Innervate.';
+  innervate.setAttribute('aria-describedby',help.id);
+  root.append(planLabel,timeLabel,hint,innervateLabel,help);
  }
  for(const [key,label] of fields){
    if(!(key in request))continue;
@@ -1928,6 +1949,7 @@ body=function(){
     throw Error('Enter a distance from 0 to 60 yards.');
    if($('modifiers').querySelector('input:invalid'))throw Error('Check the highlighted consumable settings in Buffs & Consumables.');
    if(!$('mageLatency').checkValidity())throw Error('Enter an input delay from 0 to 1,000 ms.');
+   child.innervateAtSeconds=validateInnervateTimes(request.innervateAtSeconds,child.durationSeconds);
    child.planWaveMana=request.planWaveMana!==false;
    child.evocationAtSeconds=validateEvocationTime(request.evocationAtSeconds,child.durationSeconds,request.useEvocation);
    child.inputLatencyMs=request.inputLatencyMs??0;
@@ -2136,6 +2158,7 @@ saveConfig=function(){
  };
  else if(!isRestrictedCaster())built.encounter.classSettings={
   ...($('classKey').value==='mage'?{mageMissilesRank:Number($('mageMissilesRank').value),
+   innervateAtSeconds:validateInnervateTimes(request.innervateAtSeconds,Number($('duration').value)),
    planWaveMana:request.planWaveMana!==false,
    evocationAtSeconds:validateEvocationTime(request.evocationAtSeconds,Number($('duration').value),request.useEvocation),
    elementalPurgingPrePullSeconds:elementalPurgingSeconds()}:{}),
@@ -2750,17 +2773,6 @@ drawPriorityRows=function(){
   if(label)attachLocalIcon(label,key);
  });
 };
-const oldIconSimulate=simulate;
-simulate=async function(){
- await oldIconSimulate();
- if(!$('results').hidden){
-  for(const row of $('abilities').querySelectorAll('tr')){
-   const first=row.querySelector('td');if(!first)continue;
-   const key=first.textContent.trim();
-   attachLocalIcon(first,key);
-  }
- }
-};
 const oldIconLoadPreset=loadPreset;
 loadPreset=async function(token=generation){
  await oldIconLoadPreset(token);
@@ -3172,11 +3184,14 @@ function renderResultWarnings(report){
   $('resultWarningList').append(row);
  }
  $('resultWarnings').hidden=warnings.length===0;
+ $('resultWarnings').open=warnings.some(w=>w.includes('UNAVAILABLE CUSTOM ACTION'));
 }
 const beforeComparisonPublication=simulate;
 simulate=async function(){
  await beforeComparisonPublication();
  if(results&&!$('results').hidden){
+  for(const cell of $('abilities').querySelectorAll('td:first-child'))
+   attachLocalIcon(cell,cell.textContent.trim());
   renderResultWarnings(results);
   document.dispatchEvent(new CustomEvent('warcraftsim:simulation-complete',
    {detail:clone(results)}));
@@ -3387,7 +3402,7 @@ function setBuildPreparing(preparing){
  const identityReady=!!request&&loadedClass===$('classKey').value&&loadedSpec===$('spec').value;
  const ready=!busy&&identityReady&&(!isFeral()||feralPreviewMatches())&&(!isCombatRogue()||combatPreviewMatches());
  for(const id of ['run','exportBuild','save'])$(id).disabled=!ready;
- for(const id of ['importBuild','load','race','provisional'])$(id).disabled=busy;
+ for(const id of ['importBuild','load','library','race','provisional'])$(id).disabled=busy;
  // Class/spec remain available for fast preset switches, but an import is one
  // transaction and must finish validation or restoration before switching.
  $('classKey').disabled=buildImportInFlight||simulationInFlight;$('spec').disabled=buildImportInFlight||simulationInFlight;
@@ -3525,6 +3540,10 @@ $('clearTalents').addEventListener('click',()=>{if(!request?.talents)return;requ
 $('itemSearch').addEventListener('input',()=>{pickerPage=1;pickerSelected=null;pickerDetailsLoad++;renderPicker();$('pickerDetails').classList.remove('is-loading');$('pickerDetails').removeAttribute('aria-busy');$('pickerDetails').textContent='Select an item to inspect its details.';});
 $('validateGear').addEventListener('click',safe(validateGear));
 $('run').addEventListener('click',safe(simulate));
+SoloLibrary.init({
+ current:()=>{requirePreparedBuild();return clone(saveConfig());},
+ load:applyConfig, note
+});
 $('save').addEventListener('click',safe(async()=>{requirePreparedBuild();localStorage.setItem('warcraftsim-solo-dps-v1',pretty(saveConfig()));note('Build saved in this browser.');}));
 $('load').addEventListener('click',safe(async()=>{const saved=localStorage.getItem('warcraftsim-solo-dps-v1');if(!saved)throw Error('No local build exists.');await applyConfig(JSON.parse(saved));note('Build loaded.');}));
 $('exportBuild').addEventListener('click',safe(async()=>{requirePreparedBuild();download('warcraftsim-build.json',saveConfig());}));

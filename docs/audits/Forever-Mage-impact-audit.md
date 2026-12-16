@@ -6,7 +6,34 @@ This experiment uses one Orc Mage’s five kills, all 17 logged items per kill, 
 
 Each simulation column is a mean over seeds 132001–132100 at the recorded kill duration. The simulated mean has no guaranteed relationship to the high-ranked sample. Using an upper-tail log for calibration and then forcing the mean above it would bias the result.
 
-### Kathris mana planning and Flamestrike
+### Kathris with external mana support
+
+The [equipped kill](https://forever.warcraftlogs.com/reports/cTYmq62BCG4F978Z#fight=21&source=188) received one Innervate at 131.776 seconds. This section supersedes the earlier unsupported estimates for that kill. The cached event must be an incoming application of 29166 on this Mage during the fight. Casts and removals do not count as additional uses.
+
+| Arcane DPS | Kill length | Innervate starts (s) | Explosion casts | Explosion damage events | Explosion damage |
+|---:|---:|---|---:|---:|---:|
+| [1,043.1](https://forever.warcraftlogs.com/reports/VgWvQXBCf4MqTaxy#fight=45&source=19) | 246.621 | 82.116, 86.218, 173.501 | 41 | 233 | 114,404 |
+| [1,017.4](https://forever.warcraftlogs.com/reports/BbWn83rKTM4qkXvg#fight=19&source=17) | 250.401 | 66.783, 221.358 | 21 | 135 | 80,938 |
+| [997.6](https://forever.warcraftlogs.com/reports/t8Fwz67c9TjfMGPm#fight=19&source=9) | 229.014 | None recorded | 34 | 184 | 98,706 |
+| [987.5](https://forever.warcraftlogs.com/reports/T6q3aGBvxZtb8cV7#fight=16&source=32) | 259.895 | 120.976 | 34 | 216 | 126,543 |
+| 971.0 | 237.346 | 131.776 | 30 | 155 | 94,811 |
+
+The following runs reuse the equipped configuration, the original kill length, 5/8/10 waves and the same 100 seeds. Only the named setting changes from the automatic row. The values after ± are paired standard errors of the differences. They quantify simulation noise and exclude model error.
+
+| Strategy | Mean DPS | Change vs automatic |
+|---|---:|---:|
+| Automatic Evocation, all waves, one recorded Innervate | 1,016.5 | Reference |
+| Remove Innervate | 947.4 | −69.1 ± 4.0 |
+| Request Evocation at 177.664 s | 954.1 | −62.4 ± 4.2 |
+| Skip first wave | 997.3 | −19.2 ± 5.2 |
+| Prioritize Flamestrike on wave three at 25% coverage | 1,000.5 | −16.0 ± 2.9 |
+| Require Clearcasting for that Flamestrike | 1,012.5 | −4.0 ± 1.8 |
+| Precast Arcane Blast | 1,026.3 | +9.8 ± 6.8 |
+| Replace Innervate schedule with the 1,043 DPS player's timings | 1,064.8 | +48.3 ± 5.3 |
+
+The automatic run used Evocation before wave two in 99 of 100 seeds. It averaged 25.78 Explosions, 196.97 damage events and 92,313 Explosion damage. The log averaged 612 damage per event versus 469 simulated. The template makes the entire pack available at once, and the model caps targets. Timing, crits and cooldown alignment can also change damage per event. These discrepancies offset each other in the total. Treat the +4.7% overall gap as provisional. The apparent precast gain is within two standard errors. No damage coefficient was adjusted to close the gap.
+
+### Earlier Kathris mana planning and Flamestrike without Innervate
 
 The 237.346-second equipped kill logged 970.983 DPS. The comparison holds equipment, talents, consumable timings, boss-only Wisdom and the 5/8/10 wave preset constant. The first two waves prioritize Arcane Explosion. The last wave changes as shown below. Every row uses the same 100 seeds. The reported Evocation time is the median start, and counts are means.
 
