@@ -27,12 +27,13 @@ public sealed class ForeverMageFireBlastTiming
     {
         var r=Fire();
         r.Talents.Ranks["improved-fire-blast"]=rank;
-        r.CustomPriority=["fire-blast"];
+        r.CustomPriority=["fire-blast","scorch"];
         var blasts=new MageSimRunner().Run(r).Run.Timeline
             .Where(e=>e.Type==CombatEventType.AbilityCastStarted && e.AbilityKey=="fire-blast")
             .Select(e=>e.TimeSeconds).ToArray();
         Assert.True(blasts.Length>=2);
-        Assert.Equal((decimal)seconds,blasts[1]-blasts[0]);
+        // Scorch occupies whole 1.5-second slots between casts.
+        Assert.Equal(Math.Ceiling(seconds/1.5m)*1.5m,blasts[1]-blasts[0]);
     }
 
     [Fact]
