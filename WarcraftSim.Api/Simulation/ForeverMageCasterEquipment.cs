@@ -8,6 +8,10 @@ internal static class ForeverMageCasterEquipment
 
     public static void Register(ForeverEquipmentItem item)
     {
+        // The original snapshot omitted Sageblade's weapon spell damage.
+        // WoWSims Forever 7f10bcf scalingOptions[0].stats[5] is the damage
+        // component. Index 4 is healing and must not be added a second time.
+        if (item.Id == 22383) item.Stats["spell-power"] = 94m;
         if (item.Effects is not [var effect] || effect.Kind != "unsupported") return;
         var spell = item.Id switch {
             13503 => 17619, 278501 => 1306900,

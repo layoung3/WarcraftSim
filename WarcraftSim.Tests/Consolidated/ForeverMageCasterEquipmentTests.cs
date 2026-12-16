@@ -6,6 +6,21 @@ namespace WarcraftSim.Tests.Consolidated;
 
 public sealed class ForeverMageCasterEquipmentTests
 {
+    [Fact]
+    public void SagebladeAddsWeaponSpellDamageOnceWithoutAnEnchant()
+    {
+        var request = MageSimRequest.CreatePreset("arcane");
+        request.DurationSeconds = 5m;
+        request.CustomPriority = ["arcane-blast"];
+        request.BaseSpellHitPercent = 100m;
+        var runner = new MageSimRunner();
+        var baseline = runner.Run(request);
+        request.Character.Equipment.Items = [new() { SlotKey="main-hand", ItemId=22383 }];
+        var equipped = runner.Run(request);
+        Assert.Equal(94m,equipped.SpellPower-baseline.SpellPower);
+        Assert.True(equipped.DamageDone > baseline.DamageDone);
+    }
+
     [Theory]
     [InlineData("major-mana-potion",1620,2700)]
     [InlineData("superior-mana-potion",1080,1800)]

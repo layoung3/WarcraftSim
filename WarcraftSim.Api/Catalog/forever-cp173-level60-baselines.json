@@ -5,7 +5,7 @@
   "historicalSourceCommit": "7779ebbf79dc7f1341e6ab939b28a3402c9a730a",
   "sourceURL": "https://github.com/wowsims/classic/blob/7779ebbf79dc7f1341e6ab939b28a3402c9a730a/sim/core/base_stats.go",
   "foreverSource": "https://wago.tools/db2/PlayerExpectedStat/csv?build=1.60.1.70707",
-  "provisionalResourceMethod": "WoWSims Classic base Health + 10 per Stamina; Forever 70707 BaseMana +15 per Intellect above 20; Hunter classic base AP+Strength+Agility, base ranged AP+2*Agility, 2 armor/Agility; all explicitly unverified for Forever",
+  "provisionalResourceMethod": "WoWSims Classic base Health + 10 per Stamina; Forever 70707 BaseMana +15 per Intellect above 20 plus 20 for the first 20 Intellect on Mage; Hunter classic base AP+Strength+Agility, base ranged AP+2*Agility, 2 armor/Agility; all explicitly unverified for Forever",
   "notes": [
     "These records are historical WoWSims Classic projections, NOT verified Forever observations.",
     "Classic ClassBaseStats and RaceOffsets were largely manually sourced from naked characters; base mana independently matches Forever 70707.",
