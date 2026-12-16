@@ -115,28 +115,22 @@ public static class RotationConditionEvaluator
             SimulationActorState target,
             RotationConditionDefinition condition)
     {
-        if (
-            string.Equals(
-                condition.ConditionType,
-                RotationConditionTypes.CurrentTimeSeconds,
-                StringComparison.OrdinalIgnoreCase) &&
-            condition.Value.HasValue &&
-            (
-                condition.ComparisonOperator ==
-                    RotationComparisonOperators.GreaterThan ||
-                condition.ComparisonOperator ==
-                    RotationComparisonOperators.GreaterThanOrEqual
-            ) &&
-            condition.Value.Value >
-                context.CurrentTimeSeconds
-        )
+        if (string.Equals(condition.ConditionType, RotationConditionTypes.CurrentTimeSeconds,
+                StringComparison.OrdinalIgnoreCase) && condition.Value is decimal threshold)
         {
-            return
-                condition.ComparisonOperator ==
-                    RotationComparisonOperators.GreaterThan
-                        ? condition.Value.Value +
-                          FutureEvaluationEpsilonSeconds
-                        : condition.Value.Value;
+            // An idle rotation needs a wakeup even if no cast or aura expires at the
+            // requested time. Only schedule a transition from false to true.
+            var now = context.CurrentTimeSeconds;
+            return condition.ComparisonOperator switch
+            {
+                RotationComparisonOperators.Equal or RotationComparisonOperators.GreaterThanOrEqual
+                    when threshold > now => threshold,
+                RotationComparisonOperators.GreaterThan when threshold >= now =>
+                    threshold + FutureEvaluationEpsilonSeconds,
+                RotationComparisonOperators.NotEqual when threshold == now =>
+                    now + FutureEvaluationEpsilonSeconds,
+                _ => null
+            };
         }
 
         if (string.Equals(condition.ConditionType,
