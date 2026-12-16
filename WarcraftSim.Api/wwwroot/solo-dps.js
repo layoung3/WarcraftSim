@@ -1126,7 +1126,7 @@ function renderMods(){
   const heading=document.createElement('h2');heading.textContent=group.title;section.append(heading);
   if(group.field==='consumables'&&group.title.startsWith('Flasks')){
    const rules=document.createElement('p');rules.className='inline-note';
-   rules.textContent='Only the strongest bonus per stat counts across elixirs, scrolls, Juju Power, Arcane Intellect and Fortitude. Elixir crit counts once. Food and flasks stack separately.';
+   rules.textContent='Only the strongest bonus per stat counts across elixirs, scrolls, Juju Power, Arcane Intellect and Fortitude. Elixir crit counts once. Food, flasks and Cat Familiar stack separately.';
    section.append(rules);
   }
   const tiles=document.createElement('div');tiles.className='modifier-tile-grid';
@@ -1868,6 +1868,16 @@ function restoreWarriorAssumptions(){
 }
 const legacyBody=body;
 const magePrepSpells=['mage-armor','mana-shield','ice-barrier','arcane-power','combustion'];
+function validateElementalPurging(seconds){
+ if(!Number.isFinite(seconds)||(seconds!==0&&(seconds<1||seconds>300)))
+  throw Error('Potion of Elemental Purging requires 1 to 300 seconds before pull. Leave blank to disable.');
+ return seconds;
+}
+function elementalPurgingSeconds(){
+ const input=$('elementalPurgingPrePullSeconds');
+ if(input.validity?.badInput)throw Error('Enter seconds before pull for Potion of Elemental Purging.');
+ return validateElementalPurging(Number(input.value));
+}
 function magePrepActions(){
  return magePrepSpells.flatMap(spell=>{
   const field=$('prep-'+spell);
@@ -1890,6 +1900,7 @@ body=function(){
    child.arcaneMissilesRank=Number($('mageMissilesRank').value);
    child.useMageArmor=$('mageArmor').checked;
    child.prePullActions=magePrepActions();
+   child.elementalPurgingPrePullSeconds=elementalPurgingSeconds();
    child.prePullSpell=$('magePrePullSpell').value||null;
   }
   if(c==='warlock'){
@@ -2089,7 +2100,8 @@ saveConfig=function(){
   rotationMode:request.rotationMode,customRotation:clone(request.customRotation||[])
  };
  else if(!isRestrictedCaster())built.encounter.classSettings={
-  ...($('classKey').value==='mage'?{mageMissilesRank:Number($('mageMissilesRank').value)}:{}),
+  ...($('classKey').value==='mage'?{mageMissilesRank:Number($('mageMissilesRank').value),
+   elementalPurgingPrePullSeconds:elementalPurgingSeconds()}:{}),
   mageArmor:$('mageArmor').checked,
   magePrePullActions:$('classKey').value==='mage'?magePrepActions():[],
   magePrePullSpell:$('magePrePullSpell').value||null,
@@ -2105,6 +2117,8 @@ saveConfig=function(){
 };
 const legacyApplyConfig=applyConfig;
 applyConfig=async function(data){
+ const purging=data?.encounter?.classSettings?.elementalPurgingPrePullSeconds;
+ if(data?.classKey==='mage'&&purging!==undefined)validateElementalPurging(purging);
  const missilesRank=data?.encounter?.classSettings?.mageMissilesRank;
  if(data?.classKey==='mage'&&missilesRank!==undefined&&![7,8].includes(missilesRank))
   throw Error('Choose Arcane Missiles rank 7 or 8.');
@@ -2136,6 +2150,7 @@ applyConfig=async function(data){
   if(data.classKey==='mage')$('mageMissilesRank').value=String(missilesRank??8);
   $('mageArmor').checked=!!c.mageArmor;
   restoreMagePrep(c.magePrePullActions);
+  $('elementalPurgingPrePullSeconds').value=purging?String(purging):'';
   $('magePrePullSpell').value=c.magePrePullSpell||'';
   if(c.magePrePullSpell&&$('magePrePullSpell').value!==c.magePrePullSpell)
    throw Error('Unknown Mage pre-pull spell.');
@@ -2264,6 +2279,7 @@ loadPreset=async function(token=generation){
  $('mageMissilesRank').value=String(request.arcaneMissilesRank??8);
  $('mageArmor').checked=!!request.useMageArmor;
  restoreMagePrep(request.prePullActions);
+ $('elementalPurgingPrePullSeconds').value=request.elementalPurgingPrePullSeconds?String(request.elementalPurgingPrePullSeconds):'';
  $('magePrePullSpell').value=request.prePullSpell||'';
  $('warlockLifeTap').checked=!!request.useLifeTap;
  $('warlockSacrifice').value=request.prePullSacrificedDemon||'';
@@ -2281,7 +2297,7 @@ loadPreset=async function(token=generation){
 };
 for(const id of ['warriorStance','warriorRage','warriorDance','warriorIncoming','warriorBerserkerRage','warriorArmor',
  'warriorTank','warriorManualShield','warriorWeaponMode','warriorWeaponMin','warriorWeaponMax','warriorWeaponSpeed','warriorBlockChance','warriorBlockValue',
- ...magePrepSpells.map(key=>'prep-'+key),'mageArmor','mageMissilesRank','magePrePullSpell','warlockLifeTap','warlockSacrifice','warlockTemporary','warlockRitual','hunterAspect','hunterSpecial','hunterDelay']){
+ ...magePrepSpells.map(key=>'prep-'+key),'mageArmor','mageMissilesRank','magePrePullSpell','elementalPurgingPrePullSeconds','warlockLifeTap','warlockSacrifice','warlockTemporary','warlockRitual','hunterAspect','hunterSpecial','hunterDelay']){
  $(id).addEventListener('change',()=>{buildDirty=true;queueStatRefresh();});
 }
 $('warriorProtectionExample').addEventListener('click',()=>{
@@ -2409,7 +2425,7 @@ $('applyRaid').addEventListener('click',()=>{
   const script=ForeverRaids.create(name,Number($('duration').value));
   while(soloScript.addWindows?.length)removeSoloEnemy(soloScript.addWindows.length-1);
   soloScript=script;
-  cfg.equipment.enemyType=name==='Onyxia'?'dragonkin':'';
+  cfg.equipment.enemyType=name==='Onyxia'?'dragonkin':name==='Ancient of Decay'?'elemental':'';
   buildDirty=true;renderSoloScript();drawPriorityRows();queueStatRefresh();
   note('Fight script replaced. Check enemy type and equipment conditions.');
  }catch(error){showError(error);}

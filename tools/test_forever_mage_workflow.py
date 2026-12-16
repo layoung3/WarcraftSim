@@ -94,6 +94,7 @@ def run(browser, origin, spec):
     assert report["sim"]["damageDone"] == sim["damageDone"]
     timeline = sim["run"]["timeline"]
     payload = response.value.request.post_data_json
+    assert payload["mage"]["elementalPurgingPrePullSeconds"] == 0
     assert sum(payload["itemizedTalentRanks"].values()) == 51
     print(spec, "unmodeled selections", sorted(payload["itemizedTalentRanks"].keys() - payload["mage"]["talents"]["ranks"].keys()))
     assert not any(e["type"] == 16 for e in timeline)
@@ -157,6 +158,28 @@ def run(browser, origin, spec):
         # sample must not affect any displayed DPS or recommendation.
         assert find("#bulkResults").inner_text() == exact
         print(find("#bulkStatus").inner_text())
+    if spec == "frost":
+        page.click("#tab-effects")
+        page.click('[data-modifier-key="scroll-of-cat-familiar"]')
+        page.click("#tab-encounter")
+        page.select_option("#raidProfile", "Ancient of Decay")
+        page.click("#applyRaid")
+        expect(find("#raidEnemy")).to_have_value("elemental")
+        expect(find("#elementalPurgingPrePullSeconds")).to_have_value("")
+        page.fill("#elementalPurgingPrePullSeconds", "120")
+        page.click("#save")
+        saved = page.evaluate("JSON.parse(localStorage.getItem('warcraftsim-solo-dps-v1')).encounter")
+        assert saved["classSettings"]["elementalPurgingPrePullSeconds"] == 120
+        with page.expect_response("**/character/simulate-level60") as ancient:
+            page.click("#run")
+        assert ancient.value.ok, ancient.value.text()[:500]
+        mage = ancient.value.request.post_data_json["mage"]
+        assert mage["elementalPurgingPrePullSeconds"] == 120
+        assert "scroll-of-cat-familiar" in mage["externalModifiers"]["consumables"]
+        assert mage["character"]["equipment"]["enemyType"] == "elemental"
+        updated = ancient.value.json()["sim"]
+        assert updated["maximumMana"] > sim["maximumMana"]
+        assert updated["run"]["customMetrics"]["mage-elemental-purging-seconds"] == 120
     assert not errors, errors
     page.close()
 

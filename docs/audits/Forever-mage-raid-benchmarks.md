@@ -2,7 +2,7 @@
 
 Select Mage, set duration in Encounter, choose a raid template and use **Replace script at current duration**. The editor materializes independent target windows, health steps and any boss damage modifiers in the saved build. Changing duration later leaves times in seconds intact. Reapply to regenerate them. Replacing a script disables rotation actions bound to deleted adds.
 
-These are DPS scenarios. Twenty templates now offer [measured Mage kill durations](Forever-Mage-logs.md). Crystallize uses observed timings. Pack sizes and other timing fractions remain provisional. Trigger times, add lifetimes, health progression, positioning, enemy subtypes and biomes should be checked against your own pulls. Only Onyxia defaults to a creature type. Equipped item conditions apply across all targets. Presets consume no incoming boss attacks, movement time or control loss. Health is time-driven. Paired actors have matching initial timelines that can be independently edited and no damage transfer.
+These are DPS scenarios. Twenty templates now offer [measured Mage kill durations](Forever-Mage-logs.md). Crystallize uses observed timings. Pack sizes and other timing fractions remain provisional. Trigger times, add lifetimes, health progression, positioning, enemy subtypes and biomes should be checked against your own pulls. Onyxia defaults to dragonkin. Ancient of Decay defaults to elemental based on player feedback. Both are editable. Equipped item conditions apply across all targets. Presets consume no incoming boss attacks, movement time or control loss. Health is time-driven. Paired actors have matching initial timelines that can be independently edited and no damage transfer.
 
 ## Evidence and implementation
 
