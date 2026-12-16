@@ -1234,6 +1234,19 @@ public sealed class MageSimRunner
         // recognition, and a refresh never hides a charge already seen.
         private decimal _fingersVisibleAt, _twoHeatVisibleAt, _threeHeatVisibleAt, _barrageVisibleAt;
         private decimal ReactionAt => _currentTime + _r.ProcReactionMilliseconds / 1000m;
+        // A talented six-second Fire Blast cycle has room for a Fireball
+        // and one Scorch after the opening GCD. Only bridge the final slot.
+        private bool CanBridgeFireBlast(decimal remaining)
+        {
+            if (_r.UseFrostfireBolt || _r.Talents.Rank("improved-fire-blast") != 2 ||
+                !_actor.Abilities.TryGetValue("fire-blast", out var blast) ||
+                !_actor.Abilities.TryGetValue("fireball", out var fireball)) return false;
+            var wait = blast.GetNextReadyTime(_currentTime) - _currentTime;
+            var scorch = _actor.Abilities["scorch"].Definition;
+            var slot = Math.Max(scorch.CastTimeSeconds, scorch.GlobalCooldownSeconds);
+            return wait > 0m && wait <= slot && remaining > slot &&
+                fireball.Definition.CastTimeSeconds > slot;
+        }
         private void RefreshRotation()
         {
             var remaining=Math.Max(0m,_r.DurationSeconds-_currentTime);
@@ -1246,6 +1259,9 @@ public sealed class MageSimRunner
             var wrathReady=arcaneFire && _actor.Abilities.TryGetValue("arcane-wrath",out var arcaneWrath) &&
                 arcaneWrath.IsReady(_currentTime);
             var pairedWrath=_presenceOfMind && wrathReady;
+            var refreshArcaneBlast = adaptive && _r.Specialization=="fire" &&
+                _r.Talents.Rank("arcane-blast")>0 && (_arcaneStacks==0 ||
+                    _arcaneExpires-_currentTime < _actor.Abilities["arcane-blast"].Definition.CastTimeSeconds);
             // Longer fights with low resources favor shorter Arcane Blast cycles.
             // Never raise the user-configured stack ceiling.
             var releaseAt=_r.ArcaneBlastsBeforeRelease;
@@ -1280,9 +1296,7 @@ public sealed class MageSimRunner
                         wrath.Definition.ResourceCosts.All(c=>c.ResourceKey!="mana" || c.Amount<=mana+_actor.Stats.Get("mana-cost-reduction")),
                     // Deep Fire keeps the Arcane Blast buff without ramping
                     // expensive stacks. Recast as the fixed window closes.
-                    "arcane-blast" when adaptive && _r.Specialization=="fire" =>
-                        _arcaneStacks==0 || _arcaneExpires-_currentTime <
-                            _actor.Abilities["arcane-blast"].Definition.CastTimeSeconds,
+                    "arcane-blast" when adaptive && _r.Specialization=="fire" => refreshArcaneBlast,
                     "combustion" when adaptive && _r.Specialization=="fire" &&
                         _r.UseScorch && _r.Talents.Rank("improved-scorch")>0 =>
                         _scorch.GetStacks("target",_currentTime)==5,
@@ -1300,7 +1314,9 @@ public sealed class MageSimRunner
                     // another hard cast. Explicit priorities keep full control.
                     "scorch" => _r.CustomPriority.Count>0 || _r.RotationPolicy=="legacy" ||
                         _r.Talents.Rank("improved-scorch")==0 ||
-                        _scorch.GetStacks("target", _currentTime+Math.Min(6m,remaining))<5,
+                        _scorch.GetStacks("target", _currentTime+Math.Min(6m,remaining))<5 ||
+                        (adaptive && _r.Specialization=="fire" && !barrage &&
+                            !refreshArcaneBlast && CanBridgeFireBlast(remaining)),
                     // Forever Frost APL uses five Winter's Chill stacks on the boss.
                     // With three active enemies it also spends a Fingers charge on Cone.
                     "cone-of-cold" when _closeRangeCone =>

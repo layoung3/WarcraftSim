@@ -159,10 +159,11 @@ public static class ForeverMageDpsSpellbook
         // range is encounter geometry, not bonus damage.
         fireblast.CooldownSeconds = 8m - t.Rank("improved-fire-blast");
         // Client 70707: Ice Lance ranks 1-6 share Fire Blast category 19,
-        // with an eight-second shared lockout. Improved Fire Blast's personal
-        // cooldown remains separately sourced; group behavior is provisional.
+        // with an eight-second base lockout. Anara casts repeat at six
+        // seconds with Improved Fire Blast. Use the initiating spell's
+        // cooldown for the group (cross-spell timing remains provisional).
         fireblast.SharedCooldownGroupKey="mage-fire-blast-ice-lance";
-        fireblast.SharedCooldownSeconds=8m;
+        fireblast.SharedCooldownSeconds=fireblast.CooldownSeconds;
         var lance = spell("ice-lance", "Ice Lance", tuning.IceLanceMana, 0m,
             hit("ice-lance-impact", "frost", tuning.IceLanceDamage + frostSp * .115m, frost));
         lance.CooldownSeconds=8m;
