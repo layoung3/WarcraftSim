@@ -1,6 +1,6 @@
 # Mage support in 138 accepted kills
 
-All 138 [benchmark entries](../../tools/mage_benchmark_kills.json) matched a cached CombatantInfo snapshot by report code, fight ID and source ID. Count each spell once per kill, using `auras[].ability` for pull effects and the second field in each recorded cast for actions. The public fixture includes the casts and equipment. The aura counts below come from the original snapshots.
+All 138 original [benchmark entries](../../tools/mage_benchmark_kills.json) matched a cached CombatantInfo snapshot by report code, fight ID and source ID. Count each spell once per kill, using `auras[].ability` for pull effects and the second field in each recorded cast for actions. This audit excludes the four later entries marked `additionalSample`. The public fixture includes the casts and equipment. The aura counts below come from the original snapshots.
 
 | Pull aura or action | Arcane / 57 | Fire / 43 | Frost / 38 | Total / 138 |
 | --- | ---: | ---: | ---: | ---: |

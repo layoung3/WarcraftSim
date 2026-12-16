@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mage raid comparisons · WarcraftSim</title>
+<link rel="stylesheet" href="/mage-benchmark.css">
+<script defer src="/solo-dps-raids.js"></script>
+<script defer src="/mage-benchmark.js"></script>
+</head>
+<body>
+<main>
+<nav><a href="/solo-dps.html">← Solo DPS</a> / Mage</nav>
+<h1>Pre-raid Mage comparisons</h1>
+<p id="status" role="status">Loading saved kills…</p>
+<section hidden id="results">
+<label>Build <select id="spec"><option value="arcane">Arcane Fire</option><option value="fire">Fire</option><option value="frost">Frost</option></select></label>
+<p>Each row shows medians across matched kills. Sim DPS averages 100 seeds per kill. Sim P95 measures RNG within the model. Gap is the median percentage difference from each log. Gold marks fewer than three kills or a median absolute error above 10%.</p>
+<div class="scroll"><table>
+<thead><tr><th>Encounter</th><th>Kills</th><th>Log DPS</th><th>Sim DPS</th><th>Sim P95</th><th>Gap</th><th>Abs. error</th></tr></thead>
+<tbody id="summary"></tbody></table></div>
+<h2 id="boss"></h2>
+<p id="mechanics"></p>
+<label>Kill <select id="kill"></select></label>
+<a id="log" target="_blank" rel="noopener">Warcraft Logs ↗</a>
+<p id="details"></p>
+<button id="download">Download build</button> <small>Import this JSON in Solo DPS to rerun the fight.</small>
+<h3>Mana items</h3>
+<p id="loggedMana"></p><p id="modelMana"></p>
+<small>Times are seconds from pull. Mana gains are shown for one simulated seed. The robe waits for shorter cooldowns and room for all 625 mana.</small>
+<h3>Opening casts</h3>
+<p id="choices"></p>
+<p id="observed"></p><p id="simulated"></p>
+<div class="scroll"><table><thead><tr><th>Spell</th><th>Log</th><th>Sim</th><th>Difference</th></tr></thead><tbody id="casts"></tbody></table></div>
+<p>Log counts use recognized casts, grouping Arcane Missiles pulses into channels. Sim counts use cast starts in one representative run. A precast may finish on the pull. Missing spells, interrupted casts and channel grouping can affect the counts.</p>
+<p>Gear matches require at least ten shared items, six Sorcerer pieces for these pre-raid builds, and average item level within 1.5. Talents, raid support, movement, damage taken and target availability can differ. The sample favors leaderboard leaders and includes kills used to refine rotations.</p>
+</section>
+</main>
+</body></html>

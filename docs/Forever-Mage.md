@@ -1,5 +1,6 @@
 # Forever Mage planner
 
+See the [Mage benchmark and rotation audit](audits/Forever-Mage-benchmark.md) for paired pre-raid comparisons. Open **Encounter → Raid benchmark** to inspect a saved kill and download its simulation build.
 [Mage tuning and item effects](audits/Forever-Mage-71427.md) covers the new Arcane Blast cost and charge timing, Clearcasting rolls, glove bonuses and the Soulrip and Prism encounter settings.
 
 With .NET 10, run `dotnet run --project WarcraftSim.Api --no-launch-profile --urls http://localhost:5080` at the repository root. Open [Solo DPS](http://localhost:5080/solo-dps.html).
