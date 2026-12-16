@@ -2,6 +2,12 @@
 
 Use adaptive Fire with a pre-pull Pyroblast, two points in Improved Fire Blast, three in Improved Scorch, Scorch enabled and Fireball as the long filler. Keep the Arcane Blast refresh and Missile Barrage response in the benchmark build. Three of four Anara player-kills used this mix of spells. The fourth used Scorch in place of Fireball. Treat that kill as a separate rotation when interpreting the results.
 
+## Selecting a filler
+
+Under the Fire priority controls, enable Scorch and leave Frostfire Bolt off. The standard adaptive rotation uses Fireball alongside Scorch. Check **Replace Fireball with Scorch** for a short-cast filler throughout the fight. Both choices maintain Improved Scorch first, refresh Arcane Blast and spend Missile Barrage when available. In the Scorch variant the first Scorch priority maintains vulnerability and the last one fills unused time. Explicit custom priorities and legacy rotations keep their existing behavior.
+
+The simulator accepts `mage.useScorchFiller` and saves the choice under `encounter.magePriority.useScorchFiller` in exported builds. Named presets start with this option off. The benchmark selects it for Fire logs with Scorch and no Fireball casts. Eight of the 17 Fire player-kills meet this criterion and contribute 416 of the 605 logged Scorches. The other nine contribute 189 Scorches and all 97 Fireballs. This classification uses the observed rotation, so it cannot independently predict which filler a player will choose.
+
 ## Observed casts
 
 All four players opened with Pyroblast and Fire Blast within 96 ms of each other. Their next Fire Blast followed the first by 6.029, 6.250, 6.010 and 6.024 seconds respectively. Each completed five Scorches within 13 seconds of the opener, sometimes weaving in another Pyroblast. A count of five casts does not guarantee five successful debuff applications.
@@ -15,7 +21,9 @@ Each cell with three counts reads **logged / previous simulation / revised simul
 | BaDy2CKhZrbRfmk1-38-9 | 113.041 | 12 | 132049 | 16 / 11 / 16 | 7 / 12 / 8 | 12 / 15 / 14 | 9 / 9 / 11 | 4 / 5 / 5 |
 | QMrJyf9LRNjYw67h-30-6 | 153.630 | 15 | 132020 | 22 / 15 / 20 | 0 / 13 / 13 | 43 / 23 / 13 | 13 / 12 / 10 | 6 / 6 / 7 |
 
-Across these runs Fire Blast increased from 58 casts to 82, against 86 logged. On the three mixed-filler kills Fireball fell from 48 casts to 35, against 28 logged. The last player’s 43 Scorches remain poorly represented. The revised rotation also cast more Pyroblasts than each of the three mixed-filler players. These are individual seeded comparisons. They establish neither an expected DPS gain nor the optimal rotation.
+Across these runs Fire Blast increased from 58 casts to 82, against 86 logged. On the three mixed-filler kills Fireball fell from 48 casts to 35, against 28 logged. The table uses mixed filler on every row to isolate the timing comparison. This leaves the last player’s 43 Scorches poorly represented. The revised rotation also cast more Pyroblasts than each of the three mixed-filler players. These are individual seeded comparisons. They establish neither an expected DPS gain nor the optimal rotation.
+
+Rerunning the last row at seed 132020 with only the filler choice changed after 40627f8 produced 42 Scorches, zero Fireballs and 22 Fire Blasts. The log had 43, zero and 22 respectively. The simulation still produced 15 Pyroblasts and seven Arcane Blasts against 13 and six logged.
 
 ## Why the timing changed
 
