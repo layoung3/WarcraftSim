@@ -118,6 +118,7 @@ public sealed class MageSimResponse
     public int FingersOfFrostIceLances { get; init; }
     public decimal IgniteDamage { get; init; }
     public Dictionary<string, decimal> DamageByAbility { get; init; } = new();
+    public Dictionary<string, decimal> CooldownsByAbility { get; init; } = new();
     public SimulationRunResult Run { get; init; } = new();
     public List<string> ModelingNotes { get; init; } = [];
 }

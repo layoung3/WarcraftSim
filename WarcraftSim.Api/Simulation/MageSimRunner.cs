@@ -247,6 +247,8 @@ public sealed class MageSimRunner
             FingersOfFrostIceLances = state.FingersOfFrostIceLances,
             IgniteDamage = breakdown.GetValueOrDefault("mage-ignite"),
             DamageByAbility = breakdown, Run = run,
+            CooldownsByAbility = mage.Abilities.Where(pair => pair.Value.Definition.CooldownSeconds > 0m)
+                .ToDictionary(pair => pair.Key, pair => pair.Value.Definition.CooldownSeconds),
             ModelingNotes =
             [
                 "CP132 models three Mage solo DPS priorities with the shared cast, channel, aura and resource event engine.",
