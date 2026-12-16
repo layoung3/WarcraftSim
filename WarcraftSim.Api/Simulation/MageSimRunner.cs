@@ -154,8 +154,9 @@ public sealed class MageSimRunner
         var frostbite=new MageFrostbiteProcProcessor(mage,auraManager,
             request.Talents.Rank("frostbite"),request.Talents.Rank("improved-blizzard"));
         var absorbs = new AbsorbManager();
+        var timing = new MageOpeningTiming(new ForeverEquipmentCastHasteTimingProvider(state));
         var executor = new AbilityExecutor(auraManager, new MageRollResolver(request, state,scorchVulnerability),
-            new MageNoMitigation(),absorbManager:absorbs,abilityTimingProvider: new ForeverEquipmentCastHasteTimingProvider(state));
+            new MageNoMitigation(),absorbManager:absorbs,abilityTimingProvider: timing);
         var manaShield=new MageManaShieldAbsorption(mage,absorbs,request.Talents.Rank("arcane-shielding"));
         var incoming = new ScriptedCasterIncomingDamageProcessor(mage,boss,absorbs,
             request.IncomingDamageAtSeconds,request.IncomingDamageAmount,
@@ -188,9 +189,12 @@ public sealed class MageSimRunner
             incoming,firePushback,magicAbsorption,improvedChanneling,
             new MageIgniteRollingProcessor(auraManager,
                 request.UseIgnite ? request.Talents.Rank("ignite") : 0),
+            new MageOpeningCast(request.PrePullSpell, mage, executor, timing),
             impact,frostbite,items, new ThreatManager(new MageDamageThreatResolver(request)), priority]);
         regen.Initialize(context);
         var run = engine.Run(context,started=>incoming.Start(started));
+        if (timing.PrecastSeconds > 0m)
+            run.CustomMetrics["mage-pre-pull-cast-seconds"] = timing.PrecastSeconds;
         equipmentEffects.WriteMetrics(run);
         racialActive.WriteMetrics(run);
         run.CustomMetrics["mage-burning-soul-resisted-hits"]=firePushback.ResistedHits;
@@ -260,6 +264,51 @@ public sealed class MageSimRunner
                 "CP167 70685: Mage Armor, Arcane Power, Combustion and explicit-target AoE are executable. Raid geometry, external buffs and Water Elemental companion remain outside this solo certification."
             ]
         };
+    }
+
+    // The clock begins at impact. Only the first timing snapshot changes.
+    // A second cast of the same spell uses normal haste, GCD and cast time.
+    private sealed class MageOpeningTiming(IAbilityTimingProvider inner) : IAbilityTimingProvider
+    {
+        public bool Opening { get; set; }
+        public decimal PrecastSeconds { get; private set; }
+
+        public AbilityTimingSnapshot Resolve(SimulationContext context,
+            SimulationActorState source, AbilityDefinition ability)
+        {
+            var normal = inner.Resolve(context, source, ability);
+            if (!Opening) return normal;
+            PrecastSeconds = normal.CastTimeSeconds;
+            return new AbilityTimingSnapshot {
+                GlobalCooldownSeconds = Math.Max(0m, normal.GlobalCooldownSeconds - PrecastSeconds)
+            };
+        }
+    }
+
+    private sealed class MageOpeningCast(string? spell, SimulationActorState mage,
+        AbilityExecutor executor, MageOpeningTiming timing) : ICombatEventProcessor
+    {
+        public void Process(SimulationContext context, CombatEvent ev)
+        {
+            if (ev.Type != CombatEventType.SimulationStarted || string.IsNullOrEmpty(spell)) return;
+            if (spell is not ("fireball" or "frostbolt" or "frostfire-bolt" or "pyroblast" or
+                "arcane-blast" or "arcane-wrath" or "scorch") ||
+                !mage.Abilities.TryGetValue(spell, out var learned) ||
+                learned.Definition.CastTimeSeconds <= 0m)
+                throw new ArgumentException($"Pre-pull requires a learned Mage cast-time spell. Check '{spell}' and your talents.");
+
+            timing.Opening = true;
+            try
+            {
+                var result = executor.TryStartAbility(context, mage.Key, "target", spell);
+                if (!result.Success)
+                    throw new ArgumentException($"Cannot pre-cast {spell}. {result.FailureReason}");
+            }
+            finally { timing.Opening = false; }
+            // Let all pull-time cost, impact and proc events settle before the
+            // first priority decision, as for other queued instant transitions.
+            mage.RegisterActionStarted(context.CurrentTimeSeconds, 0.000001m, 0m);
+        }
     }
 
     private static void ValidateTuning(ForeverMageTuning t)

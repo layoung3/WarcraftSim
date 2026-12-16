@@ -154,4 +154,21 @@ public sealed class ForeverMageRotationTests
         Assert.Equal(1,undead.CombatItemUses[ForeverCombatItemCatalog.StratholmeHolyWater]);
         Assert.Equal(living.DamageDone,Against("humanoid").DamageDone);
     }
+
+    [Fact]
+    public void HeatingUpRequiresFifteenEarlierPointsAndPyroblast()
+    {
+        var r=Setup("arcane");
+        r.Talents=new() {FirePointsSpent=16,Ranks=new() {
+            ["incineration"]=5,["accelerant"]=2,["ignite"]=5,["pyroblast"]=1,
+            ["improved-fire-blast"]=2,["heating-up"]=1
+        }};
+        r.Talents.Validate("arcane");
+        r.Talents.Ranks["improved-fire-blast"]=1;
+        r.Talents.FirePointsSpent=15;
+        Assert.Throws<ArgumentException>(()=>r.Talents.Validate("arcane"));
+        r.Talents.FirePointsSpent=16;
+        r.Talents.Ranks.Remove("pyroblast");
+        Assert.Throws<ArgumentException>(()=>r.Talents.Validate("arcane"));
+    }
 }

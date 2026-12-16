@@ -43,7 +43,7 @@ window.createBulkPlanner = function({$, human, setup, equipment, catalog, enchan
   queue.forEach((candidate,index)=>{
    const row=node('div',''), source=node('select',''), name=label(candidate);
    source.setAttribute('aria-label','Availability of '+name);
-   for(const [value,title] of [['owned','In bags / enchant'],['dungeon','Dungeon / farm'],['raid','Raid']])
+   for(const [value,title] of [['owned','In bags / enchant'],['dungeon','Dungeon / quest / farm'],['raid','Raid']])
     source.add(new Option(title,value));
    source.value=candidate.source;
    source.onchange=()=>{candidate.source=source.value;invalidate();};
@@ -76,7 +76,7 @@ window.createBulkPlanner = function({$, human, setup, equipment, catalog, enchan
    const before=queue.length;
    for(const item of rows){
     if(queue.length===32)break;
-    const candidate={slotKey,itemId:item.id,source:item.acquisition==='dungeon'?'dungeon':'raid',
+    const candidate={slotKey,itemId:item.id,source:['dungeon','quest'].includes(item.acquisition)?'dungeon':'raid',
      enchantSpellId:current?.enchantSpellId||null,temporaryEnchantSpellId:current?.temporaryEnchantSpellId||null};
     if(!catalog().some(i=>i.id===item.id)||current&&same(current,candidate)||queue.some(c=>same(c,candidate)))continue;
     queue.push(candidate);
@@ -100,7 +100,7 @@ window.createBulkPlanner = function({$, human, setup, equipment, catalog, enchan
   }
   function add(permanent){
    const current=equipment().items.find(c=>c.slotKey===slotKey);
-   const candidate={slotKey,itemId:item.id,source:current?.itemId===item.id?'owned':item.acquisition==='dungeon'?'dungeon':'raid',
+   const candidate={slotKey,itemId:item.id,source:current?.itemId===item.id?'owned':['dungeon','quest'].includes(item.acquisition)?'dungeon':'raid',
     enchantSpellId:permanent||null,temporaryEnchantSpellId:temporary.options.length>1?Number(temporary.value)||null:selection().temporary||null};
    if(current&&same(current,candidate))return 'Already equipped. Try a different enchant.';
    if(queue.some(c=>same(c,candidate)))return 'Already in bulk upgrades.';

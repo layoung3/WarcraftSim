@@ -415,7 +415,33 @@ async function validateTalentSelection(){
    selectedCatalog.some(t=>t.key===key&&t.modeled!==false)));
  await post(endpoint+'/validate',typed);
 }
+async function applyMagePreset(choice){
+ try{
+  requirePreparedBuild();
+  if(!choice || !itemizedMode || loadedClass!=='mage' || loadedSpec!==choice.spec)
+   throw Error('Select a current Mage specialization first.');
+  const owner=request, previous=JSON.stringify(request.talents), token=generation;
+  const selected=clone(choice.talents),typed=clone(selected);
+  const endpoint='/api/forever/talents/mage/'+choice.spec;
+  typed.ranks=Object.fromEntries(Object.entries(selected.ranks).filter(([key])=>
+   talentCatalog.some(t=>t.key===key&&t.modeled!==false)));
+  await post(endpoint+'/validate-itemized',selected);
+  await post(endpoint+'/validate',typed);
+  if(owner!==request || generation!==token || previous!==JSON.stringify(request.talents))return;
+  requirePreparedBuild();
+  Object.assign(request,choice.flags,{talents:selected,rotationPolicy:'adaptive',customPriority:[],priorityConditions:[]});
+  $('rotation').value='adaptive';
+  $('mageArmor').checked=true;
+  $('magePrePullSpell').value=choice.flags.prePullSpell;
+  priorityRows=[];drawPriorityRows();syncPriorityText();
+  buildDirty=true;renderTalents();renderPriorityConditions();
+  const status=choice.label+' applied with adaptive priorities. Gear and consumables retained.';
+  $('priorityStatus').textContent=status;note(status);
+ }catch(error){showError(error);}
+}
 function renderTalents(){
+ if(typeof ForeverMagePresets!=='undefined')
+  ForeverMagePresets.render(request && $('classKey').value==='mage' ? $('spec').value : null, applyMagePreset);
  queueStatRefresh();
  const root=$('talents');for(const grid of root.querySelectorAll('.talent-tree-grid'))grid._talentObserver?.disconnect();root.replaceChildren();if(!request)return;
  const talents=request.talents||{},ranks=talents.ranks||{};
@@ -1779,7 +1805,10 @@ body=function(){
  if($('classKey').value!=='warrior'){
   const result=legacyBody(),c=$('classKey').value,s=$('spec').value;
   const child=result[typedKey(c,s)];
-  if(c==='mage')child.useMageArmor=$('mageArmor').checked;
+  if(c==='mage'){
+   child.useMageArmor=$('mageArmor').checked;
+   child.prePullSpell=$('magePrePullSpell').value||null;
+  }
   if(c==='warlock'){
    child.useLifeTap=$('warlockLifeTap').checked;
    child.assumeExternalHealingForLifeTap=false;
@@ -1978,6 +2007,7 @@ saveConfig=function(){
  };
  else if(!isRestrictedCaster())built.encounter.classSettings={
   mageArmor:$('mageArmor').checked,
+  magePrePullSpell:$('magePrePullSpell').value||null,
   warlockLifeTap:$('warlockLifeTap').checked,
   warlockSacrifice:$('warlockSacrifice').value,
   allowTemporaryDemon:$('warlockTemporary').checked,
@@ -2016,6 +2046,9 @@ applyConfig=async function(data){
  }else{
   const c=data.encounter?.classSettings||{};
   $('mageArmor').checked=!!c.mageArmor;
+  $('magePrePullSpell').value=c.magePrePullSpell||'';
+  if(c.magePrePullSpell&&$('magePrePullSpell').value!==c.magePrePullSpell)
+   throw Error('Unknown Mage pre-pull spell.');
   $('warlockLifeTap').checked=c.warlockLifeTap!==false;
   $('warlockSacrifice').value=c.warlockSacrifice||'';
   for(const key of ['allowTemporaryDemon','allowDoomguardRitual'])
@@ -2134,6 +2167,7 @@ loadPreset=async function(token=generation){
  await originalLoadNonWarrior(token);
  if(token!==generation||!request)return;
  $('mageArmor').checked=!!request.useMageArmor;
+ $('magePrePullSpell').value=request.prePullSpell||'';
  $('warlockLifeTap').checked=!!request.useLifeTap;
  $('warlockSacrifice').value=request.prePullSacrificedDemon||'';
  $('warlockTemporary').checked=request.allowTemporaryDemon===true;
@@ -2150,7 +2184,7 @@ loadPreset=async function(token=generation){
 };
 for(const id of ['warriorStance','warriorRage','warriorDance','warriorIncoming','warriorBerserkerRage','warriorArmor',
  'warriorTank','warriorManualShield','warriorWeaponMode','warriorWeaponMin','warriorWeaponMax','warriorWeaponSpeed','warriorBlockChance','warriorBlockValue',
- 'mageArmor','warlockLifeTap','warlockSacrifice','warlockTemporary','warlockRitual','hunterAspect','hunterSpecial','hunterDelay']){
+ 'mageArmor','magePrePullSpell','warlockLifeTap','warlockSacrifice','warlockTemporary','warlockRitual','hunterAspect','hunterSpecial','hunterDelay']){
  $(id).addEventListener('change',()=>{buildDirty=true;queueStatRefresh();});
 }
 $('warriorProtectionExample').addEventListener('click',()=>{

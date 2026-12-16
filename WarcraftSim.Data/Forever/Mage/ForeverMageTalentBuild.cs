@@ -65,7 +65,9 @@ public sealed class ForeverMageTalentBuild
         ["arcane-meditation"]=15, ["impact"]=5,
         ["presence-of-mind"]=20, ["arcane-power"]=30, ["arcane-wrath"]=15,
         ["burning-soul"]=10, ["blast-wave"]=20, ["improved-scorch"]=15,
-        ["master-of-elements"]=15, ["heating-up"]=20, ["combustion"]=30,
+        // Heating Up is row 4, gated by Pyroblast and 15 preceding Fire points.
+        // https://github.com/wowsims/forever/blob/91da52dadbb1f20782331d737e4e748df5d854c1/ui/sim/talents/trees/mage.json
+        ["master-of-elements"]=15, ["heating-up"]=15, ["combustion"]=30,
         ["improved-cone-of-cold"]=20, ["improved-blizzard"]=10,
         ["permafrost"]=10, ["frostbite"]=5, ["improved-frost-nova"]=5, ["shatter"]=15, ["ice-block"]=15,
         ["ice-barrier"]=30, ["cold-snap"]=20, ["fingers-of-frost"]=20
@@ -152,8 +154,8 @@ public sealed class ForeverMageTalentBuild
             throw new ArgumentException("Improved Scorch requires 15 earlier Fire points.");
         if (Rank("master-of-elements") > 0 && FirePointsSpent < 16)
             throw new ArgumentException("Master of Elements requires 15 earlier Fire points.");
-        if (Rank("heating-up") > 0 && (FirePointsSpent < 21 || Rank("pyroblast") == 0))
-            throw new ArgumentException("Heating Up requires Pyroblast and at least 21 Fire points.");
+        if (Rank("heating-up") > 0 && Rank("pyroblast") == 0)
+            throw new ArgumentException("Heating Up requires Pyroblast.");
         if (Rank("combustion") > 0 && (FirePointsSpent < 31 || Rank("critical-mass") < 3))
             throw new ArgumentException("Combustion requires 3/3 Critical Mass and 31 Fire points.");
         if (Rank("improved-cone-of-cold") > 0 && FrostPointsSpent < 21)

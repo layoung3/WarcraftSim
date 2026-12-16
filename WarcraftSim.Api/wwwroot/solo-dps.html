@@ -12,6 +12,8 @@
 <script src="/solo-dps-bulk.js" defer></script>
 <script src="/solo-dps-insights.js" defer></script>
 <script src="/solo-dps-raids.js" defer></script>
+<script src="/mage-cast-analysis.js" defer></script>
+<script src="/solo-dps-presets.js" defer></script>
 <script src="/solo-dps.js" defer></script>
 </head>
 <body>
@@ -88,6 +90,12 @@
     </section>
     <section class="view" id="view-talents" role="tabpanel" aria-labelledby="tab-talents" hidden>
       <div class="section-heading"><div><span class="eyebrow">BUILD CONFIGURATION</span><h1>Talents</h1><p>Combat-connected talents from the backend catalog. Unmodeled fillers are tracked as tree points.</p></div><div class="toolbar"><button id="resetTalents" class="subtle" type="button">Restore preset</button><button id="clearTalents" class="subtle" type="button">Reset</button></div></div>
+      <div class="settings-group" id="magePresetPanel" hidden>
+        <div class="toolbar"><label>WoWSims Forever talents<select id="magePresetChoice"></select></label>
+        <button type="button" id="applyMagePreset">Apply talents and adaptive rotation</button></div>
+        <p class="inline-note">Choose a setup for the current specialization. Applying it replaces your talents and custom priority, enables Mage Armor and Evocation, and turns off automatic area spells. Gear and consumables stay equipped.</p>
+        <p class="inline-note">Ranks follow the <a href="https://github.com/wowsims/forever/blob/91da52dadbb1f20782331d737e4e748df5d854c1/ui/specs/mage/dps/presets.ts" target="_blank" rel="noopener">WoWSims presets</a>. This simulator uses its own spell priorities, cooldown timing and mana thresholds. Only the opening damage spell is pre-cast. Extra pre-pull actions and exact WoWSims sequences are omitted. Unmodeled talents only count toward tree totals.</p>
+      </div>
       <p id="presetHelp" class="inline-note">Build preset loads starting talents and rotation defaults. The selected runner is retained for compatibility; not every cross-tree ability is executable yet.</p><div id="talentSummary" class="allocation-bar" role="status"></div><p id="talentCoverage" class="inline-note" role="status">Reviewing source status for each talent tree…</p>
       <div id="feralTalentScope" class="settings-group" hidden><p>Fourteen retained keys only: partial historical-provisional 0/31/5, 36 allocated and 15 unspent. No fillers or automatic completion. Furor and Feral Swiftness are inactive in this initial-zero-Energy fixed-Cat scope. Source maximum Furor rank is 5; only 0 or 5 is admitted, not ranks 1–4.</p><label>Furor explicit supported rank<select id="feralFurorRank"><option value="0">0 / 5 (not selected)</option><option value="5">5 / 5 (inactive in fixed Cat)</option></select></label><p>The retained pinned source was acquired as decoded connector text, not independently verified raw bytes. Full-parent-rank gates are the existing local convention, not a separately sourced rank requirement.</p><ul id="feralTalentLimitations"></ul></div>
       <div id="rogueCombatTalentScope" class="settings-group" hidden><p>Combat is partial historical-provisional 0/31/0: 31 allocated, 20 unspent; 0/30/0 without Adrenaline Rush has 21 unspent. No automatic 51-point filler. Precision admits only ranks 0–3; the unchanged legacy direct cap is 5. DWS requires Precision 3; Weapon Expertise requires Blade Flurry 1 under the local full-parent convention.</p><p>Lightning Reflexes, Puncturing Wounds and Endurance are inactive here. Endurance source 30/60% differs from legacy 10/20%, inaccessible without utility. Blade Flurry cleave is inactive with one target. Source and mechanical limitations remain historical/provisional.</p><details><summary>All eleven talent status and source limitations</summary><ul id="rogueCombatTalentLimitations"></ul></details></div>
@@ -208,7 +216,16 @@
       <p class="inline-note">The manual Protection example explicitly enables tank mode and incoming boss attacks, assumes a one-handed 80-120 weapon at 2.0 seconds and a shield with 5% block chance / 60 block value, and uses Defensive Stance. It does not equip an item or allocate talents. Learn Shield Slam in Talents to use it.</p>
       <button id="warriorProtectionExample" type="button" class="subtle">Use these manual Protection assumptions</button>
       </details>
-      <details class="settings-group" id="mageSettings" hidden><summary>Mage self-buff</summary><label class="check-row"><input id="mageArmor" type="checkbox"> Use Mage Armor</label></details>
+      <details class="settings-group" id="mageSettings" hidden><summary>Mage opening &amp; armor</summary>
+       <label>Pre-pull spell<select id="magePrePullSpell">
+        <option value="">None</option><option value="fireball">Fireball</option>
+        <option value="frostbolt">Frostbolt</option><option value="frostfire-bolt">Frostfire Bolt</option>
+        <option value="scorch">Scorch</option><option value="pyroblast">Pyroblast (talent)</option>
+        <option value="arcane-blast">Arcane Blast (talent)</option>
+        <option value="arcane-wrath">Arcane Wrath (talent)</option>
+       </select></label>
+       <p class="inline-note">Finish one cast at 0s, spending mana before the normal rotation. Travel time is excluded.</p>
+       <label class="check-row"><input id="mageArmor" type="checkbox"> Use Mage Armor</label></details>
       <details class="settings-group" id="warlockSettings" hidden><summary>Warlock health &amp; demon</summary><div class="settings-grid">
        <label class="check-row"><input id="warlockLifeTap" type="checkbox"> Use Life Tap (real health cost)</label>
        <label>Sacrificed demon<select id="warlockSacrifice"><option value="">None</option><option value="imp">Imp</option><option value="voidwalker">Voidwalker</option><option value="succubus">Succubus</option><option value="incubus">Incubus</option><option value="felhunter">Felhunter</option></select></label>
@@ -228,6 +245,19 @@
       <div id="rogueFixedRotation" class="settings-group" hidden><h2 id="roguePriorityTitle">Fixed Assassination priority</h2><p>Read-only configured order from the actual runner. Combo points, Energy, live auras and ability eligibility decide execution; auto attacks and poison procs are scheduled separately.</p><button id="roguePreviewRotation" type="button">Preview fixed priority</button><pre id="rogueRotationEntries"></pre></div>
       <div id="shadowFixedRotation" class="settings-group" hidden><h2>Fixed Shadow rotation</h2><p>Read-only toggle-owned priority. Custom priorities, Discipline and Penance are unavailable.</p><button id="shadowPreviewRotation" type="button">Preview fixed rotation</button><pre id="shadowRotationEntries"></pre></div>
       <div class="settings-grid"><label id="rotationRow">Rotation policy<select id="rotation"><option value="adaptive">Adaptive</option><option value="legacy">Legacy</option></select></label></div>
+      <details class="settings-group" id="mageCasts" hidden>
+       <summary>Analyze a Mage cast log</summary>
+       <p class="inline-note">Import Warcraft Logs cast events as JSON for one fight, or a collection of ranked parses. Analysis runs in your browser. Rankings must come from the export. Use a complete event list for accurate counts.</p>
+       <div class="settings-grid">
+        <label>Cast events<input type="file" accept=".json,application/json" id="castFile"></label>
+        <label>Parse and player<select id="castPlayer"></select></label>
+        <label class="check-row"><input id="castTop" type="checkbox"> Only supplied ranks ≥ 99th percentile</label>
+       </div>
+       <p id="castStatus" role="status" class="inline-note"></p>
+       <div id="castAnalysis"></div>
+       <button type="button" class="subtle" id="castDraft" disabled>Draft priority for review</button>
+       <p class="inline-note">Casts reveal an opener and frequency. They cannot establish proc conditions, mana thresholds or player intent. Review the draft below before applying it. Compare by running a simulation with timeline capture.</p>
+      </details>
       <div class="settings-group" id="priorityEditor"><h2>Ability priority</h2><p class="inline-note">Mage and Warlock use the engine’s actual priority model. Customize by reordering one ability per line; an empty list restores talent-aware defaults. The backend rejects unlearned or unsupported abilities.</p><div class="toolbar"><button type="button" id="loadPriority">Inspect engine default</button><button type="button" id="applyPriority">Apply custom order</button><button type="button" id="resetPriority">Use automatic rotation</button></div><div class="toolbar"><label>Available action<select id="priorityActionSelect"></select></label><button id="addPriorityAction" type="button">Add action</button></div><div id="priorityList" class="priority-list" aria-label="Configured ability priority"></div><div id="priorityConditions" class="settings-grid" aria-label="Engine-supported rotation conditions"></div><details><summary>Advanced priority text editor</summary><label>Ability keys, highest first<textarea id="priorityText" rows="7" spellcheck="false" aria-label="Ability priority keys, one per line"></textarea></label></details><p id="priorityStatus" class="inline-note" role="status"></p></div>
     </section>
     <section class="view" id="view-results" role="tabpanel" aria-labelledby="tab-results" hidden>
@@ -264,7 +294,7 @@
     <button type="button" role="tab" id="pickerTabEnchants" aria-controls="pickerEnchantsPanel" aria-selected="false">Enchants</button>
   </div>
   <div id="pickerItemsPanel" class="picker-items-panel" role="tabpanel" aria-labelledby="pickerTabItems">
-    <div class="picker-search"><label>Search items<input id="itemSearch" type="search" placeholder="Name or item ID"></label><label>Source<select id="itemSource"><option value="">All sources</option><option value="raid">Raid</option><option value="dungeon">Dungeon</option><option value="other">Other</option><option value="unknown">Unknown</option></select></label><label class="check-row"><input id="showCatalogAll" type="checkbox"> Browse all catalog records (unavailable items inspect-only)</label><button id="unequip" class="subtle" type="button">Unequip slot</button></div>
+    <div class="picker-search"><label>Search items<input id="itemSearch" type="search" placeholder="Name or item ID"></label><label>Source<select id="itemSource"><option value="">All sources</option><option value="raid">Raid</option><option value="dungeon">Dungeon</option><option value="quest">Quest</option><option value="other">Other</option><option value="unknown">Unknown</option></select></label><label class="check-row"><input id="showCatalogAll" type="checkbox"> Browse all catalog records (unavailable items inspect-only)</label><button id="unequip" class="subtle" type="button">Unequip slot</button></div>
     <div class="picker-columns">
       <div class="picker-catalog"><div id="pickerItems" class="picker-list"></div><div id="pickerPagination" class="picker-pagination"></div></div>
       <div id="pickerDetails" class="picker-details"><p class="empty-hint">Select an item to inspect its details.</p></div>

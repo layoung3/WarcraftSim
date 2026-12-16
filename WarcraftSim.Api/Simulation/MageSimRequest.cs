@@ -44,6 +44,8 @@ public sealed class MageSimRequest
     public bool UseColdSnap { get; set; } = true;
     public bool UseIceBarrier { get; set; }
     public bool UseIceBlock { get; set; }
+    /// <summary>Optional learned hardcast timed to finish when the fight starts.</summary>
+    public string? PrePullSpell { get; set; }
     public bool UseMageArmor { get; set; }
     public bool UseScorch { get; set; }
     public bool UseFrostfireBolt { get; set; }

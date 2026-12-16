@@ -2,6 +2,7 @@
 
 python tools/test_forever_mage_workflow.py http://localhost:5093
 """
+import json
 import os
 import shutil
 import sys
@@ -26,19 +27,40 @@ def run(browser, origin, spec):
     page.click("#bulkTier")
     expect(find("#bulkSet")).to_contain_text("8 / 8")
     expect(find("#gearThresholds")).to_contain_text("23 spell power")
+    page.click("#tab-talents")
+    page.click("#applyMagePreset")
+    expect(find("#status")).to_contain_text("applied with adaptive priorities")
     page.click("#tab-encounter")
+    opener = {"arcane": "arcane-wrath", "fire": "pyroblast", "frost": "frostbolt"}[spec]
+    expect(find("#magePrePullSpell")).to_have_value(opener)
     page.check("#timeline")
     page.select_option("#raidProfile", "Onyxia")
     page.click("#applyRaid")
     expect(find("#raidEnemy")).to_have_value("dragonkin")
     page.click("#run")
     expect(find("#mageInsights")).to_contain_text("Mana & procs", timeout=45000)
+    timeline = json.loads(find("#raw").text_content())["sim"]["run"]["timeline"]
+    assert any(e["timeSeconds"] == 0 and e["type"] == 4 and e["abilityKey"] == opener for e in timeline)
     print(spec, find("#metrics").inner_text().splitlines()[:2])
     if spec == "arcane":
         find("#mageInsights input").fill("2")
         for action, result in [("Stat scaling", "baseline DPS"), ("DPS by fight length", "240 s")]:
             find("#mageInsights").get_by_text(action, exact=True).click()
             expect(find("#mageInsights")).to_contain_text(result, timeout=60000)
+        page.click("#tab-rotation")
+        page.click("#mageCasts summary")
+        sample = {"parses": [{"rankPercent": rank, "sourceID": 1, "events": [
+            {"sourceID": 1, "abilityGameID": 1326082, "type": "cast", "timestamp": 0},
+            {"sourceID": 1, "abilityGameID": 1239700, "type": "cast", "timestamp": 1500}
+        ]} for rank in [95, 99.3]]}
+        find("#castFile").set_input_files({"name": "sample.json", "mimeType": "application/json",
+                                          "buffer": json.dumps(sample).encode()})
+        page.check("#castTop")
+        expect(find("#castPlayer option")).to_have_count(1)
+        expect(find("#castAnalysis")).to_contain_text("Last simulation")
+        page.click("#castDraft")
+        expect(find("#priorityText")).to_have_value("arcane-wrath\narcane-blast")
+        page.click("#resetPriority")
         page.click("#tab-equipment")
         for slot in ("head", "chest", "hands"):
             page.click(f'[data-slot="{slot}"]')

@@ -27,6 +27,21 @@ internal static class ForeverGearConditions
     {
         foreach(var item in document.Items.Where(i=>i.MageSnapshot))
         {
+            // Client build 71427. Both quest rewards share one unique-equipped category.
+            if(item.Id is 13209 or 19812)
+            {
+                item.UniqueEquippedGroup="Trinket of the Dawn";
+                item.Acquisition="quest";
+                item.Notes.Add("The Active Agent quest reward. Scourgestone acquisition has no DPS effect.");
+            }
+            if(item.Id==12846)
+                item.Notes.Add("Argent Dawn service badge. No combat bonus.");
+            if(item.Id==270225)
+            {
+                item.UniqueEquipped=true;
+                item.Acquisition="quest";
+                item.Notes.Add("0.5% crit confirmed in build 71427. https://foreverchanges.pro/item/270225/jewel-of-the-guard-captain");
+            }
             var (key,normal,extra,zone)=item.Id switch {
                 12930=>("spell-power",15,15,"marsh"),
                 270225 or 270276=>("spell-power",8,16,"forest"),
@@ -34,6 +49,7 @@ internal static class ForeverGearConditions
                 21566=>("spell-penetration",2,4,"forest"),
                 271903 or 272061=>("mana-per-5",5,10,"forest"),
                 271905 or 272059=>("mana-per-5",3,6,"forest"),
+                13209=>("attack-power-vs-undead",78,0,""),
                 19812=>("spell-power-vs-undead",46,0,""),
                 _=>("",0,0,"")
             };
@@ -46,6 +62,9 @@ internal static class ForeverGearConditions
 
     public static void ResolveBiome(StatCollection stats,string biome)
     {
+        biome=biome?.Trim().ToLowerInvariant() switch {
+            "grassland"=>"forest","swamp"=>"marsh",var other=>other??""
+        };
         foreach(var stat in new[]{"spell-power","mana-per-5","spell-penetration"})
         foreach(var zone in new[]{"forest","marsh"})
             if(stats.Values.Remove($"{stat}-in-{zone}",out var value) && Match(zone,biome))
