@@ -1200,10 +1200,15 @@ function renderMods(){
   const heading=document.createElement('h2');heading.textContent='Supported combat consumables';section.append(heading);
   const tiles=document.createElement('div');tiles.className='modifier-tile-grid';
   const schedules=document.createElement('div');schedules.className='settings-grid';
-  const manaKeys=new Set(['mana-ruby','mana-citrine','mana-jade','mana-agate',
+  const timedKeys=new Set(['major-spellblasting-potion','superior-spellblasting-potion',
+   'mana-ruby','mana-citrine','mana-jade','mana-agate',
    'major-mana-potion','superior-mana-potion','dark-rune','demonic-rune']);
   const options=[['manaRubyCharges','Mana Ruby'],['manaCitrineCharges','Mana Citrine'],['manaJadeCharges','Mana Jade'],['manaAgateCharges','Mana Agate'],['majorManaPotionCharges','Major Mana Potion'],['superiorManaPotionCharges','Superior Mana Potion'],['superiorHealingPotionCharges','Superior Healing Potion'],['minorHealthstoneCharges','Minor Healthstone'],['lesserHealthstoneCharges','Lesser Healthstone'],['healthstoneCharges','Healthstone'],['greaterHealthstoneCharges','Greater Healthstone'],['majorHealthstoneCharges','Major Healthstone'],['darkRuneCharges','Dark Rune'],['demonicRuneCharges','Demonic Rune'],['majorHealingPotionCharges','Major Healing Potion'],['mightyRagePotionCharges','Mighty Rage Potion'],['thoriumGrenadeCharges','Thorium Grenade'],['ironGrenadeCharges','Iron Grenade'],['crystalChargeCharges','Crystal Charge'],['stratholmeHolyWaterCharges','Stratholme Holy Water'],['denseDynamiteCharges','Dense Dynamite'],['goblinSapperCharges','Goblin Sapper Charge']];
-  const abilityKeys={manaRubyCharges:'mana-ruby',manaCitrineCharges:'mana-citrine',
+  if($('classKey').value==='mage')options.push(
+   ['majorSpellblastingPotionCharges','Major Spellblasting Potion'],
+   ['superiorSpellblastingPotionCharges','Superior Spellblasting Potion']);
+  const abilityKeys={majorSpellblastingPotionCharges:'major-spellblasting-potion',
+   superiorSpellblastingPotionCharges:'superior-spellblasting-potion',manaRubyCharges:'mana-ruby',manaCitrineCharges:'mana-citrine',
    manaJadeCharges:'mana-jade',manaAgateCharges:'mana-agate',
    majorManaPotionCharges:'major-mana-potion',superiorManaPotionCharges:'superior-mana-potion',superiorHealingPotionCharges:'superior-healing-potion',minorHealthstoneCharges:'minor-healthstone',
    lesserHealthstoneCharges:'lesser-healthstone',healthstoneCharges:'healthstone',
@@ -1217,7 +1222,9 @@ function renderMods(){
    denseDynamiteCharges:'dense-dynamite',goblinSapperCharges:'goblin-sapper-charge'};
   const explosiveIds={stratholmeHolyWaterCharges:13180,crystalChargeCharges:11566,
    ironGrenadeCharges:4390,thoriumGrenadeCharges:15993,denseDynamiteCharges:18641,goblinSapperCharges:10646};
-  const explosiveInfo={
+  const itemInfo={
+   majorSpellblastingPotionCharges:'+47 spell damage for 30s. Shares the 120s potion cooldown.\n',
+   superiorSpellblastingPotionCharges:'+33 spell damage for 30s. Shares the 120s potion cooldown.\n',
    denseDynamiteCharges:'Engineering 250. 340–460 Fire damage. 1s cast.\n',
    goblinSapperCharges:'Engineering 205. 450–750 Fire damage. 375–625 self damage.\n',
    stratholmeHolyWaterCharges:'438–562 Holy damage to undead only. Shared 60s lockout (provisional).\n',
@@ -1225,7 +1232,9 @@ function renderMods(){
    ironGrenadeCharges:'Engineering 175. 1s cast. 132–218 Fire damage. Shared 60s lockout (provisional).\n',
    thoriumGrenadeCharges:'Engineering 260. 1s cast. 300–500 Fire damage. Shared 60s lockout (provisional).\n',
   };
-  const potionSources={superiorManaPotionCharges:'https://www.wowhead.com/forever/item=13443/superior-mana-potion',
+  const potionSources={majorSpellblastingPotionCharges:'https://www.wowhead.com/forever/item=250937/major-spellblasting-potion',
+   superiorSpellblastingPotionCharges:'https://www.wowhead.com/forever/item=250936/superior-spellblasting-potion',
+   superiorManaPotionCharges:'https://www.wowhead.com/forever/item=13443/superior-mana-potion',
    superiorHealingPotionCharges:'https://www.wowhead.com/forever/item=3928/superior-healing-potion'};
   for(const [key,name] of options){
    if(['manaRubyCharges','manaCitrineCharges','manaJadeCharges','manaAgateCharges'].includes(key)&&$('classKey').value!=='mage')continue;
@@ -1242,7 +1251,7 @@ function renderMods(){
     verificationStatus:'published-forever-potion-tooltip-provisional',dataConfidence:'provisional',
     implementationStatus:'fully-implemented'}:null;
    const tile=modifierTile({name,selected:enabled,sourceEntry,
-    tooltip:name+'\n'+(explosiveInfo[key]||'')+(disabled?'Disabled despite available inventory.':
+    tooltip:name+'\n'+(itemInfo[key]||'')+(disabled?'Disabled despite available inventory.':
      quantityNow===0?'No prepared inventory.':'Enabled with '+quantityNow+' available uses.')+
      '\nActual use requires engine-owned personal/shared cooldown and legal resource thresholds.',
     onToggle:checked=>{
@@ -1275,7 +1284,7 @@ function renderMods(){
     quantityNow===0?'No inventory':'Enabled · '+quantityNow+' available';
    wrapper.append(status);
    wrapper.append(quantity);tiles.append(wrapper);
-   if(enabled&&$('classKey').value==='mage'&&manaKeys.has(itemKey)){
+   if(enabled&&$('classKey').value==='mage'&&timedKeys.has(itemKey)){
     const label=document.createElement('label');label.textContent=name+' times (s)';
     const times=document.createElement('input');times.type='text';times.placeholder='Automatic';
     times.setAttribute('aria-label',name+' times (s)');
@@ -1297,7 +1306,7 @@ function renderMods(){
   section.append(tiles);
   if(schedules.childElementCount){
    const help=document.createElement('p');help.className='inline-note';
-   help.textContent='Leave blank for automatic use. For manual use, enter one earliest time per charge, separated by commas (e.g. 30, 155). Only listed uses are attempted. Both modes wait for room for the maximum mana roll and respect cooldowns.';
+   help.textContent='Leave blank for automatic use. For manual use, enter one earliest time per charge, separated by commas (e.g. 30, 155). Only listed uses are attempted. Mana items wait for the maximum roll to fit. Spellblasting and mana potions share a 120s cooldown.';
    section.append(help,schedules);
   }
   const skill=document.createElement('label');skill.textContent='Engineering skill (Iron 175 · Sapper 205 · Dynamite 250 · Thorium 260)';

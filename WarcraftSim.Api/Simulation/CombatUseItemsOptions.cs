@@ -25,6 +25,8 @@ public sealed class CombatUseItemsOptions
     public int ManaJadeCharges { get; set; }
     public int ManaAgateCharges { get; set; }
     public decimal ManaRubyBelowManaPercent { get; set; } = 65m;
+    public int MajorSpellblastingPotionCharges { get; set; }
+    public int SuperiorSpellblastingPotionCharges { get; set; }
     public int MajorManaPotionCharges { get; set; }
     public int SuperiorManaPotionCharges { get; set; }
     public decimal SuperiorManaPotionBelowManaPercent { get; set; } = 55m;
@@ -68,7 +70,7 @@ public sealed class CombatUseItemsOptions
         if (new[] { ManaRubyCharges, ManaCitrineCharges, ManaJadeCharges, ManaAgateCharges, MajorManaPotionCharges, SuperiorManaPotionCharges, SuperiorHealingPotionCharges,
                 MinorHealthstoneCharges, LesserHealthstoneCharges, HealthstoneCharges,
                 GreaterHealthstoneCharges, MajorHealthstoneCharges,
-                DarkRuneCharges, DemonicRuneCharges,
+                DarkRuneCharges, DemonicRuneCharges, MajorSpellblastingPotionCharges, SuperiorSpellblastingPotionCharges,
                 MightyRagePotionCharges,MajorHealingPotionCharges,
                 ThoriumGrenadeCharges,
                 IronGrenadeCharges,
@@ -86,11 +88,13 @@ public sealed class CombatUseItemsOptions
             MajorHealingPotionBelowHealthPercent is < 0m or > 100m ||
             FirstExplosiveUseSeconds < 0m || MinimumHealthToUseSapper < 0m)
             throw new ArgumentException("Combat item charges, thresholds or skill are invalid.");
-        if (ManaItemTimings is null || ManaItemTimings.Count > 84 ||
+        if (classKey != "mage" && (MajorSpellblastingPotionCharges > 0 || SuperiorSpellblastingPotionCharges > 0))
+            throw new ArgumentException("Spellblasting Potions are currently modeled for Mages only.");
+        if (ManaItemTimings is null || ManaItemTimings.Count > 124 ||
             (classKey != "mage" && ManaItemTimings.Count != 0) ||
             ManaItemTimings.Any(t => t is null || string.IsNullOrWhiteSpace(t.ItemKey) ||
                 t.TimeSeconds is < 0m or > 1200m))
-            throw new ArgumentException("Mage mana item timings require a key and 0–1200 seconds.");
+            throw new ArgumentException("Mage combat item timings require a key and 0–1200 seconds.");
         foreach (var group in ManaItemTimings.GroupBy(t => t.ItemKey))
         {
             var charges = group.Key switch {
@@ -100,9 +104,11 @@ public sealed class CombatUseItemsOptions
                 ForeverCombatItemCatalog.ManaRuby => ManaRubyCharges,
                 ForeverCombatItemCatalog.MajorManaPotion => MajorManaPotionCharges,
                 ForeverCombatItemCatalog.SuperiorManaPotion => SuperiorManaPotionCharges,
+                ForeverCombatItemCatalog.MajorSpellblastingPotion => MajorSpellblastingPotionCharges,
+                ForeverCombatItemCatalog.SuperiorSpellblastingPotion => SuperiorSpellblastingPotionCharges,
                 ForeverCombatItemCatalog.DarkRune => DarkRuneCharges,
                 ForeverCombatItemCatalog.DemonicRune => DemonicRuneCharges,
-                _ => throw new ArgumentException($"Unsupported Mage mana item '{group.Key}'.")
+                _ => throw new ArgumentException($"Unsupported Mage combat item '{group.Key}'.")
             };
             if (!DisabledItemKeys.Contains(group.Key,StringComparer.OrdinalIgnoreCase) && group.Count() > charges)
                 throw new ArgumentException($"Prepare one {group.Key} charge per scheduled use.");

@@ -15,6 +15,8 @@ public static class ForeverCombatItemCatalog
     public const string ManaCitrine = "mana-citrine";
     public const string ManaJade = "mana-jade";
     public const string ManaAgate = "mana-agate";
+    public const string MajorSpellblastingPotion = "major-spellblasting-potion";
+    public const string SuperiorSpellblastingPotion = "superior-spellblasting-potion";
     public const string MajorManaPotion = "major-mana-potion";
     public const string SuperiorManaPotion = "superior-mana-potion";
     public const string SuperiorHealingPotion = "superior-healing-potion";
@@ -40,6 +42,8 @@ public static class ForeverCombatItemCatalog
         CreateManaRuby(), CreateManaGem(ManaCitrine, "Mana Citrine", 775m, 925m),
         CreateManaGem(ManaJade, "Mana Jade", 550m, 650m),
         CreateManaGem(ManaAgate, "Mana Agate", 375m, 425m),
+        Spellblasting(MajorSpellblastingPotion, "Major Spellblasting Potion"),
+        Spellblasting(SuperiorSpellblastingPotion, "Superior Spellblasting Potion"),
         CreateMajorManaPotion(),CreateSuperiorManaPotion(),CreateSuperiorHealingPotion(),
         CreateHealthstone(MinorHealthstone, "Minor Healthstone", 120m),
         CreateHealthstone(LesserHealthstone, "Lesser Healthstone", 300m),
@@ -69,6 +73,22 @@ public static class ForeverCombatItemCatalog
         GlobalCooldownSeconds = 0m, IsOffGlobalCooldown = true,
         Effects = effects.ToList(), Tags = ["combat-use-item"]
     };
+
+    // Forever spell data 1251932 and 1251931, category 4. The flat bonus
+    // scales by each spell's coefficient, not once per damage event.
+    public static decimal SpellblastingPower(string key) => key switch {
+        MajorSpellblastingPotion => 47m,
+        SuperiorSpellblastingPotion => 33m,
+        _ => 0m
+    };
+
+    private static AbilityDefinition Spellblasting(string key, string name) =>
+        Item(key, name, 120m, "combat-potion", 120m, new AbilityEffectDefinition {
+            Key = key + "-buff", EffectType = AbilityEffectTypes.ApplyAura,
+            TargetType = AbilityTargetTypes.Self, AuraKey = key,
+            DurationSeconds = 30m, ResolutionType = CombatResolutionTypes.AlwaysHits,
+            CanMiss = false, CanCrit = false
+        });
 
     private static AbilityEffectDefinition Gain(string key, string resource,
         decimal minimum, decimal maximum) => new()

@@ -18,11 +18,11 @@ public sealed class CombatUseItemProcessor : ICombatEventProcessor
     private readonly string _actorKey;
     private readonly string _targetKey;
     private readonly bool _mage;
-    private sealed record ManaChoice(string Key, decimal Mean, decimal HealthCost, decimal Threshold,
-        decimal[] Times);
-    private readonly List<ManaChoice> _manaChoices = [];
+    private sealed record TimedChoice(string Key, decimal Mean, decimal HealthCost, decimal Threshold,
+        decimal[] Times, decimal SpellPower = 0m);
+    private readonly List<TimedChoice> _timedChoices = [];
     private readonly HashSet<decimal> _manaWakeups = [];
-    private string? _pendingManaItem;
+    private string? _pendingTimedItem;
     private const string ManaWake = "combat-use-mana-ready";
     private readonly decimal _potionMultiplier;
     private readonly Dictionary<string, int> _remaining = new(StringComparer.OrdinalIgnoreCase);
@@ -46,6 +46,8 @@ public sealed class CombatUseItemProcessor : ICombatEventProcessor
         Add(ForeverCombatItemCatalog.ManaCitrine, options.ManaCitrineCharges);
         Add(ForeverCombatItemCatalog.ManaJade, options.ManaJadeCharges);
         Add(ForeverCombatItemCatalog.ManaAgate, options.ManaAgateCharges);
+        Add(ForeverCombatItemCatalog.MajorSpellblastingPotion, options.MajorSpellblastingPotionCharges);
+        Add(ForeverCombatItemCatalog.SuperiorSpellblastingPotion, options.SuperiorSpellblastingPotionCharges);
         Add(ForeverCombatItemCatalog.MajorManaPotion, options.MajorManaPotionCharges);
         Add(ForeverCombatItemCatalog.SuperiorManaPotion, options.SuperiorManaPotionCharges);
         Add(ForeverCombatItemCatalog.SuperiorHealingPotion, options.SuperiorHealingPotionCharges);
@@ -92,7 +94,12 @@ public sealed class CombatUseItemProcessor : ICombatEventProcessor
             var gain = definition.Effects.FirstOrDefault(e => e.ResourceKey == "mana" &&
                 e.EffectType == AbilityEffectTypes.ResourceChange &&
                 e.ResourceChangeOperation == ResourceChangeOperationTypes.Gain);
-            if (gain != null)
+            var power = ForeverCombatItemCatalog.SpellblastingPower(definition.Key);
+            var times = options.ManaItemTimings.Where(t => t.ItemKey == definition.Key)
+                .Select(t => t.TimeSeconds).Order().ToArray();
+            if (power > 0m)
+                _timedChoices.Add(new(definition.Key,0m,0m,100m,times,power));
+            else if (gain != null)
             {
                 var threshold = definition.Key switch {
                     ForeverCombatItemCatalog.MajorManaPotion => options.MajorManaPotionBelowManaPercent,
@@ -101,9 +108,7 @@ public sealed class CombatUseItemProcessor : ICombatEventProcessor
                     _ => options.ManaRubyBelowManaPercent
                 };
                 var cost = definition.Effects.FirstOrDefault(e => e.EffectType == AbilityEffectTypes.HealthChange);
-                var times = options.ManaItemTimings.Where(t => t.ItemKey == definition.Key)
-                    .Select(t => t.TimeSeconds).Order().ToArray();
-                _manaChoices.Add(new(definition.Key,(gain.MinimumValue+gain.MaximumValue)/2m,
+                _timedChoices.Add(new(definition.Key,(gain.MinimumValue+gain.MaximumValue)/2m,
                     cost == null ? 0m : (cost.MinimumValue+cost.MaximumValue)/2m,threshold,times));
             }
             actor.AddAbility(definition);
@@ -134,10 +139,10 @@ public sealed class CombatUseItemProcessor : ICombatEventProcessor
     // the robe. The shared cooldown also covers unused lower-rank gems.
     internal bool ReserveManaForConsumables(SimulationActorState actor, decimal now)
     {
-        if (_pendingManaItem != null) return true;
-        foreach (var choice in _manaChoices)
+        if (_pendingTimedItem != null) return true;
+        foreach (var choice in _timedChoices)
         {
-            if (!Available(choice.Key,actor,now) ||
+            if (choice.SpellPower > 0m || !Available(choice.Key,actor,now) ||
                 _maximumRestoration[choice.Key] > actor.Resources["mana"].Maximum) continue;
             if (choice.HealthCost > 0m && actor.CurrentHealth <= _options.MinimumHealthToUseRune + 1000m)
                 continue;
@@ -164,14 +169,14 @@ public sealed class CombatUseItemProcessor : ICombatEventProcessor
 
     public void Process(SimulationContext context, CombatEvent ev)
     {
-        if (_mage && _manaChoices.Count > 0 && ev.Type == CombatEventType.SimulationStarted)
+        if (_mage && _timedChoices.Count > 0 && ev.Type == CombatEventType.SimulationStarted)
         {
-            foreach (var choice in _manaChoices)
+            foreach (var choice in _timedChoices)
                 foreach (var time in choice.Times) Wake(context,time);
             return;
         }
         if (!string.Equals(ev.SourceActorKey, _actorKey, StringComparison.OrdinalIgnoreCase)) return;
-        if (_mage && _manaChoices.Count > 0 && ev.Type == CombatEventType.ResourceChanged &&
+        if (_mage && _timedChoices.Count > 0 && ev.Type == CombatEventType.ResourceChanged &&
             ev.ResourceKey == "mana" && ev.Amount < 0m)
         {
             // The deficit can first become large enough on a spend that
@@ -179,10 +184,10 @@ public sealed class CombatUseItemProcessor : ICombatEventProcessor
             Wake(context,context.CurrentTimeSeconds);
             return;
         }
-        if (_pendingManaItem != null && ev.AbilityKey == _pendingManaItem &&
+        if (_pendingTimedItem != null && ev.AbilityKey == _pendingTimedItem &&
             ev.Type is CombatEventType.AbilityCastCompleted or CombatEventType.AbilityCastCancelled)
         {
-            _pendingManaItem = null;
+            _pendingTimedItem = null;
             Wake(context,context.CurrentTimeSeconds);
             return;
         }
@@ -202,11 +207,11 @@ public sealed class CombatUseItemProcessor : ICombatEventProcessor
 
         // Rank due manual uses first. Recheck every candidate against actual
         // capacity, including potion amplification, after the last gain settles.
-        if (_pendingManaItem != null) return;
-        if (mana != null && deficit > 0m && _manaChoices.Count > 0)
+        if (_pendingTimedItem != null) return;
+        if (mana != null && _timedChoices.Count > 0)
         {
-            var candidates = new List<(ManaChoice Choice, decimal Due, decimal Useful)>();
-            foreach (var choice in _manaChoices)
+            var candidates = new List<(TimedChoice Choice, decimal Due, decimal Useful)>();
+            foreach (var choice in _timedChoices)
             {
                 var key = choice.Key;
                 if (_remaining[key] <= 0 || !actor.Abilities.TryGetValue(key,out var state)) continue;
@@ -217,7 +222,7 @@ public sealed class CombatUseItemProcessor : ICombatEventProcessor
                 if (choice.HealthCost > 0m && actor.CurrentHealth <= _options.MinimumHealthToUseRune + 1000m)
                     continue;
                 var useful = Math.Min(deficit,choice.Mean);
-                if (_mage || _options.RestorationPolicy != "legacy-half-mean")
+                if (choice.SpellPower == 0m && (_mage || _options.RestorationPolicy != "legacy-half-mean"))
                 {
                     if (deficit < _maximumRestoration[key]) continue;
                 }
@@ -233,16 +238,18 @@ public sealed class CombatUseItemProcessor : ICombatEventProcessor
                     candidates.Add((choice,manual ? choice.Times[used] : decimal.MaxValue,useful));
             }
             foreach (var (choice,due,useful) in candidates.OrderBy(c=>c.Due)
-                .ThenByDescending(c=>c.Useful).ThenBy(c=>c.Choice.HealthCost)
+                .ThenByDescending(c=>c.Choice.SpellPower).ThenByDescending(c=>c.Useful).ThenBy(c=>c.Choice.HealthCost)
                 .ThenBy(c=>c.Choice.Key,StringComparer.Ordinal))
             {
                 var timing = due == decimal.MaxValue ? "automatic" : $"requested at {due:0.###}s";
-                if (!Try(choice.Key,true,context,
-                    $"{timing}, mana deficit {deficit:0}, expected useful recovery {useful:0}, health cost expectation {choice.HealthCost:0}"))
+                var reason = choice.SpellPower > 0m
+                    ? $"{timing}, +{choice.SpellPower} spell damage for 30s"
+                    : $"{timing}, mana deficit {deficit:0}, expected useful recovery {useful:0}, health cost expectation {choice.HealthCost:0}";
+                if (!Try(choice.Key,true,context,reason))
                     continue;
                 // Multiple simultaneous requests must never spend against
                 // the same pre-restoration balance.
-                if (_mage) _pendingManaItem = choice.Key;
+                if (_mage) _pendingTimedItem = choice.Key;
                 return;
             }
         }
