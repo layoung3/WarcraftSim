@@ -1294,6 +1294,11 @@ public sealed class MageSimRunner
                     "cold-snap" when _closeRangeCone =>
                         _actor.Abilities["cone-of-cold"].GetNextReadyTime(_currentTime) - _currentTime
                             >= (_threeEnemies ? 5m : 7m),
+                    // Cold Snap resets the cooldown but leaves the absorb intact.
+                    // Refresh in the last three seconds, or sooner if damage breaks it.
+                    "ice-barrier" when _closeRangeCone => !_actor.ActiveAbsorbs.Any(a =>
+                        a.AbsorbKey == "mage-ice-barrier" && a.SourceActorKey == _actor.Key &&
+                        a.IsActiveAt(_currentTime) && a.ExpiresAtSeconds - _currentTime > 3m),
                     // Ranged Frost saves Cold Snap for a charge Ice Lance cannot spend.
                     "cold-snap" => _r.CustomPriority.Count>0 ||
                         _r.RotationPolicy=="adaptive" && fingers &&
