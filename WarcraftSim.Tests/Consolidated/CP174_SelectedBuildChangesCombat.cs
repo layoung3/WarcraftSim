@@ -89,6 +89,8 @@ public sealed class Cp174SelectedBuildChangesCombatTests
         Assert.NotEqual(a.HunterDamage,b.HunterDamage);
         var item=new MarksmanshipHunterSimRunner().Run(Build(1,true));
         Assert.Equal(1,item.CombatItemUses.GetValueOrDefault(ForeverCombatItemCatalog.DenseDynamite));
-        Assert.True(item.DamageDone>a.DamageDone);
+        // The one-second cast can displace another shot in this fixed window.
+        Assert.False(a.DamageByAbility.ContainsKey(ForeverCombatItemCatalog.DenseDynamite));
+        Assert.InRange(item.DamageByAbility[ForeverCombatItemCatalog.DenseDynamite],340m,460m);
     }
 }

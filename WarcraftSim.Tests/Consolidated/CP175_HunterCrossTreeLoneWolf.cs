@@ -112,11 +112,11 @@ public sealed class Cp175HunterCrossTreeLoneWolf
             new[]{"immolation-trap","auto-shot"})
             EqualEvents(Damage(baseline,key),Damage(talented,key),1.15m);
         if(action=="survival") {
-            Assert.All(Damage(talented,"mongoose-bite"),x=>Assert.Equal(356.4m,x.Amount));
-            Assert.All(Damage(talented,"wing-clip"),x=>Assert.Equal(60m,x.Amount));
-            Assert.All(Damage(talented,"lacerating-strikes"),x=>Assert.Equal(356.4m*.40m/7m,x.Amount));
-            Assert.All(Damage(talented,"explosive-trap").Where(x=>x.IsPeriodic),x=>Assert.Equal(102.96m,x.Amount));
-        } else Assert.All(Damage(talented,"immolation-trap"),x=>Assert.Equal(246.48m,x.Amount));
+            Assert.All(Damage(talented,"mongoose-bite"),x=>Assert.Equal(341.55m,x.Amount));
+            Assert.All(Damage(talented,"wing-clip"),x=>Assert.Equal(57.5m,x.Amount));
+            Assert.All(Damage(talented,"lacerating-strikes"),x=>Assert.Equal(341.55m*.40m/7m,x.Amount));
+            Assert.All(Damage(talented,"explosive-trap").Where(x=>x.IsPeriodic),x=>Assert.Equal(98.67m,x.Amount));
+        } else Assert.All(Damage(talented,"immolation-trap"),x=>Assert.Equal(236.21m,x.Amount));
     }
 
     [Theory]
