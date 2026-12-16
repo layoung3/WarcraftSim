@@ -41,7 +41,7 @@ public sealed class MageSimRunner
             !string.Equals(request.Character.SpecializationKey, request.Specialization, StringComparison.OrdinalIgnoreCase) ||
             request.DurationSeconds is <= 0m or > 1200m || request.TargetMaximumHealth <= 0m ||
             request.InputLatencyMs is < 0m or > 1000m ||
-            request.AdditionalTargets is < 0 or > SoloDpsAddLifecycleProcessor.MageWindowLimit ||
+            request.AdditionalTargets is < 0 or > SoloDpsAddLifecycleProcessor.CasterWindowLimit ||
             (request.AdditionalTargets>8 && (request.SoloEncounter?.Enabled!=true ||
                 request.SoloEncounter.AddWindows?.Count!=request.AdditionalTargets)) ||
             request.MageMaximumHealth <= 0m || request.StartingManaPercent is < 0m or > 100m ||
@@ -237,7 +237,9 @@ public sealed class MageSimRunner
                 }
             });
         var manaItems = new MageManaItemProcessor(request, kings.TappedMindLoss);
-        var engine = new SimulationEngine([new SoloDpsAddLifecycleProcessor(request.SoloEncounter,"mage"),revelation,executor, auraManager, equipmentEffects, manaItems, racialActive, externalDebuffs, innervate, regen, state,scorchVulnerability,armorState,
+        var engine = new SimulationEngine([new SoloDpsAddLifecycleProcessor(request.SoloEncounter,"mage"),
+            new SoloBossWindows(request.SoloEncounter,context,"mage",executor,auraManager,request.ExternalModifiers),
+            revelation,executor, auraManager, equipmentEffects, manaItems, racialActive, externalDebuffs, innervate, regen, state,scorchVulnerability,armorState,
             incoming,firePushback,magicAbsorption,improvedChanneling,
             new MageIgniteRollingProcessor(auraManager,
                 request.UseIgnite ? request.Talents.Rank("ignite") : 0),
@@ -659,7 +661,8 @@ public sealed class MageSimRunner
         public int HeatingUpPyroblasts { get; private set; }
         public int FingersOfFrostProcs { get; private set; }
         public int FingersOfFrostIceLances { get; private set; }
-        public int WintersChillStacks => WinterStacks("target",_currentTime);
+        private string _currentBoss = "target";
+        public int WintersChillStacks => WinterStacks(_currentBoss,_currentTime);
         public int WinterStacks(string targetKey,decimal now) =>
             _winterByTarget.TryGetValue(targetKey,out var state) &&
             state.ExpiresAt>now?state.Stacks:0;
@@ -810,8 +813,9 @@ public sealed class MageSimRunner
         {
             if (ev.Type == CombatEventType.SimulationEnded) return;
             _currentTime=context.CurrentTimeSeconds;
+            _currentBoss=context.DefaultBossKey;
             if (_closeRangeCone && ev.Type == CombatEventType.RotationDecision)
-                _threeEnemies = context.Actors.Values.Count(a => a.IsAlive && a.TeamKey == "enemy") >= 3;
+                _threeEnemies = context.Actors.Values.Count(a => a.IsAlive && a.TeamKey == "enemy" && context.InSameCleaveGroup(context.GetActor(_currentBoss)!, a)) >= 3;
             if (_clearcasting && _clearcastingReservedCast is null &&
                 context.CurrentTimeSeconds >= _clearcastingExpiresAt)
                 EndClearcasting(context, "clearcasting expired");
@@ -1164,7 +1168,7 @@ public sealed class MageSimRunner
                     {
                         if(ev.TargetActorKey is { } chilledTarget)
                         {
-                            if (_closeRangeCone && chilledTarget == "target" && WintersChillStacks == 4)
+                            if (_closeRangeCone && chilledTarget == _currentBoss && WintersChillStacks == 4)
                                 _fullWinterVisibleAt = ReactionAt;
                             _winterByTarget[chilledTarget]=(
                                 Math.Min(5,WinterStacks(chilledTarget,
@@ -1378,7 +1382,7 @@ public sealed class MageSimRunner
                     "arcane-blast" when adaptive && _r.Specialization=="fire" => refreshArcaneBlast,
                     "combustion" when adaptive && _r.Specialization=="fire" &&
                         _r.UseScorch && _r.Talents.Rank("improved-scorch")>0 =>
-                        _scorch.GetStacks("target",_currentTime)==5,
+                        _scorch.GetStacks(_currentBoss,_currentTime)==5,
                     "arcane-wrath" => _r.CustomPriority.Count>0 || _r.Talents.Rank("arcane-wrath")>0 && !barrage,
                     "arcane-blast" => _r.CustomPriority.Count>0 || !barrage &&
                         (_arcaneStacks < releaseAt || _arcaneExpires-_currentTime < 2m),
@@ -1393,7 +1397,7 @@ public sealed class MageSimRunner
                     // another hard cast. Explicit priorities keep full control.
                     "scorch" => _r.CustomPriority.Count>0 || _r.RotationPolicy=="legacy" ||
                         _r.Talents.Rank("improved-scorch")==0 ||
-                        _scorch.GetStacks("target", _currentTime+Math.Min(6m,remaining))<5 ||
+                        _scorch.GetStacks(_currentBoss, _currentTime+Math.Min(6m,remaining))<5 ||
                         (adaptive && _r.Specialization=="fire" && !barrage &&
                             !refreshArcaneBlast && CanBridgeFireBlast(remaining)),
                     // Forever Frost APL uses five Winter's Chill stacks on the boss.

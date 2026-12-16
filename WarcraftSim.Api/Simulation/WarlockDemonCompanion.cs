@@ -260,7 +260,7 @@ public sealed class WarlockDemonCompanion : ICombatEventProcessor
         },_owner.Key,"demon-engage","demon-state");
         if(_family.Key=="imp" && _request.UseImpFireShield)
             _executor.TryStartAbility(_context,Actor.Key,_owner.Key,"demon-fire-shield");
-        if(_melee is not null)_autos.Start(_context,Actor.Key,_target.Key,_melee,0m);
+        if(_melee is not null)_autos.Start(_context,Actor.Key,_context.DefaultBossKey,_melee,0m);
         Schedule(_context,now+1m,"demon-mana-regeneration-report");
     }
     private void RestorePetDependentSpellPower()
@@ -341,6 +341,16 @@ public sealed class WarlockDemonCompanion : ICombatEventProcessor
     public void Process(SimulationContext context,CombatEvent ev)
     {
         var now=ev.TimeSeconds;
+        if (ev.Type == CombatEventType.ScriptedTargetStateChanged && ev.EffectKey == SoloBossWindows.Change &&
+            IsActive && _melee != null)
+        {
+            var attack = Actor.AutoAttacks.GetValueOrDefault(_melee.Key);
+            var active = context.GetActor(context.DefaultBossKey)?.IsAlive == true;
+            if (attack?.IsActive == true && (!active || attack.TargetActorKey != context.DefaultBossKey))
+                _autos.Stop(context,Actor.Key,_melee.Key);
+            if (active && attack?.IsActive != true)
+                _autos.Start(context, Actor.Key, context.DefaultBossKey, _melee);
+        }
         // The shared incoming-damage pipeline can kill a demon (Soul Link,
         // encounters, later raid effects). Immediately stop attacks, remove
         // owner-dependent bonuses and exclude all future pet actions.

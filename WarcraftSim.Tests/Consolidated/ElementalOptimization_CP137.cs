@@ -39,7 +39,7 @@ public sealed class ElementalOptimizationCP137Tests
         var t=new ForeverElementalShamanTuning();
         Assert.Equal(220m,t.LightningBoltMana);
         Assert.Equal(495m,t.ChainLightningMana);
-        Assert.Equal(196m,t.LightningBoltDamage);
+        Assert.Equal(361.4m,t.LightningBoltDamage);
     }
 
     [Fact]

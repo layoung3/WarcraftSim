@@ -40,6 +40,7 @@ internal sealed class MageWaveManaPlanner : ICombatEventProcessor
         if (!request.PlanWaveMana || request.SoloEncounter is not { Enabled: true, AddWindows: { } adds }) return;
 
         var normal = waves.NormalAreaSpells.Distinct().ToList();
+        var grouped = adds.Any(a => a?.CleaveGroup != null || a?.PreferCleaveGroup == true);
         foreach (var group in adds.Where(a => a != null && a.MageAoe?.Mode != "skip")
             .GroupBy(a => (Start: a.SpawnTimeSeconds + (a.MageAoe?.DelaySeconds ?? 0m),
                            End: a.DespawnTimeSeconds - (a.MageAoe?.StopEarlySeconds ?? 0m)))
@@ -49,13 +50,16 @@ internal sealed class MageWaveManaPlanner : ICombatEventProcessor
             // A permanent cleave target has no upcoming burst to pool for.
             // Leave normal threshold recovery available throughout that fight.
             if (start == 0m && end == request.DurationSeconds) continue;
-            var plan = group.First().MageAoe;
+            var focus = grouped ? waves.Focus(start) : group.First();
+            if (focus == null || !group.Contains(focus)) continue;
+            var plan = focus.MageAoe;
+            var count = grouped ? group.Count(a => a.Pack == focus.Pack) : group.Count();
             var spells = plan?.Mode == "priority" ? plan.Priority : normal;
             if (spells.Count == 0 || end <= start || start < 0 || end > request.DurationSeconds) continue;
             if (plan?.FlamestrikeClearcastingOnly == true)
                 spells = spells.Where(k => k != "flamestrike").ToList();
             var cost = Forecast(spells, end - start);
-            if (cost > 0) _waves.Add(new Wave(start, end, cost, group.Count()));
+            if (cost > 0) _waves.Add(new Wave(start, end, cost, count));
         }
     }
 

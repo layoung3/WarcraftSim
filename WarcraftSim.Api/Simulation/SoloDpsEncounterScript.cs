@@ -9,6 +9,7 @@ public sealed class SoloDpsEncounterScript
 {
     // The profile is provenance. Timing remains editable after applying a preset.
     public string? Profile { get; set; }
+    public List<SoloBossWindow> BossWindows { get; set; } = [];
     public List<BossDamageWindow> DamageWindows { get; set; } = [];
     public bool Enabled { get; set; }
     public decimal StartingHealthPercent { get; set; } = 100m;
@@ -61,6 +62,11 @@ public sealed class SoloDpsHealthMilestone
 
 public sealed class SoloDpsAddWindow
 {
+    // 0 is with the boss. Positive numbers are separate packs.
+    public int? CleaveGroup { get; set; }
+    public bool PreferCleaveGroup { get; set; }
+    public string? WarlockAoe { get; set; }
+    internal int Pack => CleaveGroup ?? (MageAoe?.ExcludeBoss == true ? 1 : 0);
     public MageWavePlan? MageAoe { get; set; }
     public string TargetKey { get; set; } = "";
     public decimal SpawnTimeSeconds { get; set; }

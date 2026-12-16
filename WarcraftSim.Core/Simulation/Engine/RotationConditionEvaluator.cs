@@ -14,10 +14,12 @@ public static class RotationConditionEvaluator
         SimulationContext context,SimulationActorState source,
         SimulationActorState target,RotationEntry entry)
     {
-        if(!AreSatisfied(context,source,target,entry.Conditions))return false;
+        var local = context.CleaveGroups != null && source.Abilities.TryGetValue(entry.AbilityKey, out var spell) &&
+            spell.Definition.Effects.Any(effect => effect.MaxTargets > 1 && effect.TargetType == Abilities.AbilityTargetTypes.Enemy);
+        if(!AreSatisfied(context,source,target,entry.Conditions,local))return false;
         return entry.AlternativeConditionGroups.Count==0 ||
                entry.AlternativeConditionGroups.Any(group=>
-                   AreSatisfied(context,source,target,group));
+                   AreSatisfied(context,source,target,group,local));
     }
 
     public static decimal? GetNextKnownEvaluationTimeForEntry(
@@ -37,7 +39,7 @@ public static class RotationConditionEvaluator
         SimulationContext context,
         SimulationActorState source,
         SimulationActorState target,
-        IReadOnlyList<RotationConditionDefinition> conditions)
+        IReadOnlyList<RotationConditionDefinition> conditions, bool local = false)
     {
         foreach (var condition in conditions)
         {
@@ -45,7 +47,7 @@ public static class RotationConditionEvaluator
                     context,
                     source,
                     target,
-                    condition))
+                    condition, local))
             {
                 return false;
             }
@@ -471,7 +473,7 @@ public static class RotationConditionEvaluator
         SimulationContext context,
         SimulationActorState source,
         SimulationActorState target,
-        RotationConditionDefinition condition)
+        RotationConditionDefinition condition, bool local)
     {
         switch (condition.ConditionType)
         {
@@ -514,7 +516,7 @@ public static class RotationConditionEvaluator
 
             case RotationConditionTypes.ActiveEnemyCount:
                 return CompareRequiredValue(context.Actors.Values.Count(actor =>
-                    actor.IsAlive && !string.Equals(actor.TeamKey, source.TeamKey,
+                    actor.IsAlive && (!local || context.InSameCleaveGroup(target, actor)) && !string.Equals(actor.TeamKey, source.TeamKey,
                         StringComparison.OrdinalIgnoreCase)), condition);
 
             case RotationConditionTypes.SourceHealthPercent:

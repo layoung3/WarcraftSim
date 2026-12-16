@@ -292,7 +292,9 @@ public sealed class Cp175PreparedCasterStaticCatalog
         Assert.Equal(1.5m,wrath.TimeSeconds);
         f.D.Level60Baseline=null;f.Profile.BaseStats.Set("intellect",200m);
         r=f.Run();complete=r.Run.Timeline.First(x=>x.Type==CombatEventType.AbilityCastCompleted&&x.AbilityKey==key);
-        Assert.Equal(1m,complete.TimeSeconds);
+        Assert.Equal(0m,complete.TimeSeconds);
+        Assert.Equal(1.5m,r.Run.Timeline.First(x=>x.Type==CombatEventType.AbilityCastStarted &&
+            x.AbilityKey=="wrath").TimeSeconds);
     }
 
     [Fact]

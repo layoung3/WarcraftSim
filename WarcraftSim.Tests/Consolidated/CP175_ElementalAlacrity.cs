@@ -13,7 +13,7 @@ public sealed class Cp175ElementalAlacrityTests
     private static readonly decimal[] ChainTimes=[2.5m,2.33m,2.17m,2m];
     private static readonly string[] Keys=["lightning-bolt","lightning-bolt-rank7","chain-lightning","lava-burst"];
     private static decimal Time(string key,int rank)=>key=="chain-lightning"?ChainTimes[rank]:BoltTimes[rank];
-    private static decimal Damage(string key)=>key switch {"lightning-bolt"=>196m,"lightning-bolt-rank7"=>147m,"chain-lightning"=>523.2m,_=>220m};
+    private static decimal Damage(string key)=>key switch {"lightning-bolt"=>361.4m,"lightning-bolt-rank7"=>199m,"chain-lightning"=>523.2m,_=>220m};
     private static decimal Cost(string key)=>key switch {"lightning-bolt"=>198m,"lightning-bolt-rank7"=>121.5m,"chain-lightning"=>445.5m,_=>238.5m};
     private static ElementalShamanSimRequest Request(int rank,string key="lightning-bolt",bool prepared=false,bool mastery=false) {
         var r=new ElementalShamanSimRequest {

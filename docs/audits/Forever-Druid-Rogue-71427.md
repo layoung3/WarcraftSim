@@ -14,7 +14,15 @@ Use `GET /api/sim/balance-druid/defaults?build71427=true`, then send the result 
 
 The [generated talent ladders](https://github.com/wowsims/forever/blob/7f10bcf381a8bcfce5163a0b66085293f05437fb/sim/core/spelldata/spells_auto_gen.go) give Genesis 2% per rank on Moonfire and Insect Swarm ticks. Moon and Stars adds 5% damage and 5 percentage points of crit per rank on both Moonfire components. Moonkin Form adds 10% Arcane and Nature damage. Improved Starfire has two ranks for the stun only. Stuns, Entangling Roots, ally Innervate through Dreamstate, Starfire pushback protection and defensive form effects are outside this solo model.
 
-[Eclipse](https://github.com/wowsims/forever/blob/7f10bcf381a8bcfce5163a0b66085293f05437fb/sim/druid/talents_balance.go) adds 7/13/20 percentage points of Wrath crit and reduces empowered Starfire casts by 170/330/500 ms. These timings replace the legacy linear tuning field for this profile. Disabling Eclipse removes both benefits. Only a landed Wrath generates charges. The existing simulator spends a charge when Starfire starts and assumes no travel time. The reference spends it at completion. Interrupted casts, exact proc timing, temporary haste and additive versus multiplicative stacking remain assumptions.
+[Eclipse](https://github.com/wowsims/forever/blob/7f10bcf381a8bcfce5163a0b66085293f05437fb/sim/druid/talents_balance.go) adds 7/13/20 percentage points of Wrath crit and reduces empowered Starfire casts by 170/330/500 ms. These timings replace the legacy linear tuning field for this profile. Disabling Eclipse removes both benefits. Only a landed Wrath generates charges. Starfire snapshots its speed on cast start and spends one charge at completion, including misses. A cast unfinished at the fight boundary no longer counts as empowered.
+
+### Balance combat timing pass
+
+All Balance profiles respect zero cast times for Moonfire, Insect Swarm, Hurricane channel start and instant cooldowns. Direct simulations previously introduced a one-second cast before these actions. [Insect Swarm](https://github.com/wowsims/forever/blob/7f10bcf381a8bcfce5163a0b66085293f05437fb/sim/druid/insect_swarm.go) now rolls spell hit on application, with ticks every two seconds after a successful roll. This changes seeded outcomes as well as cast times. Moonfire continues to share the direct hit roll with its periodic component.
+
+In the explicit 71427 profile, [Nature's Grace](https://github.com/wowsims/forever/blob/7f10bcf381a8bcfce5163a0b66085293f05437fb/sim/druid/talents_balance.go) starts one [10 ms batch](https://github.com/wowsims/forever/blob/7f10bcf381a8bcfce5163a0b66085293f05437fb/sim/core/constants.go) after a direct crit. It divides cast time by 1.10 and applies a further 10% reduction to the global cooldown, producing a 1.227 s GCD from 1.5 s. A Starfire queued immediately after a Wrath crit receives Eclipse and misses the new Grace window. Older profiles retain their historical immediate 10% time reduction.
+
+The solo builder still uses historical ranks. Wrath still lands at cast completion. Split travel and hit timing, Spirit scaling, Omen proc rate, scripted adds and high-percentile raid comparisons remain open. The pinned source provides implementation evidence, not raid calibration.
 
 ## Rogue
 

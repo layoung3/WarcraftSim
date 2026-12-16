@@ -69,13 +69,13 @@ public sealed class Cp175BalanceMoonglowTests
             var result=Run(r);Assert.NotEmpty(Debits(result,ability));Assert.All(Debits(result,ability),e=>Assert.Equal(-expected,e.Amount));Reconcile(result,2000m);
         }
     }
-    [Theory][InlineData("wrath",1.5)][InlineData("starfire",3.5)][InlineData("moonfire",1)][InlineData("insect-swarm",1)][InlineData("hurricane",1)]
+    [Theory][InlineData("wrath",1.5)][InlineData("starfire",3.5)][InlineData("moonfire",0)][InlineData("insect-swarm",0)][InlineData("hurricane",0)]
     public void ExistingDebitTimingMissesAndUnfinishedCastsArePreserved(string ability,double at) {
         var r=Request(ability);r.DurationSeconds=4m;var result=Run(r);
         Assert.Equal((decimal)at,Debits(result,ability).First().TimeSeconds);
         if(ability=="hurricane")Assert.Single(Debits(result,ability));
         if(at>0) {r.DurationSeconds=(decimal)at-.01m;var unfinished=Run(r);Assert.Empty(Debits(unfinished,ability));Assert.Equal(2000m,unfinished.EndingMana);}
-        if(ability!="insect-swarm") {r.DurationSeconds=4m;r.BaseSpellHitPercent=0m;var miss=Run(r);Assert.Equal(0m,miss.DamageDone);Assert.NotEmpty(Debits(miss,ability));Assert.All(Debits(miss,ability),e=>Assert.Equal(-Expected(ability,3,5),e.Amount));Reconcile(miss,2000m);}
+        {r.DurationSeconds=4m;r.BaseSpellHitPercent=0m;var miss=Run(r);Assert.Equal(0m,miss.DamageDone);Assert.NotEmpty(Debits(miss,ability));Assert.All(Debits(miss,ability),e=>Assert.Equal(-Expected(ability,3,5),e.Amount));Reconcile(miss,2000m);}
     }
     [Theory][InlineData(false)][InlineData(true)]
     public void MissingZeroAndOriginalComparerRemainUnchanged(bool insensitive) {

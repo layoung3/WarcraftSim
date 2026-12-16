@@ -611,7 +611,7 @@
       consistent(label,x,y,number);
     if(build.classKey!=="warrior")consistent("Target health",enc.targetHealth,typed.targetMaximumHealth,number);
     // Older build files omit the empty profile and damage window defaults.
-    const normalizeScript=script=>record(script)?{profile:null,damageWindows:[],...script}:script;
+    const normalizeScript=script=>record(script)?{profile:null,bossWindows:[],damageWindows:[],...script}:script;
     consistent("Scripted encounter",enc.soloScript,typed.soloEncounter,normalizeScript);
     consistent("Target armor",enc.warrior?.targetArmor,typed.targetArmor,number);
     if(typedKey==="enhancement"){
@@ -687,12 +687,16 @@
     // The complete build and request must agree above. Across runs, separate
     // player priorities from the pack's size, lifetime, range and movement.
     const waveChoices=[];
-    if(typedKey==="mage"&&Array.isArray(scriptedEncounter?.addWindows)){
+    if(["mage","warlock"].includes(typedKey)&&Array.isArray(scriptedEncounter?.addWindows)){
       scriptedEncounter.addWindows=scriptedEncounter.addWindows.map(add=>{
-        if(!record(add?.mageAoe))return add;
+        const {preferCleaveGroup=false,warlockAoe,...geometry}=add;
+        if(!record(add.mageAoe)){
+          waveChoices.push({start:add.spawnTimeSeconds,preferCleaveGroup,warlockAoe});
+          return geometry;
+        }
         const {mode,priority,delaySeconds,stopEarlySeconds,flamestrikeClearcastingOnly,...environment}=add.mageAoe;
-        waveChoices.push({start:add.spawnTimeSeconds,mode,priority,delaySeconds,stopEarlySeconds,flamestrikeClearcastingOnly});
-        return {...add,mageAoe:environment};
+        waveChoices.push({start:add.spawnTimeSeconds,preferCleaveGroup,mode,priority,delaySeconds,stopEarlySeconds,flamestrikeClearcastingOnly});
+        return {...geometry,mageAoe:environment};
       });
     }
     const encounter={
@@ -771,13 +775,13 @@
     if(left.specialization!==right.specialization)
       changes.push("Preset: "+left.specialization+" → "+right.specialization);
     if(left.race!==right.race)changes.push("Race: "+left.race+" → "+right.race);
+    if(left.classKey===right.classKey&&["mage","warlock"].includes(left.classKey)&&!equal(a.waveChoices,b.waveChoices)){
+      const changed=a.waveChoices.filter((choice,i)=>!equal(choice,b.waveChoices[i])).map(choice=>choice.start);
+      const times=[...new Set(changed)].filter(Number.isFinite);
+      changes.push("AoE priority or timing changed"+(times.length?" for waves at "+times.join("s, ")+"s":""));
+    }
     if(left.classKey==="mage"&&right.classKey==="mage"){
       const x=a.encounter.scenario,y=b.encounter.scenario;
-      if(!equal(a.waveChoices,b.waveChoices)){
-        const changed=a.waveChoices.filter((choice,i)=>!equal(choice,b.waveChoices[i])).map(choice=>choice.start);
-        const times=[...new Set(changed)].filter(Number.isFinite);
-        changes.push("AoE priority or timing changed"+(times.length?" for waves at "+times.join("s, ")+"s":""));
-      }
       const schedule=times=>times.map(time=>time+"s").join(", ")||"none";
       if(!equal(x.innervateAtSeconds,y.innervateAtSeconds))
         changes.push("Innervate "+schedule(x.innervateAtSeconds)+" → "+schedule(y.innervateAtSeconds));

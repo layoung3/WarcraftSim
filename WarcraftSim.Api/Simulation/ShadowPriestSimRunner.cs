@@ -5,6 +5,7 @@ using WarcraftSim.Core.Simulation.Engine;
 using WarcraftSim.Core.Simulation.Healing;
 using WarcraftSim.Core.Stats;
 using WarcraftSim.Data.Forever.Priest;
+using WarcraftSim.Data.Forever.Combat;
 
 namespace WarcraftSim.Api.Simulation;
 
@@ -23,8 +24,7 @@ public sealed class ShadowPriestSimRunner
         var auraManager = new AuraManager();
         var majorCooldowns = new PriestMajorCooldownProcessor(priest, auraManager);
         var roll = new ShadowPriestRollResolver(
-            Math.Min(100m, request.BaseSpellHitPercent + request.Talents.Rank("shadow-focus") * 1m +
-                priest.Stats.Get("spell-hit-percent")),
+            SpellHitPercent(prepared),
             // The magic critical bonus is 50%, doubled by active Shadowform.
             Math.Clamp(crit, 0m, 100m), form ? 2m : 1.5m, majorCooldowns);
         var executor = new AbilityExecutor(auraManager, roll, new ShadowPriestNoMitigation());
@@ -45,7 +45,7 @@ public sealed class ShadowPriestSimRunner
         regen.Initialize(context);
         var run = engine.Run(context);
         var actorSummary = run.Summary.ActorSummaries["priest"];
-                return new ShadowPriestSimResponse
+        return new ShadowPriestSimResponse
         {
             Dps = actorSummary.DamageDone / request.DurationSeconds,
             DamageDone = actorSummary.DamageDone,
@@ -122,8 +122,15 @@ public sealed class ShadowPriestSimRunner
         var spellPower = request.SpellPowerOverride >= 0m ? request.SpellPowerOverride :
             Math.Max(0m, derived.EffectiveStats.GetValueOrDefault("spell-power") +
                 derived.EffectiveStats.GetValueOrDefault("shadow-power"));
+        // The healing sheet includes healing-only critical chance. Rebuild the
+        // damage chance from its shared components before applying any caps.
+        var stats = derived.EffectiveStats;
         var crit = request.SpellCritOverridePercent >= 0m ? request.SpellCritOverridePercent :
-            derived.HealingCritPercent;
+            Math.Clamp(stats.GetValueOrDefault(ForeverCombatStatKeys.Intellect) /
+                request.StatAssumptions.IntellectPerSpellCritPercent +
+                stats.GetValueOrDefault(ForeverCombatStatKeys.SpellCriticalChancePercent) +
+                stats.GetValueOrDefault(ForeverCombatStatKeys.CriticalStrikeRating) /
+                request.StatAssumptions.CriticalRatingPerPercent, 0m, 100m);
         var context = new SimulationContext(new SimulationRunOptions
         {
             Seed = request.Seed, DurationSeconds = request.DurationSeconds,
@@ -175,6 +182,18 @@ public sealed class ShadowPriestSimRunner
                         "User-supplied provenance is not server attestation. ") +
                     "Catalog equipment is not enabled; racial passives and combat coefficients are not certified by this baseline.";
 
+    // The Priest calculator builds the standard raw stat sheet. Unlike the
+    // shared caster contributor it has not converted hit rating yet.
+    private static decimal SpellHitPercent(ShadowPrecombatPreparation prepared)
+    {
+        var stats = prepared.Actor.Stats;
+        return Math.Clamp(prepared.Request.BaseSpellHitPercent +
+            prepared.Request.Talents.Rank("shadow-focus") +
+            stats.Get("spell-hit-percent") + stats.Get(ForeverCombatStatKeys.SpellHitChancePercent) +
+            stats.Get(ForeverCombatStatKeys.HitRating) / ForeverPhysicalStatConversions.HitRatingPerPercent,
+            0m, 100m);
+    }
+
     public static ShadowPrecombatPreview Preview(ShadowPriestSimRequest request)
     {
         var prepared=Prepare(request);
@@ -183,14 +202,13 @@ public sealed class ShadowPriestSimRunner
         stats.Set("health",prepared.Actor.MaximumHealth);
         stats.Set("mana",prepared.Derived.MaximumMana);
         stats.Set("spell-power",prepared.SpellPower);
-        stats.Set("spell-hit-chance-percent",Math.Min(100m,prepared.Request.BaseSpellHitPercent+
-            prepared.Request.Talents.Rank("shadow-focus")*1m+prepared.Actor.Stats.Get("spell-hit-percent")));
+        stats.Set(ForeverCombatStatKeys.SpellHitChancePercent, SpellHitPercent(prepared));
         stats.Set("spell-critical-chance-percent",Math.Clamp(prepared.Crit,0m,100m));
         return new(stats,prepared.Derived.MaximumMana,prepared.Actor.MaximumHealth,
             prepared.SpellPower,prepared.Baseline is null ? null : ForeverLevel60Baseline.Summary(prepared.Baseline),
             prepared.Baseline?.VerificationStatus??"explicit-user-profile-not-client-verified",
             [BaselineNote(prepared.Baseline),
-                "Display-only exact Shadow precombat snapshot. Spell power includes the explicit override or spell-power plus shadow-power; crit includes the explicit override or Priest derived crit. Ability-specific crit and dynamic procs are excluded. Fixed toggle-driven priority only; no custom rotation, shared combat items, selected external modifiers or equipment haste execution. Existing Priest regeneration assumptions remain provisional, not current-client certification."],
+                "Display-only exact Shadow precombat snapshot. Spell power includes the explicit override or spell-power plus shadow-power; crit includes the explicit override or offensive spell crit. Delivery-specific bonuses, ability-specific crit and dynamic procs are excluded. Fixed toggle-driven priority only; no custom rotation, shared combat items, selected external modifiers or equipment haste execution. Existing Priest regeneration assumptions remain provisional, not current-client certification."],
             prepared.Rotation,prepared.Derived.SpiritRegenerationPerSecond,prepared.Derived.ManaPerFiveSeconds);
     }
 
@@ -213,14 +231,29 @@ public sealed class ShadowPriestSimRunner
         {
             ConditionType = RotationConditionTypes.TargetAuraMissing, Key = key
         };
+        // A periodic application without an impact cannot deal damage if the
+        // first tick falls at or after the encounter end event.
+        // Preserve isolated DoT rotations used to measure mana and cooldowns.
+        void addDot(int priority, string key)
+        {
+            if (!request.UseMindBlast && !(request.UseMindFlay && priest.Abilities.ContainsKey("mind-flay")))
+            {
+                add(priority, key, missing(key));
+                return;
+            }
+            add(priority, key, missing(key), new RotationConditionDefinition
+            {
+                ConditionType = RotationConditionTypes.EncounterTimeRemainingSeconds,
+                ComparisonOperator = RotationComparisonOperators.GreaterThan,
+                Value = priest.Abilities[key].Definition.Effects.Single().TickIntervalSeconds
+            });
+        }
         if (request.UseInnerFocus) add(-2, "inner-focus");
         if (request.UsePowerInfusion) add(-1, "power-infusion");
         if (request.UseVampiricEmbrace)
             add(0, "vampiric-embrace", missing("vampiric-embrace"));
-        if (request.UseShadowWordPain)
-            add(1, "shadow-word-pain", missing("shadow-word-pain"));
-        if (request.UseDevouringPlague)
-            add(2, "devouring-plague", missing("devouring-plague"));
+        if (request.UseShadowWordPain) addDot(1, "shadow-word-pain");
+        if (request.UseDevouringPlague) addDot(2, "devouring-plague");
         if (request.UseShadowWordDeathExecute)
             add(3, "shadow-word-death", new RotationConditionDefinition
             {
@@ -275,7 +308,11 @@ public sealed class ShadowPriestSimRunner
             if (ability.Key == "shadow-word-death" && target.MaximumHealth > 0m &&
                 target.CurrentHealth * 100m / target.MaximumHealth > 20m)
                 bonus = 0m;
-            if ((decimal)context.Random.NextDouble() * 100m < Math.Min(100m, crit + bonus))
+            // Forever distinguishes a periodic aura from channeled Mind Flay.
+            bonus += source.Stats.Get(deliveryType == CombatEffectDeliveryType.Periodic
+                ? ForeverCombatStatKeys.PeriodicSpellCriticalChancePercent
+                : ForeverCombatStatKeys.NonPeriodicSpellCriticalChancePercent);
+            if ((decimal)context.Random.NextDouble() * 100m < Math.Clamp(crit + bonus, 0m, 100m))
                 return CombatRollResult.Critical(criticalMultiplier * power);
             return new CombatRollResult {Landed=true, ResultKey=CombatResultTypes.Hit,
                 AmountMultiplier=power};

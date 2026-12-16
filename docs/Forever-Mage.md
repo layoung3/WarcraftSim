@@ -13,6 +13,14 @@ With .NET 10, run `dotnet run --project WarcraftSim.Api --no-launch-profile --ur
 * Select a linked ability to inspect its impacts. Narrow the timeline by source, target and time. Select a bar to inspect its interval, then expand a cast for its timing and hits. Damage with no matching execution ID stays separate. Per-spell totals and the timeline describe the representative run.
 * **Compare** accepts the five most recent runs in the open page and exported reports. A/B uses matched seed differences where possible. Check the standard error and the list of changes before treating a small gain as meaningful. Different Innervate schedules change external support and prevent a like-for-like ranking.
 
+## Split packs and rotating bosses
+
+For Mage or Warlock, open **Encounter** and add six enemies at each of two different times. Set each wave's departure and AoE rotation, then select **Split into packs · 3 + 3** on each. The editor now shows four entries. Each pair shares a timer but occupies two separate cleave groups. Select **Focus this pack first** on the second pack of the second wave to switch which three enemies get priority. Use **Boss pack** to put enemies alongside the current boss. Numbered packs are away from the boss and from each other.
+
+Each area cast can hit only its target's group, subject to spell limits. Single-target spells can still target enemies in other packs. Groups describe reachability without yard coordinates or movement time. Compare runs with different focus choices on the same layout. Moving adds to another group changes the encounter and prevents a like-for-like ranking.
+
+For **Time-Lost Battalion**, set duration first. Apply the raid preset on Mage or select **Replace script with Time-Lost Battalion** on Warlock. Edit **Active from**, **Until** and **Cleave from** in seconds from pull. Leave the incoming boss's cleave time blank to keep it separate during overlap. See [the Battalion audit](audits/Forever-Battalion.md) for observed timings and limitations.
+
 ## Add waves and AoE
 
 In **Encounter**, apply Kathris the Haunted or add scripted enemies. **Add waves & AoE rotation** groups enemies that share arrival, departure and Mage settings. Edit a group’s size or times together. Edit a single enemy under scripted boss health to split it off.
@@ -20,7 +28,7 @@ In **Encounter**, apply Kathris the Haunted or add scripted enemies. **Add waves
 * **Use normal rotation** keeps the current spell choices. **Skip AoE** keeps the enemies alive for encounter conditions and suppresses Mage area spells during that wave. Single-target spells can still hit the boss.
 * **Use spell priority** tries the listed spells from top to bottom before the ordinary rotation. Pick an existing spell to swap places. The list can include Arcane Explosion, Flamestrike, Blizzard, Cone of Cold, Frost Nova and talented Blast Wave. The normal rotation fills gaps when spells are unavailable.
 * Delay and early stop use seconds relative to arrival and departure. For example, a wave at 60–75 seconds with a two-second delay and one-second early stop allows AoE from 62 up to 74 seconds. Existing casts, cooldowns, input delay and mana costs still apply. Changing a priority does not cancel a channel already underway.
-* **No · adds only** excludes the boss from these area effects. For overlapping groups, active groups share one area. The earliest active priority list governs casting, skipped adds are excluded and boss exclusion takes precedence. The model does not track player movement between packs.
+* **No · adds only** excludes the boss from these area effects. This control applies to shared range. Explicit cleave groups determine boss inclusion when configured.
 
 After a run, open **Compare AoE waves** in Mage analysis. Up to four waves, the simulator tries every on/off combination with the same seeds. For larger encounters it toggles one group at a time. The chart shows mean DPS and the paired change from the saved plan. Use more runs if the gap is small. The representative wave table shows actual adds hit and damage. Change the ordered spells and rerun to compare different rotations.
 

@@ -312,10 +312,9 @@ public sealed class Cp175BalanceElementalPreparation
     }
 
     [Theory]
-    [InlineData(false,1)]
-    [InlineData(true,0)]
-    public void PreparedBalancePotionIsInstantAndDoesNotDelayFillerWhileLegacyTimingIsPreserved(
-        bool prepared,int potionCompletion)
+    [InlineData(false)]
+    [InlineData(true)]
+    public void BalancePotionIsInstantAndDoesNotDelayFiller(bool prepared)
     {
         var f=new Fixture(false);f.Start(0m);f.LegacyCharges(1);
         f.Druid.DurationSeconds=5m;
@@ -329,11 +328,11 @@ public sealed class Cp175BalanceElementalPreparation
         var gain=Assert.Single(result.Run.Timeline,e=>e.Type==CombatEventType.ResourceChanged&&
             e.AbilityKey=="major-mana-potion"&&e.Amount>0m);
         Assert.Equal(0m,start.TimeSeconds);
-        Assert.Equal(potionCompletion,complete.TimeSeconds);Assert.Equal(complete.TimeSeconds,gain.TimeSeconds);
+        Assert.Equal(0m,complete.TimeSeconds);Assert.Equal(complete.TimeSeconds,gain.TimeSeconds);
         var wrathStart=result.Run.Timeline.First(e=>e.Type==CombatEventType.AbilityCastStarted&&e.AbilityKey=="wrath");
         var wrathComplete=result.Run.Timeline.First(e=>e.Type==CombatEventType.AbilityCastCompleted&&e.AbilityKey=="wrath");
         // The common executor reserves one microsecond after instant off-GCD actions.
-        Assert.Equal(prepared?0.000001m:potionCompletion,wrathStart.TimeSeconds);
+        Assert.Equal(0.000001m,wrathStart.TimeSeconds);
         Assert.Equal(wrathStart.TimeSeconds+2m,wrathComplete.TimeSeconds);
     }
 

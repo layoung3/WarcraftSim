@@ -43,8 +43,8 @@ internal sealed class MageWaveRotation : ICombatEventProcessor
     {
         _normal = rotation.Entries.Where(e => Area(e.AbilityKey)).ToList();
         if (request.SoloEncounter is not { Enabled: true, AddWindows: { } windows } ||
-            !windows.Any(a => a?.MageAoe != null)) return;
-        _adds = windows.OrderBy(a => a?.SpawnTimeSeconds).ToList();
+            !windows.Any(a => a?.MageAoe != null || a?.CleaveGroup != null || a?.PreferCleaveGroup == true)) return;
+        _adds = windows.OrderByDescending(a => a?.PreferCleaveGroup).ThenBy(a => a?.SpawnTimeSeconds).ToList();
         var byKey = new Dictionary<string, SoloDpsAddWindow>(StringComparer.OrdinalIgnoreCase);
         var boundaries = new HashSet<decimal>();
         foreach (var add in _adds)
@@ -87,13 +87,15 @@ internal sealed class MageWaveRotation : ICombatEventProcessor
             if (!effects.Contains(effect)) return true;
             var now = context.CurrentTimeSeconds;
             if (target.Key == "target")
-                return !_adds.Any(a => Alive(a, now) && a.MageAoe?.ExcludeBoss == true);
+                return context.CleaveGroups != null || !_adds.Any(a => Alive(a, now) && a.MageAoe?.ExcludeBoss == true);
             return !byKey.TryGetValue(target.Key, out var add) || Available(add, now);
         };
         foreach (var at in boundaries)
             context.ScheduleEvent(new CombatEvent { Type = CombatEventType.RotationDecision,
                 TimeSeconds = at, SourceActorKey = "mage", TargetActorKey = "target", IsInternal = true });
     }
+
+    internal SoloDpsAddWindow? Focus(decimal now) => _adds.FirstOrDefault(a => Available(a, now));
 
     // The first Blizzard tick is one second in. Flamestrike must land
     // before the target leaves. Instant spells can use the last open GCD.
@@ -111,19 +113,22 @@ internal sealed class MageWaveRotation : ICombatEventProcessor
         var now = context.CurrentTimeSeconds;
         // Ground-effect conditions must check the add's aura when the boss
         // is out of range. Preserve explicitly targeted custom actions.
-        var active = _adds.FirstOrDefault(a => Available(a, now));
+        var active = Focus(now);
         var clearcasting = context.GetActor("mage")!.ActiveAuras.Any(a =>
             a.Definition.Key == "mage-clearcasting" && a.IsActiveAt(now));
         if (active?.MageAoe?.FlamestrikeClearcastingOnly == true && !clearcasting)
             foreach (var entry in _normal.Where(e => e.AbilityKey == "flamestrike")) entry.IsEnabled = false;
-        var anchor = _adds.FirstOrDefault(a => Available(a, now) && a.MageAoe?.ExcludeBoss == true);
+        var anchor = context.CleaveGroups != null
+            ? (active?.Pack > 0 ? active : null)
+            : _adds.FirstOrDefault(a => Available(a, now) && a.MageAoe?.ExcludeBoss == true);
         _addTarget.ActorKey = anchor?.TargetKey;
         foreach (var entry in _automaticTargets)
         {
             entry.Target = anchor == null ? _defaultTarget : _addTarget;
             if (anchor != null && !CanLand(entry.AbilityKey, anchor, now)) entry.IsEnabled = false;
         }
-        var wave = _adds.FirstOrDefault(a => Available(a, now) && a.MageAoe?.Mode == "priority");
+        var wave = _adds.FirstOrDefault(a => Available(a, now) && a.MageAoe?.Mode == "priority" &&
+            (context.CleaveGroups == null || a.Pack == active?.Pack));
         if (wave == null && (active != null || !_adds.Any(a => Alive(a, now)))) return;
         foreach (var entry in _normal) entry.IsEnabled = false;
         if (wave?.MageAoe is not { } plan) return;

@@ -85,6 +85,10 @@ public sealed class ForeverExternalTargetDebuffProcessor : ICombatEventProcessor
             foreach(var selectedEffect in _effects)
                 Apply(context,target,selectedEffect);
         }
+        if (_maintained && ev.Type == CombatEventType.ScriptedTargetStateChanged &&
+            ev.EffectKey == SoloBossWindows.Change && context.GetActor(_targetKey) is { IsAlive: true } active)
+            foreach (var effectToRestore in _effects)
+                if (!_active.Values.Contains(effectToRestore)) Apply(context,active,effectToRestore);
         if(ev.Type==CombatEventType.AuraRemoved &&
            string.Equals(ev.TargetActorKey,_targetKey,StringComparison.OrdinalIgnoreCase) &&
            ev.AuraInstanceId is Guid id && _active.Remove(id,out var effect))

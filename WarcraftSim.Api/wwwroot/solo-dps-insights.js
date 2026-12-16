@@ -138,6 +138,10 @@
    if(add.despawnTimeSeconds!=null)add.despawnTimeSeconds=scale(add.despawnTimeSeconds);
    for(const phase of add.healthMilestones||[])phase.timeSeconds=scale(phase.timeSeconds);
   }
+  for(const win of script?.bossWindows||[]){
+   win.start=scale(win.start);win.end=scale(win.end);
+   if(win.cleaveFrom!=null)win.cleaveFrom=scale(win.cleaveFrom);
+  }
   for(const win of script?.damageWindows||[]){win.start=scale(win.start);win.end=scale(win.end);}
   return copy;
  }
@@ -155,7 +159,8 @@
    for(const event of events)targets.set(event.targetActorKey,(targets.get(event.targetActorKey)||0)+event.amount);
    const targetPanel=node('details');
    targetPanel.append(node('summary','Damage by target · '+targets.size+' targets'));panel.append(targetPanel);
-   chart(targetPanel,'Damage by target',[...targets].map(([key,v])=>[key==='target'?'Boss':human(key||'Unknown'),v,fmt(v)+' damage']));
+   const names=new Map((setup.mage.soloEncounter?.bossWindows||[]).map(w=>[w.boss===1?'target':'boss-'+w.boss,w.name]));
+   chart(targetPanel,'Damage by target',[...targets].map(([key,v])=>[names.get(key)||(key==='target'?'Boss':human(key||'Unknown')),v,fmt(v)+' damage']));
    panel.append(node('p',events.filter(e=>e.resultKey==='miss').length+' misses across '+events.length+' damage events, including periodic ticks.','inline-note'));
   }
   const script=setup.mage.soloEncounter;

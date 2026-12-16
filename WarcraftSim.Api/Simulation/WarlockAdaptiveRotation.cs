@@ -251,19 +251,44 @@ public static class WarlockAdaptiveRotation
 public sealed class WarlockAdaptivePriorityProcessor(WarlockSimRequest request,RotationProfile rotation,
     SimulationActorState actor):ICombatEventProcessor
 {
+    private readonly Dictionary<string,decimal> _despawns = request.SoloEncounter is { Enabled: true, AddWindows: { } windows }
+        ? windows.Where(a => a?.TargetKey != null).ToDictionary(a => a.TargetKey, a => a.DespawnTimeSeconds,
+            StringComparer.OrdinalIgnoreCase) : new(StringComparer.OrdinalIgnoreCase);
+
+    private static string? ExclusiveFamily(string spell) => spell switch
+    {
+        "bane-of-doom" or "bane-of-agony" or "bane-of-havoc" => "bane",
+        "curse-of-the-elements" or "curse-of-recklessness" => "curse",
+        _ => null
+    };
+
     private static bool HasTargetMana(SimulationContext context) =>
-        context.GetActor("target") is { } target &&
+        context.GetActor(context.DefaultBossKey) is { } target &&
         target.Resources.TryGetValue("mana",out var mana) && mana.Current>0m;
 
     public void Process(SimulationContext context, CombatEvent ev)
     {
         if(ev.Type!=CombatEventType.RotationDecision)return;
-        var remaining=Math.Max(0m,request.DurationSeconds-context.CurrentTimeSeconds);
+        var now = context.CurrentTimeSeconds;
         if(request.RotationPolicy!="adaptive"||request.CustomPriority.Count>0)return;
-        var mana=actor.Resources.TryGetValue("mana",out var resource)? resource.Current : 0m;
+        actor.Resources.TryGetValue("mana", out var resource);
+        resource?.AdvanceTo(now);
+        var mana = resource?.Current ?? 0m;
         var manaPercent=resource is not null&&resource.Maximum>0m ? mana*100m/resource.Maximum:100m;
         // Minimum remaining time for useful periodic applications; no late Life Tap.
         foreach(var entry in rotation.Entries)
+        {
+            var target = entry.Target.ActorKey ?? context.DefaultBossKey;
+            var remaining = Math.Max(0m, _despawns.GetValueOrDefault(target, context.DefaultBossEnd ?? request.DurationSeconds) - now);
+            // Preserve the first successful Bane and Curse independently on
+            // each victim. Replacing them every GCD prevents Doom ever ticking.
+            if (ExclusiveFamily(entry.AbilityKey) is { } family &&
+                context.GetActor(target)?.ActiveAuras.Any(a => a.SourceActorKey == actor.Key &&
+                    a.IsActiveAt(now) && ExclusiveFamily(a.Definition.Key) == family) == true)
+            {
+                entry.IsEnabled = false;
+                continue;
+            }
             entry.IsEnabled=entry.AbilityKey switch
             {
                 "corruption" => remaining>=7m,
@@ -279,10 +304,13 @@ public sealed class WarlockAdaptivePriorityProcessor(WarlockSimRequest request,R
                 "rain-of-fire" => remaining>=8m,
                 "shadowburn" => remaining>=1.5m,
                 "soul-fire" => remaining>=4m && (remaining<=20m || manaPercent>=40m),
-                "life-tap" => remaining>=3m,
+                "life-tap" => remaining>=3m && actor.CurrentHealth >
+                    actor.Abilities["life-tap"].Definition.Effects.Single(e => e.Key == "life-tap-health").MinimumValue,
                 "incinerate" => remaining>=2.5m && (!request.UseImmolate ||
-                    context.GetActor("target")?.ActiveAuras.Any(a=>a.Definition.Key=="immolate"&&a.ExpiresAtSeconds>context.CurrentTimeSeconds)==true),
+                    context.GetActor(target)?.ActiveAuras.Any(a => a.Definition.Key == "immolate" &&
+                        a.SourceActorKey == actor.Key && a.IsActiveAt(now)) == true),
                 _ => true
             };
+        }
     }
 }

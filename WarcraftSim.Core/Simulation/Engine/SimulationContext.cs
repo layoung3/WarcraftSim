@@ -4,8 +4,17 @@ namespace WarcraftSim.Core.Simulation.Engine;
 
 public sealed class SimulationContext
 {
+    public string DefaultBossKey { get; set; } = "target";
+    public decimal? DefaultBossEnd { get; set; }
+
     // Optional encounter geometry, applied before a multi-target effect consumes its target slots.
     public Func<Abilities.AbilityEffectDefinition, SimulationActorState, bool>? AreaTargetFilter { get; set; }
+
+    // Missing identities belong to the primary boss pack. A null map preserves
+    // the original global targeting rules for unscripted encounters.
+    public IReadOnlyDictionary<string, int>? CleaveGroups { get; set; }
+    public bool InSameCleaveGroup(SimulationActorState anchor, SimulationActorState candidate) =>
+        CleaveGroups == null || CleaveGroups.GetValueOrDefault(anchor.Key) == CleaveGroups.GetValueOrDefault(candidate.Key);
 
     private readonly PriorityQueue<
         CombatEvent,

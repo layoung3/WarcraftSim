@@ -42,7 +42,9 @@ public sealed class WarlockSimRunner
             request.IncomingDamageAtSeconds is <0m ||
             request.IncomingDamageAmount <0m ||
             string.IsNullOrWhiteSpace(request.IncomingDamageSchool) ||
-            request.AdditionalTargets is <0 or >8 ||
+            request.AdditionalTargets is <0 or >SoloDpsAddLifecycleProcessor.CasterWindowLimit ||
+            request.AdditionalTargets > 8 && (request.SoloEncounter?.Enabled != true ||
+                request.SoloEncounter.AddWindows?.Count != request.AdditionalTargets) ||
             request.BaseSpellHitPercent is < 0m or > 100m ||
             request.SpellCritPercent is < 0m or > 100m ||
             request.PetMeleeHitPercent is < 0m or > 100m ||
@@ -338,9 +340,13 @@ public sealed class WarlockSimRunner
             1m+.5m*request.Talents.Rank("soul-harvest") : 1m;
         decimal HarvestCastingFraction()=>HarvestMultiplier()>1m ?
             .5m*request.Talents.Rank("soul-harvest") : 0m;
+        var spiritRate = request.Tuning.ManaRegenerationPerSecond ??
+            ForeverWarlockDpsSpellbook.SpiritManaPerSecond(spirit);
         var regen = new FiveSecondManaRegenerationProcessor("warlock",
-            request.Tuning.ManaRegenerationPerSecond, Math.Max(0m, stats.Get("mp5")), 0m,
-            HarvestCastingFraction,HarvestMultiplier);
+            spiritRate, Math.Max(0m, stats.Get("mp5")), 0m,
+            HarvestCastingFraction, HarvestMultiplier,
+            () => request.Tuning.ManaRegenerationPerSecond.HasValue ? 0m :
+                ForeverWarlockDpsSpellbook.SpiritManaPerSecond(warlock.Stats.Get("spirit")) - spiritRate);
         var soulHarvest=new WarlockSoulHarvestProcessor(
             auras,request.Talents.Rank("soul-harvest"),request.TargetYieldsSoulShard);
         var auto = new AutoAttackProcessor(executor);
@@ -406,6 +412,17 @@ public sealed class WarlockSimRunner
             request.Character.Equipment,"warlock","target",auras,executor,request.Seed,
             classKey:"warlock",
             onStatDelta:(ctx,actor,delta)=>{
+                if (delta.ContainsKey("spirit"))
+                {
+                    regen.RefreshRate(ctx);
+                    var (health, mana) = ForeverWarlockDpsSpellbook.LifeTapAmounts(
+                        request.Talents, request.Tuning, actor.Stats.Get("spirit"));
+                    var effects = actor.Abilities["life-tap"].Definition.Effects;
+                    var gain = effects.Single(e => e.Key == "life-tap-mana");
+                    gain.MinimumValue = gain.MaximumValue = mana;
+                    var cost = effects.Single(e => e.Key == "life-tap-health");
+                    cost.MinimumValue = cost.MaximumValue = request.AssumeExternalHealingForLifeTap ? 0m : health;
+                }
                 // Demonic Embrace multiplies Stamina, not direct Health.
                 var effective=delta.ToDictionary(x=>x.Key,x=>x.Value,
                     StringComparer.OrdinalIgnoreCase);
@@ -419,7 +436,7 @@ public sealed class WarlockSimRunner
         var processors=new List<ICombatEventProcessor>{
             executor,auras,equipmentEffects,racialActive,externalDebuffs,decimation,nightfall,conflagrateConsumption,shadowAndFlame,destructionControl,improvedShadowBolt,baneOfHavoc,curses,
             healthDrains,shadowburnShards,drainSoulShards,drainMana,soulHarvest,amplifyCurse,demonicBrand,demonicEnergies,
-            incoming,casterInterruption,auto,regen,items,adaptive,healthFunnel,priority,
+            incoming,casterInterruption,auto,regen,items,adaptive,healthFunnel,new WarlockWaveRotation(request, rotation),priority,
             new ThreatManager(new WarlockDemonThreat(request.Talents.Rank("improved-health-funnel"))),prePull
         };
         if(demon is not null){
@@ -431,6 +448,7 @@ public sealed class WarlockSimRunner
             processors.Add(replacement.Rotation());
         }
         if(summon is not null)processors.Insert(1,summon);
+        processors.Insert(0,new SoloBossWindows(request.SoloEncounter,context,"warlock",executor,auras,request.ExternalModifiers));
         processors.Insert(0,new SoloDpsAddLifecycleProcessor(request.SoloEncounter,"warlock"));
         var engine = new SimulationEngine(processors);
         regen.Initialize(context);
@@ -467,6 +485,7 @@ public sealed class WarlockSimRunner
         run.CustomMetrics["warlock-pet-maximum-health-at-pull"]=demon?.Actor.MaximumHealth??0m;
         run.CustomMetrics["warlock-imp-fire-shield-procs"]=demon?.FireShieldProcs??0;
         run.CustomMetrics["warlock-voidwalker-sacrifice-shields"]=demon?.VoidwalkerShields??0;
+        run.CustomMetrics["warlock-spirit-regen-per-second"] = spiritRate;
         run.CustomMetrics["warlock-demonic-energies-pet-mana"]=demonicEnergies.PetManaGained;
         run.CustomMetrics["warlock-health-funnel-ticks"]=healthFunnel.SuccessfulTicks;
         run.CustomMetrics["warlock-health-funnel-health-spent"]=healthFunnel.HealthSpent;

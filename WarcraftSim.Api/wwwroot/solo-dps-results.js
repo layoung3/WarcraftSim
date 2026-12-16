@@ -117,7 +117,9 @@
   const total=combat.damageDone??Object.values(damage).reduce((s,v)=>s+v,0);
   headline(report,duration,total);
   const timeline=$('damageTimeline');timeline.replaceChildren();
-  inspectSpell=window.SoloDpsTimeline.render(timeline,sim,duration);
+  const windows=report.build.encounter?.soloScript?.bossWindows||[];
+  const bosses=new Map(windows.map(w=>[w.boss===1?'target':'boss-'+w.boss,w.name]));
+  inspectSpell=window.SoloDpsTimeline.render(timeline,sim,duration,bosses);
   const captured=new Set((sim.run?.timeline||[]).filter(e=>e.type===6).map(e=>e.abilityKey));
   rows=Object.entries(damage).map(([key,value])=>{
    const a=combat.abilities?.[key]||summary.abilities?.[key]||{};

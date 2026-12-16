@@ -13,7 +13,7 @@ public sealed class SoloDpsAddLifecycleProcessor(
     : ICombatEventProcessor
 {
     // Total scripted identities across waves. Spell target caps remain per impact.
-    public const int MageWindowLimit=32;
+    public const int CasterWindowLimit=32;
     public const string SpawnEvent="solo-dps-add-spawn";
     public const string DespawnEvent="solo-dps-add-despawn";
     public const decimal BenchmarkHealth=1_000_000_000_000_000_000m;
@@ -25,7 +25,9 @@ public sealed class SoloDpsAddLifecycleProcessor(
         if(options?.Enabled!=true)return;
         if(ev.Type==CombatEventType.SimulationStarted)
         {
-            var limit=ownerKey=="mage" ? MageWindowLimit : 8;
+            if (options.BossWindows is { Count: > 0 } && ownerKey is not ("mage" or "warlock"))
+                throw new ArgumentException("Timed boss swaps currently support Mage and Warlock.");
+            var limit=ownerKey is "mage" or "warlock" ? CasterWindowLimit : 8;
             if(options.AddWindows is null || options.AddWindows.Count>limit)
                 throw new ArgumentException($"Solo DPS supports at most {limit} configured add windows.");
             if(options.AddWindows.Select(x=>x?.TargetKey)
@@ -41,6 +43,10 @@ public sealed class SoloDpsAddLifecycleProcessor(
                    add.StartingHealthPercent is <=0m or >100m || add.HealthMilestones is null ||
                    add.HealthMilestones.Count>30)
                     throw new ArgumentException("Invalid scripted add timing, target or health milestones.");
+                if (add.CleaveGroup is < 0 or > CasterWindowLimit ||
+                    (add.CleaveGroup != null || add.PreferCleaveGroup) && ownerKey is not ("mage" or "warlock") ||
+                    add.WarlockAoe != null && (ownerKey != "warlock" || add.WarlockAoe is not ("skip" or "rain-of-fire" or "hellfire")))
+                    throw new ArgumentException("Check cleave group (0–32) and class area spells.");
                 var target=ctx.GetActor(add.TargetKey) ??
                     throw new ArgumentException($"Scripted add '{add.TargetKey}' is not a configured enemy actor.");
                 if(target.TeamKey!="enemy")
@@ -75,6 +81,8 @@ public sealed class SoloDpsAddLifecycleProcessor(
                 if(add.DespawnTimeSeconds<ctx.Options.DurationSeconds)
                     Schedule(ctx,add.DespawnTimeSeconds,add.TargetKey,DespawnEvent);
             }
+            if (_adds.Values.Any(a => a.CleaveGroup != null || a.PreferCleaveGroup) || options.BossWindows is { Count: > 0 })
+                ctx.CleaveGroups = _adds.ToDictionary(pair => pair.Key, pair => pair.Value.Pack, StringComparer.OrdinalIgnoreCase);
             foreach(var milestone in options.BossHealthMilestones??
                      Enumerable.Empty<SoloDpsHealthMilestone>())
                 if(milestone.TimeSeconds>0m &&

@@ -73,7 +73,7 @@ public static class RotationTargetSelector
                 ResolveDefault(
                     context,
                     source,
-                    defaultTargetKey,
+                    defaultTargetKey == "target" ? context.DefaultBossKey : defaultTargetKey,
                     targetDefinition
                 )
         };

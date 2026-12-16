@@ -7,12 +7,25 @@ namespace WarcraftSim.Data.Forever.Warlock;
 /// trees. Actual client coefficients and cast costs are supplied as tuning inputs.</summary>
 public static class ForeverWarlockDpsSpellbook
 {
+    public static decimal SpiritManaPerSecond(decimal spirit) =>
+        Math.Clamp(spirit, 0m, 50m) / 4m + Math.Max(0m, spirit - 50m) / 8m;
+
+    // Life Tap rank 6 (11689) converts base + Spirit. Improved Life Tap
+    // increases only the mana gain. Explicit health tuning stays a flat override.
+    public static (decimal Health, decimal Mana) LifeTapAmounts(
+        ForeverWarlockTalentBuild talents, ForeverWarlockTuning tuning, decimal spirit)
+    {
+        var amount = tuning.LifeTapMana + Math.Max(0m, spirit) * tuning.LifeTapSpiritCoefficient;
+        return (tuning.LifeTapHealthCost ?? amount, amount * (1m + .10m * talents.Rank("improved-life-tap")));
+    }
+
     public static IReadOnlyList<AbilityDefinition> Create(string spec, ForeverWarlockTalentBuild talents,
         ForeverWarlockTuning tuning, decimal spellPower, decimal spirit)
     {
         ArgumentNullException.ThrowIfNull(talents);
         ArgumentNullException.ThrowIfNull(tuning);
         if (spellPower < 0 || spirit < 0 || tuning.ShadowBoltDamage < 0 || tuning.CorruptionTick < 0 ||
+            tuning.LifeTapMana < 0 || tuning.LifeTapHealthCost < 0 ||
             tuning.ImmolateTick < 0 || tuning.IncinerateDamage < 0 || tuning.ManaRegenerationPerSecond < 0 ||
             tuning.BaneTick < 0 || tuning.ShadowBoltDamage < 0 || tuning.WrackTick < 0 ||
             tuning.SoulFireDamage < 0 || tuning.ImmolateDirect < 0 || tuning.ConflagrateDamage < 0 ||
@@ -207,13 +220,12 @@ public static class ForeverWarlockDpsSpellbook
                     DurationSeconds=300m
                 }));
         }
-        var lifeMana = Math.Max(0m, tuning.LifeTapMana + spirit * tuning.LifeTapSpiritCoefficient) *
-            (1m + talents.Rank("improved-life-tap") * .10m);
+        var (lifeHealth, lifeMana) = LifeTapAmounts(talents, tuning, spirit);
         spells.Add(spell("life-tap", "Life Tap", 0m, 0m,
             new AbilityEffectDefinition { Key = "life-tap-health", EffectType = AbilityEffectTypes.HealthChange,
                 TargetType = AbilityTargetTypes.Self, ResolutionType = CombatResolutionTypes.AlwaysHits,
                 CanMiss = false, CanCrit = false, HealthChangeOperation = HealthChangeOperationTypes.Damage,
-                MinimumValue = tuning.LifeTapHealthCost, MaximumValue = tuning.LifeTapHealthCost },
+                MinimumValue = lifeHealth, MaximumValue = lifeHealth },
             new AbilityEffectDefinition { Key = "life-tap-mana", EffectType = AbilityEffectTypes.ResourceChange,
                 TargetType = AbilityTargetTypes.Self, ResolutionType = CombatResolutionTypes.AlwaysHits,
                 CanMiss = false, CanCrit = false, ResourceChangeOperation = ResourceChangeOperationTypes.Gain,
@@ -338,10 +350,10 @@ public sealed class ForeverWarlockTuning
     public decimal IncinerateMana { get; set; } = 325m;
     public decimal ConflagrateDamage { get; set; } = 282m; // 70532 rank 6: 251-313, midpoint
     public decimal ConflagrateMana { get; set; } = 255m; // 70532 level-60 rank 6
-    public decimal LifeTapMana { get; set; } = 550m;
-    public decimal LifeTapHealthCost { get; set; } = 350m;
+    public decimal LifeTapMana { get; set; } = 424m; // 420 + (60 - 56)
+    public decimal? LifeTapHealthCost { get; set; }
     public decimal LifeTapSpiritCoefficient { get; set; } = 1m;
-    public decimal ManaRegenerationPerSecond { get; set; } = 5m;
+    public decimal? ManaRegenerationPerSecond { get; set; }
     public decimal PetBaseDamage { get; set; } = 65m;
     public decimal PetAttackPowerFromIntellect { get; set; } = 1m;
     public decimal PetSwingSeconds { get; set; } = 2m;

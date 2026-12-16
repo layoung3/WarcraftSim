@@ -73,14 +73,14 @@ public sealed class ForeverElementalShamanTalents
 /// <summary>Explicit assumptions for level-60 spell ranks until Forever combat logs confirm values.</summary>
 public sealed class ForeverElementalShamanTuning
 {
-    public decimal LightningBoltDamage { get; set; } = 196m; // beta-client Rank 10 midpoint (185-207)
+    public decimal LightningBoltDamage { get; set; } = 361.4m; // 15208 at 60: 353 + 4 × 2.1
     public decimal LightningBoltMana { get; set; } = 220m;
-    public decimal Rank7LightningBoltDamage {get;set;}=147m;
+    public decimal Rank7LightningBoltDamage {get;set;}=199m; // 10391 caps at level 43: 194 + 5 × 1
     public decimal Rank7LightningBoltMana {get;set;}=135m;
     public decimal Rank7SpellPowerRetention {get;set;}=.75m; // provisional low-rank penalty
     public decimal ChainLightningDamage { get; set; } = 523.2m; // 10605 at 60: 510 + 4 × 3.3
     public decimal ChainLightningMana { get; set; } = 495m;
-    public decimal EarthShockDamage { get; set; } = 301m; // 70532 rank 7: 293-309.
+    public decimal EarthShockDamage { get; set; } = 531m; // 10414 at level 60
     public decimal EarthShockMana { get; set; } = 450m;
     public decimal FlameShockDirectDamage { get; set; } = 292m;
     public decimal FlameShockTickDamage { get; set; } = 80m;
@@ -88,9 +88,9 @@ public sealed class ForeverElementalShamanTuning
     public decimal LavaBurstDamage { get; set; } = 220m; // provisional Lv60 new rank; verify when indexed
     public decimal LavaBurstMana { get; set; } = 265m; // provisional new rank-4 cost
     public decimal ManaRegenPerSecond { get; set; } = 6m;
-    public decimal LightningOverloadChancePercentRank1 { get; set; } = 3m;
-    public decimal LightningOverloadChancePercentRank2 { get; set; } = 7m;
-    public decimal LightningOverloadChancePercentRank3 { get; set; } = 10m;
+    public decimal LightningOverloadChancePercentRank1 { get; set; } = 10m;
+    public decimal LightningOverloadChancePercentRank2 { get; set; } = 20m;
+    public decimal LightningOverloadChancePercentRank3 { get; set; } = 30m;
     public decimal LavaBurstFlameShockBonusPercent { get; set; } = 20m;
 }
 
@@ -124,7 +124,7 @@ public static class ForeverElementalShamanSpellbook
             Math.Max(1m,2.5m-alacrityReduction),0m,
             impact("lightning-bolt-impact", "nature", (v.LightningBoltDamage+spellPower*.714m)*nature));
         var chainEffect=impact("chain-lightning-impact","nature",(v.ChainLightningDamage+spellPower*.714m)*nature);
-        chainEffect.MaxTargets=3; // Engine multi-target; per-jump 30% decay not yet represented.
+        chainEffect.MaxTargets=3;
         var chain = spell("chain-lightning", "Chain Lightning",v.ChainLightningMana*convection,
             Math.Max(1m,2.5m-alacrityReduction),6m,chainEffect);
         var rank7=spell("lightning-bolt-rank7","Lightning Bolt Rank 7",v.Rank7LightningBoltMana*convection,
@@ -189,6 +189,7 @@ public static class ForeverElementalShamanSpellbook
             impact("overload-bolt-impact","nature",(v.LightningBoltDamage+spellPower*.714m)*nature*.5m));
         var extraChain = spell("lightning-overload-chain", "Lightning Overload: Chain Lightning",0m,0m,0m,
             impact("overload-chain-impact","nature",(v.ChainLightningDamage+spellPower*.714m)*nature*.5m));
+        extraChain.Effects.Single().MaxTargets=3;
         // Self-targeted party totem approximation (solo actor only). 10 Mana/2 sec,
         // 300-second duration, 100 Mana placement cost; no phantom MP5 multiplier.
         var manaSpring = spell("mana-spring-totem", "Mana Spring Totem", 100m, 0m, 0m,

@@ -51,7 +51,7 @@
   return el;
  }
 
- function receipt({cast,hits}){
+ function receipt({cast,hits},bosses){
   const first=hits[0],source=cast[0]||first;
   const item=node('details'),summary=node('summary');
   const critical=hits.filter(e=>e.isCritical).length;
@@ -66,7 +66,7 @@
     'No cast ID match. This damage event is listed separately.'));
    for(const hit of hits){
     const detail=[seconds(hit.timeSeconds),label(hit.sourceActorKey||'Unknown'),label(hit.abilityKey||'Unknown'),
-     label(hit.targetActorKey),hit.schoolKey,hit.isPeriodic?'periodic':hit.isChannelTick?'channel tick':'direct',
+     bosses.get(hit.targetActorKey)||label(hit.targetActorKey),hit.schoolKey,hit.isPeriodic?'periodic':hit.isChannelTick?'channel tick':'direct',
      hit.resultKey,fmt.format(hit.amount??0)+' damage',hit.mitigatedAmount?fmt.format(hit.mitigatedAmount)+' mitigated':'',
      hit.absorbedAmount?fmt.format(hit.absorbedAmount)+' absorbed':''];
     item.append(node('p',detail.filter(Boolean).join(' · ')));
@@ -75,7 +75,7 @@
   return item;
  }
 
- function render(container,sim,duration){
+ function render(container,sim,duration,bosses=new Map()){
   const events=sim?.run?.timeline||sim?.batch?.representativeRun?.timeline||[];
   const index=indexEvents(events);
   const panel=node('section','','damage-timeline');
@@ -96,7 +96,7 @@
   function choice(name,values,all){
    const select=node('select');
    if(all)select.add(new Option(all,''));
-   for(const key of values)select.add(new Option(typeof key==='number'?key+'s':label(key),key));
+   for(const key of values)select.add(new Option(typeof key==='number'?key+'s':(name==='Target'&&bosses.get(key))||label(key),key));
    return field(name,select);
   }
   function options(key){
@@ -159,7 +159,7 @@
     chart.append(bar);
    });
    if(!data.count)list.append(node('p','No matching impacts. Adjust the filters or reset.'));
-   for(const group of data.groups)list.append(receipt(group));
+   for(const group of data.groups)list.append(receipt(group,bosses));
    list.scrollTop=0;
   }
   reset.onclick=()=>{

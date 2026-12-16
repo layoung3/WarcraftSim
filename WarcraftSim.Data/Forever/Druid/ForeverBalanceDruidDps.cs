@@ -161,6 +161,9 @@ public static class ForeverBalanceDruidSpellbook
         var swarm=spell("insect-swarm","Insect Swarm",v.InsectSwarmMana*moonglow,0m,
             dot("insect-swarm-tick","insect-swarm","nature",
                 (v.InsectSwarmTickDamage+spellPower*.158m)*damageBonus*dotBonus,12m+(durationBonus>0m?2m:0m),2m));
+        // A standalone DoT rolls spell hit on application. The executor
+        // disables further miss rolls on periodic ticks.
+        swarm.Effects[0].CanMiss = true;
         var hurricane=spell("hurricane","Hurricane",v.HurricaneMana*moonglow,0m,
             hit("hurricane-tick","nature",
                 (v.HurricaneTickDamage+spellPower*.03m)*damageBonus));

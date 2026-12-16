@@ -14,7 +14,7 @@ const ForeverRaids=(()=>{
   [barrow,"Sonya Darkhallow"],
   [hyjal,"Bandalar","Seven adds per wave, first contacts at 26s and 88s. Staggered arrivals, estimated 18s uptime.","guardian"],
   [hyjal,"Ancient of Decay","Marked for Detonation (1258041). No movement penalty assumed."],
-  [hyjal,"Time-Lost Battalion","Time-Lost (1291635). Soldier pack size is adjustable.", "pack"],
+  [hyjal,"Time-Lost Battalion","Vaelorian, Basaltus and Astraea rotate twice. Short overlaps and Prismatic Aegis gaps estimated from Colomage’s 357.953 s kill. Soldiers omitted.", "battalion"],
   [hyjal,"Sylvestris Dusksong","Stormwraith shares health (1272446). Elune’s Grace reduces boss damage taken by 99%.","pair",1272794],
   [hyjal,"Old Gloomlurker","Renewing Fog (1289927). Assumes successful kiting out of healing range. One add every 42s from 40s for 16s, up to eight.","fog"],
   [hyjal,"Gharalis the Abyssal","A 0.35s target swap just before Unstable Possession, then +20% damage until the estimated second swap. One active damage target.",null,1287664],
@@ -66,6 +66,19 @@ const ForeverRaids=(()=>{
    healthPercent,timeSeconds:time(1-healthPercent/100)
   }));
   const addWindows=[];
+  if(pattern==='battalion'){
+   // Positive raid damage and Aegis events from cTYmq62BCG4F978Z, fight 37.
+   // Only allow cleave where one source hit both bosses together.
+   const names=['Vaelorian','Basaltus','Astraea'];
+   const scale=t=>time(t/357.953);
+   const bossWindows=[
+    [1,0,50.70],[2,38.85,122.80],[3,112.56,140.96,118.33],
+    [3,155.85,185.87],[1,180.30,241.37,182.63],[2,244.96,286.54],
+    [3,289.67,318.51],[3,335.07,352.63]
+   ].map(([boss,from,to,join])=>({boss,name:names[boss-1],start:scale(from),end:scale(to),
+    cleaveFrom:join===undefined?null:scale(join)}));
+   return {profile,enabled:true,startingHealthPercent:100,bossHealthMilestones,addWindows,bossWindows,damageWindows:[]};
+  }
   function wave(count,spawnTimeSeconds,despawnTimeSeconds){
    for(let i=0;i<count;i++)addWindows.push({targetKey:'target-'+(addWindows.length+1),spawnTimeSeconds,
     despawnTimeSeconds,startingHealthPercent:100,healthMilestonesRelativeToSpawn:false,
@@ -123,7 +136,7 @@ const ForeverRaids=(()=>{
  function groupWaves(windows){
   const groups=new Map();
   for(const add of windows){
-   const key=JSON.stringify([add.spawnTimeSeconds,add.despawnTimeSeconds,add.mageAoe]);
+   const key=JSON.stringify([add.spawnTimeSeconds,add.despawnTimeSeconds,add.cleaveGroup,!!add.preferCleaveGroup,add.mageAoe,add.warlockAoe]);
    if(!groups.has(key))groups.set(key,[]);
    groups.get(key).push(add);
   }

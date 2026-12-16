@@ -188,13 +188,23 @@
        </div>
        <p class="inline-note">These conditions apply across the fight. Set unknown types manually. Only matching gear rules and consumables use them. <a href="https://xnwlk.github.io/WarlockSIM/data/trinkets.js" target="_blank" rel="noopener">Community condition names</a></p>
       </div>
+      <div class="settings-group" id="bossSchedule" hidden>
+       <h2>Boss availability</h2>
+       <button type="button" class="subtle" id="applyBattalion" hidden>Replace script with Time-Lost Battalion</button>
+       <div id="bossWindowEditor" hidden>
+        <p class="inline-note">Stay on the first active boss until it leaves. Swaps cancel unfinished attacks. During overlap, leave “Cleave from” blank to keep bosses apart or enter the time they come into range. Times are seconds from pull.</p>
+        <div id="bossWindowList"></div>
+        <button id="clearBossWindows" type="button" class="subtle">Return to one permanent boss</button>
+       </div>
+      </div>
       <div class="settings-group" id="mageWaves" hidden>
        <h2>Add waves &amp; AoE rotation</h2>
-       <p class="inline-note">Set when each wave is in range. Skip AoE to stay on the boss, or choose a spell priority to try in order. Choose a spell already listed to swap its position. Adjust individual enemies under scripted boss health.</p>
+       <p class="inline-note">Split a wave to keep packs apart. AoE hits one group per cast. Only the boss pack includes the boss. Prefer a pack to focus it first, or leave the earliest available pack first. Single-target spells can still reach other groups.</p>
+       <p class="inline-note">Shared range keeps the original encounter rules. With numbered packs, unassigned enemies stay with the boss unless excluded from it. Adjust individual enemies below. Warlock wave overrides require time for a full channel.</p>
        <div id="mageWaveList"></div>
       </div>
       <details class="settings-group" id="scriptedBossSection">
-       <summary>Scripted solo boss health and Execute phase</summary>
+       <summary>Custom encounter · add enemies, boss health and Execute phase</summary>
        <p class="inline-note">Time-driven health for Solo DPS only. Health changes at each milestone (stepwise); actual damage does not prematurely end the benchmark. A final 0% at exactly the fight duration is only a display boundary.</p>
        <div class="settings-grid">
         <label class="check-row"><input type="checkbox" id="scriptedBossEnabled"> Use scripted boss health</label>

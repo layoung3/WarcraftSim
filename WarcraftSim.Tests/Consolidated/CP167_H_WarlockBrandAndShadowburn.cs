@@ -40,6 +40,7 @@ public sealed class Cp167HWarlockBrandAndShadowburn
         request.Talents=t;
         request.DurationSeconds=9m;
         request.StartingManaPercent=6m; // one Searing Pain, bounded follow-on pet hits
+        request.Tuning.ManaRegenerationPerSecond=0m; // Isolate one Brand application even after the five-second rule.
         var sim=new WarlockSimRunner().Run(request);
         var procs=sim.Run.Timeline.Where(e=>e.Type==CombatEventType.Damage &&
             e.AbilityKey=="demonic-brand-shadow").ToList();

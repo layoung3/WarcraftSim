@@ -52,7 +52,7 @@ public sealed class Cp167ADirectSpells
         var flame = Assert.Single(book, a => a.Key == "flame-shock");
         Assert.Equal(450m * (1m - .02m * talents.Rank("convection")),
             earth.ResourceCosts.Single().Amount);
-        Assert.Equal(301m * (1m + .01m * talents.Rank("concussion")),
+        Assert.Equal(531m * (1m + .01m * talents.Rank("concussion")),
             earth.Effects.Single().MinimumValue);
         Assert.Equal(0m, earth.CastTimeSeconds);
         Assert.Equal("shaman-shocks", earth.SharedCooldownGroupKey);

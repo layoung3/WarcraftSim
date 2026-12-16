@@ -2479,9 +2479,15 @@ $('addRaidWindow').addEventListener('click',()=>{
  windows.push({spellId:ForeverRaids.describe(soloScript.profile).id,start,end});
  renderRaidSettings();buildDirty=true;
 });
+$('applyBattalion').addEventListener('click',()=>$('applyRaid').click());
+$('clearBossWindows').addEventListener('click',()=>{
+ delete soloScript.bossWindows;
+ delete soloScript.profile;
+ renderSoloScript();buildDirty=true;
+});
 $('applyRaid').addEventListener('click',()=>{
  try{
-  const name=$('raidProfile').value;
+  const name=$('classKey').value==='warlock'?'Time-Lost Battalion':$('raidProfile').value;
   const script=ForeverRaids.create(name,Number($('duration').value),$('classKey').value==='mage'?$('spec').value:undefined);
   while(soloScript.addWindows?.length)removeSoloEnemy(soloScript.addWindows.length-1);
   soloScript=script;
@@ -2524,7 +2530,7 @@ function renderSoloScript(){
  });
 }
 $('scriptedBossEnabled').addEventListener('change',()=>{
- soloScript.enabled=$('scriptedBossEnabled').checked;buildDirty=true;renderRaidSettings();renderMageWaves();
+ soloScript.enabled=$('scriptedBossEnabled').checked;buildDirty=true;renderRaidSettings();renderCasterWaves();
 });
 $('scriptedBossStart').addEventListener('change',()=>{
  soloScript.startingHealthPercent=Number($('scriptedBossStart').value);buildDirty=true;
@@ -2860,10 +2866,39 @@ function removeSoloEnemy(index){
 
 const mageAreaSpells=['arcane-explosion','flamestrike','blast-wave','blizzard','frost-nova','cone-of-cold'];
 
-function renderMageWaves(){
+function renderBossWindows(){
+ const warlock=$('classKey').value==='warlock';
+ const list=$('bossWindowList'),windows=soloScript.bossWindows||[];
+ $('bossSchedule').hidden=!warlock&&($('classKey').value!=='mage'||!windows.length);
+ $('applyBattalion').hidden=!warlock;
+ $('bossWindowEditor').hidden=!windows.length;
+ list.replaceChildren();
+ for(const [i,window] of windows.entries()){
+  const grid=document.createElement('div');grid.className='settings-grid';
+  const title=document.createElement('strong');title.textContent=window.name;
+  grid.append(title);
+  for(const [key,text] of [['start','Active from'],['end','Until'],['cleaveFrom','Cleave from']]){
+   const label=document.createElement('label'),input=document.createElement('input');
+   label.textContent=text+' (s)';input.type='number';input.min=0;input.step='any';
+   input.max=$('duration').value;input.required=key!=='cleaveFrom';input.value=window[key]??'';
+   input.placeholder='Separate';
+   input.setAttribute('aria-label',window.name+' window '+(i+1)+' '+text);
+   input.onchange=()=>{
+    if(!input.reportValidity()){input.value=window[key]??'';return;}
+    window[key]=input.value===''?null:input.valueAsNumber;
+    buildDirty=true;
+   };
+   label.append(input);grid.append(label);
+  }
+  list.append(grid);
+ }
+}
+function renderCasterWaves(){
+ renderBossWindows();
  const panel=$('mageWaves'),root=$('mageWaveList'),windows=soloScript.addWindows;
  root.replaceChildren();
- panel.hidden=$('classKey').value!=='mage'||!soloScript.enabled||!windows.length;
+ const warlock=$('classKey').value==='warlock';
+ panel.hidden=(!warlock&&$('classKey').value!=='mage')||!soloScript.enabled||!windows.length;
  if(panel.hidden)return;
  const waves=ForeverRaids.groupWaves(windows);
  waves.forEach((adds,index)=>{
@@ -2876,7 +2911,8 @@ function renderMageWaves(){
   }
   const compact=waves.length>4;
   const section=document.createElement(compact?'details':'section'),heading=document.createElement(compact?'summary':'h3');
-  heading.textContent=compact?name+' · '+adds.length+' at '+first.spawnTimeSeconds+' s':name;
+  const pack=first.cleaveGroup==null?'':first.cleaveGroup===0?' · Boss pack':' · Pack '+first.cleaveGroup;
+  heading.textContent=name+pack+' · '+adds.length+(adds.length===1?' add':' adds')+' at '+first.spawnTimeSeconds+' s';
   const grid=document.createElement('div');grid.className='settings-grid';
   section.append(heading,grid);root.append(section);
   function field(parent,label,control){
@@ -2906,13 +2942,69 @@ function renderMageWaves(){
     buildDirty=true;renderSoloScript();
    });
   }
+  const group=field(grid,'Cleave group',document.createElement('select'));
+  group.append(option('','Shared range'),option('0','Boss pack'));
+  for(let n=1;n<=32;n++)group.append(option(String(n),'Pack '+n+' · away from boss'));
+  group.value=first.cleaveGroup??'';
+  function updatePack(members,id){
+   for(const add of members){
+    if(id==null){delete add.cleaveGroup;delete add.preferCleaveGroup;}
+    else add.cleaveGroup=id;
+    if(add.mageAoe&&id!=null)add.mageAoe.excludeBoss=id!==0;
+   }
+  }
+  group.onchange=()=>{
+   updatePack(adds,group.value===''?null:Number(group.value));
+   buildDirty=true;renderSoloScript();
+  };
+  if(first.cleaveGroup!=null){
+   const prefer=field(grid,'Focus this pack first',document.createElement('input'));
+   prefer.type='checkbox';prefer.checked=!!first.preferCleaveGroup;
+   prefer.onchange=()=>{
+    if(prefer.checked)for(const add of windows){
+     if(add.spawnTimeSeconds<first.despawnTimeSeconds&&add.despawnTimeSeconds>first.spawnTimeSeconds)
+      delete add.preferCleaveGroup;
+    }
+    for(const add of adds)add.preferCleaveGroup=prefer.checked;
+    buildDirty=true;renderSoloScript();
+   };
+  }
+  if(adds.length>1){
+   const split=document.createElement('button');split.type='button';split.className='subtle';
+   const middle=Math.ceil(adds.length/2);
+   split.textContent='Split into packs · '+middle+' + '+(adds.length-middle);
+   split.setAttribute('aria-label',name+' split into two packs');
+   split.onclick=()=>{
+    const taken=new Set(windows.filter(a=>!adds.includes(a)&&a.spawnTimeSeconds<first.despawnTimeSeconds&&
+     a.despawnTimeSeconds>first.spawnTimeSeconds).map(a=>a.cleaveGroup??(a.mageAoe?.excludeBoss?1:0)));
+    const free=Array.from({length:32},(_,i)=>i+1).filter(n=>!taken.has(n));
+    updatePack(adds.slice(0,middle),free[0]);updatePack(adds.slice(middle),free[1]);
+    for(const add of adds.slice(middle))delete add.preferCleaveGroup;
+    buildDirty=true;renderSoloScript();
+   };
+   grid.append(split);
+  }
   const mode=field(grid,'AoE rotation',document.createElement('select'));
+  if(warlock){
+   mode.append(option('auto','Use normal rotation'),option('skip','Skip AoE'),
+    option('rain-of-fire','Rain of Fire · 8 s'),option('hellfire','Hellfire · 15 s, self damage'));
+   mode.value=first.warlockAoe??'auto';
+   mode.onchange=()=>{
+    for(const add of adds){
+     if(mode.value==='auto')delete add.warlockAoe;
+     else add.warlockAoe=mode.value;
+    }
+    buildDirty=true;
+   };
+   return;
+  }
   mode.append(option('auto','Use normal rotation'),option('skip','Skip AoE'),option('priority','Use spell priority'));
   mode.value=plan.mode;
   const delay=number('Delay from spawn (s)',plan.delaySeconds,1200,value=>{plan.delaySeconds=value;save();});
   const early=number('Stop before departure (s)',plan.stopEarlySeconds,1200,value=>{plan.stopEarlySeconds=value;save();});
   const boss=field(grid,'Boss in AoE range',document.createElement('select'));
   boss.append(option('yes','Yes · boss and adds'),option('no','No · adds only'));
+  boss.parentElement.hidden=first.cleaveGroup!=null;
   boss.value=plan.excludeBoss?'no':'yes';
   boss.onchange=()=>{plan.excludeBoss=boss.value==='no';save();};
   const coverage=number('Flamestrike ground coverage (%)',plan.flamestrikeCoveragePercent??100,100,
@@ -2959,11 +3051,12 @@ renderSoloScript=function(){
  baseSoloAddRender();
  const root=$('soloAddWindows');root.replaceChildren();
  soloScript.addWindows ||= [];
- $('soloAddGroupCount').max=$('classKey').value==='mage'?32:$('classKey').value==='warrior'?3:8;
- renderMageWaves();
+ $('soloAddGroupCount').max=['mage','warlock'].includes($('classKey').value)?32:$('classKey').value==='warrior'?3:8;
+ renderCasterWaves();
  for(const [i,add] of soloScript.addWindows.entries()){
   const section=document.createElement('details');section.open=true;section.className='settings-group';
-  const summary=document.createElement('summary');summary.textContent='Add '+(i+1)+': '+add.targetKey;
+  const summary=document.createElement('summary');summary.textContent='Add '+(i+1)+' · '+add.targetKey+
+   (add.cleaveGroup==null?'':add.cleaveGroup===0?' · boss pack':' · pack '+add.cleaveGroup);
   section.append(summary);
   const grid=document.createElement('div');grid.className='settings-grid';
   for(const [key,label,minimum,maximum] of [
@@ -2974,8 +3067,23 @@ renderSoloScript=function(){
    const field=document.createElement('input');field.type='number';field.step='1';
    field.min=String(minimum);field.max=String(maximum);field.value=add[key];
    field.setAttribute('aria-label','Add '+(i+1)+' '+label);
-   field.addEventListener('change',()=>{add[key]=Number(field.value);buildDirty=true;renderMageWaves();});
+   field.addEventListener('change',()=>{add[key]=Number(field.value);buildDirty=true;renderCasterWaves();});
    const wrap=document.createElement('label');wrap.textContent=label;wrap.append(field);grid.append(wrap);
+  }
+  if(['mage','warlock'].includes($('classKey').value)){
+   const label=document.createElement('label');label.textContent='Cleave group';
+   const group=document.createElement('select');
+   group.setAttribute('aria-label','Add '+(i+1)+' Cleave group');
+   group.append(option('','Shared range'),option('0','Boss pack'));
+   for(let n=1;n<=32;n++)group.append(option(String(n),'Pack '+n));
+   group.value=add.cleaveGroup??'';
+   group.onchange=()=>{
+    if(group.value==='')delete add.cleaveGroup;
+    else add.cleaveGroup=Number(group.value);
+    if(add.mageAoe&&group.value!=='')add.mageAoe.excludeBoss=add.cleaveGroup!==0;
+    delete add.preferCleaveGroup;buildDirty=true;renderSoloScript();
+   };
+   label.append(group);grid.append(label);
   }
   section.append(grid);
   const timing=document.createElement('label');timing.className='check-row';
@@ -3026,7 +3134,7 @@ renderSoloScript=function(){
 $('addSoloEnemy').addEventListener('click',()=>{
  soloScript.addWindows ||= [];
  const cls=$('classKey').value;
- const max=cls==='warrior'?3:cls==='mage'?32:8;
+ const max=cls==='warrior'?3:['mage','warlock'].includes(cls)?32:8;
  const group=Number($('soloAddGroupCount').value);
  if(!Number.isInteger(group)||group<1||group>max ||
    soloScript.addWindows.length+group>max){

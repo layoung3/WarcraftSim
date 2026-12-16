@@ -89,7 +89,7 @@ public sealed class Cp175BalanceNaturalistTests
     }
     [Theory]
     [InlineData("wrath",120,2)][InlineData("starfire",340,3.5)]
-    [InlineData("moonfire",375,1)][InlineData("insect-swarm",160,1)][InlineData("hurricane",1495,0)]
+    [InlineData("moonfire",375,0)][InlineData("insect-swarm",160,0)][InlineData("hurricane",1495,0)]
     public void ActualDamageManaDebitTimingAndThreatFollowCorrectedEffects(string ability,int cost,double firstCast) {
         var r=Request(ability);r.AdditionalTargets=ability=="hurricane"?2:0;
         var actual=Run(r);var zero=Request(ability,0);zero.AdditionalTargets=r.AdditionalTargets;var control=Run(zero);

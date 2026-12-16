@@ -26,11 +26,11 @@ public sealed class Cp175BalancePrecombatPreview
             r.MaximumHealth,r.SpellPower,r.EclipseChargesGenerated,r.EclipseEmpoweredStarfires,
             r.OmenProcs,r.OmenConsumed,r.NaturesGraceProcs,r.MajorManaPotionUses,
             r.DamageByAbility,r.Run.ProcessedEventCount});
-        // Level-60 damage uses the 71427 ranks. Costs and seeded schedules
-        // for these two profiles remain covered independently of the totals.
+        // Swarm now takes one hit roll per application, which changes downstream
+        // seeded rolls. The direct profile also starts instant spells at pull.
         var expected=prepared
-            ? """{"DamageDone":11390.425750000,"EndingMana":49.500000000000000000000000000,"MaximumMana":2909,"MaximumHealth":2173,"SpellPower":35,"EclipseChargesGenerated":12,"EclipseEmpoweredStarfires":8,"OmenProcs":3,"OmenConsumed":3,"NaturesGraceProcs":0,"MajorManaPotionUses":0,"DamageByAbility":{"moonfire":3008.622650000,"insect-swarm":1434.53310000,"wrath":2573.670000,"starfire":4373.600},"ProcessedEventCount":470}"""
-            : """{"DamageDone":24741.483250000,"EndingMana":588.70200623644100000000000000,"MaximumMana":4526,"MaximumHealth":3400,"SpellPower":210,"EclipseChargesGenerated":20,"EclipseEmpoweredStarfires":20,"OmenProcs":3,"OmenConsumed":3,"NaturesGraceProcs":0,"MajorManaPotionUses":1,"DamageByAbility":{"moonfire":5109.400450000,"insect-swarm":3113.37180000,"wrath":2624.611000,"starfire":13894.100},"ProcessedEventCount":556}""";
+            ? """{"DamageDone":13169.682900000,"EndingMana":16.55000000000000000000000000,"MaximumMana":2909,"MaximumHealth":2173,"SpellPower":35,"EclipseChargesGenerated":12,"EclipseEmpoweredStarfires":8,"OmenProcs":4,"OmenConsumed":4,"NaturesGraceProcs":0,"MajorManaPotionUses":0,"DamageByAbility":{"moonfire":3851.224300000,"insect-swarm":1856.45460000,"wrath":3088.404000,"starfire":4373.600},"ProcessedEventCount":555}"""
+            : """{"DamageDone":25405.942650000,"EndingMana":276.70200623644100000000000000,"MaximumMana":4526,"MaximumHealth":3400,"SpellPower":210,"EclipseChargesGenerated":18,"EclipseEmpoweredStarfires":17,"OmenProcs":2,"OmenConsumed":2,"NaturesGraceProcs":0,"MajorManaPotionUses":1,"DamageByAbility":{"moonfire":5981.919350000,"insect-swarm":3484.01130000,"wrath":2863.212000,"starfire":13076.800},"ProcessedEventCount":594}""";
         Assert.Equal(expected,evidence);
     }
 

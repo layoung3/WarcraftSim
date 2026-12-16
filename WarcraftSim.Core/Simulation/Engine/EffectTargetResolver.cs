@@ -65,6 +65,12 @@ public static class EffectTargetResolver
                         )
                     : _ => false;
 
+        if (maxTargets > 1 && context.CleaveGroups != null && effect.TargetType == AbilityTargetTypes.Enemy)
+        {
+            var eligible = isEligible;
+            isEligible = actor => eligible(actor) && context.InSameCleaveGroup(primaryTarget, actor);
+        }
+
         if (maxTargets > 1 && context.AreaTargetFilter is { } inRange)
         {
             var eligible = isEligible;

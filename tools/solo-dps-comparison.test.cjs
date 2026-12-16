@@ -541,3 +541,11 @@ async function imported(page,slot,value){page.openImport(slot);await page.readIm
  }
  console.log(`Production comparison import transactions passed: ${transactions} rejection/recovery and overlapping-read cases; prior validated deltas remain correctly labeled.`);
 })().catch(error=>{console.error(error);process.exitCode=1;});
+function packedWave(cleaveGroup,preferCleaveGroup=false){
+ const run=wave("auto");
+ for(const script of [run.build.encounter.soloScript,run.originalSimulationRequest.mage.soloEncounter])
+  Object.assign(script.addWindows[0],{cleaveGroup,preferCleaveGroup});
+ return run;
+}
+blocked(packedWave(1),packedWave(2),/Scripted encounter/);
+assert.ok(compareReports(packedWave(1),packedWave(1,true)).comparable);

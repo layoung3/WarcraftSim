@@ -54,3 +54,8 @@ assert.equal(raids.create('Ancient of Decay',181).addWindows.length,0);
 const [swap,possession]=raids.create('Gharalis the Abyssal',200).damageWindows;
 assert.ok(swap.isTransition && swap.start===107.65 && swap.end===possession.start);
 assert.equal(possession.end,175);
+const battalion=raids.create('Time-Lost Battalion',357.953);
+assert.equal(battalion.addWindows.length,0);
+assert.deepEqual(Array.from(battalion.bossWindows,w=>w.boss),[1,2,3,3,1,2,3,3]);
+assert.deepEqual(Array.from(battalion.bossWindows,w=>w.cleaveFrom).filter(Number.isFinite),[118.33,182.63]);
+assert.equal(raids.groupWaves([1,1,2,2].map(cleaveGroup=>({spawnTimeSeconds:10,despawnTimeSeconds:25,cleaveGroup}))).length,2);

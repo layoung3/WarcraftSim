@@ -101,7 +101,10 @@ public sealed class BalanceDruidSimRunner
                     : request.Talents.Rank("starlight-wrath") > 0
                     ? "Starlight Wrath reduces Wrath mana and both Wrath and Starfire cast times."
                     : "Historical Improved Wrath and Improved Starfire retain their separate cast reductions.",
-                "Nature's Grace applies 10% faster spells/GCD for 3s after direct crit. Baseline Omen procs are approximated with a configurable chance and 10s cooldown; Wrath cannot consume them.",
+                request.Talents.UseBuild71427
+                    ? "Nature's Grace begins 10ms after a direct crit. It grants 10% cast speed and reduces the global cooldown another 10% for three seconds."
+                    : "Historical Nature's Grace reduces cast time and GCD by 10% for three seconds after a direct crit.",
+                "Omen uses a configurable chance and 10s cooldown. Wrath cannot consume it. Insect Swarm rolls hit once on application.",
                 request.Talents.UseBuild71427
                     ? "Eclipse grants two charges per landed Wrath for 15 seconds, capped at four. Fixed rank timings supersede the legacy per-rank setting."
                     : "Eclipse grants two charges on completed Wrath, capped at four, for 15s. Each empowered Starfire consumes one charge.",
@@ -205,7 +208,9 @@ public sealed class BalanceDruidSimRunner
             : r.Tuning.EclipseCastReductionPerRank * r.Talents.Rank("eclipse");
         private int _charges;
         private decimal _expires;
+        private decimal _graceStarts;
         private decimal _graceExpires;
+        private Guid? _empoweredCast;
         private decimal _nextOmenEligible;
         private bool _omen;
         private string? _freeCast;
@@ -226,13 +231,19 @@ public sealed class BalanceDruidSimRunner
             var stacks=EffectiveCharges(context);
             var reduction=ability.Key=="starfire"&&r.UseEclipse&&r.Talents.Rank("eclipse")>0&&stacks>0
                 ?_eclipseReduction:0m;
-            var grace=(r.Talents.Rank("natures-grace")>0&&context.CurrentTimeSeconds<_graceExpires) ? 0.9m : 1m;
+            var grace=context.CurrentTimeSeconds>=_graceStarts && context.CurrentTimeSeconds<_graceExpires;
+            var cast=Math.Max(0m,ability.CastTimeSeconds-reduction);
+            var gcd=ability.GlobalCooldownSeconds;
+            if(grace)
+            {
+                cast=r.Talents.UseBuild71427 ? cast/1.10m : cast*.90m;
+                gcd*=.90m;
+                if(r.Talents.UseBuild71427)gcd/=1.10m;
+            }
             return new AbilityTimingSnapshot
             {
-                CastTimeSeconds=preparedCombatItems && ability.CastTimeSeconds<=0m ? 0m :
-                    Math.Max(0m,Math.Max(1m,ability.CastTimeSeconds-reduction)*grace),
-                GlobalCooldownSeconds=preparedCombatItems && ability.GlobalCooldownSeconds<=0m ? 0m :
-                    Math.Max(1m,ability.GlobalCooldownSeconds*grace),
+                CastTimeSeconds=cast,
+                GlobalCooldownSeconds=gcd>0m ? Math.Max(1m,gcd) : 0m,
                 ChannelDurationSeconds=ability.ChannelDurationSeconds,
                 ChannelTickIntervalSeconds=ability.ChannelTickIntervalSeconds
             };
@@ -327,7 +338,7 @@ public sealed class BalanceDruidSimRunner
                 {
                     if(ev.AbilityKey=="starfire"&&_charges>0)
                     {
-                        _charges--;EmpoweredStarfires++;
+                        _empoweredCast=ev.AbilityExecutionId;
                     }
                     if(_omen&&ev.AbilityKey is not null&&ev.AbilityKey!="wrath"&&
                         _baseCosts.ContainsKey(ev.AbilityKey))
@@ -337,6 +348,14 @@ public sealed class BalanceDruidSimRunner
                 }
                 if(ev.Type==CombatEventType.AbilityCastCompleted)
                 {
+                    if (ev.AbilityKey=="starfire" && _empoweredCast.HasValue && ev.AbilityExecutionId==_empoweredCast)
+                    {
+                        // The speed is snapshotted at start. A completed cast
+                        // spends a charge even if its hit roll subsequently misses.
+                        if (_charges>0) _charges--;
+                        EmpoweredStarfires++;
+                        _empoweredCast=null;
+                    }
                     if (!r.Talents.UseBuild71427 && ev.AbilityKey == "wrath")
                         GrantEclipse(ctx);
                     if(_freeCast==ev.AbilityKey)
@@ -354,7 +373,10 @@ public sealed class BalanceDruidSimRunner
                     }
                     if(ev.ResultKey=="critical"&&r.Talents.Rank("natures-grace")>0)
                     {
-                        _graceExpires=ctx.CurrentTimeSeconds+3m;NaturesGraceProcs++;
+                        var applied=ctx.CurrentTimeSeconds+(r.Talents.UseBuild71427 ? .010m : 0m);
+                        if(ctx.CurrentTimeSeconds>=_graceExpires) _graceStarts=applied;
+                        _graceExpires=applied+3m;
+                        NaturesGraceProcs++;
                     }
                     if(r.UseOmenOfClarity&&!_omen&&ctx.CurrentTimeSeconds>=_nextOmenEligible&&
                         (ev.AbilityKey is "wrath" or "starfire" or "moonfire")&&
