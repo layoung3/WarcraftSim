@@ -281,3 +281,9 @@
 #mageInsights input {width:6rem;margin-left:.4rem}
 @media(max-width:680px){#mageInsights .chart-row {grid-template-columns:1fr 1fr;font-size:.88rem;gap:6px}#mageInsights .chart-row i {grid-column:1/-1;grid-row:2}}
 #itemDialog .picker-pagination {flex-wrap:wrap}
+#mageInsights svg {display:block;width:100%;height:145px;cursor:crosshair;border-bottom:1px solid var(--line);background:linear-gradient(transparent 49.5%,var(--line) 50%,transparent 50.5%),#0002}
+#mageInsights .mana-axis {display:flex;justify-content:space-between;margin:.3rem 0 1rem;font-size:.84rem;font-variant-numeric:tabular-nums}
+#mageInsights select {max-width:100%;font-variant-numeric:tabular-nums}
+#mageInsights details {margin-top:.75rem}
+#mageInsights details summary {cursor:pointer;color:var(--gold2)}
+#mageInsights td {white-space:normal;font-variant-numeric:tabular-nums;min-width:5rem}

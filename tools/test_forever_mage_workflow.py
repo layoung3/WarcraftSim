@@ -37,9 +37,22 @@ def run(browser, origin, spec):
     page.select_option("#raidProfile", "Onyxia")
     page.click("#applyRaid")
     expect(find("#raidEnemy")).to_have_value("dragonkin")
+    if spec == "frost":
+        page.click("#mageSettings summary")
+        page.fill("#prep-mage-armor", "-12")
     page.click("#run")
     expect(find("#mageInsights")).to_contain_text("Mana & procs", timeout=45000)
+    expect(find("#mageInsights svg")).to_be_visible()
+    find("#mageInsights select").select_option(index=0)
+    assert float(find("#mageInsights svg line").get_attribute("x1")) >= 0
+    for heading, column in [("Cooldown usage", "Evocation"), ("Damage event breakdown", "Damage / event")]:
+        section = find("#mageInsights details").filter(has_text=heading)
+        section.locator("summary").click()
+        expect(section.locator("table")).to_contain_text(column)
+        section.locator("summary").click()
     timeline = json.loads(find("#raw").text_content())["sim"]["run"]["timeline"]
+    if spec == "frost":
+        assert any(e["timeSeconds"] == -12 and e["type"] == 4 and e["abilityKey"] == "mage-armor" for e in timeline)
     assert any(e["timeSeconds"] == 0 and e["type"] == 4 and e["abilityKey"] == opener for e in timeline)
     print(spec, find("#metrics").inner_text().splitlines()[:2])
     if spec == "arcane":
