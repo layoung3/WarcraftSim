@@ -51,10 +51,10 @@ public sealed class MageImprovedScorchProcessor : ICombatEventProcessor
                _targets.Remove(removedKey)) Expirations++;
             return;
         }
-        if(ev.Type!=CombatEventType.Damage || ev.AbilityKey!="scorch" ||
-            ev.SourceActorKey!=_mage.Key || ev.TargetActorKey is not { } key ||
-            ev.IsPeriodic || ev.IsChannelTick || ev.Amount is not >0m ||
-            ev.ResultKey is not ("hit" or "critical"))return;
+        if (!MageProcEligibility.IsLandedDamage(ev, _mage) || ev.AbilityKey != "scorch" ||
+            ev.TargetActorKey is not { } key || ev.IsPeriodic || ev.IsChannelTick)
+            return;
+
         var enemy=context.GetActor(key);
         if(enemy is null || enemy.TeamKey==_mage.TeamKey)return;
         var chance=_rank switch {1=>33m,2=>67m,3=>100m,_=>0m};

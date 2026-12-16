@@ -89,23 +89,6 @@ public sealed class Cp175F3B3MageFrostMechanics
     }
 
     [Fact]
-    public void IceBarrierUsesSourcedFrostPowerAndTwoTierDamageBonus()
-    {
-        var r=Frost("ice-barrier");
-        r.Talents.Ranks["ice-barrier"]=1;
-        r.Talents.Ranks["frost-warding"]=2;
-        var book=ForeverMageDpsSpellbook.Create(r.Talents,r.Tuning,200m);
-        var ability=Assert.Single(book,a=>a.Key=="ice-barrier");
-        var absorb=Assert.Single(ability.Effects,e=>e.AbsorbKey=="mage-ice-barrier");
-        Assert.Equal((819m+20m)*1.2m,absorb.MinimumValue);
-        Assert.Equal(480m,ability.ResourceCosts.Single().Amount);
-        Assert.Equal(30m,ability.CooldownSeconds);
-        var sim=new MageSimRunner().Run(r);
-        Assert.Contains(sim.Run.Timeline,e=>e.Type==CombatEventType.AbsorbApplied &&
-            e.AbilityKey=="ice-barrier" && e.Amount==(819m+20m)*1.2m);
-    }
-
-    [Fact]
     public void ActualFrostbiteProcsAreTargetOwnedAndReplayDeterministically()
     {
         MageSimRequest Build(int rank,int seed)

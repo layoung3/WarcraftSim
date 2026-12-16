@@ -17,15 +17,10 @@ public sealed class MageIgniteRollingProcessor(AuraManager auras, int igniteRank
     public void Process(SimulationContext context, CombatEvent ev)
     {
         if (igniteRank <= 0 || ev.Type != CombatEventType.Damage ||
-            !ev.IsCritical || ev.IsPeriodic || ev.IsChannelTick ||
+            !ev.IsCritical || !MageProcEligibility.IsDirectFireSpell(ev) ||
             ev.Amount is not > 0m ||
             !string.Equals(ev.SourceActorKey,"mage",StringComparison.OrdinalIgnoreCase) ||
             ev.TargetActorKey is null ||
-            // Current Forever Ignite applies on direct critical Fire damage,
-            // including Scorch and explicit-target Fire AoE. A periodic crit
-            // never independently retriggers Ignite.
-            ev.AbilityKey is not ("fireball" or "fire-blast" or "pyroblast" or
-                "frostfire-bolt" or "scorch" or "flamestrike" or "blast-wave") ||
             !string.Equals(ev.SchoolKey,"fire",StringComparison.OrdinalIgnoreCase))
             return;
 
