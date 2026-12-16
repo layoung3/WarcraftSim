@@ -15,7 +15,9 @@ The [WoWSims Forever Mage defaults](https://github.com/wowsims/forever/blob/7f10
 | Mage Armor | Cast at −45 seconds to allow mana recovery and leave room for a separate opener. Timing is a benchmark choice. |
 | Mana inventory | One each of Ruby, Citrine, Jade and Agate follows the [reference gem inventory](https://github.com/wowsims/forever/blob/7f10bcf381a8bcfce5163a0b66085293f05437fb/sim/mage/mana_gems.go). Five Major Mana Potions are available. The local scheduler requires room for the full potential restore and enforces cooldowns. Gems become eligible at 70% mana, potions at any deficit large enough. These are local assumptions. A smaller gem may be used first if a larger one would overfill the pool. |
 
-Prayer of Spirit, Moonkin Aura, Mana Spring, Mana Tide, Dark Inspiration, Greater Blessings of Kings and Wisdom, and Judgement of Wisdom are absent from the supported external selection. No additional stats compensate for them. Weapon imbues belong to the caller's loadout. No engineering explosives or runes are assumed.
+Prayer of Spirit, Moonkin Aura, Mana Spring, Mana Tide, Dark Inspiration, Greater Blessings of Kings and Wisdom are absent from the supported external selection. Judgement of Wisdom is optional and excluded from the main comparison because uptime varies. No additional stats compensate for missing buffs. Weapon imbues belong to the caller's loadout. No engineering explosives or runes are assumed.
+
+The Mage target debuff list also supports Judgement of Wisdom. This profile leaves it off because continuous uptime is unverified. See the [paired mana comparison](Forever-Mage-Arcane-cashflow.md) for results with that assumption enabled.
 
 ## Cooldowns
 
@@ -29,4 +31,4 @@ The [reference priority lists](https://github.com/wowsims/forever/tree/7f10bcf38
 
 ## API check
 
-For each spec, fetch `GET /api/sim/mage/defaults?spec={spec}`, set target maximum health to 10,000,000, and compare `POST /api/sim/mage/run` before and after the top-level merge at 120 and 360 seconds. All twelve requests returned HTTP 200 on port 5213. Each profile gained 213 spell power. Maximum mana rose by 775.5 for Arcane and 705 for Fire and Frost. All three used one Ruby and one Major Mana Potion in 120 seconds. At 360 seconds each used Ruby, Citrine, Jade and three potions, with Curse of the Elements reapplied at 300 seconds. These checks use illustrative API defaults to verify execution. They do not estimate raid DPS.
+For each spec, fetch `GET /api/sim/mage/defaults?spec={spec}`, set target maximum health to 10,000,000, and compare `POST /api/sim/mage/run` before and after the top-level merge at 120 and 360 seconds. All twelve requests returned HTTP 200 on ports 5213 and 5224. Each profile gained 213 spell power. Maximum mana rose by 775.5 for Arcane and 705 for Fire and Frost. All three used one Ruby and one Major Mana Potion in 120 seconds. At 360 seconds each used Ruby, Citrine, Jade and three potions, with Curse of the Elements reapplied at 300 seconds. These checks use illustrative API defaults to verify execution. They do not estimate raid DPS.
