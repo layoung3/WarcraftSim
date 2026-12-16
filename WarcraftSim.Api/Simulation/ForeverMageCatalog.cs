@@ -60,6 +60,7 @@ internal static class ForeverMageCatalog
             {
                 if (item.Id is 11750 or 20035) item.Stats["spell-power"] = 60m;
                 ForeverMagePassiveItems.Register(item);
+                ForeverMageCasterEquipment.Register(item);
             }
             if (excluded.Contains(item.Id))
             {

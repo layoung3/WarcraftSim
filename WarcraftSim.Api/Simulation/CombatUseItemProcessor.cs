@@ -17,6 +17,7 @@ public sealed class CombatUseItemProcessor : ICombatEventProcessor
     private readonly AbilityExecutor _executor;
     private readonly string _actorKey;
     private readonly string _targetKey;
+    private readonly decimal _potionMultiplier;
     private readonly Dictionary<string, int> _remaining = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, int> _uses = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, decimal> _maximumRestoration = new(StringComparer.OrdinalIgnoreCase);
@@ -57,9 +58,21 @@ public sealed class CombatUseItemProcessor : ICombatEventProcessor
             Add(ForeverCombatItemCatalog.StratholmeHolyWater, options.StratholmeHolyWaterCharges);
         Add(ForeverCombatItemCatalog.DenseDynamite, options.DenseDynamiteCharges);
         Add(ForeverCombatItemCatalog.GoblinSapperCharge, options.GoblinSapperCharges);
+        _potionMultiplier = classKey.Equals("mage", StringComparison.OrdinalIgnoreCase) &&
+            actor.Stats.Get(ForeverMageCasterEquipment.PotionBonus) == 20m ? 1.20m : 1m;
         var catalog = ForeverCombatItemCatalog.CreateAll();
         foreach (var definition in catalog.Where(a => _remaining.ContainsKey(a.Key)))
         {
+            // Each call to CreateAll returns fresh abilities. Scale once,
+            // before the scheduler records the no-overcap thresholds.
+            if (definition.Key is ForeverCombatItemCatalog.MajorManaPotion or
+                ForeverCombatItemCatalog.SuperiorManaPotion or ForeverCombatItemCatalog.MajorHealingPotion or
+                ForeverCombatItemCatalog.SuperiorHealingPotion)
+                foreach (var effect in definition.Effects)
+                {
+                    effect.MinimumValue *= _potionMultiplier;
+                    effect.MaximumValue *= _potionMultiplier;
+                }
             // Pull the maximum directly from executable ability data. Avoid
             // maintaining a competing set of potion/gem ranges in the scheduler.
             foreach(var effect in definition.Effects.Where(x=>
@@ -133,13 +146,13 @@ public sealed class CombatUseItemProcessor : ICombatEventProcessor
             Available(ForeverCombatItemCatalog.MajorManaPotion,actor,now) &&
             FitsMaximum(ForeverCombatItemCatalog.MajorManaPotion,deficit))
             resources.Add((ForeverCombatItemCatalog.MajorManaPotion,
-                Math.Min(deficit,1800m),0m));
+                Math.Min(deficit,1800m * _potionMultiplier),0m));
         if (mana is not null && deficit > 0m &&
             manaPercent <= _options.SuperiorManaPotionBelowManaPercent &&
             Available(ForeverCombatItemCatalog.SuperiorManaPotion,actor,now) &&
             FitsMaximum(ForeverCombatItemCatalog.SuperiorManaPotion,deficit))
             resources.Add((ForeverCombatItemCatalog.SuperiorManaPotion,
-                Math.Min(deficit,1200m),0m));
+                Math.Min(deficit,1200m * _potionMultiplier),0m));
         foreach(var choice in resources.OrderByDescending(x=>x.Useful)
                      .ThenBy(x=>x.HealthCost).ThenBy(x=>x.Key,StringComparer.Ordinal))
         {
@@ -150,8 +163,8 @@ public sealed class CombatUseItemProcessor : ICombatEventProcessor
                 ForeverCombatItemCatalog.ManaCitrine => 425m,
                 ForeverCombatItemCatalog.ManaJade => 300m,
                 ForeverCombatItemCatalog.ManaAgate => 200m,
-                ForeverCombatItemCatalog.MajorManaPotion => 900m,
-                ForeverCombatItemCatalog.SuperiorManaPotion => 600m,
+                ForeverCombatItemCatalog.MajorManaPotion => 900m * _potionMultiplier,
+                ForeverCombatItemCatalog.SuperiorManaPotion => 600m * _potionMultiplier,
                 _ => 600m
             };
             if (!FitsMaximum(choice.Key,deficit) ||
@@ -181,7 +194,7 @@ public sealed class CombatUseItemProcessor : ICombatEventProcessor
         if (actor.MaximumHealth > 0m && Try(ForeverCombatItemCatalog.MajorHealingPotion,
                 actor.CurrentHealth * 100m / actor.MaximumHealth <=
                     _options.MajorHealingPotionBelowHealthPercent &&
-                actor.MaximumHealth-actor.CurrentHealth >= 1050m &&
+                actor.MaximumHealth-actor.CurrentHealth >= 1050m * _potionMultiplier &&
                 (FitsMaximum(ForeverCombatItemCatalog.MajorHealingPotion,
                     actor.MaximumHealth-actor.CurrentHealth) ||
                     _options.AllowEmergencyHealingOvercap),context,
@@ -191,7 +204,7 @@ public sealed class CombatUseItemProcessor : ICombatEventProcessor
         if (actor.MaximumHealth > 0m && Try(ForeverCombatItemCatalog.SuperiorHealingPotion,
                 actor.CurrentHealth * 100m / actor.MaximumHealth <=
                     _options.SuperiorHealingPotionBelowHealthPercent &&
-                actor.MaximumHealth-actor.CurrentHealth >= 700m &&
+                actor.MaximumHealth-actor.CurrentHealth >= 700m * _potionMultiplier &&
                 (FitsMaximum(ForeverCombatItemCatalog.SuperiorHealingPotion,
                     actor.MaximumHealth-actor.CurrentHealth) ||
                     _options.AllowEmergencyHealingOvercap),context,
