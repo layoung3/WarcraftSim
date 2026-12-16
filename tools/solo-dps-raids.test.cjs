@@ -41,7 +41,7 @@ const spans=(boss,seconds)=>JSON.stringify(raids.create(boss,seconds).addWindows
 assert.equal(spans('Old Gloomlurker',90),'[[40,56],[82,90]]');
 assert.equal(spans('Well of Sorrow',72),'[[32,47],[32,47],[32,47]]');
 assert.equal(spans('Well of Sorrow',120),'[[32,47],[32,47],[32,47],[72,87],[72,87],[72,87],[112,120],[112,120],[112,120]]');
-assert.equal(spans('Elder Minderel',130),'[[7,62],[7,88],[66,82],[126,130]]');
+assert.equal(spans('Elder Minderel',130),'[[7,62],[7,88],[66,82],[66,82],[66,82],[66,82],[126,130],[126,130],[126,130],[126,130]]');
 assert.equal(raids.create('Bandalar',176).addWindows.length,21);
 assert.equal(raids.create('Kathris the Haunted',229).addWindows.length,24);
 assert.equal(raids.create('Ancient of Decay',181).addWindows.length,0);

@@ -51,6 +51,8 @@ public sealed class Cp167AyMageArcaneCostAndBarrage
         var r=Arcane("arcane-blast");
         r.DurationSeconds=19m;
         r.StartingManaPercent=7m;
+        // Isolate stack costs from Spirit recovery once the five-second rule ends.
+        r.Tuning.ManaRegenPerSecond=5m;
         r.Talents.Ranks["arcane-concentration"]=0;
         r.Talents.Ranks["arcane-meditation"]=0;
         var sim=new MageSimRunner().Run(r);

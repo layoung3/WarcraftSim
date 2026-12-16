@@ -19,7 +19,7 @@ const ForeverRaids=(()=>{
   [hyjal,"Old Gloomlurker","Renewing Fog (1289927). Assumes successful kiting out of healing range. One add every 42s from 40s for 16s, up to eight.","fog"],
   [hyjal,"Gharalis the Abyssal","A 0.35s target swap just before Unstable Possession, then +20% damage until the estimated second swap. One active damage target.",null,1287664],
   [hyjal,"Kathris the Haunted","Aura of Fear (1294620). Waves of 6, 8 and 10 adds. No control loss assumed.","haunted"],
-  [hyjal,"Elder Minderel","Crystallize increases Fire damage taken by 25%. Estimated from 8 kills, first window at 106.1s (observed 97–253s). Two early adds plus six recurring targets approximate the larger waves.","elders",1293889],
+  [hyjal,"Elder Minderel","Crystallize increases Fire damage taken by 25%. Estimated from 8 kills, first window at 106.1s (observed 97–253s). Two early adds plus four adds per wave every 60s from 66s, up to seven waves.","elders",1293889],
   [hyjal,"Anara Chillwind","Singularity (1293989). Assumes successful avoidance."],
   [hyjal,"Tracker Stillwind"],
   [hyjal,"Council of Thorns","Council size and co-target uptime are assumptions.","pack"],
@@ -95,7 +95,7 @@ const ForeverRaids=(()=>{
     break;
    case 'elders':
     timed(1,7,62);timed(1,7,88);
-    for(let start=66;start<duration&&addWindows.length<8;start+=60)timed(1,start,start+16);
+    for(let start=66;start<duration&&addWindows.length<30;start+=60)timed(4,start,start+16);
     break;
    case 'pair':wave(1,0,duration);break;
    case 'pack':wave(2,0,duration);break;

@@ -61,6 +61,7 @@ public static class MageAdaptiveRotation
         if(!custom)switch(r.Specialization)
         {
             case "arcane":
+                if(r.UseFlamestrike && r.AdditionalTargets>0)actions.Add("flamestrike");
                 if(r.UseArcaneExplosion && r.AdditionalTargets>0)actions.Add("arcane-explosion");
                 if(r.UseMissileBarrage&&r.Talents.Rank("missile-barrage")>0)
                     actions.Add("arcane-missiles");
@@ -84,6 +85,7 @@ public static class MageAdaptiveRotation
                 if(r.UseBlastWave && r.Talents.Rank("blast-wave")>0 && r.AdditionalTargets>0)
                     actions.Add("blast-wave");
                 if(r.UseFlamestrike && r.AdditionalTargets>0)actions.Add("flamestrike");
+                if(r.UseArcaneExplosion && r.AdditionalTargets>0)actions.Add("arcane-explosion");
                 var frostfireScorch = r.RotationPolicy=="adaptive" && r.UseFrostfireBolt &&
                     r.UseScorch && r.Talents.Rank("improved-scorch")>0;
                 if(frostfireScorch)actions.Add("scorch");
@@ -114,6 +116,8 @@ public static class MageAdaptiveRotation
                 }
                 if(r.UseBlizzard && r.AdditionalTargets>0)actions.Add("blizzard");
                 if(r.UseFrostNova && r.AdditionalTargets>0)actions.Add("frost-nova");
+                if(r.UseFlamestrike && r.AdditionalTargets>0)actions.Add("flamestrike");
+                if(r.UseArcaneExplosion && r.AdditionalTargets>0)actions.Add("arcane-explosion");
                 if(r.UseIceBarrier&&r.Talents.Rank("ice-barrier")>0)actions.Add("ice-barrier");
                 if(r.UseIceBlock&&r.Talents.Rank("ice-block")>0)actions.Insert(0,"ice-block");
                 if (!closeRange && coldSnap) actions.Add("cold-snap");

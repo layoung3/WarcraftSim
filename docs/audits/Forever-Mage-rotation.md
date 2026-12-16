@@ -24,9 +24,9 @@ The Arcane 35/13/3 preset uses the solo page's estimated level-60 Gnome baseline
 | Setting | Manual priority | Automatic priority |
 |---|---|---|
 | First action | Fireball | Mage Armor |
-| Arcane Power | Held until ≥ 5 s, used at 6.25 and 186.792 s | 1.625 and 181.625 s |
-| Major Mana Potion | Requested at 35 s, used at 48.75 s | 45% threshold, used at 11.375 s |
-| Timeline events | 215 | 212 |
+| Arcane Power | Held until ≥ 5 s, used at 6.25 and 186.25 s | 1.625 and 181.625 s |
+| Major Mana Potion | Requested at 35 s, used at 51.875 s | 45% threshold, used at 11.375 s |
+| Timeline events | 285 | 262 |
 
 The manual priority is Arcane Power followed by Fireball. Five Accelerant ranks make Fireball a three-second cast. It starts at 0 and 3.125 seconds, then Arcane Power takes the next input at 6.25 seconds. Fireball resumes at 6.375 seconds. Each projectile takes 18 / 24 = 0.75 seconds in flight, independent of that input delay.
 
