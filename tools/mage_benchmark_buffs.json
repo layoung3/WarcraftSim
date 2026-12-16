@@ -1,0 +1,124 @@
+{
+  "arcane": {
+    "externalModifiers": {
+      "buffs": [
+        "arcane-intellect",
+        "mark-of-the-wild",
+        "power-word-fortitude"
+      ],
+      "consumables": [
+        "flask-of-supreme-power",
+        "greater-arcane-elixir",
+        "elixir-of-the-whale",
+        "greater-mageblood-elixir",
+        "elixir-of-the-phalanx",
+        "baked-salmon"
+      ],
+      "targetDebuffs": [
+        "curse-of-elements"
+      ],
+      "targetDebuffMode": "maintained"
+    },
+    "combatItems": {
+      "restorationPolicy": "conservative-no-overcap",
+      "manaRubyCharges": 1,
+      "manaCitrineCharges": 1,
+      "manaJadeCharges": 1,
+      "manaAgateCharges": 1,
+      "manaRubyBelowManaPercent": 70,
+      "majorManaPotionCharges": 5,
+      "majorManaPotionBelowManaPercent": 100
+    },
+    "prePullActions": [
+      {
+        "spell": "mage-armor",
+        "timeSeconds": -45
+      }
+    ],
+    "useEvocation": true,
+    "evocationBelowManaPercent": 10,
+    "useArcanePower": true,
+    "usePresenceOfMind": true
+  },
+  "fire": {
+    "externalModifiers": {
+      "buffs": [
+        "arcane-intellect",
+        "mark-of-the-wild",
+        "power-word-fortitude"
+      ],
+      "consumables": [
+        "flask-of-supreme-power",
+        "greater-arcane-elixir",
+        "elixir-of-the-whale",
+        "greater-mageblood-elixir",
+        "elixir-of-the-phalanx",
+        "baked-salmon"
+      ],
+      "targetDebuffs": [
+        "curse-of-elements"
+      ],
+      "targetDebuffMode": "maintained"
+    },
+    "combatItems": {
+      "restorationPolicy": "conservative-no-overcap",
+      "manaRubyCharges": 1,
+      "manaCitrineCharges": 1,
+      "manaJadeCharges": 1,
+      "manaAgateCharges": 1,
+      "manaRubyBelowManaPercent": 70,
+      "majorManaPotionCharges": 5,
+      "majorManaPotionBelowManaPercent": 100
+    },
+    "prePullActions": [
+      {
+        "spell": "mage-armor",
+        "timeSeconds": -45
+      }
+    ],
+    "useEvocation": true,
+    "evocationBelowManaPercent": 10,
+    "useCombustion": true
+  },
+  "frost": {
+    "externalModifiers": {
+      "buffs": [
+        "arcane-intellect",
+        "mark-of-the-wild",
+        "power-word-fortitude"
+      ],
+      "consumables": [
+        "flask-of-supreme-power",
+        "greater-arcane-elixir",
+        "elixir-of-the-whale",
+        "greater-mageblood-elixir",
+        "elixir-of-the-phalanx",
+        "baked-salmon"
+      ],
+      "targetDebuffs": [
+        "curse-of-elements"
+      ],
+      "targetDebuffMode": "maintained"
+    },
+    "combatItems": {
+      "restorationPolicy": "conservative-no-overcap",
+      "manaRubyCharges": 1,
+      "manaCitrineCharges": 1,
+      "manaJadeCharges": 1,
+      "manaAgateCharges": 1,
+      "manaRubyBelowManaPercent": 70,
+      "majorManaPotionCharges": 5,
+      "majorManaPotionBelowManaPercent": 100
+    },
+    "prePullActions": [
+      {
+        "spell": "mage-armor",
+        "timeSeconds": -45
+      }
+    ],
+    "useEvocation": true,
+    "evocationBelowManaPercent": 5,
+    "useColdSnap": true,
+    "useIceBarrier": true
+  }
+}
