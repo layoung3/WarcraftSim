@@ -35,9 +35,9 @@ public static class ForeverRogueSpellbook
             : mh * 2.5m + t.AmbushBonusDamage;
         var garroteTick = useClassWideTalents ? t.ClassWideGarroteTickDamage ?? 109m : t.GarroteTickDamage;
         var opportunity = (useClassWideTalents ? .04m : .05m) * talents.Rank("opportunity");
-        var aggression = (useClassWideTalents ? .05m : .02m) * talents.Rank("aggression");
+        var aggression = (useClassWideTalents ? .10m : .02m) * talents.Rank("aggression");
         var efficient = useClassWideTalents ? ForeverRogueClassTalents.EfficientStrikesReduction(talents.Rank("efficient-strikes")) : 0m;
-        var mutilateBonus = useClassWideTalents ? t.ClassWideMutilateBonusDamagePerHand ?? 79m : t.MutilateBonusDamagePerHand;
+        var mutilateBonus = useClassWideTalents ? t.ClassWideMutilateBonusDamagePerHand ?? 88m : t.MutilateBonusDamagePerHand;
         decimal oh = useClassWideTalents ? t.OffHandWeaponDamage * offMultiplier :
             t.OffHandWeaponDamage * (0.5m + .05m * talents.Rank("dual-wield-specialization")) +
             attackPower * t.OffHandSpeedSeconds / 14m * 0.5m;
@@ -199,10 +199,12 @@ public static class ForeverRogueSpellbook
             ResolutionType = CombatResolutionTypes.AlwaysHits, CanCrit = false, CanMiss = false
         }));
         if (talents.Rank("mutilate") > 0 && bothDaggers)
+            // The base off-hand penalty applies to weapon damage only. Dual Wield
+            // Specialization multiplies the entire strike, including the flat bonus.
             outList.Add(spell("mutilate", "Mutilate", 60m,
-                hit("mutilate-main", ((useClassWideTalents ? .9m : .75m) * mh + mutilateBonus) *
+                hit("mutilate-main", ((useClassWideTalents ? 1m : .75m) * mh + mutilateBonus) *
                     (1m + opportunity)),
-                hit("mutilate-off", ((useClassWideTalents ? .9m : .75m) * oh + mutilateBonus * (useClassWideTalents ? offMultiplier : 1m)) *
+                hit("mutilate-off", ((useClassWideTalents ? 1m : .75m) * oh + mutilateBonus * (useClassWideTalents ? 2m * offMultiplier : 1m)) *
                     (1m + opportunity), WeaponHandKeys.OffHand)));
         if (outList.FirstOrDefault(a => a.Key == "mutilate") is { } mutilate)
             foreach (var effect in mutilate.Effects)
@@ -309,7 +311,7 @@ public static class ForeverRogueSpellbook
                     "sinister-strike"=>1m+aggression,
                     "backstab"=>1.5m*(1m+opportunity),
                     "ambush"=>2.5m*(1m+opportunity),
-                    "mutilate"=>.9m*(1m+opportunity)*(off?offMultiplier:1m),
+                    "mutilate"=>(1m+opportunity)*(off?offMultiplier:1m),
                     "ghostly-strike"=>mainHandIsDagger?1.8m:1.25m,
                     "hemorrhage"=>mainHandIsDagger?1.45m:1m,
                     "riposte"=>1.5m,
@@ -319,8 +321,8 @@ public static class ForeverRogueSpellbook
                 if(coefficient>0m)
                 {
                     effect.ScalingStatKey="attack-power";
-                    // Backstab and Ambush require a dagger and use normalized AP.
-                    var speed = ability.Key is "backstab" or "ambush" ? 1.7m :
+                    // These dagger attacks use normalized AP on each hand.
+                    var speed = ability.Key is "backstab" or "ambush" or "mutilate" ? 1.7m :
                         off ? t.OffHandSpeedSeconds : t.MainHandSpeedSeconds;
                     effect.ScalingCoefficient = coefficient * speed / 14m;
                 }

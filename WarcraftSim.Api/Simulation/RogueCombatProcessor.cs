@@ -27,6 +27,9 @@ public sealed class RogueCombatProcessor : ICombatEventProcessor, IAbilityResour
     public int StealthOpeners => _stealthOpenerCount;
     public bool IsStealthed(SimulationContext context) => HasAura(context, "rogue-stealth");
     private readonly Dictionary<string, int> _points = new(StringComparer.OrdinalIgnoreCase);
+    // Instant dagger strikes share one cast's poison state and Cold Blood charge (EV-0223).
+    private (Guid Execution, bool Poisoned)? _mutilateCast;
+    private Guid? _coldBloodMutilate;
     private readonly HashSet<Guid> _generatorsAwarded = [];
     private readonly HashSet<Guid> _finishersSpent = [];
     private readonly HashSet<Guid> _sealFateAwarded = [];
@@ -116,6 +119,10 @@ public sealed class RogueCombatProcessor : ICombatEventProcessor, IAbilityResour
                 UpdateRegen(context);
             return;
         }
+        if (_request.UseClassWideTalents && ev.Type == CombatEventType.AbilityCastStarted &&
+            ev.AbilityKey == "mutilate" && ev.AbilityExecutionId is Guid castId &&
+            ev.TargetActorKey is { } mutilateTarget && context.GetActor(mutilateTarget) is { } targetAtCast)
+            _mutilateCast = (castId, IsPoisoned(context, targetAtCast));
         if (_initiative is not null && ev.Type == CombatEventType.AbilityCastCompleted)
             CaptureInitiativeApplication(context, ev);
         if (ev.Type == CombatEventType.AuraApplied || ev.Type == CombatEventType.AuraRemoved)
@@ -407,9 +414,13 @@ public sealed class RogueCombatProcessor : ICombatEventProcessor, IAbilityResour
 
     public bool ConsumeColdBlood(SimulationContext context, string ability)
     {
-        if (_request.UseClassWideTalents && ability=="hemorrhage")return false;
+        if (_request.UseClassWideTalents && ability == "hemorrhage") return false;
+        var mutilateId = _request.UseClassWideTalents && ability == "mutilate"
+            ? context.CurrentResolvingAbilityExecutionId : null;
+        if (mutilateId.HasValue && mutilateId == _coldBloodMutilate) return true;
         if (ability is not ("ambush" or "mutilate" or "eviscerate" or "backstab" or
             "sinister-strike" or "hemorrhage") || !HasAura(context, "cold-blood")) return false;
+        _coldBloodMutilate = mutilateId;
         _auras.RemoveAuras(context, _actor, "cold-blood", _actor.Key, "consumed by successful special");
         return true;
     }
@@ -449,16 +460,18 @@ public sealed class RogueCombatProcessor : ICombatEventProcessor, IAbilityResour
                 (HasAura(context, "venom") ? 1.30m : 1m);
         if (abilityKey == "mutilate")
         {
-            // Existing target-state convention is source-unfiltered. Only live
-            // modeled poison auras qualify; Instant Poison has no lingering aura.
-            var poisoned = target.ActiveAuras.Any(a =>
-                a.Definition.Key is ("deadly-poison" or "wound-poison" or
-                    "mind-numbing-poison" or "crippling-poison") &&
-                a.IsActiveAt(context.CurrentTimeSeconds));
-            return (_request.UseClassWideTalents ? conditional : 1m) * (poisoned ? 1.20m : 1m);
+            if (!_request.UseClassWideTalents) return IsPoisoned(context, target) ? 1.20m : 1m;
+            var poisoned = _mutilateCast is { } cast && cast.Execution == context.CurrentResolvingAbilityExecutionId
+                ? cast.Poisoned : IsPoisoned(context, target);
+            return conditional * (poisoned ? 1.50m : 1m);
         }
         return conditional;
     }
+
+    // Existing target-state convention is source-unfiltered. Instant Poison leaves no aura.
+    private static bool IsPoisoned(SimulationContext context, SimulationActorState target) =>
+        target.ActiveAuras.Any(a => a.Definition.Key is ("deadly-poison" or "wound-poison" or
+            "mind-numbing-poison" or "crippling-poison") && a.IsActiveAt(context.CurrentTimeSeconds));
 
     private void UpdateRotation(SimulationContext context)
     {

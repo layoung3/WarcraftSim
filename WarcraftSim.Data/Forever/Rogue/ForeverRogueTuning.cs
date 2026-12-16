@@ -35,7 +35,7 @@ public sealed class ForeverRogueTuning
     // Historical/provisional rogue.json at 1cc5ae1: +13 with each weapon.
     // Explicit serialized overrides (including legacy 17.25 and zero) stay intact.
     public decimal MutilateBonusDamagePerHand { get; set; } = 13m;
-    // Current level-60 rank 3, client 1.60.1.70888: 79 per hand (ForeverDB 1241584).
+    // Current level-60 rank 3, client 1.60.1.71427: 88 per hand (ForeverDB 1241584).
     // Separate optional override so old exported 13 never silently becomes a current value.
     public decimal? ClassWideMutilateBonusDamagePerHand { get; set; }
     // Current flats are pre-multiplier, unlike historical Backstab and Ambush.

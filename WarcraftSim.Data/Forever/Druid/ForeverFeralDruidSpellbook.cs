@@ -98,7 +98,7 @@ public sealed class ForeverFeralDruidTalents
         ["thick-hide"] = 3, ["feral-instinct"] = 3,
         ["improved-shifting-power"] = 2, ["blood-frenzy"] = 2,
         ["feral-swiftness"] = 2, ["brutal-impact"] = 2,
-        ["rend-and-tear"] = 3, ["natural-reaction"] = 3,
+        ["rend-and-tear"] = 5, ["natural-reaction"] = 5,
         ["leader-of-the-pack"] = 1, ["natural-instinct"] = 2,
         ["berserk"] = 1,
         ["feral-charge"] = 1, ["heart-of-the-wild"] = 5
@@ -260,9 +260,9 @@ public static class ForeverFeralDruidSpellbook
         var bash = attack("bash", "bear", 10m, "rage",
             new AbilityEffectDefinition { Key = "bash-state", EffectType = AbilityEffectTypes.ApplyAura,
                 TargetType = AbilityTargetTypes.Enemy, AuraKey = "druid-bash",
-                DurationSeconds = 4m, ResolutionType = CombatResolutionTypes.AlwaysHits,
+                DurationSeconds = 4m + .5m * talents.Rank("brutal-impact"), ResolutionType = CombatResolutionTypes.AlwaysHits,
                 CanMiss = false, CanCrit = false });
-        bash.CooldownSeconds = 60m - 5m * talents.Rank("brutal-impact");
+        bash.CooldownSeconds = 60m - 15m * talents.Rank("brutal-impact");
         list.Add(bash);
         if (talents.Rank("primal-bite") > 0)
         {

@@ -308,7 +308,7 @@ public sealed class RogueSimRunner
             "Poised/Composure, Shank/Flash of Steel/Boot Knife/Venom, current rank tables, cross-tree cooldowns, Ghostly Strike opener/dodge, Blood Splatter, Relentless Strikes and Death Mark execute through the existing Rogue event engine. Automatic priority derives from learned actions and actual hand types; custom order is validated then uses live resource/aura/CP gates.",
             "Death Mark uses the level-60 client rank 4 tooltip: 12% stored per combo point, double for Garrote/Rupture, six-second release; cap (156+245*CP+.04*AP*CP)*(1+crit/100). AP/crit are snapshotted on application; Coup de Grace modifies storage and payout. These composition/snapshot conventions are provisional pending server logs. " + ForeverRogueClassTalents.DeathMarkSourceUrl,
             "Class-wide defaults use trained Backstab VIII (+140), Ambush VI (+116) and Garrote VI (109 per tick). Dagger specials use normalized 1.7 speed. The Garrote AP contribution is unresolved. Class-wide overrides are separate from historical solo bonuses.",
-            "Mutilate uses current rank 3: 90% weapon damage plus 79 per hand unless an explicit class-wide override is supplied. Off-hand penalty composition, remaining baseline damage tuning, armor and combat-table assumptions are provisional. " + ForeverRogueClassTalents.MutilateSourceUrl,
+            "Mutilate uses current rank 3: normalized weapon damage plus 88 per hand, with a 50% bonus against targets poisoned at cast time, unless an explicit class-wide override is supplied. Off-hand penalty composition, remaining baseline damage tuning, armor and combat-table assumptions are provisional. " + ForeverRogueClassTalents.MutilateSourceUrl,
             "External Faerie Fire modifies live primary-target armor with its configured expiry/maintenance. Additional Blade Flurry targets retain their own armor and do not inherit that primary-target debuff.",
             "Control witnesses are synthetic susceptible-target scenarios, not certification of raid boss immunities. Non-trivial Remorseless targets are explicitly modeled as enemies within five levels. Full tank/healer workflows remain separate.",
             ..ForeverRogueClassTalents.CoverageLimitations.Select(x=>$"Talent coverage {x.Key}: {x.Value}")];
@@ -476,8 +476,7 @@ public sealed class RogueSimRunner
                 if (avoidanceRoll < dodge + parry)
                     return CombatRollResult.Parry();
             }
-            // Consume after the first successfully landed special hit, even in
-            // a multi-hit Mutilate. October 16 beta specifically corrected this.
+            // Current Mutilate shares the consumed charge across both strikes (EV-0223).
             var coldBlood = combat()?.ConsumeColdBlood(ctx, ability.Key) ?? false;
             var remorseless=r.UseClassWideTalents && effect.CanCrit ? combat()?.ClassWide?.ConsumeRemorseless(ctx,ability.Key)??0m : 0m;
             var crit = effect.CanCrit && (coldBlood || (decimal)ctx.Random.NextDouble() * 100m <
