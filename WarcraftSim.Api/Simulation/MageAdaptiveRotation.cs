@@ -7,6 +7,12 @@ namespace WarcraftSim.Api.Simulation;
 /// during combat by MageSpecializationProcessor, never frozen into a gear preset.</summary>
 public static class MageAdaptiveRotation
 {
+    // Rank 5 (10161) has a ten-yard radius. Log medians do not establish range.
+    internal static bool UsesCloseRangeCone(MageSimRequest request) =>
+        request.UseConeOfCold && request.Specialization == "frost" &&
+        request.ProjectileMode == "distance" && request.ProjectileDistanceYards is >= 0m and <= 10m &&
+        request.RotationPolicy == "adaptive" && request.CustomPriority.Count == 0;
+
     public static RotationProfile Build(MageSimRequest r)
     {
         ArgumentNullException.ThrowIfNull(r);
@@ -71,11 +77,18 @@ public static class MageAdaptiveRotation
                 actions.Add(r.UseFrostfireBolt?"frostfire-bolt":"fireball");
                 break;
             case "frost":
+                var closeRange = UsesCloseRangeCone(r);
+                var coldSnap = r.UseColdSnap && r.Talents.Rank("cold-snap") > 0;
+                if (closeRange)
+                {
+                    if (coldSnap) actions.Add("cold-snap");
+                    actions.Add("cone-of-cold");
+                }
                 if(r.UseBlizzard && r.AdditionalTargets>0)actions.Add("blizzard");
                 if(r.UseFrostNova && r.AdditionalTargets>0)actions.Add("frost-nova");
                 if(r.UseIceBarrier&&r.Talents.Rank("ice-barrier")>0)actions.Add("ice-barrier");
                 if(r.UseIceBlock&&r.Talents.Rank("ice-block")>0)actions.Insert(0,"ice-block");
-                if(r.UseColdSnap&&r.Talents.Rank("cold-snap")>0)actions.Add("cold-snap");
+                if (!closeRange && coldSnap) actions.Add("cold-snap");
                 if(r.UseFingersOfFrost&&r.Talents.Rank("fingers-of-frost")>0&&r.Talents.Rank("ice-lance")>0)
                     actions.Add("ice-lance");
                 actions.Add(r.UseFrostfireBolt?"frostfire-bolt":"frostbolt");

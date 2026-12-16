@@ -620,10 +620,14 @@ public sealed class MageSimRunner
         public bool ArcanePowerActive => _arcanePower; 
         public int CombustionHits => _combustionHits;
         private readonly MageImprovedScorchProcessor _scorch;
+        private readonly bool _closeRangeCone;
+        private bool _threeEnemies;
+        private decimal _fullWinterVisibleAt;
         public MageSpecializationProcessor(MageSimRequest r, RotationProfile rotation, SimulationActorState actor,
             MageImprovedScorchProcessor scorch)
         {
             _scorch=scorch;
+            _closeRangeCone = MageAdaptiveRotation.UsesCloseRangeCone(r);
             _r = r; _rotation = rotation; _actor = actor;
             foreach (var a in actor.Abilities.Values)
                 foreach (var effect in a.Definition.Effects)
@@ -727,6 +731,8 @@ public sealed class MageSimRunner
         {
             if (ev.Type == CombatEventType.SimulationEnded) return;
             _currentTime=context.CurrentTimeSeconds;
+            if (_closeRangeCone && ev.Type == CombatEventType.RotationDecision)
+                _threeEnemies = context.Actors.Values.Count(a => a.IsAlive && a.TeamKey == "enemy") >= 3;
             if (_clearcasting && _clearcastingReservedCast is null &&
                 context.CurrentTimeSeconds >= _clearcastingExpiresAt)
                 EndClearcasting(context, "clearcasting expired");
@@ -834,10 +840,6 @@ public sealed class MageSimRunner
                                 ev.AbilityKey == "mage-ignite") continue;
                             if (ev.AbilityKey == "cone-of-cold")
                             {
-                                // Winter's Chill 70532: each stack increases
-                                // the NEXT Cone's damage by 5%, and adds 7%
-                                // of the Mage's spell power to its scaling.
-                                // Only spells that actually LAND consume it.
                                 // Only snapshot Arcane spell-damage and Power
                                 // on this cast. Winter's Chill is resolved
                                 // separately for EACH target by the roll
@@ -1075,6 +1077,8 @@ public sealed class MageSimRunner
                     {
                         if(ev.TargetActorKey is { } chilledTarget)
                         {
+                            if (_closeRangeCone && chilledTarget == "target" && WintersChillStacks == 4)
+                                _fullWinterVisibleAt = ReactionAt;
                             _winterByTarget[chilledTarget]=(
                                 Math.Min(5,WinterStacks(chilledTarget,
                                     context.CurrentTimeSeconds)+1),
@@ -1259,8 +1263,15 @@ public sealed class MageSimRunner
                     "scorch" => _r.CustomPriority.Count>0 || _r.RotationPolicy=="legacy" ||
                         _r.Talents.Rank("improved-scorch")==0 ||
                         _scorch.GetStacks("target", _currentTime+Math.Min(6m,remaining))<5,
-                    // The default Frost rotation does not cast Cone. Save Cold
-                    // Snap for a live charge that Ice Lance cannot spend.
+                    // Forever Frost APL uses five Winter's Chill stacks on the boss.
+                    // With three active enemies it also spends a Fingers charge on Cone.
+                    "cone-of-cold" when _closeRangeCone =>
+                        WintersChillStacks == 5 && _currentTime >= _fullWinterVisibleAt ||
+                        _threeEnemies && fingers,
+                    "cold-snap" when _closeRangeCone =>
+                        _actor.Abilities["cone-of-cold"].GetNextReadyTime(_currentTime) - _currentTime
+                            >= (_threeEnemies ? 5m : 7m),
+                    // Ranged Frost saves Cold Snap for a charge Ice Lance cannot spend.
                     "cold-snap" => _r.CustomPriority.Count>0 ||
                         _r.RotationPolicy=="adaptive" && fingers &&
                         _actor.Abilities.TryGetValue("ice-lance",out var lance) &&
