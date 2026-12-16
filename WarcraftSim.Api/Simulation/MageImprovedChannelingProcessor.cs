@@ -31,6 +31,9 @@ public sealed class MageImprovedChannelingProcessor(
         if(!missile && !blast)return;
         EligibleHits++;
         var chance=rank*(missile?20m:14m);
+        // Provisional additive stacking with Improved Channeling.
+        if(cast.AbilityKey=="arcane-blast")
+            chance=Math.Min(100m,chance+mage.Stats.Get("mage-arcane-blast-pushback-resistance"));
         if(chance>0m && (decimal)context.Random.NextDouble()*100m<chance)
         {
             ResistedHits++;

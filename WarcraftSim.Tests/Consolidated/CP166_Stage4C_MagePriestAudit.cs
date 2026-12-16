@@ -133,10 +133,10 @@ public sealed class Cp166Stage4CMagePriestAudit
             e.AbilityKey=="arcane-blast" && e.IsCritical);
         Assert.InRange(crit.RawAmount.GetValueOrDefault()/crit.Amount.GetValueOrDefault(),
             .99m,1.01m); // no armor mitigation for an Arcane spell
-        // The real 2.0x crit is compared against the same noncritical rank-5
-        // base amount in the spellbook, with raw multiplier already included.
+        // Include the opening charge before measuring the critical multiplier.
+        var firstCharge=req.Character.BaseStats.Values["intellect"]*1.10m*.12m;
         var sp=ForeverMageDpsSpellbook.Create(req.Talents,req.Tuning,
-            result.SpellPower,180m,result.MaximumMana)
+            result.SpellPower+firstCharge,180m,result.MaximumMana)
             .Single(x=>x.Key=="arcane-blast").Effects.Single();
         Assert.InRange(Math.Abs(crit.Amount.GetValueOrDefault() /
             (sp.MinimumValue*sp.DamageMultiplier)-2m),0m,.000001m);

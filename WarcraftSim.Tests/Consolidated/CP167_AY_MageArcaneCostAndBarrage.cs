@@ -34,15 +34,15 @@ public sealed class Cp167AyMageArcaneCostAndBarrage
         var r=Arcane("arcane-blast");
         var spell=Assert.Single(ForeverMageDpsSpellbook.Create(
             r.Talents,r.Tuning,0m),x=>x.Key=="arcane-blast");
-        Assert.Equal(1376m*.15m,spell.ResourceCosts.Single().Amount);
+        Assert.Equal(182m,spell.ResourceCosts.Single().Amount);
         Assert.Equal(1.5m,spell.CastTimeSeconds);
         var run=new MageSimRunner().Run(r);
         var paid=run.Run.Timeline.Where(e=>e.Type==CombatEventType.ResourceChanged &&
             e.AbilityKey=="arcane-blast" && e.ResourceKey=="mana" &&
             e.Amount is <0m).OrderBy(e=>e.TimeSeconds).ToArray();
         Assert.True(paid.Length>=2);
-        Assert.Equal(-(1376m*.15m),paid[0].Amount);
-        Assert.Equal(-(1376m*.15m)*2m,paid[1].Amount);
+        Assert.Equal(-(182m),paid[0].Amount);
+        Assert.Equal(-(182m)*2m,paid[1].Amount);
     }
 
     [Fact]

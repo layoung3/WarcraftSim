@@ -37,6 +37,25 @@ internal static class ForeverMageCatalog
             item.ImplementationStatus = item.VerificationStatus is "client" or "observed" &&
                 item.Effects.Count == 0 ? "static" : "pending";
             if (item.Id==13937) item.Stats["spell-power"]=90;
+            if (item.VerificationStatus is "client" or "observed" &&
+                item.Effects is [var effect] && item.AllowedSlots is ["hands"])
+            {
+                var bonus = effect.Notes switch
+                {
+                    "Increases the damage absorbed by your Mana Shield by 285." =>
+                        ("mage-mana-shield-bonus", 285m),
+                    "Gives you a 50% chance to avoid interruption caused by damage while casting Arcane Blast." =>
+                        ("mage-arcane-blast-pushback-resistance", 50m),
+                    _ => ("", 0m)
+                };
+                if (bonus is (var stat, > 0m))
+                {
+                    item.Stats[stat] = bonus.Item2;
+                    effect.Kind = "static";
+                    effect.ExecutionStatus = "modeled";
+                    item.ImplementationStatus = "static";
+                }
+            }
             if (excluded.Contains(item.Id))
             {
                 item.ImplementationStatus = "pending";

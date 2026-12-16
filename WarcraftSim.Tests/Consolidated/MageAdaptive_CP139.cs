@@ -99,9 +99,9 @@ public sealed class MageAdaptiveCp139Tests
         // 70707 source: https://wowfdb.com/talents/mage/ (previous 175% was pre-70707).
         var tuning=new ForeverMageTuning();
         Assert.Equal(100m,tuning.ArcaneBlastExtraManaPerStackPercent);
-        Assert.Equal(394m,tuning.ArcaneBlastDamage);
+        Assert.Equal(236m,tuning.ArcaneBlastDamage*.6m);
         for(var stacks=0;stacks<=4;stacks++)
-            Assert.Equal(1376m*.15m*(1m+stacks),tuning.ArcaneBlastMana*
+            Assert.Equal(182m*(1m+stacks),tuning.ArcaneBlastMana*
                 (1m+stacks*tuning.ArcaneBlastExtraManaPerStackPercent/100m));
     }
     [Fact]

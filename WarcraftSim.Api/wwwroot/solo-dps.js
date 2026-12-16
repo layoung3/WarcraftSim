@@ -1528,7 +1528,7 @@ function saveConfig(){return {schema:'warcraftsim.solo-dps-build',version:1,item
     .map(([key,charges])=>({key,charges:Number(charges)}))
  ],racialActive:$('racialActive').checked,encounter:{duration:$('duration').value,seed:$('seed').value,iterations:$('iterations').value,targetHealth:$('targetHealth').value,timeline:$('timeline').checked,petFamily:$('petFamily').value,demonType:$('demonType').value,companionEnabled:$('companionEnabled').checked,rotation:$('rotation').value,
  useArcanePower:!!request?.useArcanePower,usePresenceOfMind:!!request?.usePresenceOfMind,
- ...($('classKey').value==='mage'?{magePriority:Object.fromEntries(
+ ...($('classKey').value==='mage'?{targetHasMana:!!request?.targetHasMana,magePriority:Object.fromEntries(
    magePriorityOptions.map(([key])=>[key,!!request?.[key]]))}:{}),
  useMajorManaPotion:false,
  majorManaPotionCharges:0,
@@ -1583,6 +1583,7 @@ async function applyConfig(data){
   if("scriptedParryEverySeconds" in request)
    request.scriptedParryEverySeconds=parry==null?null:Number(parry);
  }if(request&&data.classKey==='mage'){
+  request.targetHasMana=data.encounter?.targetHasMana===true;
   for(const [key] of magePriorityOptions){
    const value=data.encounter?.magePriority?.[key];
    if(value===undefined)continue;
@@ -2267,6 +2268,7 @@ function renderRaidSettings(){
  $('mageRaid').hidden=$('classKey').value!=='mage';
  if($('mageRaid').hidden)return;
  const equipment=cfg.equipment;
+ $('raidTargetMana').checked=!!request?.targetHasMana;
  $('raidEnemy').value=equipment.enemyType||'';
  $('raidBiome').value=equipment.biome||'';
  $('raidModifiers').value=(equipment.modifiers||[]).join(', ');
@@ -2309,6 +2311,10 @@ $('applyRaid').addEventListener('click',()=>{
   buildDirty=true;renderSoloScript();drawPriorityRows();queueStatRefresh();
   note('Fight script replaced. Check enemy type and equipment conditions.');
  }catch(error){showError(error);}
+});
+$('raidTargetMana').addEventListener('change',()=>{
+ request.targetHasMana=$('raidTargetMana').checked;
+ buildDirty=true;
 });
 for(const [id,key] of [['raidEnemy','enemyType'],['raidBiome','biome'],['raidModifiers','modifiers']]){
  $(id).addEventListener('change',()=>{

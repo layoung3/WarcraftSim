@@ -19,6 +19,7 @@ public sealed class ForeverEquipmentEffectProcessor : ICombatEventProcessor
     private sealed record Active(Guid AuraInstanceId,Dictionary<string,decimal> StatBonuses,
         int Stacks,decimal StartedAt);
     private readonly string _enemyType;
+    private readonly bool _targetHasMana;
     private readonly List<Instance> _effects=[];
     private readonly Dictionary<string,Active> _active=new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string,decimal> _nextAvailable=new(StringComparer.OrdinalIgnoreCase);
@@ -48,11 +49,12 @@ public sealed class ForeverEquipmentEffectProcessor : ICombatEventProcessor
         IReadOnlyList<ForeverEquipmentEffectBinding>? explicitBindings=null,
         string? classKey=null,
         Action<SimulationContext,SimulationActorState,IReadOnlyDictionary<string,decimal>>?
-            onStatDelta=null)
+            onStatDelta=null, bool targetHasMana=false)
     {
         ArgumentNullException.ThrowIfNull(loadout);
         ArgumentNullException.ThrowIfNull(loadout.Items);
         _enemyType=loadout.EnemyType;
+        _targetHasMana=targetHasMana;
         _actorKey=actorKey;_targetKey=targetKey;_auras=auras;_executor=executor;
         _seed=seed;_autoAttacks=autoAttacks;
         _classKey=classKey;_onStatDelta=onStatDelta;
@@ -98,7 +100,7 @@ public sealed class ForeverEquipmentEffectProcessor : ICombatEventProcessor
         if(_effects.Any(x=>x.Id.Equals(id,StringComparison.OrdinalIgnoreCase)))
             throw new ArgumentException($"Duplicate effect {id} in equipped loadout.");
         if(effect.Kind.StartsWith("proc",StringComparison.Ordinal) && speed<=0m &&
-           effect.ProcsPerMinute>0m)
+           effect.ProcsPerMinute>0m && effect.ProcRateMode!="cast-ppm")
             throw new ArgumentException($"Proc {id} requires known unmodified weapon speed.");
         // FNV-1a gives each effect a stable independent RNG sequence. Adding
         // another equipped effect never perturbs an existing effect's rolls.
@@ -195,7 +197,10 @@ public sealed class ForeverEquipmentEffectProcessor : ICombatEventProcessor
         foreach(var effect in _effects.Where(x=>x.Effect.Kind.StartsWith("proc",StringComparison.Ordinal)))
         {
             if(!Eligible(effect,ev))continue;
-            var chance=ResolveProcChance(effect,context.CurrentTimeSeconds);
+            if(effect.Effect.ProcRateMode=="cast-ppm" &&
+               (ev.AbilityKey is null || context.GetActor(_actorKey)?.Abilities.ContainsKey(ev.AbilityKey)!=true))
+                continue;
+            var chance=ResolveProcChance(effect,context,ev);
             if(_nextAvailable.GetValueOrDefault(effect.Id)>context.CurrentTimeSeconds ||
                AvailableCharges(effect,context.CurrentTimeSeconds)==0)
                 continue;
@@ -213,11 +218,19 @@ public sealed class ForeverEquipmentEffectProcessor : ICombatEventProcessor
         }
     }
 
-    private decimal ResolveProcChance(Instance instance,decimal now)
+    private decimal ResolveProcChance(Instance instance,SimulationContext context,CombatEvent ev)
     {
+        var now=context.CurrentTimeSeconds;
         var e=instance.Effect;
         var mode=string.IsNullOrWhiteSpace(e.ProcRateMode) ?
             (e.ProcsPerMinute>0m?"ppm":"chance") : e.ProcRateMode;
+        if(mode=="cast-ppm")
+        {
+            // EV-0297 prices instant casts at the 1.5s floor, including PoM.
+            var castTime=ev.AbilityExecutionId is Guid id
+                ? context.GetAbilityExecution(id)?.Timing.CastTimeSeconds ?? 0m : 0m;
+            return Math.Min(100m,e.ProcsPerMinute*Math.Max(1.5m,castTime)*100m/60m);
+        }
         if(mode=="rppm")
         {
             var previous=_lastEligibleAt.GetValueOrDefault(instance.Id);
@@ -330,15 +343,21 @@ public sealed class ForeverEquipmentEffectProcessor : ICombatEventProcessor
         {
             var target=targetKey is not null ? context.GetActor(targetKey):null;
             if(target is null || !target.IsAlive)return;
-            _executor.ExecuteBackgroundDirectDamage(context,actor,target,
+            var spellProc=e.ProcRateMode=="cast-ppm";
+            var school=e.AlternateSchool.Length>0 && instance.Rng.Next(2)==0 ? e.AlternateSchool : e.School;
+            var triple=e.TripleDamageAgainst.Length>0 &&
+                string.Equals(_enemyType,e.TripleDamageAgainst,StringComparison.OrdinalIgnoreCase);
+            var roll=_executor.ExecuteBackgroundDirectDamage(context,actor,target,
                 "equipment-"+instance.Id,e.Key,new AbilityEffectDefinition {
                     Key="equipment-"+instance.Id+"-damage",
                     EffectType=AbilityEffectTypes.DirectDamage,
                     TargetType=AbilityTargetTypes.Enemy,
-                    ResolutionType="spell",SchoolKey=e.School,
-                    CanMiss=false,CanCrit=false,
-                    MinimumValue=e.Damage,MaximumValue=e.Damage
-                });
+                    ResolutionType="spell",SchoolKey=school,
+                    CanMiss=spellProc,CanCrit=spellProc,
+                    MinimumValue=e.Damage-e.DamageSpread,MaximumValue=e.Damage+e.DamageSpread
+                },triple ? 3m : 1m);
+            if(e.DrainOnHit && (!roll.Landed || !_targetHasMana || target.Key!=_targetKey))
+                return;
         }
         if(e.StatBonuses.Count>0 && e.DurationSeconds>0m)
             ApplyBuff(context,instance,actor);

@@ -1,5 +1,7 @@
 # Forever Mage planner
 
+[Mage tuning and item effects](audits/Forever-Mage-71427.md) covers the new Arcane Blast cost and charge timing, Clearcasting rolls, glove bonuses and the Soulrip and Prism encounter settings.
+
 With .NET 10, run `dotnet run --project WarcraftSim.Api --no-launch-profile --urls http://localhost:5080` at the repository root. Open [Solo DPS](http://localhost:5080/solo-dps.html).
 
 ## Determine BiS

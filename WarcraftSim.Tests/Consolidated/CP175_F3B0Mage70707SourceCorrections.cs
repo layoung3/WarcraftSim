@@ -166,15 +166,16 @@ public sealed class Cp175F3B0Mage70707SourceCorrections
             .OrderBy(e=>e.TimeSeconds).ToArray();
         Assert.True(paid.Length>=5,$"Expected five real Blast payments, got {paid.Length}");
         for(var i=0;i<5;i++)
-            Assert.Equal(-1376m*.15m*(1m+i),paid[i].Amount);
+            Assert.Equal(-182m*(1m+i),paid[i].Amount);
         var damage=result.Run.Timeline.Where(e=>
             e.Type==WarcraftSim.Core.Simulation.Engine.CombatEventType.Damage &&
             e.AbilityKey=="arcane-blast" && e.Amount>0m && !e.IsPeriodic)
             .OrderBy(e=>e.TimeSeconds).ToArray();
         Assert.True(damage.Length>=5,$"Expected five real Blast hits, got {damage.Length}");
+        Assert.Equal(236m + 200m*.12m*.429m, damage[0].Amount);
         for(var i=1;i<5;i++)
             Assert.InRange(Math.Abs(damage[i].Amount!.Value-
-                (damage[0].Amount!.Value+i*200m*.12m*.4284m)),0m,.0001m);
+                (damage[0].Amount!.Value+Math.Min(i,3)*200m*.12m*.429m)),0m,.0001m);
         Assert.Equal(4m,result.Run.CustomMetrics["mage-arcane-blast-stacks-at-end"]);
     }
 
@@ -210,6 +211,6 @@ public sealed class Cp175F3B0Mage70707SourceCorrections
         Assert.Equal(100m, request.Tuning.ArcaneBlastExtraManaPerStackPercent);
         var spell = Assert.Single(ForeverMageDpsSpellbook.Create(
             request.Talents, request.Tuning, 0m), s => s.Key == "arcane-blast");
-        Assert.Equal(1376m * .15m, spell.ResourceCosts.Single().Amount);
+        Assert.Equal(182m, spell.ResourceCosts.Single().Amount);
     }
 }

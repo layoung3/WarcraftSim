@@ -9,7 +9,7 @@ namespace WarcraftSim.Data.Forever.Mage;
 public static class ForeverMageDpsSpellbook
 {
     public static IReadOnlyList<AbilityDefinition> Create(ForeverMageTalentBuild t, ForeverMageTuning tuning, decimal sp, decimal spirit = 0m, decimal maximumMana = 0m,
-        decimal firePowerBonus = 0m, decimal frostPowerBonus = 0m, decimal arcanePowerBonus = 0m)
+        decimal firePowerBonus = 0m, decimal frostPowerBonus = 0m, decimal arcanePowerBonus = 0m, decimal manaShieldBonus = 0m)
     {
         // Forever Arcane Instability increases ALL spell damage, not Arcane
         // damage alone. Fire Power remains a separate dynamic target modifier.
@@ -54,7 +54,7 @@ public static class ForeverMageDpsSpellbook
         decimal frostfireMult = Math.Max(fire, frost); // Provisional dual-school talent benefit.
         var fireball = spell("fireball", "Fireball", tuning.FireballMana,
             Math.Max(1m, tuning.FireballCastSeconds - .1m * t.Rank("accelerant")),
-            hit("fireball-impact", "fire", tuning.FireballDamage + fireSp * .857m, fire),
+            hit("fireball-impact", "fire", tuning.FireballDamage + fireSp * 1m, fire),
             dot("fireball-dot-tick","fireball-dot","fire",
                 tuning.FireballDotTick*fire,8m,2m));
         // Level-60 rank 12: the 60-damage/8s DoT is attached only when
@@ -79,7 +79,7 @@ public static class ForeverMageDpsSpellbook
             });
         var frostfire = spell("frostfire-bolt", "Frostfire Bolt", tuning.FrostfireBoltMana,
             Math.Max(1m, 3m - t.Rank("accelerant") * .1m),
-            hit("frostfire-impact", "fire", tuning.FrostfireBoltDamage + frostfireSp * .857m, frostfireMult),
+            hit("frostfire-impact", "fire", tuning.FrostfireBoltDamage + frostfireSp * .814m, frostfireMult),
             dot("frostfire-tick", "frostfire-dot", "fire",
                 (tuning.FrostfireDotTick + frostfireSp * .08m) * frostfireMult, 9m, 3m));
         frostfire.Effects.Single(e => e.Key == "frostfire-tick")
@@ -97,10 +97,10 @@ public static class ForeverMageDpsSpellbook
         });
         // 70425: 1.5s, 40% less damage and coefficient, granting timed Int-based Spell Damage stacks.
         var arcaneBlast = spell("arcane-blast", "Arcane Blast", tuning.ArcaneBlastMana, 1.5m,
-            hit("arcane-blast-impact", "arcane", tuning.ArcaneBlastDamage * .6m + arcaneSp * .4284m, arcane));
+            hit("arcane-blast-impact", "arcane", tuning.ArcaneBlastDamage * .6m + arcaneSp * .429m, arcane));
         var arcaneWrath = spell("arcane-wrath", "Arcane Wrath", tuning.ArcaneWrathMana, 3.5m,
             hit("arcane-wrath-impact", "arcane",
-                tuning.ArcaneWrathDamage + (arcaneSp + maximumMana * .05m) * .857m, arcane));
+                tuning.ArcaneWrathDamage + (arcaneSp + maximumMana * .05m) * 1m, arcane));
         // Accelerant was expanded in 70685 to Arcane Wrath as well.
         arcaneWrath.CastTimeSeconds=Math.Max(1m,
             arcaneWrath.CastTimeSeconds-.1m*t.Rank("accelerant"));
@@ -137,7 +137,7 @@ public static class ForeverMageDpsSpellbook
         // (53 per 3-second tick). Both components require landed direct impact.
         // Exact spell-power distribution between the two effects is provisional.
         var pyro = spell("pyroblast", "Pyroblast", tuning.PyroblastMana, 6m,
-            hit("pyroblast-impact", "fire", tuning.PyroblastDamage + fireSp * 1.15m, fire),
+            hit("pyroblast-impact", "fire", tuning.PyroblastDamage + fireSp * 1m, fire),
             dot("pyroblast-dot-tick", "pyroblast-dot", "fire",
                 (tuning.PyroblastDotTick + fireSp * tuning.PyroblastDotPowerPerTick) * fire,
                 12m, 3m));
@@ -158,7 +158,7 @@ public static class ForeverMageDpsSpellbook
         fireblast.SharedCooldownGroupKey="mage-fire-blast-ice-lance";
         fireblast.SharedCooldownSeconds=8m;
         var lance = spell("ice-lance", "Ice Lance", tuning.IceLanceMana, 0m,
-            hit("ice-lance-impact", "frost", tuning.IceLanceDamage + frostSp * .143m, frost));
+            hit("ice-lance-impact", "frost", tuning.IceLanceDamage + frostSp * .115m, frost));
         lance.CooldownSeconds=8m;
         lance.SharedCooldownGroupKey="mage-fire-blast-ice-lance";
         lance.SharedCooldownSeconds=8m;
@@ -354,7 +354,7 @@ public static class ForeverMageDpsSpellbook
             new AbilityEffectDefinition {
                 Key="mana-shield-absorb",EffectType=AbilityEffectTypes.Absorb,
                 TargetType=AbilityTargetTypes.Self,AbsorbKey="mage-mana-shield",
-                DurationSeconds=60m,MinimumValue=570m,MaximumValue=570m,
+                DurationSeconds=60m,MinimumValue=570m+manaShieldBonus,MaximumValue=570m+manaShieldBonus,
                 ResolutionType=CombatResolutionTypes.AlwaysHits,
                 CanMiss=false,CanCrit=false
             },
@@ -412,11 +412,10 @@ public sealed class ForeverMageTuning
     public decimal FrostboltDamage { get; set; } = 475m;
     public decimal FrostboltMana { get; set; } = 290m;
     public decimal FrostboltCastSeconds { get; set; } = 3m;
-    public decimal ArcaneBlastDamage { get; set; } = 394m; // Pre-70425 rank-5 avg; spellbook applies 40% reduction.
-    // Forever 70532 rank 5: 15% of base Mana. The solo level-60
-    // baseline currently uses 1376 Mana, separate from Intellect/gear.
-    // The base-Mana baseline remains provisional, not the 15% rule.
-    public decimal ArcaneBlastMana { get; set; } = 1376m * .15m;
+    // Keep custom tuning inputs on the original pre-reduction scale.
+    public decimal ArcaneBlastDamage { get; set; } = 236m / .6m;
+    // EV-0190 observes 182 per charge step (15% of 1213, rounded).
+    public decimal ArcaneBlastMana { get; set; } = 182m;
     // Retained for backwards-compatible old JSON; no longer used as a release bonus.
     public decimal ArcaneBlastBonusDamagePerStackPercent { get; set; } = 10m;
     public decimal ArcaneWrathDamage { get; set; } = 451m; // 70425 rank-4 406-496 average.
@@ -438,17 +437,17 @@ public sealed class ForeverMageTuning
     public decimal PyroblastMana { get; set; } = 440m; // 70630 rank 8.
     public decimal PyroblastDotTick { get; set; } = 53m; // 212/4 over 12 sec.
     public decimal PyroblastDotPowerPerTick { get; set; } = .15m; // 70630 guide; provisional server value.
-    public decimal ScorchDamage { get; set; } = 178m; // 70685 rank 7: (163+193)/2.
+    public decimal ScorchDamage { get; set; } = 181.4m; // Rank 7 including level scaling.
     public decimal ScorchMana { get; set; } = 150m; // 70532 rank 7.
-    // Rank 7, 70685 spell 10199: 402-474 Fire (438 average).
-    public decimal FireBlastDamage { get; set; } = 438m;
+    // Rank 7, spell 10199 including level scaling.
+    public decimal FireBlastDamage { get; set; } = 453m;
     public decimal FireBlastMana { get; set; } = 340m;
     // Rank 3, 70685 spell 1237313: 270-314 Frostfire (292 average).
     public decimal FrostfireBoltDamage { get; set; } = 292m;
     public decimal FrostfireBoltMana { get; set; } = 370m;
     // Rank 3 deals 57 over nine seconds (three 3-second ticks).
     public decimal FrostfireDotTick { get; set; } = 19m;
-    public decimal IceLanceDamage { get; set; } = 160m;
+    public decimal IceLanceDamage { get; set; } = 148.6m;
     public decimal IceLanceMana { get; set; } = 160m;
     public decimal MissileBarrageArcaneBlastChancePercent { get; set; } = 40m; // Rank 2; rank 1 is half.
     public decimal MissileBarrageOtherChancePercent { get; set; } = 20m;

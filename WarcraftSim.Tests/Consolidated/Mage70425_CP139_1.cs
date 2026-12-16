@@ -21,7 +21,7 @@ public sealed class Mage70425Cp1391Tests
         var spells=ForeverMageDpsSpellbook.Create(r.Talents,r.Tuning,200m,180m,5000m);
         var blast=Assert.Single(spells, a=>a.Key=="arcane-blast");
         Assert.Equal(1.5m,blast.CastTimeSeconds);
-        Assert.Equal(394m*.6m+200m*.4284m,blast.Effects[0].MinimumValue);
+        Assert.Equal(236m+200m*.429m,blast.Effects[0].MinimumValue);
     }
     [Fact]
     public void ArcaneWrathIncludesAdditionalSpellPowerFromMaximumMana()
@@ -31,7 +31,7 @@ public sealed class Mage70425Cp1391Tests
         var b=ForeverMageDpsSpellbook.Create(r.Talents,r.Tuning,200m,180m,6000m);
         decimal da=Assert.Single(a, x=>x.Key=="arcane-wrath").Effects[0].MinimumValue;
         decimal db=Assert.Single(b, x=>x.Key=="arcane-wrath").Effects[0].MinimumValue;
-        Assert.Equal(100m*.857m,db-da);
+        Assert.Equal(100m,db-da);
     }
     [Fact]
     public void BarrageHasTwoRanksAndCanWorkWithoutArcaneBlastTalent()

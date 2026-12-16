@@ -29,7 +29,7 @@ public static class ForeverEquipmentEffectsCatalog
                x.SharedCooldownSeconds<0m || x.ProcsPerMinute<0m ||
                x.RealProcsPerMinute<0m || x.InternalCooldownSeconds<0m ||
                x.MaxCharges<0 || x.ChargeRecoverySeconds<0m || x.MaxStacks<1 ||
-               x.ProcChancePercent is <0m or >100m || x.Damage<0m || x.ResourceMinimum<0m || x.ResourceMaximum<x.ResourceMinimum || x.ActivationMissingResourceMinimum<0m ||
+               x.ProcChancePercent is <0m or >100m || x.DamageSpread<0m || x.DamageSpread>x.Damage || x.ResourceMinimum<0m || x.ResourceMaximum<x.ResourceMinimum || x.ActivationMissingResourceMinimum<0m ||
                x.HealingMinimum<0m || x.HealingMaximum<x.HealingMinimum ||
                x.StatBonuses.Any(v=>v.Value<0m)) ||
            result.Effects.Select(x=>x.Key).Distinct(StringComparer.OrdinalIgnoreCase).Count()!=
@@ -54,12 +54,12 @@ public static class ForeverEquipmentEffectsCatalog
                    "periodic-damage" or "periodic-crit" or "periodic-healing" or
                    "any-hit" or "critical-hit" or "damage-taken" or "healing" or
                    "resource-gain") ||
-               effect.ProcRateMode is not ("" or "chance" or "ppm" or "rppm") ||
+               effect.ProcRateMode is not ("" or "chance" or "ppm" or "cast-ppm" or "rppm") ||
                effect.Kind.StartsWith("proc",StringComparison.Ordinal) &&
                    effect.ProcChancePercent==0m && effect.ProcsPerMinute<=0m &&
                    effect.RealProcsPerMinute<=0m ||
                effect.ProcRateMode=="rppm" && effect.RealProcsPerMinute<=0m ||
-               effect.ProcRateMode=="ppm" && effect.ProcsPerMinute<=0m ||
+               effect.ProcRateMode is "ppm" or "cast-ppm" && effect.ProcsPerMinute<=0m ||
                effect.ProcRateMode=="chance" && effect.ProcChancePercent<=0m ||
                effect.Kind=="on-use" && effect.CooldownSeconds<=0m ||
                effect.ChargeRecoverySeconds>0m && effect.MaxCharges<=0)
@@ -155,6 +155,10 @@ public sealed class ForeverExecutableEquipmentEffect
     public decimal ChargeRecoverySeconds { get; set; }
     public int MaxStacks { get; set; }=1;
     public decimal Damage { get; set; }
+    public decimal DamageSpread { get; set; }
+    public string AlternateSchool { get; set; }="";
+    public string TripleDamageAgainst { get; set; }="";
+    public bool DrainOnHit { get; set; }
     public string ResourceKey { get; set; }="";
     public decimal ResourceMinimum { get; set; }
     public decimal ResourceMaximum { get; set; }

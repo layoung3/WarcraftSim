@@ -4,6 +4,10 @@ This historical comparison records WarcraftSim at `123462b` before the subsequen
 
 Compared on 16 December 2026 against [WoWSims Forever 30719d8](https://github.com/wowsims/forever/tree/30719d894e2140f8041bc0dbc976c8dfafbecade), the public HEAD observed during this audit. Its generated spell data include [the December class tuning](https://github.com/wowsims/forever/pull/1613). The comparison starts immediately before that merge. [Full numeric comparison](Forever-ability-values.md) includes the changed spell fields and talent curves, selected runtime constants, nine Mage coefficients and 91 automatically paired defaults. Of those 91, 46 equal the selected non-book or book value. **The other 45 require review.** Several defaults are transformed or replaced before execution. No runtime changes were made in this audit.
 
+## Changes since the audit
+
+The first corrections cover [Mage](Forever-Mage-71427.md), [Druid and Rogue](Forever-Druid-Rogue-71427.md), [Hunter and Warlock](Forever-Hunter-Warlock-tuning.md), [Paladin](CP175-paladin-source-ledger.md), [Priest](Forever-priest-tuning.md) and [Shaman](Forever-Shaman-tuning.md). Warrior commit `3939471` updates Mortal Strike, Spearing Strike, Enrage and the Iron Will rank cap. Spearing Strike rage on plain misses and Enrage refresh behavior remain provisional. Iron Will crowd-control duration remains unmodeled.
+
 ## Recent balance changes
 
 The strongest evidence concerns build 1.60.1.71427, push 115073. It rolled out at different times across realms on December 15. For mixed reports, a 363 Mana Tide tick is better evidence of the new behavior than a calendar cutoff. Log evidence below comes from the linked WoWSims investigations. Other figures compare simulator code and generated game data, without independent combat-log confirmation.

@@ -21,10 +21,10 @@ public sealed class Cp167BmMage70685LevelSixtyRankData
             Assert.Equal(expectedDirect,a.Effects[0].MinimumValue);
         }
         AssertSpell("frostbolt",290m,475m); // 70685 rank 11, spell 25304
-        AssertSpell("fire-blast",340m,438m); // 70685 rank 7, spell 10199
+        AssertSpell("fire-blast",340m,453m); // 70685 rank 7, spell 10199
         AssertSpell("frostfire-bolt",370m,292m); // 70685 rank 3, spell 1237313
         AssertSpell("arcane-missiles",655m,209m); // 70685 rank 8, spell 25345
-        AssertSpell("scorch",150m,178m); // 70685 rank 7, spell 10207
+        AssertSpell("scorch",150m,181.4m); // 70685 rank 7, spell 10207
         var frostfire=Assert.Single(spells,x=>x.Key=="frostfire-bolt");
         var dot=Assert.Single(frostfire.Effects,x=>x.EffectType==
             WarcraftSim.Core.Abilities.AbilityEffectTypes.PeriodicDamage);

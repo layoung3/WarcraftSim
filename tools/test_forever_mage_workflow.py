@@ -62,6 +62,11 @@ def run(browser, origin, spec):
     page.fill("#duration", "120")
     page.click("#applyRaid")
     expect(find("#raidEnemy")).to_have_value("dragonkin")
+    expect(find("#raidTargetMana")).not_to_be_checked()
+    page.check("#raidTargetMana")
+    page.click("#save")
+    assert page.evaluate("JSON.parse(localStorage.getItem('warcraftsim-solo-dps-v1')).encounter.targetHasMana")
+    page.uncheck("#raidTargetMana")
     if spec == "frost":
         page.click("#mageSettings summary")
         page.fill("#prep-mage-armor", "-12")

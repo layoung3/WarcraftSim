@@ -71,9 +71,7 @@ public sealed class MageSimRunner
             request.Talents.Rank("arcane-mind"));
         var spellPower = Math.Max(0m, stats.Get("spell-power"));
         var spirit = Math.Max(0m, stats.Get("spirit"));
-        var maxMana = observedBaseline is null ?
-            1376m + Math.Max(0m,intellect-20m)*15m :
-            observedBaseline.ObservedUnbuffedMaximumMana is { } observedMana ?
+        var maxMana = observedBaseline?.ObservedUnbuffedMaximumMana is { } observedMana ?
                 observedMana+15m*(intellect-observedBaseline.Intellect) :
                 ForeverClientBaseManaCatalog.GetBaseMana("mage",60)+
                     Math.Max(0m,intellect-20m)*15m;
@@ -122,7 +120,8 @@ public sealed class MageSimRunner
         }
         IReadOnlyList<AbilityDefinition> BuildSpells(decimal power) =>
             ForeverMageDpsSpellbook.Create(request.Talents, request.Tuning, power, spirit, maxMana,
-                stats.Get("fire-spell-power"), stats.Get("frost-spell-power"), stats.Get("arcane-spell-power"));
+                stats.Get("fire-spell-power"), stats.Get("frost-spell-power"), stats.Get("arcane-spell-power"),
+                stats.Get("mage-mana-shield-bonus"));
         var spells=BuildSpells(spellPower).ToList();
         if(ForeverEquipmentEffectsCatalog.Select(request.Character.Equipment)
             .Any(x=>x.StatBonuses.ContainsKey("spell-power") && x.DurationSeconds>0m) ||
@@ -183,7 +182,7 @@ public sealed class MageSimRunner
         var armorState=new MageArmorResistanceProcessor(
             mage,request.Talents.Rank("arcane-shielding"));
         var equipmentEffects=new ForeverEquipmentEffectProcessor(request.Character.Equipment,
-            "mage","target",auraManager,executor,request.Seed,classKey:"mage",
+            "mage","target",auraManager,executor,request.Seed,classKey:"mage",targetHasMana:request.TargetHasMana,
             onStatDelta:(ctx,actor,delta)=>
                 ForeverEquipmentDynamicResourceCaps.Apply(ctx,actor,delta));
         var engine = new SimulationEngine([new SoloDpsAddLifecycleProcessor(request.SoloEncounter,"mage"),executor, auraManager, equipmentEffects, racialActive, externalDebuffs, regen, state,scorchVulnerability,armorState,
@@ -224,6 +223,7 @@ public sealed class MageSimRunner
         run.CustomMetrics["mage-arcane-cast-pushback-seconds"]=improvedChanneling.CastPushbackSeconds;
         run.CustomMetrics["mage-magic-absorption-refunds"]=magicAbsorption.Refunds;
         run.CustomMetrics["mage-arcane-resilience-bonus-armor"]=arcaneResilienceBonusArmor;
+        run.CustomMetrics["mage-clearcasting-rolls"]=state.ClearcastingRolls;
         run.CustomMetrics["mage-arcane-blast-stacks-at-end"]=state.ArcaneStacksAt(request.DurationSeconds);
         run.CustomMetrics["mage-armor-arcane-resistance"] = mage.Stats.Get("arcane-resistance");
         run.CustomMetrics["mage-mana-shield-absorbed"]=manaShield.TotalAbsorbed;
@@ -521,6 +521,7 @@ public sealed class MageSimRunner
         // consume a newly earned Clearcasting benefit retroactively.
         private Guid? _castAlreadyInProgressAtClearcastProc;
         public int ArcaneStacksAt(decimal now) => _arcaneExpires>now ? _arcaneStacks : 0;
+        public int ClearcastingRolls { get; private set; }
         public int ClearcastingProcs { get; private set; }
         public int ClearcastingConsumed { get; private set; }
         private decimal _intellect;
@@ -659,16 +660,19 @@ public sealed class MageSimRunner
         private void TryProcClearcasting(SimulationContext context, CombatEvent ev)
         {
             var rank = _r.Talents.Rank("arcane-concentration");
+            var missiles = ev.AbilityKey == "arcane-missiles";
+            var channelStart = missiles && ev.Type == CombatEventType.AbilityChannelStarted;
             if (rank <= 0 || _clearcasting || context.CurrentTimeSeconds < _clearcastingNextProcAt ||
-                ev.IsPeriodic || ev.Amount is not > 0m ||
-                ev.ResultKey is not ("hit" or "critical") ||
+                !channelStart && (ev.IsPeriodic || ev.Amount is not > 0m ||
+                    ev.ResultKey is not ("hit" or "critical")) ||
                 ev.AbilityKey is null || !_actor.Abilities.TryGetValue(ev.AbilityKey, out var spell) ||
                 !IsDamageSpell(spell.Definition)) return;
-            if(ev.AbilityExecutionId is { } rolledExecution &&
+            if(!missiles && ev.AbilityExecutionId is { } rolledExecution &&
                 !_clearcastingRolledExecutions.Add(rolledExecution)) return;
-            // Source-backed 2% per rank; one-second proc cooldown prevents
-            // multiple simultaneous AoE/channel ticks from granting duplicates.
-            if ((decimal)context.Random.NextDouble() * 100m >= 2m * rank) return;
+            // EV-0098 splits the chance across channel start and five missiles.
+            ClearcastingRolls++;
+            var chance = 2m * rank / (missiles ? 6m : 1m);
+            if ((decimal)context.Random.NextDouble() * 100m >= chance) return;
             _clearcasting = true;
             _castAlreadyInProgressAtClearcastProc=_actor.CurrentCastExecutionId;
             _clearcastingExpiresAt = context.CurrentTimeSeconds + 15m;
@@ -727,8 +731,12 @@ public sealed class MageSimRunner
                 if (ev.Type == CombatEventType.RotationDecision) RefreshRotation();
                 return;
             }
+            if (ev.AbilityKey?.StartsWith("equipment-", StringComparison.Ordinal)==true) return;
             switch (ev.Type)
             {
+                case CombatEventType.AbilityChannelStarted:
+                    if (ev.AbilityKey == "arcane-missiles") TryProcClearcasting(context, ev);
+                    break;
                 case CombatEventType.AbilityCastStarted:
                     // Forever's November 2 notes: Barrage funds this channel
                     // without reserving or consuming an active Clearcasting.
@@ -820,13 +828,13 @@ public sealed class MageSimRunner
                                 (_arcanePower ? 1.3m : 1m);
                             decimal coef=ev.AbilityKey switch
                             {
-                                "arcane-blast" => .4284m, "arcane-wrath" => .857m,
-                                "arcane-missiles" => .19m, "fireball" => .857m,
+                                "arcane-blast" => .429m, "arcane-wrath" => 1m,
+                                "arcane-missiles" => .19m, "fireball" => 1m,
                                 "frostbolt" => .814m, "frost-blast" => _r.Tuning.FrostBlastSpellPowerCoefficient,
-                                "fire-blast" => .429m, "scorch" => .429m, "pyroblast" => 1.15m,
+                                "fire-blast" => .429m, "scorch" => .429m, "pyroblast" => 1m,
                                 "blast-wave" => .129m,
-                                "ice-lance" => .143m, "cone-of-cold" => .129m,
-                                "frostfire-bolt" => .857m,
+                                "ice-lance" => .115m, "cone-of-cold" => .129m,
+                                "frostfire-bolt" => .814m,
                                 _ => 0m
                             };
                             // Periodic components use their own coefficients.
@@ -842,8 +850,17 @@ public sealed class MageSimRunner
                                     "pyroblast" => _r.Tuning.PyroblastDotPowerPerTick,
                                     _ => coef
                                 };
-                            effect.MinimumValue=raw+coef*_arcaneSpellDamage;
-                            effect.MaximumValue=raw+coef*_arcaneSpellDamage;
+                            // EV-0190 charges the old mana cost but applies the new
+                            // stack before impact. A charge can expire mid-cast.
+                            var bonus = _arcaneSpellDamage;
+                            if (ev.AbilityKey == "arcane-blast")
+                            {
+                                var castTime = ev.AbilityExecutionId is Guid executionId
+                                    ? context.GetAbilityExecution(executionId)?.Timing.CastTimeSeconds ?? 0m : 0m;
+                                var stacks = ArcaneStacksAt(context.CurrentTimeSeconds + castTime);
+                                bonus = Math.Min(4, stacks + 1) * _intellect * .12m;
+                            }
+                            effect.MinimumValue = effect.MaximumValue = raw + coef * bonus;
                         }
                     }
                     RefreshRotation();
