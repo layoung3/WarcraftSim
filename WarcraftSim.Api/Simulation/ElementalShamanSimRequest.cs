@@ -5,8 +5,6 @@ using WarcraftSim.Data.Forever.Shaman;
 
 namespace WarcraftSim.Api.Simulation;
 
-public sealed record RotationPause(decimal Start, decimal End);
-
 public sealed class ElementalShamanSimRequest
 {
     // Optional observed or explicitly provisional naked level-60 preparation.
@@ -17,13 +15,16 @@ public sealed class ElementalShamanSimRequest
     // Catalog selections are executable only on the explicitly prepared path.
     public ForeverExternalModifierSelection ExternalModifiers {get;set;}=new();
     public int Seed {get;set;}=133001;
+    // When populated, these identities replace the permanent secondary targets.
+    public List<SoloDpsAddWindow> AddWindows { get; set; } = [];
+    public List<RotationPause> RotationPauses { get; set; } = [];
+    public List<BossDamageWindow> DamageWindows { get; set; } = [];
     public decimal DurationSeconds {get;set;}=120m;
     public bool CaptureTimeline {get;set;}=true;
     public decimal TargetMaximumHealth {get;set;}=200000m;
     public decimal MaximumHealth {get;set;}=3500m;
     public decimal StartingManaPercent {get;set;}=100m;
     public decimal BaseSpellHitPercent {get;set;}=83m;
-    public List<RotationPause> RotationPauses {get;set;} = [];
     public bool UseSpiritManaRegen {get;set;}
     public bool MaintainCurseOfElements {get;set;}
     public decimal SpellCritPercent {get;set;}=15m;
@@ -37,6 +38,7 @@ public sealed class ElementalShamanSimRequest
     public decimal IncomingBossHitDamage {get;set;}
     public decimal IncomingBossSwingSeconds {get;set;}=4m;
     public decimal LightningShieldInternalCooldownSeconds {get;set;}=3m;
+    public bool UseMagmaTotem {get;set;}
     public bool UseSearingTotem {get;set;}=true;
     public bool UseStoneskinTotem {get;set;}
     public bool UseCallOfAncestors {get;set;}

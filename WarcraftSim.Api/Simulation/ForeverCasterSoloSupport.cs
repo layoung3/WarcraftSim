@@ -32,7 +32,7 @@ internal static class ForeverCasterSoloSupport
             ForeverExternalModifierCatalog.Resolve(externalModifiers,profile.Level,duration).Count>0)
             throw new ArgumentException("Selected external modifiers require an explicit level-60 baseline.");
         var stats=ForeverCharacterSimulationRuntimeCalculatorFactory.CreateStandard(_=>health,
-            additionalStatContributors:baseline is null ? null : [new PreparedIntellectMultiplier(intellectMultiplier)])
+            additionalStatContributors:baseline is null && intellectMultiplier == 1m ? null : [new PreparedIntellectMultiplier(intellectMultiplier)])
             .Calculate(profile).EffectiveStats;
         var intellect=Math.Max(0m,stats.Get("intellect"));
         var mana=1376m+Math.Max(0m,intellect-20m)*15m;

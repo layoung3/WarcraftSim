@@ -24,17 +24,7 @@ public sealed class SoloDpsEncounterScript
         if(duration is <=0m or >1200m || StartingHealthPercent is <=0m or >100m ||
            BossHealthMilestones is null || BossHealthMilestones.Count>30)
             throw new ArgumentException("Invalid solo DPS health milestone configuration.");
-        if (DamageWindows is null || DamageWindows.Count > 30)
-            throw new ArgumentException("At most thirty boss damage windows are supported.");
-        decimal previousEnd = 0;
-        foreach (var window in DamageWindows)
-        {
-            if (window is null || window.Start < previousEnd || window.End <= window.Start ||
-                window.End > duration || (window.IsTransition && window.SpellId!=1287664) ||
-                !BossDamageWindow.Supports(window.SpellId))
-                throw new ArgumentException("Check boss spell IDs and times. Damage windows must be ordered, non-overlapping and within the fight.");
-            previousEnd = window.End;
-        }
+        BossDamageWindow.Validate(DamageWindows, duration);
         var checkpoints=new List<ScriptedTargetHealthCheckpoint> {new(0m,StartingHealthPercent)};
         decimal lastTime=0m,lastHp=StartingHealthPercent;
         foreach(var m in BossHealthMilestones)
@@ -86,6 +76,21 @@ public sealed class BossDamageWindow
     public bool IsTransition { get; set; }
     public decimal Start { get; set; }
     public decimal End { get; set; }
+
+    internal static void Validate(List<BossDamageWindow> windows, decimal duration)
+    {
+        if (windows is null || windows.Count > 30)
+            throw new ArgumentException("At most thirty boss damage windows are supported.");
+        decimal previousEnd = 0;
+        foreach (var window in windows)
+        {
+            if (window is null || window.Start < previousEnd || window.End <= window.Start ||
+                window.End > duration || (window.IsTransition && window.SpellId!=1287664) ||
+                !BossDamageWindow.Supports(window.SpellId))
+                throw new ArgumentException("Check boss spell IDs and times. Damage windows must be ordered, non-overlapping and within the fight.");
+            previousEnd = window.End;
+        }
+    }
 
     public static bool Supports(int id) => id is 1272794 or 1287664 or 1293889 or 1294510;
 

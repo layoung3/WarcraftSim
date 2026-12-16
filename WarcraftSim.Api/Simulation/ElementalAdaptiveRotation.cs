@@ -12,11 +12,12 @@ public static class ElementalAdaptiveRotation
 {
     private static readonly HashSet<string> Allowed = new(StringComparer.OrdinalIgnoreCase)
     {
-        "mana-spring-totem", "searing-totem", "stoneskin-totem", "elemental-mastery", "flame-shock",
+        "mana-spring-totem", "searing-totem", "magma-totem", "stoneskin-totem", "elemental-mastery", "flame-shock",
         "lava-burst", "chain-lightning", "earth-shock", "fire-nova", "call-of-elements", "call-of-ancestors", "call-of-spirits", "totemic-recall", "lightning-shield", "lightning-bolt", "lightning-bolt-rank7"
     };
 
-    public static RotationProfile Build(ElementalShamanSimRequest request, decimal spellPower)
+    public static RotationProfile Build(ElementalShamanSimRequest request, decimal spellPower,
+        decimal natureBonus = 0m, decimal fireBonus = 0m)
     {
         ArgumentNullException.ThrowIfNull(request);
         if (request.RotationPolicy is not ("adaptive" or "legacy"))
@@ -55,12 +56,13 @@ public static class ElementalAdaptiveRotation
             if (request.UseTotemicRecall) keys.Add("totemic-recall");
             if (request.UseLightningShield) keys.Add("lightning-shield");
             if (request.UseManaSpringTotem) keys.Add("mana-spring-totem");
-            if (request.UseSearingTotem) keys.Add("searing-totem");
+            if (request.UseMagmaTotem) keys.Add("magma-totem");
+            else if (request.UseSearingTotem) keys.Add("searing-totem");
             if (request.UseFireNova) keys.Add("fire-nova");
             if (request.UseElementalMastery && t.Rank("elemental-mastery")>0) keys.Add("elemental-mastery");
             if (request.UseFlameShock && (request.RotationPolicy=="legacy" ||
                  request.FlameShockPolicy=="always" ||
-                 request.FlameShockPolicy=="auto" && ShouldUseFlameShock(request,spellPower)))
+                 request.FlameShockPolicy=="auto" && ShouldUseFlameShock(request,spellPower,natureBonus,fireBonus)))
                 keys.Add("flame-shock");
             if (request.UseLavaBurst && t.Rank("lava-burst")>0) keys.Add("lava-burst");
             if (request.UseEarthShock) keys.Add("earth-shock");
@@ -70,6 +72,8 @@ public static class ElementalAdaptiveRotation
             if (request.AllowDownranking) keys.Add("lightning-bolt-rank7");
         }
         var order=0;
+        if (keys.Contains("searing-totem") && keys.Contains("magma-totem"))
+            throw new ArgumentException("Choose one maintained Fire totem in the Elemental priority.");
         foreach (var key in keys)
         {
             var entry=new RotationEntry {Priority=order++,AbilityKey=key};
@@ -93,13 +97,14 @@ public static class ElementalAdaptiveRotation
             if (key=="mana-spring-totem")
                 entry.Conditions.Add(new RotationConditionDefinition
                 {ConditionType=RotationConditionTypes.SourceAuraMissing,Key=key});
-            if (key=="searing-totem")
+            if (key is "searing-totem" or "magma-totem")
                 entry.Conditions.Add(new RotationConditionDefinition
                 {ConditionType=RotationConditionTypes.TargetAuraMissing,Key=key});
             if (key=="flame-shock")
                 entry.Conditions.Add(new RotationConditionDefinition
                 {ConditionType=RotationConditionTypes.TargetAuraMissing,Key=key});
-            if (key=="chain-lightning" && request.TargetCount>1)
+            if (key=="chain-lightning" && (request.TargetCount>1 || request.AddWindows.Count>0) ||
+                key=="fire-nova" && request.AddWindows.Count>0 && request.CustomPriority.Count==0)
                 entry.Conditions.Add(new RotationConditionDefinition
                 {ConditionType=RotationConditionTypes.ActiveEnemyCount,Value=2m});
             // Keep the lowest rank for the end of the fight only, never spam it ahead of max rank.
@@ -108,19 +113,20 @@ public static class ElementalAdaptiveRotation
         return rotation;
     }
 
-    public static bool ShouldUseFlameShock(ElementalShamanSimRequest req, decimal sp)
+    public static bool ShouldUseFlameShock(ElementalShamanSimRequest req, decimal sp,
+        decimal natureBonus = 0m, decimal fireBonus = 0m)
     {
         if (req.FlameShockPolicy=="always") return true;
         if (req.FlameShockPolicy=="never") return false;
         var v=req.Tuning; var t=req.Talents;
         var extension=12m+3m*t.Rank("call-of-flame");
-        var expected=(v.FlameShockDirectDamage+sp*.214m)+
-            (v.FlameShockTickDamage+sp*.10m)*(extension/3m);
+        var expected=(v.FlameShockDirectDamage+(sp+fireBonus)*.214m)+
+            (v.FlameShockTickDamage+(sp+fireBonus)*.10m)*(extension/3m);
         expected*=1m+.05m*t.Rank("call-of-flame");
         if (req.UseLavaBurst && t.Rank("lava-burst")>0)
-            expected+=(v.LavaBurstDamage+sp*.714m)*.2m*(extension/10m);
+            expected+=(v.LavaBurstDamage+(sp+fireBonus)*.714m)*.2m*(extension/10m);
         // Approximate foregone filler/other uses; conservative on fights shorter than DoT duration.
-        var filler=(v.LightningBoltDamage+sp*.714m)*1.05m;
+        var filler=(v.LightningBoltDamage+(sp+natureBonus)*.714m)*1.05m;
         var manaEfficiency=expected/Math.Max(1m,v.FlameShockMana);
         var boltEfficiency=filler/Math.Max(1m,v.LightningBoltMana);
         return req.DurationSeconds>=extension && manaEfficiency>=boltEfficiency*.90m;

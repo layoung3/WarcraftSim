@@ -17,7 +17,7 @@ public sealed class Cp167MShamanFireNovaAndWindfury
             x=>x.Key=="fire-nova");
         Assert.Equal(375m,spell.ResourceCosts.Single().Amount);
         Assert.Equal(10m,spell.CooldownSeconds);
-        Assert.Equal(239m*(1m+.05m*3m),spell.Effects.Single().MinimumValue);
+        Assert.Equal(245.5m*(1m+.05m*3m),spell.Effects.Single().MinimumValue);
         Assert.Contains("shaman-fire-totem-active",spell.RequiredSourceAuraKeys);
         Assert.Equal(9,spell.Effects.Single().MaxTargets);
     }

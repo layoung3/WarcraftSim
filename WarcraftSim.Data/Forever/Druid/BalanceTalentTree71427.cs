@@ -4,7 +4,7 @@ namespace WarcraftSim.Data.Forever.Druid;
 /// legal even when their effect has no target in a solo boss encounter.</summary>
 public static class BalanceTalentTree71427
 {
-    private sealed record Node(int Tier, int MaxRank, string? Parent = null);
+    private sealed record Node(int Tier, int MaxRank, string? Parent = null, bool Restoration = false);
 
     private static readonly Dictionary<string, Node> Nodes = new(StringComparer.Ordinal)
     {
@@ -23,7 +23,12 @@ public static class BalanceTalentTree71427
         ["natures-grace"] = new(5, 1),
         ["eclipse"] = new(5, 3),
         ["dreamstate"] = new(6, 5),
-        ["moonkin-form"] = new(7, 1)
+        ["moonkin-form"] = new(7, 1),
+        ["natures-focus"] = new(1, 5, Restoration: true),
+        ["heart-of-the-wild"] = new(1, 5, Restoration: true),
+        ["naturalist"] = new(2, 5, Restoration: true),
+        ["reflection"] = new(2, 3, Restoration: true),
+        ["subtlety"] = new(3, 3, Restoration: true)
     };
 
     public static ForeverBalanceDruidTalents CreatePreset() => new()
@@ -43,20 +48,23 @@ public static class BalanceTalentTree71427
 
     internal static void Validate(ForeverBalanceDruidTalents talents)
     {
-        if (talents.FeralPointsSpent != 0 || talents.RestorationPointsSpent != 0)
-            throw new ArgumentException("The 71427 Balance profile supports Balance ranks only.");
+        if (talents.FeralPointsSpent != 0)
+            throw new ArgumentException("The 71427 Balance profile supports Balance and selected Restoration ranks.");
         foreach (var (key, rank) in talents.Ranks)
         {
             if (!Nodes.TryGetValue(key, out var node) || rank < 0 || rank > node.MaxRank)
                 throw new ArgumentException($"Unknown or invalid 71427 Balance rank: {key}={rank}.");
         }
-        if (talents.Ranks.Values.Sum() != talents.BalancePointsSpent)
-            throw new ArgumentException("Balance points must equal the sum of named ranks.");
+        var restoration = talents.Ranks.Where(pair => Nodes[pair.Key].Restoration).Sum(pair => pair.Value);
+        if (restoration != talents.RestorationPointsSpent ||
+            talents.Ranks.Values.Sum() - restoration != talents.BalancePointsSpent)
+            throw new ArgumentException("Balance and Restoration points must match the ranks in each tree.");
         foreach (var (key, rank) in talents.Ranks)
         {
             if (rank == 0) continue;
             var node = Nodes[key];
-            var earlier = talents.Ranks.Where(pair => Nodes[pair.Key].Tier < node.Tier)
+            var earlier = talents.Ranks.Where(pair => Nodes[pair.Key].Restoration == node.Restoration &&
+                    Nodes[pair.Key].Tier < node.Tier)
                 .Sum(pair => pair.Value);
             if (earlier < (node.Tier - 1) * 5)
                 throw new ArgumentException($"{key} requires {(node.Tier - 1) * 5} points in earlier tiers.");

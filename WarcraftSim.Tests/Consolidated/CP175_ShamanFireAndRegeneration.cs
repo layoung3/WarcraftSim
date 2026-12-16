@@ -65,7 +65,7 @@ public sealed class Cp175ShamanFireAndRegenerationTests
         SetTrial(request, rank, callOfFlame);
         var spells = ForeverElementalShamanSpellbook.Create(request.Talents, request.Tuning, power);
         var nova = Assert.Single(spells, s => s.Key == "fire-nova");
-        var expected = (power == 0m ? 239m : 267.6m) *
+        var expected = (power == 0m ? 245.5m : 274.1m) *
             (1m + .05m * callOfFlame) * NovaMultipliers[rank];
         Assert.Equal(expected, Assert.Single(nova.Effects).MinimumValue);
         Assert.Equal(expected, nova.Effects[0].MaximumValue);
@@ -101,7 +101,7 @@ public sealed class Cp175ShamanFireAndRegenerationTests
         Assert.Equal(expectedTimes, casts.Select(e => e.TimeSeconds));
         var hits = Events(run, CombatEventType.Damage, "fire-nova");
         Assert.Equal(casts.Length * targets, hits.Length);
-        var expectedDamage = 267.6m * 1.15m * NovaMultipliers[rank];
+        var expectedDamage = 274.1m * 1.15m * NovaMultipliers[rank];
         Assert.All(hits, hit => Assert.Equal(expectedDamage * (hit.IsCritical ? 1.5m : 1m), hit.Amount));
         Assert.Equal(hits.Sum(hit => expectedDamage * (hit.IsCritical ? 1.5m : 1m)),
             run.DamageByAbility["fire-nova"]);
@@ -115,7 +115,7 @@ public sealed class Cp175ShamanFireAndRegenerationTests
         SetTrial(request, 0, 3);
         var removed = new ElementalShamanSimRunner().Run(request);
         Assert.All(Events(removed, CombatEventType.Damage, "fire-nova"),
-            e => Assert.Equal(267.6m * 1.15m * (e.IsCritical ? 1.5m : 1m), e.Amount));
+            e => Assert.Equal(274.1m * 1.15m * (e.IsCritical ? 1.5m : 1m), e.Amount));
         Assert.Equal(new[] { 1.5m, 11.5m, 21.5m },
             Events(removed, CombatEventType.AbilityCastCompleted, "fire-nova").Select(e => e.TimeSeconds));
     }
@@ -135,7 +135,7 @@ public sealed class Cp175ShamanFireAndRegenerationTests
         for (var index = 1; index < casts.Length; index++)
             Assert.True(casts[index].TimeSeconds - casts[index - 1].TimeSeconds >= NovaCooldowns[rank]);
         Assert.All(Events(run, CombatEventType.Damage, "fire-nova"),
-            e => Assert.Equal(267.6m * 1.15m * NovaMultipliers[rank] * (e.IsCritical ? 1.5m : 1m), e.Amount));
+            e => Assert.Equal(274.1m * 1.15m * NovaMultipliers[rank] * (e.IsCritical ? 1.5m : 1m), e.Amount));
         request.UseFireNova = false;
         var disabled = new ElementalShamanSimRunner().Run(request);
         Assert.Empty(Events(disabled, CombatEventType.AbilityCastCompleted, "fire-nova"));

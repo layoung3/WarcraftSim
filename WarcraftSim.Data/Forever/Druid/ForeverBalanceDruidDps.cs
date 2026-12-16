@@ -42,6 +42,12 @@ public sealed class ForeverBalanceDruidTalents
     public int WrathSpeedRank() => Rank("starlight-wrath") > 0 ? Rank("starlight-wrath") : Rank("improved-wrath");
     public int StarfireSpeedRank() => UseBuild71427 || Rank("starlight-wrath") > 0 ? Rank("starlight-wrath") : Rank("improved-starfire");
 
+    // 71427 ladders 17069 and 17106. Historical profiles retain the old rates.
+    public decimal NaturalistMultiplier() => 1m + Rank("naturalist") * (UseBuild71427 ? .02m : .01m);
+    public decimal CastingRegenFraction() => UseBuild71427
+        ? Rank("reflection") switch { 1 => .17m, 2 => .33m, 3 => .50m, _ => 0m }
+        : Rank("reflection") * .5m / 3m;
+
     public void Validate()
     {
         if (Ranks is null || BalancePointsSpent<0 || FeralPointsSpent<0 || RestorationPointsSpent<0 ||
@@ -131,9 +137,8 @@ public static class ForeverBalanceDruidSpellbook
         var damageBonus = t.UseBuild71427
             ? 1m + .10m * t.Rank("moonkin-form")
             : 1m + t.Rank("moonfury") * .02m;
-        // Historical Forever Naturalist: 1% per rank, independent of Moonfury.
         // Skip the neutral factor to retain absent/zero-rank decimal serialization.
-        if(t.Rank("naturalist")!=0)damageBonus*=1m+t.Rank("naturalist")*.01m;
+        if(t.Rank("naturalist")!=0)damageBonus*=t.NaturalistMultiplier();
         var dotBonus = 1m + t.Rank("genesis") * (t.UseBuild71427 ? .02m : .01m);
         var moonRank = t.Rank(t.UseBuild71427 ? "moon-and-stars" : "improved-moonfire");
         var moonBonus = 1m + moonRank * .05m;
@@ -166,9 +171,11 @@ public static class ForeverBalanceDruidSpellbook
         // A standalone DoT rolls spell hit on application. The executor
         // disables further miss rolls on periodic ticks.
         swarm.Effects[0].CanMiss = true;
+        // Genesis effect 1291838 matches Hurricane trigger 1278759 (mask 4194304).
+        var hurricaneBonus = t.UseBuild71427 ? damageBonus * dotBonus : damageBonus;
         var hurricane=spell("hurricane","Hurricane",v.HurricaneMana*moonglow,0m,
             hit("hurricane-tick","nature",
-                (v.HurricaneTickDamage+naturePower*.03m)*damageBonus));
+                (v.HurricaneTickDamage+naturePower*.03m)*hurricaneBonus));
         hurricane.Effects[0].ApplyOnChannelTick=true;
         hurricane.ChannelDurationSeconds=10m;
         hurricane.ChannelTickIntervalSeconds=1m;

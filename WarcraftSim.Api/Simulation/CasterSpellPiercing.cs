@@ -3,9 +3,9 @@ using WarcraftSim.Core.Simulation.Engine;
 
 namespace WarcraftSim.Api.Simulation;
 
-// WoWSims Forever sim/core/spell_resistances.go (EV-0142). The Balance
+// WoWSims Forever sim/core/spell_resistances.go (EV-0142). The caster
 // training target has zero resistance. Curse cannot push it below zero.
-internal sealed class BalanceSpellPiercing(ICombatRollResolver rolls) : ICombatRollResolver
+internal sealed class CasterSpellPiercing(ICombatRollResolver rolls, IReadOnlyList<BossDamageWindow> windows) : ICombatRollResolver
 {
     public CombatRollResult Resolve(SimulationContext context, SimulationActorState source,
         SimulationActorState target, AbilityDefinition ability, AbilityEffectDefinition effect) =>
@@ -16,23 +16,43 @@ internal sealed class BalanceSpellPiercing(ICombatRollResolver rolls) : ICombatR
         CombatEffectDeliveryType delivery)
     {
         var hit = rolls.Resolve(context, source, target, ability, effect, delivery);
-        // Hurricane is exempt. Moonfire's direct hit alone can pierce.
-        // Insect Swarm rolls on each tick, never on the initial application.
-        if (!hit.Landed || !(effect.Key is "wrath-impact" or "starfire-impact" or "moonfire-impact" ||
-                effect.Key == "insect-swarm-tick" && delivery == CombatEffectDeliveryType.Periodic))
-            return hit;
+        // EV-0142 excludes Hurricane, totems, binary Earth Shock and the ticks
+        // of attached DoTs. Standalone Insect Swarm rolls on each tick.
+        if (!hit.Landed) return hit;
+        // Target modifiers apply at impact, including attached periodic ticks.
+        if (target.Key == "target" && windows.Count != 0)
+        {
+            foreach (var window in windows)
+            {
+                var multiplier = window.Multiplier(context.CurrentTimeSeconds, effect.SchoolKey);
+                if (multiplier == 1m) continue;
+                if (multiplier == 0m) return new CombatRollResult { ResultKey = "immune" };
+                hit = Scale(hit, multiplier);
+                break;
+            }
+        }
+        var eligible = delivery == CombatEffectDeliveryType.Periodic
+            ? effect.Key == "insect-swarm-tick"
+            : effect.Key is "wrath-impact" or "starfire-impact" or "moonfire-impact" or
+                "lightning-bolt-impact" or "rank7-impact" or "chain-lightning-impact" or
+                "overload-bolt-impact" or "overload-rank7-impact" or "overload-chain-impact" or
+                "fire-nova-impact" or "flame-shock-impact";
+        if (!eligible) return hit;
 
         var piercing = source.Stats.Get("spell-penetration");
         if (piercing <= 0m) return hit;
         var share = piercing / (piercing + 8m * source.Level + 19m);
         if (share < .01m) return hit;
         var bonus = RollBonus(share, (decimal)context.Random.NextDouble());
-        return bonus == 0m ? hit : new CombatRollResult
+        return bonus == 0m ? hit : Scale(hit, 1m + bonus);
+    }
+
+    private static CombatRollResult Scale(CombatRollResult hit, decimal multiplier) =>
+        new CombatRollResult
         {
             Landed = true, IsCritical = hit.IsCritical, ResultKey = hit.ResultKey,
-            AmountMultiplier = hit.AmountMultiplier * (1m + bonus)
+            AmountMultiplier = hit.AmountMultiplier * multiplier
         };
-    }
 
     private static decimal RollBonus(decimal share, decimal roll)
     {

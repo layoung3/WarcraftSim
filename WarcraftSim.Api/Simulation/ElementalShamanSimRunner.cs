@@ -27,7 +27,7 @@ public sealed class ElementalShamanSimRunner
         var roll=new ForeverCasterSoloSupport.SpellRolls(
             prepared.SpellHitPercent,prepared.SpellCritPercent,
             1.5m+request.Talents.Rank("elemental-fury")*.1m);
-        var executor=new AbilityExecutor(aura,new LightningRolls(roll),new ForeverCasterSoloSupport.Unmitigated(),
+        var executor=new AbilityExecutor(aura,new LightningRolls(new CasterSpellPiercing(roll, request.DamageWindows)),new ForeverCasterSoloSupport.Unmitigated(),
             abilityTimingProvider:baseline is null ? null :
                 new ForeverEquipmentCastHasteTimingProvider(BaseAbilityTimingProvider.Instance));
         var state=new ElementalState(request,actor,executor,rotation);
@@ -39,7 +39,7 @@ public sealed class ElementalShamanSimRunner
             ResumeRotationAt = request.RotationPauses.Count == 0 ? null :
                 now => request.RotationPauses.FirstOrDefault(p => p.Start <= now && now < p.End)?.End
         };
-        var fireTotem=new ShamanFireTotemProcessor(actor,aura);
+        var fireTotem=new ShamanFireTotemProcessor(actor,aura,classWide:true);
         var totemSlots=new ShamanTotemLifecycleProcessor(actor,aura);
         var shield=new ShamanLightningShieldProcessor(actor,aura,executor,
             request.LightningShieldInternalCooldownSeconds);
@@ -59,7 +59,9 @@ public sealed class ElementalShamanSimRunner
             ev => 1m-.05m*request.Talents.Rank("natural-grace"),
             ev => ev.AbilityKey is not
                 ("lightning-overload-bolt" or "lightning-overload-bolt-rank7" or "lightning-overload-chain")));
-        var engine=new SimulationEngine([executor,aura,raidDebuffs,fireTotem,totemSlots,shield,
+        var engine=new SimulationEngine([
+            new SoloDpsAddLifecycleProcessor(new() { Enabled = request.AddWindows.Count > 0, AddWindows = request.AddWindows }, "shaman"),
+            executor,aura,raidDebuffs,totemSlots,fireTotem,shield,
             new ScriptedEncounterDamageProcessor(new ForeverCasterSoloSupport.Unmitigated(),
                 modifyRawDamage:(context,defender,ev,raw)=>
                     defender.Key==actor.Key && ev.SchoolKey=="physical" &&
@@ -106,7 +108,7 @@ public sealed class ElementalShamanSimRunner
                 ..preparationNotes,
                 "Build 71427 defaults use Chain Lightning R4 523.2/495 and Flame Shock R6 292+320/12 sec for 410 mana. Lightning Bolt R10 uses 361.4 at level 60. Lava Burst remains provisional.",
                 "Elemental Focus clearcasting, Tidal Focus hit, Mindfulness five-second-rule regen, Thundering Strikes crit, Lightning Mastery timing (legacy key elemental-mastery) and Searing Totem now modeled.",
-                "Historical-provisional Trial by Fire adds 10% Fire Nova damage and reduces its cooldown by 2 seconds per rank, separately from Call of Flame. Nova still requires an owned active Fire totem; the talent's Magma Totem duration effect remains unavailable because this runner has no Magma Totem. Mindfulness retains exactly 0/17/33/50% of Spirit regeneration within the existing continuous five-second-rule model; MP5 is independent. These source-backed values are not current-client certification.",
+                "Historical-provisional Trial by Fire adds 10% Fire Nova damage and reduces its cooldown by 2 seconds per rank, separately from Call of Flame. Nova still requires an owned active Fire totem; Magma Totem lasts 10 seconds longer per rank. Mindfulness retains exactly 0/17/33/50% of Spirit regeneration within the existing continuous five-second-rule model; MP5 is independent. These source-backed values are not current-client certification.",
                 "CP137.1: Ancestral Knowledge increases Intellect and Mana by rank; Shamanistic Focus reduces Flame Shock Mana cost by 45%.",
                 "Adaptive single-target Chain Lightning uses clearcasting or surplus mana outside Lightning Mastery; customPriority overrides it, and legacy preserves CP135 behavior.",
                 "Lightning Overload rolls once per landed Bolt or at one third of that chance per landed Chain target. Chain Lightning and its half-damage copies retain 70% per jump.",
@@ -127,15 +129,8 @@ public sealed class ElementalShamanSimRunner
         request=CasterSimulationRequestSnapshot.Create(request);
         if(request.Talents is null||request.Tuning is null||request.CombatItems is null||request.Character is null||request.ExternalModifiers is null)
             throw new ArgumentException("Elemental requires talents, tuning, items and a character.");
-        if (request.RotationPauses is null || request.RotationPauses.Count > 100)
-            throw new ArgumentException("Specify up to 100 rotation pauses.");
-        decimal previousEnd = 0;
-        foreach (var pause in request.RotationPauses)
-        {
-            if (pause is null || pause.Start < previousEnd || pause.End <= pause.Start || pause.End > request.DurationSeconds)
-                throw new ArgumentException("Rotation pauses must be ordered, non-overlapping and within the fight.");
-            previousEnd = pause.End;
-        }
+        RotationPause.Validate(request.RotationPauses, request.DurationSeconds);
+        BossDamageWindow.Validate(request.DamageWindows, request.DurationSeconds);
         request.Talents.Validate();request.CombatItems.Validate("shaman");
         if(request.MajorManaPotionCharges is <0 or >20 ||
             request.MajorManaPotionBelowManaPercent is <0m or >100m)
@@ -164,7 +159,7 @@ public sealed class ElementalShamanSimRunner
         var (ctx,actor,boss,sp,baseMaxMana)=ForeverCasterSoloSupport.Create(request.Character,
             "shaman","elemental",request.Seed,request.DurationSeconds,request.CaptureTimeline,
             request.MaximumHealth,request.TargetMaximumHealth,request.StartingManaPercent,cancellationToken,baseline,
-            1m+request.Talents.Rank("ancestral-knowledge")*.02m,
+            baseline is null ? 1m : 1m+request.Talents.Rank("ancestral-knowledge")*.02m,
             request.ExternalModifiers,preparationNotes);
         // CP137.1: Ancestral Knowledge increases total Intellect by 2% per rank.
         // Apply it to the already-computed equipment/buff stats, before the fight starts,
@@ -188,11 +183,22 @@ public sealed class ElementalShamanSimRunner
         }
         var stormRelic = request.Character.Equipment.Items.Any(item => item.ItemId == 23199 ||
             (item.ItemId is null && item.SlotKey == "relic" && item.Name == "Totem of the Storm"));
-        foreach (var ability in ForeverElementalShamanSpellbook.Create(request.Talents,t,sp,stormRelic))
+        var natureBonus = actor.Stats.Get("nature-power") + actor.Stats.Get("nature-spell-power");
+        var fireBonus = actor.Stats.Get("fire-spell-power");
+        foreach (var ability in ForeverElementalShamanSpellbook.Create(request.Talents,t,sp,stormRelic,natureBonus,fireBonus))
             actor.AddAbility(ability);
+        // A single periodic aura drives pulses. Resolve the nearby targets on each
+        // pulse so enemies arriving after placement can still be hit.
+        var magma = ForeverShamanSharedAbilities.CreateMagmaTotem(
+            1m + .05m * request.Talents.Rank("call-of-flame"), request.Talents.Rank("trial-by-fire"));
+        var pulse = magma.Effects.Single();
+        pulse.MaxTargets = 1;
+        pulse.MinimumValue = pulse.MaximumValue = pulse.MinimumValue + pulse.ScalingCoefficient * (sp + fireBonus);
+        pulse.ScalingCoefficient = 0m;
+        actor.AddAbility(magma);
         var totemDiscount=1m-.05m*request.Talents.Rank("totemic-focus");
         foreach(var key in new[] {"strength-of-earth-totem","stoneskin-totem",
-            "windfury-totem","mana-spring-totem"})
+            "windfury-totem","mana-spring-totem","magma-totem"})
             actor.Abilities[key].Definition.ResourceCosts[0].Amount*=totemDiscount;
         if (request.TargetCount is < 1 or > 3 || request.CustomPriority is null ||
             request.CallOfElementsTotems is null ||
@@ -202,12 +208,15 @@ public sealed class ElementalShamanSimRunner
         if (request.Talents.Rank("lightning-overload")>0 &&
             request.Talents.Rank("elemental-alacrity")<3)
             throw new ArgumentException("The Oct 16 Lightning Overload requires Elemental Alacrity 3/3.");
-        for (var i=2;i<=request.TargetCount;i++)
+        if (!SoloDpsAddLifecycleProcessor.CreateTimedAdds(ctx, request.AddWindows))
         {
-            var add=new SimulationActorState{Key=$"target-{i}",Name=$"Level 63 additional target {i}",
-                TeamKey="enemy",Level=63,MaximumHealth=request.TargetMaximumHealth};
-            add.InitializeHealth(request.TargetMaximumHealth);
-            ctx.AddActor(add);
+            for (var i=2;i<=request.TargetCount;i++)
+            {
+                var add=new SimulationActorState{Key=$"target-{i}",Name=$"Level 63 additional target {i}",
+                    TeamKey="enemy",Level=63,MaximumHealth=request.TargetMaximumHealth};
+                add.InitializeHealth(request.TargetMaximumHealth);
+                ctx.AddActor(add);
+            }
         }
         actor.AddAbility(ForeverShamanTotemCalls.Call("call-of-elements",
             actor.Abilities.Values.Select(x=>x.Definition).ToArray(),request.CallOfElementsTotems));
@@ -216,7 +225,7 @@ public sealed class ElementalShamanSimRunner
         actor.AddAbility(ForeverShamanTotemCalls.Call("call-of-spirits",
             actor.Abilities.Values.Select(x=>x.Definition).ToArray(),request.CallOfSpiritsTotems));
         actor.AddAbility(ForeverShamanTotemCalls.Recall());
-        var rotation=ElementalAdaptiveRotation.Build(request,sp);
+        var rotation=ElementalAdaptiveRotation.Build(request,sp,natureBonus,fireBonus);
         return new(request,ctx,actor,boss,sp,maxMana,baseline,preparationNotes,rotation);
     }
 
@@ -267,7 +276,7 @@ public sealed class ElementalShamanSimRunner
     private sealed class ElementalState(ElementalShamanSimRequest request,
         SimulationActorState actor, AbilityExecutor executor, RotationProfile rotation) : ICombatEventProcessor
     {
-        private readonly RotationEntry? _singleChain=request.TargetCount==1 && request.RotationPolicy=="adaptive"
+        private readonly RotationEntry? _singleChain=request.TargetCount==1 && request.AddWindows.Count==0 && request.RotationPolicy=="adaptive"
             && request.CustomPriority.Count==0 ? rotation.Entries.Find(e=>e.AbilityKey=="chain-lightning") : null;
         private readonly Dictionary<string,decimal> _baseCosts=actor.Abilities
             .Where(p=>p.Value.Definition.ResourceCosts.Count>0)
@@ -347,6 +356,23 @@ public sealed class ElementalShamanSimRunner
                     _focusExpires=ctx.CurrentTimeSeconds+15m;
                     ClearcastingProcs++;
                     DiscountCosts();
+                }
+            }
+            if (ev.Type == CombatEventType.Damage && ev.AbilityKey == "magma-totem" &&
+                ev.IsPeriodic && ev.TargetActorKey == "target" && ctx.GetActor("target") is { } boss)
+            {
+                var pulse = actor.Abilities["magma-totem"].Definition.Effects.Single();
+                foreach (var add in ctx.Actors.Values.Where(a => a.IsAlive && a.TeamKey == boss.TeamKey &&
+                    a != boss && ctx.InSameCleaveGroup(boss, a)).OrderBy(a => a.Key, StringComparer.Ordinal))
+                {
+                    executor.ExecuteBackgroundDirectDamage(ctx, actor, add, "magma-totem-secondary",
+                        "Magma Totem (additional target)", new AbilityEffectDefinition
+                        {
+                            Key = "magma-totem-secondary-tick", EffectType = AbilityEffectTypes.DirectDamage,
+                            TargetType = AbilityTargetTypes.Enemy, SchoolKey = pulse.SchoolKey,
+                            ResolutionType = pulse.ResolutionType, CanMiss = pulse.CanMiss, CanCrit = pulse.CanCrit,
+                            MinimumValue = pulse.MinimumValue, MaximumValue = pulse.MaximumValue
+                        });
                 }
             }
             if (ev.Type!=CombatEventType.Damage || ev.ResultKey is not ("hit" or "critical") ||

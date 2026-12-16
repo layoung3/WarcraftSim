@@ -1,5 +1,7 @@
 # Shaman tuning for build 71427
 
+See the [updated 99th-percentile comparison](Forever-Caster-spell-comparison.md) for current results. Earlier benchmark tables below are historical.
+
 The [generated spell rows and rank curves](https://github.com/wowsims/forever/blob/7f10bcf381a8bcfce5163a0b66085293f05437fb/sim/core/spelldata/spells_auto_gen.go) from push 115073 supply the values below. These are client-data assumptions except where combat evidence is cited. They supersede the corresponding pre-change observations in [the ability audit](Forever-all-class-abilities.md).
 
 - Mana Tide rank 4 (1325257) restores 363 mana every three seconds. Four uncapped pulses total 1,452. [EV-0304](https://github.com/wowsims/forever/blob/7f10bcf381a8bcfce5163a0b66085293f05437fb/docs/evidence/EV-0304-enrage-on-crits-taken.md) reports both 290 and 363 during the rollout. Set ManaTideManaPerTick to 290 for an older recording.

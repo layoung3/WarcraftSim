@@ -15,6 +15,10 @@ public sealed class BalanceDruidSimRequest
     // Catalog selections are executable only on the explicitly prepared path.
     public ForeverExternalModifierSelection ExternalModifiers {get;set;}=new();
     public int Seed {get;set;}=134001;
+    // When populated, these identities replace the permanent secondary targets.
+    public List<SoloDpsAddWindow> AddWindows { get; set; } = [];
+    public List<RotationPause> RotationPauses { get; set; } = [];
+    public List<BossDamageWindow> DamageWindows { get; set; } = [];
     public decimal DurationSeconds {get;set;}=120m;
     public bool CaptureTimeline {get;set;}=true;
     public decimal TargetMaximumHealth {get;set;}=200000m;
@@ -25,6 +29,8 @@ public sealed class BalanceDruidSimRequest
     public bool UseMoonfire {get;set;}=true;
     public bool UseInsectSwarm {get;set;}=true;
     public bool UseStarfire {get;set;}=true;
+    // Optional single channel at the first legal decision on or after this time.
+    public decimal? HurricaneAtSeconds { get; set; }
     public bool UseHurricane {get;set;}=false;
     public bool UseFaerieFire {get;set;}=false;
     public bool UseThorns {get;set;}=false;

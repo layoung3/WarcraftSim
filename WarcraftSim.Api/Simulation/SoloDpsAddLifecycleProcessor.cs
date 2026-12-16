@@ -20,6 +20,26 @@ public sealed class SoloDpsAddLifecycleProcessor(
     private readonly Dictionary<string,SoloDpsAddWindow> _adds=
         new(StringComparer.OrdinalIgnoreCase);
 
+    // Balance and Elemental have different historical static target numbering.
+    // Timed profiles use explicit target-N keys in either runner.
+    internal static bool CreateTimedAdds(SimulationContext context, List<SoloDpsAddWindow> windows)
+    {
+        if (windows == null || windows.Count > 8)
+            throw new ArgumentException("Choose up to eight timed enemies.");
+        foreach (var window in windows)
+        {
+            if (window?.TargetKey is not { } key || !key.StartsWith("target-", StringComparison.Ordinal) ||
+                !int.TryParse(key.AsSpan(7), out var id) || id <= 0 || key != $"target-{id}" ||
+                context.GetActor(key) != null || window.MageAoe != null || window.PreferCleaveGroup)
+                throw new ArgumentException("Timed enemies require unique target-N identities and boss-centered cleave.");
+            var add = new SimulationActorState { Key = key, Name = key, TeamKey = "enemy",
+                Level = 63, MaximumHealth = BenchmarkHealth };
+            add.InitializeHealth(BenchmarkHealth);
+            context.AddActor(add);
+        }
+        return windows.Count > 0;
+    }
+
     public void Process(SimulationContext ctx,CombatEvent ev)
     {
         if(options?.Enabled!=true)return;
@@ -44,7 +64,8 @@ public sealed class SoloDpsAddLifecycleProcessor(
                    add.HealthMilestones.Count>30)
                     throw new ArgumentException("Invalid scripted add timing, target or health milestones.");
                 if (add.CleaveGroup is < 0 or > CasterWindowLimit ||
-                    (add.CleaveGroup != null || add.PreferCleaveGroup) && ownerKey is not ("mage" or "warlock") ||
+                    add.CleaveGroup != null && ownerKey is not ("mage" or "warlock" or "shaman" or "druid") ||
+                    add.PreferCleaveGroup && ownerKey is not ("mage" or "warlock") ||
                     add.WarlockAoe != null && (ownerKey != "warlock" || add.WarlockAoe is not ("skip" or "rain-of-fire" or "hellfire")))
                     throw new ArgumentException("Check cleave group (0–32) and class area spells.");
                 var target=ctx.GetActor(add.TargetKey) ??

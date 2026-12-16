@@ -1,5 +1,7 @@
 # Balance Druid and Rogue mechanics for build 71427
 
+See the [updated 99th-percentile comparison](Forever-Caster-spell-comparison.md) for current results. Earlier benchmark tables below are historical.
+
 This update uses the [generated spell rows](https://github.com/wowsims/forever/blob/7f10bcf381a8bcfce5163a0b66085293f05437fb/sim/core/spelldata/spells_auto_gen.go) and the rank ladders from the [talent audit](Forever-all-class-talents.md). These changes predate the December 16 class tuning.
 
 ## Balance Druid

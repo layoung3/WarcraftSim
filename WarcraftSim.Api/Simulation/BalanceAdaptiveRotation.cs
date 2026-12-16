@@ -34,10 +34,14 @@ public static class BalanceAdaptiveRotation
             if(request.UseFaerieFire)keys.Add("faerie-fire");
             if(request.UseMoonfire)keys.Add("moonfire");
             if(request.UseInsectSwarm&&request.Talents.Rank("insect-swarm")>0)keys.Add("insect-swarm");
+            if(request.HurricaneAtSeconds.HasValue && request.UseHurricane)keys.Add("hurricane");
             if(request.UseStarfire)keys.Add("starfire");
-            if(request.UseHurricane)keys.Add("hurricane");
+            if(!request.HurricaneAtSeconds.HasValue && request.UseHurricane)keys.Add("hurricane");
             keys.Add("wrath");
         }
+        if (request.HurricaneAtSeconds is decimal start &&
+            (start < 0 || start >= request.DurationSeconds || !keys.Contains("hurricane")))
+            throw new ArgumentException("Scheduled Hurricane must be in the rotation and within the fight.");
         if(request.InnervateAtSeconds is decimal at &&
             (at<0m || at>=request.DurationSeconds || !keys.Contains("innervate")))
             throw new ArgumentException("Scheduled Innervate requires a time within the encounter and Innervate in the rotation.");
@@ -46,6 +50,9 @@ public static class BalanceAdaptiveRotation
         for(var i=0;i<keys.Count;i++)
         {
             var entry=new RotationEntry{Priority=i,AbilityKey=keys[i]};
+            if (keys[i] == "hurricane" && request.HurricaneAtSeconds is decimal time)
+                entry.Conditions.Add(new RotationConditionDefinition {
+                    ConditionType = RotationConditionTypes.CurrentTimeSeconds, Value = time });
             if(keys[i]=="innervate")
                 entry.Conditions.Add(request.InnervateAtSeconds is decimal timing
                     ? new RotationConditionDefinition {

@@ -99,7 +99,8 @@ public sealed class ForeverElementalShamanTuning
 public static class ForeverElementalShamanSpellbook
 {
     public static IReadOnlyList<AbilityDefinition> Create(ForeverElementalShamanTalents t,
-        ForeverElementalShamanTuning v, decimal spellPower, bool totemOfTheStorm = false)
+        ForeverElementalShamanTuning v, decimal spellPower, bool totemOfTheStorm = false,
+        decimal natureBonus = 0m, decimal fireBonus = 0m)
     {
         ArgumentNullException.ThrowIfNull(t); ArgumentNullException.ThrowIfNull(v);
         if (spellPower < 0m) throw new ArgumentException("Spell power cannot be negative.");
@@ -120,6 +121,8 @@ public static class ForeverElementalShamanSpellbook
         decimal[] alacrityReductions = [0m, .17m, .33m, .5m];
         var alacrityReduction = alacrityReductions[t.Rank("elemental-alacrity")];
         var convection = 1m - .02m*t.Rank("convection");
+        var naturePower = spellPower + natureBonus;
+        var firePower = spellPower + fireBonus;
         var nature = 1m + .01m*t.Rank("concussion");
         var fire = 1m + .05m*t.Rank("call-of-flame");
         // Totem of the Storm (23199, aura 28857) adds flat base damage before
@@ -127,15 +130,15 @@ public static class ForeverElementalShamanSpellbook
         var stormBonus = totemOfTheStorm ? 33m : 0m;
         var bolt = spell("lightning-bolt", "Lightning Bolt", v.LightningBoltMana * convection,
             Math.Max(1m,2.5m-alacrityReduction),0m,
-            impact("lightning-bolt-impact", "nature", (v.LightningBoltDamage+stormBonus+spellPower*.714m)*nature));
-        var chainEffect=impact("chain-lightning-impact","nature",(v.ChainLightningDamage+stormBonus+spellPower*.714m)*nature);
+            impact("lightning-bolt-impact", "nature", (v.LightningBoltDamage+stormBonus+naturePower*.714m)*nature));
+        var chainEffect=impact("chain-lightning-impact","nature",(v.ChainLightningDamage+stormBonus+naturePower*.714m)*nature);
         chainEffect.MaxTargets=3;
         var chain = spell("chain-lightning", "Chain Lightning",v.ChainLightningMana*convection,
             Math.Max(1m,2.5m-alacrityReduction),6m,chainEffect);
         chain.CooldownOnCastCompletion = true;
         var rank7=spell("lightning-bolt-rank7","Lightning Bolt Rank 7",v.Rank7LightningBoltMana*convection,
             Math.Max(1m,2.5m-alacrityReduction),0m,
-            impact("rank7-impact","nature",(v.Rank7LightningBoltDamage+stormBonus+spellPower*.714m*v.Rank7SpellPowerRetention)*nature));
+            impact("rank7-impact","nature",(v.Rank7LightningBoltDamage+stormBonus+naturePower*.714m*v.Rank7SpellPowerRetention)*nature));
         var shockDot = new AbilityEffectDefinition
         {
             Key="flame-shock-tick", EffectType=AbilityEffectTypes.PeriodicDamage,
@@ -145,43 +148,43 @@ public static class ForeverElementalShamanSpellbook
             IncludeExpirationBoundaryTick=true,
             // Flame Shock's DoT follows the landed direct Shock hit.
             DependsOnEffectKey="flame-shock-impact",
-            MinimumValue=(v.FlameShockTickDamage+spellPower*.10m)*fire,
-            MaximumValue=(v.FlameShockTickDamage+spellPower*.10m)*fire
+            MinimumValue=(v.FlameShockTickDamage+firePower*.10m)*fire,
+            MaximumValue=(v.FlameShockTickDamage+firePower*.10m)*fire
         };
         // Historical Enhancement Shamanistic Focus: Shock and Lightning Shield
         // spells cost 45% less Mana (not a current-client certification).
         var shockFocusMultiplier=t.Rank("shamanistic-focus")>0?.55m:1m;
         var flameShock = spell("flame-shock","Flame Shock",v.FlameShockMana*convection*shockFocusMultiplier,0m,6m-.2m*t.Rank("reverberation"),
-            impact("flame-shock-impact","fire",(v.FlameShockDirectDamage+spellPower*.214m)*fire),shockDot);
+            impact("flame-shock-impact","fire",(v.FlameShockDirectDamage+firePower*.214m)*fire),shockDot);
         var earthShock = spell("earth-shock", "Earth Shock",
             v.EarthShockMana * convection * shockFocusMultiplier, 0m,
             6m - .2m * t.Rank("reverberation"),
-            impact("earth-shock-impact", "nature", (v.EarthShockDamage + spellPower * .386m) * nature));
+            impact("earth-shock-impact", "nature", (v.EarthShockDamage + naturePower * .386m) * nature));
         earthShock.SharedCooldownGroupKey = "shaman-shocks";
         earthShock.SharedCooldownSeconds = earthShock.CooldownSeconds;
         flameShock.SharedCooldownGroupKey = "shaman-shocks";
         flameShock.SharedCooldownSeconds = flameShock.CooldownSeconds;
         var lava = spell("lava-burst", "Lava Burst",v.LavaBurstMana*convection,
             Math.Max(1m,2.5m-alacrityReduction),10m,
-            impact("lava-burst-impact","fire",(v.LavaBurstDamage+spellPower*.714m)*fire));
+            impact("lava-burst-impact","fire",(v.LavaBurstDamage+firePower*.714m)*fire));
         var searing=spell("searing-totem","Searing Totem Rank 6",170m*(1m-.05m*t.Rank("totemic-focus")),0m,0m,
             new AbilityEffectDefinition {
                 Key="searing-totem-tick",EffectType=AbilityEffectTypes.PeriodicDamage,
                 TargetType=AbilityTargetTypes.Enemy,SchoolKey="fire",ResolutionType=CombatResolutionTypes.Spell,
                 MitigationType=DamageMitigationTypes.None,CanMiss=false,CanCrit=true,
                 AuraKey="searing-totem",DurationSeconds=55m,TickIntervalSeconds=2m,
-                MinimumValue=(47m+spellPower*.017m)*(1m+.05m*t.Rank("call-of-flame")),
-                MaximumValue=(47m+spellPower*.017m)*(1m+.05m*t.Rank("call-of-flame"))
+                MinimumValue=(47m+firePower*.017m)*(1m+.05m*t.Rank("call-of-flame")),
+                MaximumValue=(47m+firePower*.017m)*(1m+.05m*t.Rank("call-of-flame"))
             });
-        // Forever 70532 Fire Nova R5: 226-252 Fire damage, 375 Mana,
+        // Forever 70532 Fire Nova R5: 239 base + 5 levels × 1.3 (408428), 375 Mana,
         // 10-second base cooldown. Requires a live source-owned Fire totem.
         // Historical-provisional Trial by Fire (ImprovedFireNova in the pinned
         // source) gives +10% damage and -2 seconds per rank, independently of
         // Call of Flame: gunba/wow-forever-sim@1cc5ae1e, sim/shaman/talents.go
-        // and fire_totems.go. Existing rank-5 base damage remains unchanged.
+        // and fire_totems.go.
         var trialByFireRank=t.Rank("trial-by-fire");
         var novaEffect=impact("fire-nova-impact","fire",
-            (239m+spellPower*.143m)*fire*(1m+.1m*trialByFireRank));
+            (245.5m+firePower*.143m)*fire*(1m+.1m*trialByFireRank));
         novaEffect.MaxTargets=9;
         var nova=spell("fire-nova","Fire Nova",375m,0m,10m-2m*trialByFireRank,novaEffect);
         nova.RequiredSourceAuraKeys.Add("shaman-fire-totem-active");
@@ -195,11 +198,11 @@ public static class ForeverElementalShamanSpellbook
         mastery.IsOffGlobalCooldown=true;
         mastery.GlobalCooldownSeconds=0m;
         var extraBolt = spell("lightning-overload-bolt", "Lightning Overload: Lightning Bolt",0m,0m,0m,
-            impact("overload-bolt-impact","nature",(v.LightningBoltDamage+stormBonus+spellPower*.714m)*nature*.5m));
+            impact("overload-bolt-impact","nature",(v.LightningBoltDamage+stormBonus+naturePower*.714m)*nature*.5m));
         var extraRank7 = spell("lightning-overload-bolt-rank7", "Lightning Overload: Lightning Bolt Rank 7",0m,0m,0m,
             impact("overload-rank7-impact","nature",rank7.Effects.Single().MinimumValue*.5m));
         var extraChain = spell("lightning-overload-chain", "Lightning Overload: Chain Lightning",0m,0m,0m,
-            impact("overload-chain-impact","nature",(v.ChainLightningDamage+stormBonus+spellPower*.714m)*nature*.5m));
+            impact("overload-chain-impact","nature",(v.ChainLightningDamage+stormBonus+naturePower*.714m)*nature*.5m));
         extraChain.Effects.Single().MaxTargets=3;
         // 16120 effects 693374 and 1377281. Apply once in the shared spellbook,
         // after Convection. Triggered copies have their own critical rolls.

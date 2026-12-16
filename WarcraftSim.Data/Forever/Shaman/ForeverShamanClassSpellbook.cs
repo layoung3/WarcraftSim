@@ -85,22 +85,7 @@ public static class ForeverShamanClassSpellbook
         // historical upstream232–258, retained in provenance notes.
         var nova = book["fire-nova"].Effects.Single();
         nova.MinimumValue = nova.MaximumValue = 239m * fire * (1m + .1m * rank("trial-by-fire"));
-        var magma = new AbilityDefinition
-        {
-            Key="magma-totem", Name="Magma Totem Rank 4", ClassKey="shaman",
-            GlobalCooldownSeconds=1m,
-            ResourceCosts=[new AbilityResourceCost {ResourceKey="mana",Amount=650m}],
-            Effects=[new AbilityEffectDefinition
-            {
-                Key="magma-totem-tick", EffectType=AbilityEffectTypes.PeriodicDamage,
-                TargetType=AbilityTargetTypes.Enemy,SchoolKey="fire",
-                ResolutionType=CombatResolutionTypes.Spell,CanMiss=false,CanCrit=true,
-                AuraKey="magma-totem",DurationSeconds=20m+10m*rank("trial-by-fire"),
-                TickIntervalSeconds=2m,IncludeExpirationBoundaryTick=true,MaxTargets=9,
-                MinimumValue=73m*fire,MaximumValue=73m*fire,
-                ScalingStatKey="spell-power",ScalingCoefficient=.033m*fire
-            }]
-        };
+        var magma = ForeverShamanSharedAbilities.CreateMagmaTotem(fire, rank("trial-by-fire"));
         book.Add(magma.Key,magma);
         if(rank("lightning-mastery")>0)
             book.Add("lightning-mastery",new AbilityDefinition

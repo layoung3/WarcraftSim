@@ -1,5 +1,6 @@
 """Offline 99th-percentile Elemental checks against a local API. No WCL calls."""
 import argparse
+from gloom_windows import apply_windows
 from dataclasses import dataclass
 import json
 import statistics
@@ -56,30 +57,41 @@ PAUSES = {
 RESIDUAL_MP5 = {"Ancient": 24.9, "Gharalis": 9.3, "Amethrax": 24.3, "Gloomlurker": 35.6}
 
 
-def run(base, fight, seed, pauses=False, bolt_filler=False, observed_regen=False):
+def run(base, fight, seed, pauses=False, bolt_filler=False, observed_regen=False, dynamic=True):
     stats = {"intellect": 20 + (fight.mana - 1376)/15, "spell-power": fight.spell_power,
              "spirit": fight.spirit, "mp5": fight.visible_mana * 5 / fight.seconds}
+    # Blightbark Hauberk and Rune of the Dawn are conditional on enemy type.
+    stats["spell-power"] += {"Ancient": 16, "Gharalis": 46}.get(fight.name, 0)
+    stats["critical-strike-rating"] = {"Ancient": 49, "Gharalis": 42, "Amethrax": 42, "Gloomlurker": 28}[fight.name]
+    if fight.name == "Gloomlurker":
+        stats["spell-critical-chance-percent"] = 3  # Moonkin Aura
+    stats["spell-penetration"] = {"Ancient": 0, "Gharalis": 9, "Amethrax": 12, "Gloomlurker": 10}[fight.name]
     if observed_regen:
         stats["mp5"] += RESIDUAL_MP5[fight.name]
     ranks = {"convection": fight.convection, "concussion": 5, "elemental-alacrity": 3,
              "call-of-flame": 3, "elemental-focus": 1, "lightning-overload": 3,
              "elemental-fury": 5, "call-of-thunder": 1, "elemental-mastery": 1,
              "thundering-strikes": fight.strikes, "shamanistic-focus": int(fight.shock_focus),
-             "mindfulness": 3, "tidal-focus": 5}
+             "mindfulness": 3, "tidal-focus": 5, "trial-by-fire": 2,
+             "totemic-focus": {"Gloomlurker": 5, "Amethrax": 3}.get(fight.name, 0)}
     equipment = {"items": []}
     if fight.name != "Gloomlurker":
         equipment["items"].append(dict(slotKey="relic", itemKey="23199", name="Totem of the Storm"))
     request = dict(seed=seed, durationSeconds=fight.seconds, captureTimeline=True,
                    talents=dict(elementalPointsSpent=37 if fight.shock_focus else 31,
                                 enhancementPointsSpent=6 if fight.shock_focus else fight.strikes,
-                                restorationPointsSpent=8, ranks=ranks),
-                   targetMaximumHealth=1000000, baseSpellHitPercent=94, spellCritPercent=10,
+                                restorationPointsSpent=8+ranks["totemic-focus"], ranks=ranks),
+                   targetMaximumHealth=1000000, baseSpellHitPercent=94, spellCritPercent=2.3,
                    useLavaBurst=False, useManaSpringTotem=False, majorManaPotionCharges=0,
                    targetCount=fight.targets, useFireNova=fight.name == "Gloomlurker",
                    useSpiritManaRegen=True, maintainCurseOfElements=True, flameShockPolicy="always",
                    character=dict(classKey="shaman", specializationKey="elemental",
                                   level=60, equipment=equipment, rulesetKey="wow-forever", baseStats=dict(values=stats)),
                    tuning=dict(flameShockDirectDamage=253.5, flameShockTickDamage=64, flameShockMana=345))
+    if dynamic and fight.name == "Gloomlurker":
+        apply_windows(request, "elemental")
+    if fight.name == "Gharalis":
+        request["damageWindows"] = [dict(spellId=1287664, start=108.674, end=163.86)]
     if pauses:
         request["rotationPauses"] = [dict(start=a, end=b) for a, b in PAUSES[fight.name]]
     if bolt_filler and fight.name in ("Gharalis", "Amethrax"):
@@ -89,7 +101,16 @@ def run(base, fight, seed, pauses=False, bolt_filler=False, observed_regen=False
         sim = json.load(response)
     events = sim["run"]["timeline"]
     result = {"dps": sim["dps"], "mana": sim["endingMana"], "gapPercent": 100 * (sim["dps"] / fight.dps - 1)}
-    for key in ("lightning-bolt", "chain-lightning", "flame-shock", "elemental-mastery", "fire-nova"):
+    for event in events:
+        if event["type"] != 6:
+            continue
+        damage_key = event["abilityKey"] + "-dps"
+        result[damage_key] = result.get(damage_key, 0) + event["amount"] / fight.seconds
+        if event["resultKey"] == "hit":
+            prefix = "" if event["targetActorKey"] == "target" else "add-"
+            key = prefix + event["abilityKey"] + ("-tick" if event["isPeriodic"] else "-hit")
+            result.setdefault(key, []).append(event["amount"])
+    for key in ("lightning-bolt", "chain-lightning", "flame-shock", "elemental-mastery", "fire-nova", "magma-totem"):
         result[key] = sum(e["type"] == 4 and e["abilityKey"] == key for e in events)
     return result
 
@@ -100,8 +121,16 @@ if __name__ == "__main__":
     parser.add_argument("--pauses", action="store_true", help="Apply observed pauses of at least 1.5 seconds")
     parser.add_argument("--bolt-filler", action="store_true", help="Skip Chain on Bolt-heavy Gharalis and Amethrax")
     parser.add_argument("--observed-regen", action="store_true", help="Include inferred passive MP5")
+    parser.add_argument("--static", action="store_true", help="Compare one and three static Gloomlurker targets")
     args = parser.parse_args()
     for fight in FIGHTS:
-        results = [run(args.base, fight, seed, args.pauses, args.bolt_filler, args.observed_regen) for seed in range(1, 51)]
-        print(fight.name, fight.targets, {k: round(statistics.mean(r[k] for r in results), 2)
-                                         for k in results[0]})
+        if not args.static and fight.name == "Gloomlurker" and fight.targets == 1:
+            continue
+        results = [run(args.base, fight, seed, args.pauses, args.bolt_filler, args.observed_regen, not args.static) for seed in range(1, 51)]
+        summary = {}
+        for key in sorted(set().union(*results)):
+            values = [r.get(key, 0) for r in results]
+            if key.endswith(("-hit", "-tick")):
+                values = [hit for r in results for hit in r.get(key, [])]
+            summary[key] = round(statistics.mean(values), 2)
+        print(fight.name, "timed" if fight.name == "Gloomlurker" and not args.static else fight.targets, summary)

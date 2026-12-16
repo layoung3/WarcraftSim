@@ -17,9 +17,11 @@ public sealed class BalanceHurricaneCleaveProcessor(string druidKey,
             ev.Amount is not >0m || ev.TargetActorKey is null) return;
         var caster=ctx.GetActor(druidKey);
         if(caster is null || !caster.Abilities.TryGetValue("hurricane",out var ability))return;
+        if (ctx.GetActor(ev.TargetActorKey) is not { } primary) return;
         var effect=ability.Definition.Effects.First(e=>e.Key=="hurricane-tick");
         foreach(var target in ctx.Actors.Values.Where(a=>a.IsAlive && a.TeamKey!=caster.TeamKey &&
-            a.Key!=ev.TargetActorKey).OrderBy(a=>a.Key,StringComparer.Ordinal).Take(maximumSecondaryTargets))
+            a.Key!=ev.TargetActorKey && ctx.InSameCleaveGroup(primary, a))
+            .OrderBy(a=>a.Key,StringComparer.Ordinal).Take(maximumSecondaryTargets))
         {
             executor.ExecuteBackgroundDirectDamage(ctx,caster,target,"hurricane-secondary",
                 "Hurricane (additional target)",new AbilityEffectDefinition {

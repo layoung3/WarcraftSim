@@ -30,20 +30,24 @@ public sealed class BalanceDruidSimRunner
         var roll=new ForeverCasterSoloSupport.SpellRolls(
             prepared.SpellHitPercent,prepared.SpellCritPercent,
             1.5m+request.Talents.Rank("vengeance")*.1m);
-        var executor=new AbilityExecutor(aura,new BalanceSpellPiercing(roll),new ForeverCasterSoloSupport.Unmitigated(),
+        var executor=new AbilityExecutor(aura,new CasterSpellPiercing(roll, request.DamageWindows),new ForeverCasterSoloSupport.Unmitigated(),
             abilityTimingProvider:baseline is null ? state : new ForeverEquipmentCastHasteTimingProvider(state));
         var potion=baseline is null ? new CasterManaPotionProcessor(actor,executor,
             request.MajorManaPotionCharges,request.MajorManaPotionBelowManaPercent) : null;
         var items=new CombatUseItemProcessor(request.CombatItems,executor,actor,"target","druid");
-        var priority=new PriorityRotationExecutor(rotation,"druid","target",executor,true);
+        var priority=new PriorityRotationExecutor(rotation,"druid","target",executor,true)
+        {
+            ResumeRotationAt = request.RotationPauses.Count == 0 ? null :
+                now => request.RotationPauses.FirstOrDefault(p => p.Start <= now && now < p.End)?.End
+        };
         var hurricane=new BalanceHurricaneCleaveProcessor("druid",executor,
             request.HurricaneSecondaryTargetLimit);
-        var thornsDamage=t.ThornsBaseDamage + (sp+actor.Stats.Get("nature-power"))*t.ThornsSpellPowerCoefficient;
+        var thornsDamage=t.ThornsBaseDamage + (sp+actor.Stats.Get("nature-power")+actor.Stats.Get("nature-spell-power"))*t.ThornsSpellPowerCoefficient;
         // Balance-only historical Naturalist and Nature-school Moonfury scaling.
         // Base/power conventions remain provisional; shared Feral is unchanged.
         // Restoration currently has no Thorns wiring.
         if(request.Talents.Rank("naturalist")!=0)
-            thornsDamage*=1m+request.Talents.Rank("naturalist")*.01m;
+            thornsDamage*=request.Talents.NaturalistMultiplier();
         if(request.Talents.Rank("moonfury")!=0)
             thornsDamage*=1m+request.Talents.Rank("moonfury")*.02m;
         if (request.Talents.UseBuild71427 && request.Talents.Rank("moonkin-form") > 0)
@@ -51,8 +55,10 @@ public sealed class BalanceDruidSimRunner
         var thorns=new FeralThornsProcessor("druid",request.UseThorns,thornsDamage);
         var absorbs=new AbsorbManager();
         var regen=new FiveSecondManaRegenerationProcessor("druid",t.ManaRegenPerSecond,
-            Math.Max(0m,actor.Stats.Get("mp5")),request.Talents.Rank("reflection")*.5m/3m);
-        var engine=new SimulationEngine([executor,aura,absorbs,raidDebuffs,
+            Math.Max(0m,actor.Stats.Get("mp5")),request.Talents.CastingRegenFraction());
+        var engine=new SimulationEngine([
+            new SoloDpsAddLifecycleProcessor(new() { Enabled = request.AddWindows.Count > 0, AddWindows = request.AddWindows }, "druid"),
+            executor,aura,absorbs,raidDebuffs,
             new ScriptedEncounterDamageProcessor(new ForeverCasterSoloSupport.Unmitigated(),absorbs,
                 modifyRawDamage: (context, defender, ev, raw) =>
                     ev.SchoolKey == "physical" && defender.ActiveAuras.Any(a =>
@@ -117,8 +123,8 @@ public sealed class BalanceDruidSimRunner
                     : "Eclipse grants two charges on completed Wrath, capped at four, for 15s. Each empowered Starfire consumes one charge.",
                 "Default priority maintains DoTs only when enough time remains and considers Eclipse, free-cast procs, expected throughput, Mana and encounter length. CustomPriority overrides it.",
                 baseline is null
-                    ? "Profiles represent provisional gear/enchants and assumed aggregate budgets. Trinket use, raid buffs, boss debuffs, moving targets and timed adds are not yet resolved by this solo runner."
-                    : "Prepared catalog gear, static enchants and selected self buffs carry source labels above. Dynamic trinket effects, selected target debuffs, moving targets and timed adds remain unsupported.",
+                    ? "Profiles represent provisional gear/enchants and assumed aggregate budgets. Trinket use, raid buffs, boss debuffs, moving targets are not yet resolved by this solo runner."
+                    : "Prepared catalog gear, static enchants and selected self buffs carry source labels above. Dynamic trinket effects, selected target debuffs, moving targets remain unsupported.",
                 "Hurricane III defaults to 1,495 mana with ten one-second ticks at 132 base damage per target.",
                 "Periodic hit/crit resolution is still based on the generic engine. The Omen proc rate and rank-60 spell-power scaling remain provisional.",
                 "CP152: Faerie Fire applies a target-owned 40s armor debuff, with rank 4 armor/mana verified; Balance deals no physical damage without external melee attackers.",
@@ -135,6 +141,8 @@ public sealed class BalanceDruidSimRunner
         request=CasterSimulationRequestSnapshot.Create(request);
         if(request.Talents is null||request.Tuning is null||request.CombatItems is null||request.Character is null||request.ExternalModifiers is null)
             throw new ArgumentException("Balance requires talents, tuning, items and a character.");
+        RotationPause.Validate(request.RotationPauses, request.DurationSeconds);
+        BossDamageWindow.Validate(request.DamageWindows, request.DurationSeconds);
         request.Talents.Validate();request.CombatItems.Validate("druid");
         if(request.MajorManaPotionCharges is <0 or >20 ||
             request.MajorManaPotionBelowManaPercent is <0m or >100m)
@@ -163,6 +171,7 @@ public sealed class BalanceDruidSimRunner
         var (ctx,actor,boss,sp,maxMana)=ForeverCasterSoloSupport.Create(request.Character,
             "druid","balance",request.Seed,request.DurationSeconds,request.CaptureTimeline,
             request.MaximumHealth,request.TargetMaximumHealth,request.StartingManaPercent,cancellationToken,baseline,
+            intellectMultiplier:request.Talents.Rank("heart-of-the-wild") is > 0 and var heart ? 1m + .02m * heart : 1m,
             externalModifiers:request.ExternalModifiers,preparationNotes:preparationNotes);
         // WoWSims Forever, sim/core/mana_regen_test.go. This is a private
         // request snapshot. Only the Spirit component is multiplied by Innervate.
@@ -171,14 +180,17 @@ public sealed class BalanceDruidSimRunner
             t.ManaRegenPerSecond=6.25m+Math.Max(0m,actor.Stats.Get("spirit"))/8m;
             preparationNotes.Add($"Level 60 Spirit grants {t.ManaRegenPerSecond:0.###} mana/s outside the five-second rule. The manual rate is ignored.");
         }
-        for (var i=1;i<=request.AdditionalTargets;i++)
+        if (!SoloDpsAddLifecycleProcessor.CreateTimedAdds(ctx, request.AddWindows))
         {
-            var add=new SimulationActorState {Key=$"target-{i}",TeamKey="enemy",
-                Level=63,Name="Hurricane target",MaximumHealth=request.TargetMaximumHealth};
-            add.InitializeHealth(add.MaximumHealth);ctx.AddActor(add);
+            for (var i=1;i<=request.AdditionalTargets;i++)
+            {
+                var add=new SimulationActorState {Key=$"target-{i}",TeamKey="enemy",
+                    Level=63,Name="Hurricane target",MaximumHealth=request.TargetMaximumHealth};
+                add.InitializeHealth(add.MaximumHealth);ctx.AddActor(add);
+            }
         }
         foreach (var spell in ForeverBalanceDruidSpellbook.Create(request.Talents, t, sp,
-            actor.Stats.Get("arcane-power"), actor.Stats.Get("nature-power")))
+            actor.Stats.Get("arcane-power")+actor.Stats.Get("arcane-spell-power"), actor.Stats.Get("nature-power")+actor.Stats.Get("nature-spell-power")))
         {
             if (request.Talents.UseBuild71427 && !request.UseEclipse && spell.Key == "wrath")
                 spell.Effects[0].BonusCriticalChancePercent = 0m;
@@ -307,7 +319,7 @@ public sealed class BalanceDruidSimRunner
             // Sustained casting suppresses Spirit. Avoid budgeting a whole horizon
             // of out-of-combat regen or extending a temporary Innervate.
             var regen=Math.Max(0m,actor.Stats.Get("mp5"))/5m+
-                r.Tuning.ManaRegenPerSecond*r.Talents.Rank("reflection")*.5m/3m;
+                r.Tuning.ManaRegenPerSecond*r.Talents.CastingRegenFraction();
             // Reserve a modest horizon of cheap Wrath casts; do not reserve the whole
             // 300s fight, which would incorrectly refuse all profitable Starfires.
             var horizon=Math.Min(35m,remaining);
@@ -324,8 +336,8 @@ public sealed class BalanceDruidSimRunner
                 return false;
             if(r.RotationPolicy=="legacy")return CanAffordStarfireOverRemainingFight(ctx);
             if(!CanAffordStarfireOverRemainingFight(ctx))return false;
-            var wrathDamage=(r.Tuning.WrathDamage+(spellPower+actor.Stats.Get("nature-power"))*.571m);
-            var starfireDamage=(r.Tuning.StarfireDamage+spellPower+actor.Stats.Get("arcane-power"));
+            var wrathDamage=(r.Tuning.WrathDamage+(spellPower+actor.Stats.Get("nature-power")+actor.Stats.Get("nature-spell-power"))*.571m);
+            var starfireDamage=(r.Tuning.StarfireDamage+spellPower+actor.Stats.Get("arcane-power")+actor.Stats.Get("arcane-spell-power"));
             var wrathTime=Math.Max(1.5m,2m-r.Talents.WrathSpeedRank()*.1m);
             var starfireTime=Math.Max(1.5m,3.5m-r.Talents.StarfireSpeedRank()*.1m-
                 (stacks>0?_eclipseReduction:0m));
@@ -386,6 +398,8 @@ public sealed class BalanceDruidSimRunner
             {
                 if(ev.Type==CombatEventType.AbilityCastStarted)
                 {
+                    if (ev.AbilityKey == "hurricane" && r.HurricaneAtSeconds.HasValue)
+                        rotation.Entries.Single(e => e.AbilityKey == "hurricane").IsEnabled = false;
                     if(ev.AbilityKey=="starfire"&&_charges>0)
                     {
                         _empoweredCast=ev.AbilityExecutionId;
@@ -414,6 +428,7 @@ public sealed class BalanceDruidSimRunner
                     }
                 }
                 if(ev.Type==CombatEventType.Damage&&!ev.IsPeriodic&&!ev.IsChannelTick&&
+                    ev.AbilityKey!="hurricane-secondary"&&
                     (ev.ResultKey is "hit" or "critical"))
                 {
                     if (r.Talents.UseBuild71427 && ev.AbilityKey == "wrath")
@@ -439,7 +454,9 @@ public sealed class BalanceDruidSimRunner
                         r.Talents.Rank("moonkin-form") > 0)
                         TryOmen(ctx, "innervate");
                     if (ev.Type == CombatEventType.AbilityCastStarted && ev.AbilityKey == "hurricane")
-                        TryOmen(ctx, "hurricane", 1 + Math.Min(r.AdditionalTargets, r.HurricaneSecondaryTargetLimit));
+                        TryOmen(ctx, "hurricane", 1 + Math.Min(r.HurricaneSecondaryTargetLimit,
+                            ctx.Actors.Values.Count(a => a.IsAlive && a.TeamKey == "enemy" && a.Key != "target" &&
+                                ctx.InSameCleaveGroup(ctx.GetActor("target")!, a))));
                 }
             }
             if(ev.Type==CombatEventType.RotationDecision||ev.Type is
