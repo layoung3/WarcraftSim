@@ -1545,7 +1545,8 @@ const magePriorityOptions=[
  ['useBlizzard','Blizzard during adds',null,'frost'],
  ['useFrostNova','Frost Nova during adds',null,'frost'],
  ['useIceBarrier','Ice Barrier','ice-barrier','frost'],
- ['useColdSnap','Cold Snap for Ice Lance','cold-snap','frost'],
+ ['useConeOfCold','Cone of Cold at five Winter’s Chill stacks (set boss distance to 10 yards or less)',null,'frost'],
+ ['useColdSnap','Cold Snap for Ice Lance or Cone of Cold','cold-snap','frost'],
  ['useCombustion','Combustion','combustion'],
  ['useFrostfireBolt','Frostfire Bolt filler'],
  ['useScorch','Maintain Improved Scorch or use Scorch as filler if untalented',null,'fire'],
@@ -2358,7 +2359,7 @@ function renderRaidSettings(){
   const row=document.createElement('div');row.className='settings-grid';
   for(const key of ['start','end']){
    const label=document.createElement('label'),input=document.createElement('input');
-   label.textContent='Spell '+window.spellId+' '+key+' (s)';
+   label.textContent=(window.isTransition?'No damage transition':'Spell '+window.spellId)+' '+key+' (s)';
    input.type='number';input.min='0';input.step='any';input.value=window[key];
    input.addEventListener('change',()=>{window[key]=Number(input.value);buildDirty=true;});
    label.append(input);row.append(label);
@@ -2836,7 +2837,7 @@ renderSoloScript=function(){
 $('addSoloEnemy').addEventListener('click',()=>{
  soloScript.addWindows ||= [];
  const cls=$('classKey').value;
- const max=cls==='warrior'?3:8;
+ const max=cls==='warrior'?3:cls==='mage'?32:8;
  const group=Number($('soloAddGroupCount').value);
  if(!Number.isInteger(group)||group<1||group>max ||
    soloScript.addWindows.length+group>max){

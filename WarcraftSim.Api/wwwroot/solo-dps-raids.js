@@ -7,19 +7,19 @@ const ForeverRaids=(()=>{
   [barrow,"Deepscar Matriarch"],
   [barrow,"Khalith the Dreadspinner","Life Mate (1308290). Both targets remain active.", "pair"],
   [barrow,"Elder Tangleclaw","Summon Totem (1298801) and Earth Totem (1299020). One two-totem wave with four Rumblers.", "totems"],
-  [barrow,"Well of Sorrow"],
+  [barrow,"Well of Sorrow","Three adds from 32s every 40s. Assumes 15s uptime, up to ten full waves.","well"],
   [barrow,"Amethrax","Amethyst Attunement (1304518) has no confirmed player damage coefficient."],
   [barrow,"Del'lynar Songwood","Astral Presence (1297871) excludes immune images. Time Stop is outside this benchmark."],
   [barrow,"Ravus and Darlissa","Eternal Bondage (1292353, 1292357). Both targets remain active.", "pair"],
   [barrow,"Sonya Darkhallow"],
-  [hyjal,"Bandalar"],
+  [hyjal,"Bandalar","Seven adds per wave, first contacts at 26s and 88s. Staggered arrivals, estimated 18s uptime.","guardian"],
   [hyjal,"Ancient of Decay","Marked for Detonation (1258041). No movement penalty assumed."],
   [hyjal,"Time-Lost Battalion","Time-Lost (1291635). Soldier pack size is adjustable.", "pack"],
   [hyjal,"Sylvestris Dusksong","Stormwraith shares health (1272446). Elune’s Grace reduces boss damage taken by 99%.","pair",1272794],
-  [hyjal,"Old Gloomlurker","Renewing Fog (1289927). Assumes successful kiting out of healing range."],
-  [hyjal,"Gharalis the Abyssal","Unstable Possession increases boss damage taken by 20%.",null,1287664],
-  [hyjal,"Kathris the Haunted","Aura of Fear (1294620). No control loss assumed."],
-  [hyjal,"Elder Minderel","Crystallize increases Fire damage taken by 25%. Estimated from 8 kills, first window at 106.1s (observed 97–253s).",null,1293889],
+  [hyjal,"Old Gloomlurker","Renewing Fog (1289927). Assumes successful kiting out of healing range. One add every 42s from 40s for 16s, up to eight.","fog"],
+  [hyjal,"Gharalis the Abyssal","A 0.35s target swap just before Unstable Possession, then +20% damage until the estimated second swap. One active damage target.",null,1287664],
+  [hyjal,"Kathris the Haunted","Aura of Fear (1294620). Waves of 6, 8 and 10 adds. No control loss assumed.","haunted"],
+  [hyjal,"Elder Minderel","Crystallize increases Fire damage taken by 25%. Estimated from 8 kills, first window at 106.1s (observed 97–253s). Two early adds plus six recurring targets approximate the larger waves.","elders",1293889],
   [hyjal,"Anara Chillwind","Singularity (1293989). Assumes successful avoidance."],
   [hyjal,"Tracker Stillwind"],
   [hyjal,"Council of Thorns","Council size and co-target uptime are assumptions.","pack"],
@@ -71,7 +71,32 @@ const ForeverRaids=(()=>{
     despawnTimeSeconds,startingHealthPercent:100,healthMilestonesRelativeToSpawn:false,
     healthMilestones:pattern==='pair'?bossHealthMilestones.map(p=>({...p})):[]});
   }
+  // Observed damage spans are proxies for availability, not exact spawns.
+  // Sample and limitations: docs/audits/Forever-Mage-benchmark.md.
+  function timed(count,start,end){
+   if(start<duration)wave(Math.min(count,32-addWindows.length),start,Math.min(end,duration));
+  }
   switch(pattern){
+   case 'guardian':
+    for(let start=26;start<duration&&addWindows.length<28;start+=62)
+     for(const offset of [0,2,4,5,7,9,10])timed(1,start+offset,start+offset+18);
+    break;
+   case 'haunted':
+    for(const [count,fraction] of [[6,.23],[8,.52],[10,.85]]){
+     const start=time(fraction);
+     timed(count,start,start+13);
+    }
+    break;
+   case 'fog':
+    for(let start=40;start<duration&&addWindows.length<8;start+=42)timed(1,start,start+16);
+    break;
+   case 'well':
+    for(let start=32;start<duration&&addWindows.length<30;start+=40)timed(3,start,start+15);
+    break;
+   case 'elders':
+    timed(1,7,62);timed(1,7,88);
+    for(let start=66;start<duration&&addWindows.length<8;start+=60)timed(1,start,start+16);
+    break;
    case 'pair':wave(1,0,duration);break;
    case 'pack':wave(2,0,duration);break;
    case 'totems':wave(2,time(.25),time(.45));wave(4,time(.3),time(.5));break;
@@ -83,6 +108,10 @@ const ForeverRaids=(()=>{
    // Crystallize first application varies by pull. Later intervals stabilize.
    for(let start=106.1;start<duration;start=start===106.1?147.5:start+45)
     damageWindows.push({spellId:id,start,end:Math.min(duration,start+10)});
+  }else if(id===1287664){
+   const start=time(.54);
+   damageWindows.push({spellId:id,start:Number((start-.35).toFixed(3)),end:start,isTransition:true},
+    {spellId:id,start,end:time(.875)});
   }else if(id)damageWindows.push({spellId:id,start:time(.4),end:time(.5)});
   return {profile,enabled:true,startingHealthPercent:100,bossHealthMilestones,addWindows,damageWindows};
  }

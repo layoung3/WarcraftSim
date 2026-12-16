@@ -12,6 +12,8 @@ public sealed class SoloDpsAddLifecycleProcessor(
     SoloDpsEncounterScript? options,string ownerKey,string bossKey="target")
     : ICombatEventProcessor
 {
+    // Total scripted identities across waves. Spell target caps remain per impact.
+    public const int MageWindowLimit=32;
     public const string SpawnEvent="solo-dps-add-spawn";
     public const string DespawnEvent="solo-dps-add-despawn";
     public const decimal BenchmarkHealth=1_000_000_000_000_000_000m;
@@ -23,8 +25,9 @@ public sealed class SoloDpsAddLifecycleProcessor(
         if(options?.Enabled!=true)return;
         if(ev.Type==CombatEventType.SimulationStarted)
         {
-            if(options.AddWindows is null || options.AddWindows.Count>8)
-                throw new ArgumentException("Solo DPS supports at most eight configured add windows.");
+            var limit=ownerKey=="mage" ? MageWindowLimit : 8;
+            if(options.AddWindows is null || options.AddWindows.Count>limit)
+                throw new ArgumentException($"Solo DPS supports at most {limit} configured add windows.");
             if(options.AddWindows.Select(x=>x?.TargetKey)
                 .Distinct(StringComparer.OrdinalIgnoreCase).Count()!=options.AddWindows.Count)
                 throw new ArgumentException("Duplicate scripted add identity.");

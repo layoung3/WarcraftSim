@@ -12,7 +12,7 @@ for(const [,name] of raids.roster){
    assert.ok(last<timeSeconds&&timeSeconds<duration);
    last=timeSeconds;
   }
-  assert.ok(script.addWindows.length<=8);
+  assert.ok(script.addWindows.length<=32);
   script.addWindows.forEach(({targetKey,spawnTimeSeconds,despawnTimeSeconds},i)=>{
    assert.equal(targetKey,"target-"+(i+1));
    assert.ok(spawnTimeSeconds>=0&&spawnTimeSeconds<despawnTimeSeconds&&despawnTimeSeconds<=duration);
@@ -37,3 +37,14 @@ assert.equal(raids.describe("Deepscar Matriarch").sample,undefined);
 const crystal=raids.create("Elder Minderel",195).damageWindows;
 assert.equal(JSON.stringify(crystal.map(w=>[w.start,w.end])),JSON.stringify([[106.1,116.1],[147.5,157.5],[192.5,195]]));
 assert.equal(raids.create("Elder Minderel",90).damageWindows.length,0);
+const spans=(boss,seconds)=>JSON.stringify(raids.create(boss,seconds).addWindows.map(w=>[w.spawnTimeSeconds,w.despawnTimeSeconds]));
+assert.equal(spans('Old Gloomlurker',90),'[[40,56],[82,90]]');
+assert.equal(spans('Well of Sorrow',72),'[[32,47],[32,47],[32,47]]');
+assert.equal(spans('Well of Sorrow',120),'[[32,47],[32,47],[32,47],[72,87],[72,87],[72,87],[112,120],[112,120],[112,120]]');
+assert.equal(spans('Elder Minderel',130),'[[7,62],[7,88],[66,82],[126,130]]');
+assert.equal(raids.create('Bandalar',176).addWindows.length,21);
+assert.equal(raids.create('Kathris the Haunted',229).addWindows.length,24);
+assert.equal(raids.create('Ancient of Decay',181).addWindows.length,0);
+const [swap,possession]=raids.create('Gharalis the Abyssal',200).damageWindows;
+assert.ok(swap.isTransition && swap.start===107.65 && swap.end===possession.start);
+assert.equal(possession.end,175);

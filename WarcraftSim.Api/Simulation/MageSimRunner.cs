@@ -35,7 +35,9 @@ public sealed class MageSimRunner
             !string.Equals(request.Character.SpecializationKey, request.Specialization, StringComparison.OrdinalIgnoreCase) ||
             request.DurationSeconds is <= 0m or > 1200m || request.TargetMaximumHealth <= 0m ||
             request.InputLatencyMs is < 0m or > 1000m ||
-            request.AdditionalTargets is < 0 or > 8 ||
+            request.AdditionalTargets is < 0 or > SoloDpsAddLifecycleProcessor.MageWindowLimit ||
+            (request.AdditionalTargets>8 && (request.SoloEncounter?.Enabled!=true ||
+                request.SoloEncounter.AddWindows?.Count!=request.AdditionalTargets)) ||
             request.MageMaximumHealth <= 0m || request.StartingManaPercent is < 0m or > 100m ||
             request.IncomingDamageAtSeconds is <0m ||
             request.IncomingDamageAmount <0m ||
@@ -420,6 +422,11 @@ public sealed class MageSimRunner
             SimulationActorState target, AbilityDefinition ability, AbilityEffectDefinition effect,
             CombatEffectDeliveryType deliveryType)
         {
+            // A target swap blocks impacts, including in-flight spells and periodic ticks.
+            if (target.Key=="target" && request.SoloEncounter is { Enabled:true } script &&
+                script.DamageWindows.Any(w=>w.IsTransition && context.CurrentTimeSeconds>=w.Start &&
+                    context.CurrentTimeSeconds<w.End))
+                return new CombatRollResult { Landed=false, ResultKey=CombatResultTypes.Immune, AmountMultiplier=0m };
             // Combat items and gear procs use the same executor. They are
             // not Mage spells, even if they deal Fire damage.
             if (ability.ClassKey != "mage" && !effect.CanMiss && !effect.CanCrit)
