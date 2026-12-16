@@ -340,6 +340,24 @@ public static class ForeverEquipmentCatalog
             var sourceItem=document.Items.FirstOrDefault(x=>x.Id==sourceEffect.ItemId);
             if(sourceItem is null)
                 throw new InvalidOperationException($"Equipment effect {sourceEffect.Key} references unknown item {sourceEffect.ItemId}.");
+            // The earlier accessory snapshot lacked a linked spell and used
+            // a historical passive amount. Keep the phase 2 review isolated.
+            if (sourceEffect.ItemId == 23046 && sourceEffect.SpellId == 28779 &&
+                sourceItem.SourceBuild == "1.60.1.70425")
+            {
+                sourceItem.Stats["spell-power"] = 40m;
+                sourceItem.SourceUrl = sourceEffect.SourceUrl;
+                sourceItem.SourceBuild = sourceEffect.SourceBuild;
+                sourceItem.VerificationStatus = "client";
+                sourceItem.SourceStatus = "published-forever-item";
+                sourceItem.SnapshotDate = "";
+                sourceItem.DataConfidence = "provisional";
+                sourceItem.ImplementationStatus = "dynamic";
+                sourceItem.Notes = ["Phase 2 values. Current acquisition unverified."];
+                sourceItem.Effects = [new() {
+                    Kind=sourceEffect.Kind, SpellId=sourceEffect.SpellId, Notes=sourceEffect.Description
+                }];
+            }
             // Mage snapshot rows carry tooltip text, without spell IDs. Only
             // bind reviewed single-effect items from an executable snapshot.
             if(sourceItem.MageSnapshot && sourceItem.VerificationStatus is "observed" or "client" &&

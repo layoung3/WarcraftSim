@@ -10,7 +10,7 @@ public sealed class Cp175F1BReviewedAccessories
     public void ReviewedAccessoryBatchIsInTheActualRuntimeCatalog()
     {
         var items=ForeverEquipmentCatalog.GetCatalog().Items;
-        int[] added={21712,23046,23047,23057,23058,23067,21583,21710,23053,288927,288928,288929,288931};
+        int[] added={21712,23047,23057,23058,23067,21583,21710,23053,288927,288928,288929,288931};
         foreach(var id in added)
         {
             var item=Assert.Single(items,x=>x.Id==id);
@@ -23,7 +23,10 @@ public sealed class Cp175F1BReviewedAccessories
         }
         Assert.Equal(15m,items.Single(x=>x.Id==23057).Stats["spell-power"]);
         Assert.Equal(64m,items.Single(x=>x.Id==23041).Stats["attack-power"]);
-        Assert.Equal(30m,items.Single(x=>x.Id==23046).Stats["spell-power"]);
+        var essence=items.Single(x=>x.Id==23046);
+        Assert.Equal(40m,essence.Stats["spell-power"]);
+        Assert.Contains("wowsims/forever",essence.SourceUrl);
+        Assert.Contains(essence.Effects,e=>e.SpellId==28779 && e.ExecutionStatus=="modeled");
         var hunterRing=items.Single(x=>x.Id==23067);
         Assert.Equal(new[]{"hunter"},hunterRing.AllowedClasses);
         Assert.True(hunterRing.UniqueEquipped);
@@ -45,11 +48,8 @@ public sealed class Cp175F1BReviewedAccessories
     public void PublishedUnsupportedOnUseEffectsNeverClaimExecution()
     {
         var items=ForeverEquipmentCatalog.GetCatalog().Items;
-        foreach(var id in new[]{23046,23047})
-        {
-            var item=items.Single(x=>x.Id==id);
-            Assert.Contains(item.Effects,e=>e.Kind=="unsupported"&&e.ExecutionStatus=="not-modeled");
-            Assert.DoesNotContain(item.Effects,e=>e.ExecutionStatus=="modeled");
-        }
+        var item=items.Single(x=>x.Id==23047);
+        Assert.Contains(item.Effects,e=>e.Kind=="unsupported"&&e.ExecutionStatus=="not-modeled");
+        Assert.DoesNotContain(item.Effects,e=>e.ExecutionStatus=="modeled");
     }
 }

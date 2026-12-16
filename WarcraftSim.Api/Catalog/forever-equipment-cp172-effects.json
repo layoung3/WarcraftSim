@@ -1198,6 +1198,206 @@
   ],
   "items": [
     {
+      "id": 647,
+      "name": "Destiny",
+      "requiredLevel": 52,
+      "allowedSlots": [
+        "main-hand"
+      ],
+      "quality": "epic",
+      "itemClass": "weapon",
+      "itemSubclass": "sword",
+      "allowedClasses": [
+        "warrior"
+      ],
+      "sourceBuild": "WoWSims Forever 30719d8",
+      "sourceUrl": "https://github.com/wowsims/forever/blob/30719d894e2140f8041bc0dbc976c8dfafbecade/assets/database/db.json",
+      "sourceStatus": "published-forever-weapon",
+      "verificationStatus": "client",
+      "dataConfidence": "provisional",
+      "implementationStatus": "dynamic",
+      "stats": {
+        "strength": 10
+      },
+      "weapon": {
+        "hand": "two-hand",
+        "type": "sword",
+        "minimumDamage": 155,
+        "maximumDamage": 233,
+        "speedSeconds": 3.6
+      },
+      "effects": [
+        {
+          "kind": "proc-stats",
+          "spellId": 17152,
+          "executionStatus": "modeled",
+          "notes": "1 PPM from landed attacks with this weapon. 200 Strength for 12 seconds."
+        }
+      ],
+      "notes": [
+        "Provisional Warrior catalog support. Other classes require separate proficiency review."
+      ]
+    },
+    {
+      "id": 811,
+      "name": "Axe of the Deep Woods",
+      "requiredLevel": 52,
+      "allowedSlots": [
+        "main-hand"
+      ],
+      "quality": "epic",
+      "itemClass": "weapon",
+      "itemSubclass": "axe",
+      "allowedClasses": [
+        "warrior"
+      ],
+      "sourceBuild": "WoWSims Forever 30719d8",
+      "sourceUrl": "https://github.com/wowsims/forever/blob/30719d894e2140f8041bc0dbc976c8dfafbecade/assets/database/db.json",
+      "sourceStatus": "published-forever-weapon",
+      "verificationStatus": "client",
+      "dataConfidence": "provisional",
+      "implementationStatus": "dynamic",
+      "stats": {},
+      "weapon": {
+        "hand": "one-hand",
+        "type": "axe",
+        "minimumDamage": 78,
+        "maximumDamage": 146,
+        "speedSeconds": 2.7
+      },
+      "effects": [
+        {
+          "kind": "proc-damage",
+          "spellId": 18104,
+          "executionStatus": "modeled",
+          "notes": "1.9 PPM from landed attacks with this weapon. 105–147 Nature damage."
+        }
+      ],
+      "notes": [
+        "Provisional Warrior catalog support. Other classes require separate proficiency review."
+      ]
+    },
+    {
+      "id": 11803,
+      "name": "Force of Magma",
+      "requiredLevel": 51,
+      "allowedSlots": [
+        "main-hand"
+      ],
+      "quality": "rare",
+      "itemClass": "weapon",
+      "itemSubclass": "mace",
+      "allowedClasses": [
+        "warrior"
+      ],
+      "sourceBuild": "WoWSims Forever 30719d8",
+      "sourceUrl": "https://github.com/wowsims/forever/blob/30719d894e2140f8041bc0dbc976c8dfafbecade/assets/database/db.json",
+      "sourceStatus": "published-forever-weapon",
+      "verificationStatus": "client",
+      "dataConfidence": "provisional",
+      "implementationStatus": "dynamic",
+      "stats": {
+        "strength": 14
+      },
+      "weapon": {
+        "hand": "two-hand",
+        "type": "mace",
+        "minimumDamage": 123,
+        "maximumDamage": 185,
+        "speedSeconds": 3.2
+      },
+      "effects": [
+        {
+          "kind": "proc-damage",
+          "spellId": 18086,
+          "executionStatus": "modeled",
+          "notes": "2 PPM from landed attacks with this weapon. 182 Fire damage."
+        }
+      ],
+      "notes": [
+        "Provisional Warrior catalog support. Other classes require separate proficiency review."
+      ]
+    },
+    {
+      "id": 13053,
+      "name": "Doombringer",
+      "requiredLevel": 55,
+      "allowedSlots": [
+        "main-hand"
+      ],
+      "quality": "rare",
+      "itemClass": "weapon",
+      "itemSubclass": "sword",
+      "allowedClasses": [
+        "warrior"
+      ],
+      "sourceBuild": "WoWSims Forever 30719d8",
+      "sourceUrl": "https://github.com/wowsims/forever/blob/30719d894e2140f8041bc0dbc976c8dfafbecade/assets/database/db.json",
+      "sourceStatus": "published-forever-weapon",
+      "verificationStatus": "client",
+      "dataConfidence": "provisional",
+      "implementationStatus": "dynamic",
+      "stats": {},
+      "weapon": {
+        "hand": "two-hand",
+        "type": "sword",
+        "minimumDamage": 115,
+        "maximumDamage": 173,
+        "speedSeconds": 2.8
+      },
+      "effects": [
+        {
+          "kind": "proc-damage",
+          "spellId": 18211,
+          "executionStatus": "modeled",
+          "notes": "0.75 PPM from landed attacks with this weapon. 161–301 Shadow damage."
+        }
+      ],
+      "notes": [
+        "Provisional Warrior catalog support. Other classes require separate proficiency review."
+      ]
+    },
+    {
+      "id": 17068,
+      "name": "Deathbringer",
+      "requiredLevel": 60,
+      "allowedSlots": [
+        "main-hand",
+        "off-hand"
+      ],
+      "quality": "epic",
+      "itemClass": "weapon",
+      "itemSubclass": "axe",
+      "allowedClasses": [
+        "warrior"
+      ],
+      "sourceBuild": "WoWSims Forever 30719d8",
+      "sourceUrl": "https://github.com/wowsims/forever/blob/30719d894e2140f8041bc0dbc976c8dfafbecade/assets/database/db.json",
+      "sourceStatus": "published-forever-weapon",
+      "verificationStatus": "client",
+      "dataConfidence": "provisional",
+      "implementationStatus": "dynamic",
+      "stats": {},
+      "weapon": {
+        "hand": "one-hand",
+        "type": "axe",
+        "minimumDamage": 104,
+        "maximumDamage": 195,
+        "speedSeconds": 2.9
+      },
+      "effects": [
+        {
+          "kind": "proc-damage",
+          "spellId": 1305398,
+          "executionStatus": "modeled",
+          "notes": "1.95 PPM from landed attacks with this weapon. 105–175 Shadow damage."
+        }
+      ],
+      "notes": [
+        "Provisional Warrior catalog support. Other classes require separate proficiency review."
+      ]
+    },
+    {
       "id": 18820,
       "name": "Talisman of Ephemeral Power",
       "dataConfidence": "provisional",
@@ -1337,6 +1537,112 @@
     }
   ],
   "effects": [
+    {
+      "key": "destiny",
+      "itemId": 647,
+      "spellId": 17152,
+      "kind": "proc-stats",
+      "trigger": "melee-hit",
+      "procRateMode": "ppm",
+      "procsPerMinute": 1,
+      "provisional": true,
+      "sourceBuild": "WoWSims Forever 30719d8",
+      "sourceUrl": "https://github.com/wowsims/forever/blob/30719d894e2140f8041bc0dbc976c8dfafbecade/assets/database/db.json",
+      "modeled": true,
+      "description": "1 PPM from landed attacks with this weapon. 200 Strength for 12 seconds.",
+      "statBonuses": {
+        "strength": 200
+      },
+      "durationSeconds": 12
+    },
+    {
+      "key": "deep-woods-wrath",
+      "itemId": 811,
+      "spellId": 18104,
+      "kind": "proc-damage",
+      "trigger": "melee-hit",
+      "procRateMode": "ppm",
+      "procsPerMinute": 1.9,
+      "provisional": true,
+      "sourceBuild": "WoWSims Forever 30719d8",
+      "sourceUrl": "https://github.com/wowsims/forever/blob/30719d894e2140f8041bc0dbc976c8dfafbecade/assets/database/db.json",
+      "modeled": true,
+      "description": "1.9 PPM from landed attacks with this weapon. 105–147 Nature damage.",
+      "damage": 126,
+      "damageSpread": 21,
+      "school": "nature"
+    },
+    {
+      "key": "force-of-magma",
+      "itemId": 11803,
+      "spellId": 18086,
+      "kind": "proc-damage",
+      "trigger": "melee-hit",
+      "procRateMode": "ppm",
+      "procsPerMinute": 2,
+      "provisional": true,
+      "sourceBuild": "WoWSims Forever 30719d8",
+      "sourceUrl": "https://github.com/wowsims/forever/blob/30719d894e2140f8041bc0dbc976c8dfafbecade/assets/database/db.json",
+      "modeled": true,
+      "description": "2 PPM from landed attacks with this weapon. 182 Fire damage.",
+      "damage": 182,
+      "damageSpread": 0,
+      "school": "fire"
+    },
+    {
+      "key": "doombringer",
+      "itemId": 13053,
+      "spellId": 18211,
+      "kind": "proc-damage",
+      "trigger": "melee-hit",
+      "procRateMode": "ppm",
+      "procsPerMinute": 0.75,
+      "provisional": true,
+      "sourceBuild": "WoWSims Forever 30719d8",
+      "sourceUrl": "https://github.com/wowsims/forever/blob/30719d894e2140f8041bc0dbc976c8dfafbecade/assets/database/db.json",
+      "modeled": true,
+      "description": "0.75 PPM from landed attacks with this weapon. 161–301 Shadow damage.",
+      "damage": 231,
+      "damageSpread": 70,
+      "school": "shadow"
+    },
+    {
+      "key": "deathbringer",
+      "itemId": 17068,
+      "spellId": 1305398,
+      "kind": "proc-damage",
+      "trigger": "melee-hit",
+      "procRateMode": "ppm",
+      "procsPerMinute": 1.95,
+      "provisional": true,
+      "sourceBuild": "WoWSims Forever 30719d8",
+      "sourceUrl": "https://github.com/wowsims/forever/blob/30719d894e2140f8041bc0dbc976c8dfafbecade/assets/database/db.json",
+      "modeled": true,
+      "description": "1.95 PPM from landed attacks with this weapon. 105–175 Shadow damage.",
+      "damage": 140,
+      "damageSpread": 35,
+      "school": "shadow"
+    },
+    {
+      "key": "essence-of-sapphiron",
+      "itemId": 23046,
+      "spellId": 28779,
+      "kind": "on-use",
+      "trigger": "manual",
+      "provisional": true,
+      "sourceBuild": "WoWSims Forever 30719d8",
+      "sourceUrl": "https://github.com/wowsims/forever/blob/30719d894e2140f8041bc0dbc976c8dfafbecade/assets/database/db.json",
+      "modeled": true,
+      "statBonuses": {
+        "spell-power": 130
+      },
+      "durationSeconds": 20,
+      "cooldownSeconds": 120,
+      "sharedCooldownGroup": "trinket-on-use",
+      "sharedCooldownSeconds": 20,
+      "autoUse": true,
+      "description": "130 spell power for 20s, 120s cooldown."
+    },
     {
       "key": "weakness-analyzer",
       "itemId": 272438,

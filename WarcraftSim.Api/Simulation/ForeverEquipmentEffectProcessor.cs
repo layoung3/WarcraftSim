@@ -74,7 +74,12 @@ public sealed partial class ForeverEquipmentEffectProcessor : ICombatEventProces
             {
                 foreach(var e in ForeverEquipmentEffectsCatalog.GetCatalog().Effects
                     .Where(x=>x.ItemId==itemId && x.Modeled))
-                    Add(e,slot,0m);
+                {
+                    var speed=e.ProcRateMode=="ppm"
+                        ? ForeverEquipmentCatalog.FindItem(itemId).Weapon?.SpeedSeconds??0m
+                        : 0m;
+                    Add(e,slot,speed);
+                }
             }
             foreach(var spellId in new[]{selection.EnchantSpellId,selection.TemporaryEnchantSpellId})
             {
@@ -279,9 +284,7 @@ public sealed partial class ForeverEquipmentEffectProcessor : ICombatEventProces
             ? ev.ResolutionType==CombatResolutionTypes.Melee && ev.WeaponHandKey=="main-hand"
             : ev.SchoolKey=="physical" && ev.WeaponHandKey!="ranged" && ev.ResolutionType!="spell";
         var melee= !periodic && classifiedMelee &&
-            // An enchant belongs to its exact weapon hand; item/set procs
-            // must not accidentally be restricted to "trinket1"/"set-...".
-            MatchesEnchantHand(source,ev);
+            MatchesWeaponHand(source,ev);
         var ranged=!periodic && ev.WeaponHandKey=="ranged";
         var spell=!periodic && ev.ResolutionType=="spell";
         return e.Trigger switch
@@ -300,8 +303,12 @@ public sealed partial class ForeverEquipmentEffectProcessor : ICombatEventProces
         };
     }
 
-    private bool MatchesEnchantHand(Instance source,CombatEvent ev)
+    private bool MatchesWeaponHand(Instance source,CombatEvent ev)
     {
+        // Weapon procs require a hit with the equipped hand. Handless
+        // attacks, including Bloodthirst, retain the enchant-only rules below.
+        if(source.Effect.ItemId.HasValue && source.Slot is "main-hand" or "off-hand")
+            return string.Equals(source.Slot,ev.WeaponHandKey,StringComparison.OrdinalIgnoreCase);
         if(!source.Effect.EnchantSpellId.HasValue)return true;
         if(!string.IsNullOrWhiteSpace(ev.WeaponHandKey))
             return string.Equals(ev.WeaponHandKey,source.Slot,StringComparison.OrdinalIgnoreCase);
