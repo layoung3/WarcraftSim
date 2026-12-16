@@ -9,6 +9,9 @@
 <script src="/solo-dps-assumptions.js" defer></script>
 <script src="/solo-dps-comparison.js" defer></script>
 <script src="/solo-dps-events.js" defer></script>
+<script src="/solo-dps-bulk.js" defer></script>
+<script src="/solo-dps-insights.js" defer></script>
+<script src="/solo-dps-raids.js" defer></script>
 <script src="/solo-dps.js" defer></script>
 </head>
 <body>
@@ -44,7 +47,43 @@
     </nav>
     <section class="view active" id="view-equipment" role="tabpanel" aria-labelledby="tab-equipment">
       <div class="section-heading"><div><span class="eyebrow">CHARACTER GEAR</span><h1>Equipment</h1><p>Select a slot to browse eligible items and enchants.</p></div><button id="validateGear" class="subtle" type="button">Validate loadout</button></div>
+      <div id="mageBaselinePrompt" class="inline-note" hidden>
+        No verified level-60 stats for this Mage. Use historical estimates to simulate gear and talents.
+        <button class="subtle" type="button" id="enableMageEstimate">Use historical baseline</button>
+      </div>
+      <details id="bulkPanel" class="settings-group" hidden>
+        <summary>Bulk upgrades <span id="bulkCount"></span></summary>
+        <p class="inline-note">Equip your current gear first. In any slot, choose an item and optional enchant, then select “Add to bulk”. Add several versions of the same slot to compare enchants. Each row gets a turn as the new drop. Check the source for each supporting piece. Unknown sources default to raid. “Add page to bulk” uses the slot’s current enchants.</p>
+        <div class="bulk-line"><button type="button" class="subtle" id="bulkTier">Fill empty slots with Sorcerer’s Regalia</button><span id="bulkSet"></span></div>
+        <div id="bulkQueue"></div>
+        <div class="bulk-line">
+          <label>Max swaps<input id="bulkDepth" type="number" min="1" max="6" value="3"></label>
+          <label>Runs per build<input id="bulkRuns" type="number" min="1" max="100" value="20"></label>
+          <span id="bulkEstimate"></span>
+          <button type="button" class="simulate" id="bulkRun">Compare to equipped</button>
+          <button type="button" class="subtle" id="bulkClear" hidden>Clear queue</button>
+          <button type="button" class="subtle" id="bulkCancel" hidden>Stop</button>
+        </div>
+        <p id="bulkStatus" role="status" class="inline-note"></p>
+        <div id="bulkResults"></div>
+      </details>
       <div class="gear-board"><div class="paper-doll"><div class="doll-ring" aria-hidden="true"><span>60</span><small>EQUIPMENT</small></div><div id="gearRows" class="slot-grid"></div></div></div>
+      <div id="gearConditions" hidden>
+        <div id="gearThresholds"></div>
+        <details><summary>Custom conditional item bonuses</summary>
+          <p class="inline-note">Use these assumptions for effects missing from the catalog. Each bonus stacks with existing stats whenever its item is equipped and every filled condition matches the encounter. Find the item ID in the picker.</p>
+          <div class="settings-grid">
+            <label>Item ID<input id="conditionItem" type="number" min="1"></label>
+            <label>Biome<input id="conditionBiome" placeholder="forest"></label>
+            <label>Enemy type<input id="conditionEnemy" placeholder="undead"></label>
+            <label>Modifier<input id="conditionModifier" placeholder="night"></label>
+            <label>Stat<select id="conditionStat"><option value="spell-power">Spell power</option><option value="intellect">Intellect</option><option value="spirit">Spirit</option><option value="spell-critical-chance-percent">Spell crit %</option><option value="spell-hit-chance-percent">Spell hit %</option><option value="mp5">Mana per 5s</option><option value="fire-spell-power">Fire spell power</option><option value="frost-spell-power">Frost spell power</option></select></label>
+            <label>Amount<input id="conditionAmount" type="number" step="any"></label>
+          </div>
+          <button type="button" id="conditionAdd">Add bonus</button>
+        </details>
+        <div id="conditionRules"></div>
+      </div>
       <p id="gearStatus" class="inline-note" role="status"></p><p id="catalogCoverage" class="inline-note" role="status">Loading offline catalog coverage…</p>
     </section>
     <section class="view" id="view-talents" role="tabpanel" aria-labelledby="tab-talents" hidden>
@@ -64,6 +103,35 @@
     <section class="view" id="view-encounter" role="tabpanel" aria-labelledby="tab-encounter" hidden>
       <div class="section-heading"><div><span class="eyebrow">SIMULATION SETUP</span><h1>Encounter</h1><p>Adjust supported conditions without touching JSON.</p></div></div>
       <p id="classCapabilityNotes" class="inline-note" role="status">Class controls are resolved from current engine capability metadata.</p>
+      <div class="settings-group" id="mageRaid" hidden>
+       <h2>Raid benchmark</h2>
+       <div class="settings-grid">
+        <label>Fight template<select id="raidProfile"><option value="">Custom / clear script</option></select></label>
+        <button type="button" id="applyRaid" class="subtle">Replace script at current duration</button>
+       </div>
+       <p class="inline-note"><span id="raidDescription"></span> <a id="raidSource" target="_blank" rel="noopener">Fight source</a></p>
+       <p class="inline-note">Estimated times and pack sizes. Reapply after changing duration. Edit HP steps and enemies below. Paired targets start with matching HP scripts. Incoming damage and movement are excluded.</p>
+       <strong id="activeRaid"></strong>
+       <div id="raidWindows"></div>
+       <button type="button" id="addRaidWindow" class="subtle" hidden>Repeat boss effect</button>
+       <h3>Equipment conditions</h3>
+       <div class="settings-grid">
+        <label>Enemy type<input id="raidEnemy" list="raidEnemyTypes" placeholder="Unspecified"></label>
+        <datalist id="raidEnemyTypes"><option>beast</option><option>demon</option><option>dragonkin</option><option>elemental</option><option>giant</option><option>humanoid</option><option>mechanical</option><option>undead</option>
+         <option>dinosaur</option><option>dwarf</option><option>elf</option><option>furbolg</option><option>gnome</option>
+         <option>murloc</option><option>naga</option><option>ogre</option><option>orc</option><option>plant</option>
+         <option>qiraji</option><option>satyr</option><option>silithid</option><option>swine</option><option>troll</option><option>worgen</option>
+        </datalist>
+        <label>Biome<input id="raidBiome" list="raidBiomes" placeholder="Unspecified"></label>
+        <datalist id="raidBiomes">
+         <option value="forest">Forest or grassland</option><option value="marsh">Marsh or swamp</option>
+         <option value="mountain">Mountainous</option><option>snowy</option><option>volcanic</option>
+         <option>desert</option><option>wasteland</option><option>haunted</option><option value="city">Stronghold or city</option>
+        </datalist>
+        <label>Special modifiers<input id="raidModifiers" placeholder="Comma-separated names"></label>
+       </div>
+       <p class="inline-note">These conditions apply across the fight. Set unknown types manually. Only matching gear rules and consumables use them. <a href="https://xnwlk.github.io/WarlockSIM/data/trinkets.js" target="_blank" rel="noopener">Community condition names</a></p>
+      </div>
       <details class="settings-group" id="scriptedBossSection">
        <summary>Scripted solo boss health and Execute phase</summary>
        <p class="inline-note">Time-driven health for Solo DPS only. Health changes at each milestone (stepwise); actual damage does not prematurely end the benchmark. A final 0% at exactly the fight duration is only a display boundary.</p>
@@ -168,6 +236,7 @@
         <p id="distributionNotice" class="inline-note" role="status">One deterministic run. Distribution statistics require multiple iterations.</p>
         <div id="distributionSummary" class="result-metrics" hidden aria-label="DPS distribution"></div>
         <section id="resultWarnings" class="settings-group" aria-labelledby="resultWarningsHeading" hidden><h2 id="resultWarningsHeading">Warnings &amp; modeling notes</h2><div id="resultWarningList" class="compare-warnings" role="status" aria-live="polite"></div></section>
+        <section id="mageInsights" hidden aria-label="Mage analysis"></section>
         <div id="metrics" class="result-metrics"></div><h2>Ability damage &amp; usage</h2><p id="abilityCountNote" class="inline-note">Damage events include misses, zero-damage results and periodic ticks. Crits are included in this count.</p><div class="table-wrap"><table aria-describedby="abilityCountNote"><thead><tr><th>Ability</th><th>Uses</th><th>Damage events</th><th>Crits</th><th>Damage</th></tr></thead><tbody id="abilities"></tbody></table></div><details><summary>Raw simulation response</summary><pre id="raw"></pre></details><h2>Combat events</h2><label>Show events<select id="reportEventFilter"><option value="all">All supported events</option><option value="resources">Resource changes</option><option value="actions">Actions and cooldown usage</option><option value="auras">Buffs and debuffs</option><option value="encounter">Encounter phases and targets</option><option value="damage">Damage impacts</option></select></label><p id="reportEventStatus" class="inline-note" role="status"></p><div class="table-wrap"><table><thead><tr><th>Seconds</th><th>Event</th><th>Actor</th><th>Target</th><th>Ability</th><th>Details</th></tr></thead><tbody id="reportEvents"></tbody></table></div><details><summary>Captured combat timeline</summary><pre id="eventLog"></pre></details></div>
       <p id="resultEmpty" class="empty-state">No simulation yet. Configure your character and select <strong>Simulate</strong>.</p>
       <section class="comparison-workspace" aria-labelledby="compareHeading">
@@ -195,7 +264,7 @@
     <button type="button" role="tab" id="pickerTabEnchants" aria-controls="pickerEnchantsPanel" aria-selected="false">Enchants</button>
   </div>
   <div id="pickerItemsPanel" class="picker-items-panel" role="tabpanel" aria-labelledby="pickerTabItems">
-    <div class="picker-search"><label>Search items<input id="itemSearch" type="search" placeholder="Name or item ID"></label><label class="check-row"><input id="showCatalogAll" type="checkbox"> Browse all catalog records (unavailable items inspect-only)</label><button id="unequip" class="subtle" type="button">Unequip slot</button></div>
+    <div class="picker-search"><label>Search items<input id="itemSearch" type="search" placeholder="Name or item ID"></label><label>Source<select id="itemSource"><option value="">All sources</option><option value="raid">Raid</option><option value="dungeon">Dungeon</option><option value="other">Other</option><option value="unknown">Unknown</option></select></label><label class="check-row"><input id="showCatalogAll" type="checkbox"> Browse all catalog records (unavailable items inspect-only)</label><button id="unequip" class="subtle" type="button">Unequip slot</button></div>
     <div class="picker-columns">
       <div class="picker-catalog"><div id="pickerItems" class="picker-list"></div><div id="pickerPagination" class="picker-pagination"></div></div>
       <div id="pickerDetails" class="picker-details"><p class="empty-hint">Select an item to inspect its details.</p></div>

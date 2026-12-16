@@ -120,18 +120,27 @@ public sealed class MageSimRunner
             target.InitializeHealth(target.MaximumHealth);
             context.AddActor(target);
         }
-        var spells=ForeverMageDpsSpellbook.Create(request.Talents, request.Tuning, spellPower, spirit, maxMana).ToList();
+        IReadOnlyList<AbilityDefinition> BuildSpells(decimal power) =>
+            ForeverMageDpsSpellbook.Create(request.Talents, request.Tuning, power, spirit, maxMana,
+                stats.Get("fire-spell-power"), stats.Get("frost-spell-power"), stats.Get("arcane-spell-power"));
+        var spells=BuildSpells(spellPower).ToList();
         if(ForeverEquipmentEffectsCatalog.Select(request.Character.Equipment)
             .Any(x=>x.StatBonuses.ContainsKey("spell-power") && x.DurationSeconds>0m) ||
            request.UseRacialActive && request.Character.Race=="orc")
             ForeverEquipmentDynamicSpellScaling.Enable(spells,
-                ForeverMageDpsSpellbook.Create(request.Talents,request.Tuning,0m,spirit,maxMana),
-                ForeverMageDpsSpellbook.Create(request.Talents,request.Tuning,1m,spirit,maxMana),
+                BuildSpells(0m),
+                BuildSpells(1m),
                 spellPower,mage.Stats);
-        foreach(var ability in spells)mage.AddAbility(ability);
+        foreach(var ability in spells)
+        {
+            if (ability.Key=="arcane-power" && stats.Get("mage-manaflare")>0)
+                ability.CooldownSeconds=Math.Max(0,ability.CooldownSeconds-60);
+            if (ability.Key=="evocation" && stats.Get("mage-evocation-reduction")>0)
+                ability.CooldownSeconds=Math.Max(0,ability.CooldownSeconds-60);
+            mage.AddAbility(ability);
+        }
         var rotation = MageAdaptiveRotation.Build(request);
         SoloDpsPriorityConditionBridge.Apply(rotation,request.PriorityConditions,request.CustomPriority,context.Actors.Keys);
-        var state = new MageSpecializationProcessor(request, rotation, mage);
         var auraManager = new AuraManager();
         var externalDebuffs=new ForeverExternalTargetDebuffProcessor(
             request.ExternalModifiers,request.Character.Level,auraManager);
@@ -139,6 +148,7 @@ public sealed class MageSimRunner
             "mage",request.Character.Race,request.UseRacialActive,auraManager);
         var scorchVulnerability = new MageImprovedScorchProcessor(mage,auraManager,
             request.Talents.Rank("improved-scorch"));
+        var state = new MageSpecializationProcessor(request, rotation, mage, scorchVulnerability);
         var impact = new MageImpactProcProcessor(mage,auraManager,
             request.Talents.Rank("impact"));
         var frostbite=new MageFrostbiteProcProcessor(mage,auraManager,
@@ -160,7 +170,8 @@ public sealed class MageSimRunner
         var firePushback=new CastDamagePushbackProcessor(executor,"mage",
             burningSoulChance,["fire"]);
         state.Attach(auraManager);
-        var items = new CombatUseItemProcessor(request.CombatItems, executor, mage, "target", "mage");
+        var items = new CombatUseItemProcessor(request.CombatItems, executor, mage, "target", "mage",
+            request.Character.Equipment.EnemyType);
         var priority = new PriorityRotationExecutor(rotation, "mage", "target", executor, true);
         var regen = new FiveSecondManaRegenerationProcessor("mage",
             request.Tuning.ManaRegenPerSecond, Math.Max(0m, stats.Get("mp5")),
@@ -253,7 +264,7 @@ public sealed class MageSimRunner
 
     private static void ValidateTuning(ForeverMageTuning t)
     {
-        var values = new[] { t.FireballDamage,t.FireballMana,t.FireballCastSeconds,
+        var values = new[] { t.FireballDamage,t.FireballDotTick,t.FireballMana,t.FireballCastSeconds,
             t.FrostboltDamage,t.FrostboltMana,t.FrostboltCastSeconds,
             t.ArcaneBlastDamage,t.ArcaneBlastMana,t.ArcaneBlastBonusDamagePerStackPercent,
             t.ScorchDamage,t.ScorchMana,
@@ -318,12 +329,20 @@ public sealed class MageSimRunner
             SimulationActorState target, AbilityDefinition ability, AbilityEffectDefinition effect,
             CombatEffectDeliveryType deliveryType)
         {
+            // Combat items and gear procs use the same executor. They are
+            // not Mage spells, even if they deal Fire damage.
+            if (ability.ClassKey != "mage" && !effect.CanMiss && !effect.CanCrit)
+                return new CombatRollResult { Landed=true, ResultKey=CombatResultTypes.Hit, AmountMultiplier=1m };
             // Ignite is derived from the already-modified Fire critical hit;
             // do not apply the vulnerability twice on its separate ticks.
             var fireVulnerability = effect.SchoolKey=="fire" &&
                 ability.Key!="mage-ignite" &&
                 source.TeamKey != target.TeamKey
                 ? scorch.FireDamageMultiplier(target.Key,context.CurrentTimeSeconds) : 1m;
+            if (target.Key == "target" && ability.Key != "mage-ignite" &&
+                request.SoloEncounter is { Enabled: true } encounter)
+                foreach (var window in encounter.DamageWindows)
+                    fireVulnerability *= window.Multiplier(context.CurrentTimeSeconds, effect.SchoolKey);
             // 70707 Fire Power: own Ignite, Improved Scorch, Fireball,
             // Pyroblast and Impact effects count. Frostfire benefits from
             // those effects, but its dual-school aura cannot COUNT as one.
@@ -337,13 +356,15 @@ public sealed class MageSimRunner
             // shared ability on cast start) also makes Cone AoE target-safe.
             if(ability.Key=="cone-of-cold" && effect.Key=="cone-of-cold-impact")
                 fireVulnerability*=state.WintersChillConeMultiplier(
-                    target.Key,context.CurrentTimeSeconds,effect.MinimumValue,
-                    source.Stats.Get("spell-power"));
+                    target.Key,context.CurrentTimeSeconds,
+                    effect.MinimumValue + (effect.ScalingStatKey=="spell-power"
+                        ? effect.ScalingCoefficient*source.Stats.Get("spell-power") : 0m),
+                    source.Stats.Get("spell-power")+source.Stats.Get("frost-spell-power"));
             // Client 70707 Ice Barrier: +15% Frost damage for the full
             // one-minute aura, another +5% while its actual absorb survives.
             // Source/target state is evaluated at damage resolution; shield
             // depletion immediately removes only the conditional component.
-            if(effect.SchoolKey=="frost" && source.TeamKey!=target.TeamKey &&
+            if((effect.SchoolKey=="frost" || ability.Key=="frostfire-bolt") && source.TeamKey!=target.TeamKey &&
                 source.ActiveAuras.Any(a=>
                     a.Definition.Key=="mage-ice-barrier-frost-offense" &&
                     a.SourceActorKey==source.Key &&
@@ -499,8 +520,11 @@ public sealed class MageSimRunner
         public bool CombustionActive => _combustionActive;
         public bool ArcanePowerActive => _arcanePower; 
         public int CombustionHits => _combustionHits;
-        public MageSpecializationProcessor(MageSimRequest r, RotationProfile rotation, SimulationActorState actor)
+        private readonly MageImprovedScorchProcessor _scorch;
+        public MageSpecializationProcessor(MageSimRequest r, RotationProfile rotation, SimulationActorState actor,
+            MageImprovedScorchProcessor scorch)
         {
+            _scorch=scorch;
             _r = r; _rotation = rotation; _actor = actor;
             foreach (var a in actor.Abilities.Values)
                 foreach (var effect in a.Definition.Effects)
@@ -520,7 +544,7 @@ public sealed class MageSimRunner
         public void Attach(AuraManager auras) => _auras = auras;
 
         private static bool IsDamageSpell(AbilityDefinition spell) =>
-            spell.Key != "mage-ignite" &&
+            spell.ClassKey == "mage" && spell.Key != "mage-ignite" &&
             spell.Effects.Any(e => e.EffectType is
                 AbilityEffectTypes.DirectDamage or AbilityEffectTypes.PeriodicDamage);
 
@@ -754,6 +778,20 @@ public sealed class MageSimRunner
                     RefreshRotation();
                     break;
                 case CombatEventType.AbilityCastCompleted:
+                    if (_actor.Stats.Get("mage-set-energize")>0 && ev.AbilityKey is { } cast &&
+                        _baseManaCosts.ContainsKey(cast) && context.Random.NextDouble()<.05)
+                    {
+                        var manaPool=_actor.Resources["mana"];
+                        manaPool.AdvanceTo(context.CurrentTimeSeconds);
+                        var restored=manaPool.Gain(200m);
+                        context.EmitEvent(new CombatEvent {
+                            TimeSeconds=context.CurrentTimeSeconds, Type=CombatEventType.ResourceChanged,
+                            SourceActorKey=_actor.Key, TargetActorKey=_actor.Key,
+                            AbilityKey="mage-set-energize", EffectKey="mage-set-energize",
+                            ResourceKey="mana", Amount=restored, ResourceTotalAfter=manaPool.Current,
+                            Description="Mage set bonus restored mana."
+                        });
+                    }
                     if(ev.AbilityExecutionId==_castAlreadyInProgressAtClearcastProc)
                         _castAlreadyInProgressAtClearcastProc=null;
                     if (ev.AbilityKey == "cold-snap")
@@ -838,17 +876,19 @@ public sealed class MageSimRunner
                         }
                     }
                     if (_combustionActive && !ev.IsPeriodic && !ev.IsChannelTick &&
+                        ev.AbilityKey is { } fireKey && _actor.Abilities.TryGetValue(fireKey,out var fireAbility) &&
+                        IsDamageSpell(fireAbility.Definition) &&
                         ev.SchoolKey == "fire" && ev.Amount is > 0m &&
                         ev.ResultKey is ("hit" or "critical"))
                     {
                         _combustionHits++;
                         CombustionHitsTotal++;
                         if (ev.IsCritical){_combustionCrits++;CombustionCritsTotal++;}
-                        if (_combustionCrits >= 3)
+                        if (_combustionCrits >= (_actor.Stats.Get("mage-manaflare")>0 ? 4 : 3))
                         {
                             _combustionActive = false;
                             _combustionHits = 0;
-                            _auras?.RemoveAuras(context, _actor, "mage-combustion", _actor.Key, "three direct Fire crits");
+                            _auras?.RemoveAuras(context, _actor, "mage-combustion", _actor.Key, "Combustion critical strike limit reached");
                         }
                     }
                     var landed = ev.ResultKey is "hit" or "critical";
@@ -896,7 +936,7 @@ public sealed class MageSimRunner
                         }
                         if (_r.UseFingersOfFrost && _r.Talents.Rank("fingers-of-frost") is >0 &&
                             (decimal)context.Random.NextDouble()*100m <
-                                _r.Tuning.FingersOfFrostChancePercentPerRank)
+                                _r.Tuning.FingersOfFrostChancePercentPerRank + (_actor.Stats.Get("mage-manaflare")>0 ? 5m : 0m))
                         {
                             _fingers = _r.Talents.Rank("fingers-of-frost");
                             _fingersExpiresAt = context.CurrentTimeSeconds+15m;
@@ -1027,7 +1067,7 @@ public sealed class MageSimRunner
         private void RefreshArcaneCost()
         {
             if (IsSpellCastInProgress("arcane-blast") ||
-                !_actor.Abilities.TryGetValue("arcane-blast", out var s)) return;
+                !_actor.Abilities.TryGetValue("arcane-blast", out var s) || s.Definition.ResourceCosts.Count==0) return;
             s.Definition.ResourceCosts[0].Amount = _clearcasting ? 0m :
                 _r.Tuning.ArcaneBlastMana *
                 (1m + _arcaneStacks * _r.Tuning.ArcaneBlastExtraManaPerStackPercent / 100m)*
@@ -1036,7 +1076,7 @@ public sealed class MageSimRunner
         private void RefreshMissilesCost()
         {
             if (IsSpellCastInProgress("arcane-missiles") ||
-                !_actor.Abilities.TryGetValue("arcane-missiles", out var s)) return;
+                !_actor.Abilities.TryGetValue("arcane-missiles", out var s) || s.Definition.ResourceCosts.Count==0) return;
             s.Definition.ResourceCosts[0].Amount = _clearcasting || _barrage || _barrageCastPending
                 ? 0m : _r.Tuning.ArcaneMissilesMana * (_arcanePower ? 1.30m : 1m);
         }
@@ -1067,6 +1107,17 @@ public sealed class MageSimRunner
                         !_barrage && _arcaneStacks >= releaseAt,
                     "pyroblast" => _r.CustomPriority.Count>0 || _heatingUp>=3 ||
                         (_r.RotationPolicy=="adaptive"&&remaining<=6m&&_heatingUp>=2),
+                    // Rebuild and refresh maintained stacks with time for
+                    // another hard cast. Explicit priorities keep full control.
+                    "scorch" => _r.CustomPriority.Count>0 || _r.RotationPolicy=="legacy" ||
+                        _r.Talents.Rank("improved-scorch")==0 ||
+                        _scorch.GetStacks("target", _currentTime+Math.Min(6m,remaining))<5,
+                    // The default Frost rotation does not cast Cone. Save Cold
+                    // Snap for a live charge that Ice Lance cannot spend.
+                    "cold-snap" => _r.CustomPriority.Count>0 ||
+                        _r.RotationPolicy=="adaptive" && _fingers>0 &&
+                        _actor.Abilities.TryGetValue("ice-lance",out var lance) &&
+                        !lance.IsReady(_currentTime) && remaining>1.5m,
                     "ice-lance" => _r.CustomPriority.Count>0 || _fingers > 0,
                     _ => true
                 };

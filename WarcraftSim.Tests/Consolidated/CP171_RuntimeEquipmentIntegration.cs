@@ -265,8 +265,8 @@ public sealed class Cp171RuntimeEquipmentIntegration
         Assert.Equal(313m,result.RawStats.Get("spell-power"));
         Assert.Equal(4m,result.RawStats.Get("spell-hit-chance-percent"));
         Assert.Equal(5m,result.RawStats.Get("spell-critical-chance-percent"));
-        Assert.DoesNotContain(result.Loadout.Items.SelectMany(x=>x.Modifiers),
-            x=>x.ModifierType=="set-bonus");
+        Assert.Equal(60m,result.RawStats.Get("mage-evocation-reduction"));
+        Assert.Single(result.Loadout.Items.SelectMany(x=>x.Modifiers),x=>x.ModifierType=="set-bonus");
     }
 
     [Fact]

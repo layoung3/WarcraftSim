@@ -29,12 +29,12 @@ public sealed class ForeverSharedIterationsController : ControllerBase
     private static readonly JsonSerializerOptions JsonOptions =
         new(JsonSerializerDefaults.Web);
 
-    private static ForeverLevel60SimulationRequest Clone(ForeverLevel60SimulationRequest source) =>
+    internal static ForeverLevel60SimulationRequest Clone(ForeverLevel60SimulationRequest source) =>
         JsonSerializer.Deserialize<ForeverLevel60SimulationRequest>(
             JsonSerializer.Serialize(source,JsonOptions),JsonOptions) ??
         throw new InvalidOperationException("Cannot clone the submitted typed character.");
 
-    private static (int Seed,string Class,string Spec) SetSeed(
+    internal static (int Seed,string Class,string Spec) SetSeed(
         ForeverLevel60SimulationRequest request,int? replaceSeed,bool captureTimeline)
     {
         var cls=request.ClassKey?.Trim().ToLowerInvariant()??"";
@@ -72,7 +72,7 @@ public sealed class ForeverSharedIterationsController : ControllerBase
         throw new ArgumentException("Iteration endpoint currently supports strict Mage, Warlock and Hunter typed requests. Warrior retains its existing seeded batch API.");
     }
 
-    private static async Task<JsonElement> One(
+    internal static async Task<JsonElement> One(
         ForeverLevel60SimulationRequest configuration,int seed,bool timeline,
         CancellationToken token)
     {

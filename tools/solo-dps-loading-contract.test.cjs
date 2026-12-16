@@ -16,7 +16,7 @@ function environment(){
  const holds=new Map(),failures=new Map(),responses=new Map(),calls=[],messages=[],downloads=[],stored=[];let simulationCalls=0;
  const c={SoloDpsAssumptions:require('../WarcraftSim.Api/wwwroot/solo-dps-assumptions.js'),document:{createElement:()=>({textContent:'',append(...children){this.children=children;}}),getElementById:id=>elements[id],querySelector:selector=>panels[selector],querySelectorAll:()=>Object.values(elements)},Option:function(label,value){this.value=value;this.textContent=label;},URLSearchParams,
   download:(name,data)=>downloads.push({name,data}),localStorage:{setItem:(key,value)=>stored.push({key,value})},simulate:async()=>{simulationCalls++;},
-  generation:0,presetLoadId:0,baselineCheckId:0,statsRefreshId:0,baselineAvailable:false,request:null,loadedClass:null,loadedSpec:null,buildDirty:false,pendingPreset:null,itemizedMode:true,priorityRows:[],talentCatalog:[],catalog:[],catalogAll:[],enchants:[],modifiers:[],availableIconKeys:new Set(),
+  gearSetBonuses:[],generation:0,presetLoadId:0,baselineCheckId:0,statsRefreshId:0,baselineAvailable:false,request:null,loadedClass:null,loadedSpec:null,buildDirty:false,pendingPreset:null,itemizedMode:true,priorityRows:[],talentCatalog:[],catalog:[],catalogAll:[],enchants:[],modifiers:[],availableIconKeys:new Set(),
   classCapabilities:['mage','shaman','warlock','hunter','druid','priest','rogue'].map(classKey=>({classKey,executesThroughCurrentUnifiedEndpoint:true,hasRotationPreview:true})),
   races:[{key:'gnome',name:'Gnome',classes:['mage']},{key:'orc',name:'Orc',classes:['shaman']},{key:'human',name:'Human',classes:['rogue']},{key:'night-elf',name:'Night Elf',classes:['druid']},{key:'tauren',name:'Tauren',classes:['druid']},{key:'troll',name:'Troll',classes:['druid']}],cfg:{equipment:{items:[]},effects:{buffs:[],consumables:[],targetDebuffs:[],targetDebuffMode:'maintained'}},soloScript:{enabled:false,startingHealthPercent:100,bossHealthMilestones:[],addWindows:[]},
   statsRefreshTimer:null,clearTimeout,setTimeout,pretty:JSON.stringify,note:msg=>{messages.push(msg);elements.status.textContent=msg;},human:x=>x,queueStatRefresh:()=>{},loadCatalog:async()=>{},augmentItemizedCatalog:async()=>{},recalculateTalentTotals:()=>{},renderTalents:()=>{},renderGear:()=>{},renderMods:()=>{},renderPriorityConditions:()=>{},updateIdentity:()=>{},drawPriorityRows:()=>{},renderSoloScript:()=>{},refreshLocalIconCoverage:()=>{},restoreWarriorAssumptions:()=>{},syncWarriorRacialControl:()=>{},validateGear:async()=>{},hunterSurvivalSelection:()=>({}),loadPriorityRows:()=>{},syncPriorityText:()=>{},body:()=>({enhancement:{}}),
@@ -43,7 +43,10 @@ function environment(){
    return {ok:true,json:async()=>payload};
   }};
  vm.createContext(c);
- const chunks=[part('const $=','const pretty='),part('const option=','const slots='),part('// Strict historical/manual fixed-Cat contract.','function resetSelections()'),part('function resetSelections(){','async function augmentItemizedCatalog()'),part('async function validateTalentSelection(){','function renderTalents()'),part('async function checkBaseline(){','async function loadCatalog()'),part('async function loadCatalog(){','function showItemIcon('),part('async function augmentItemizedCatalog(){','const talentTrees='),saveCode,part('const legacyLoadPreset=loadPreset;','const legacyValidateTalents='),part('const legacyBaseline=checkBaseline;','const legacyPreview='),
+ const chunks=[
+  fs.readFileSync('WarcraftSim.Api/wwwroot/solo-dps-raids.js','utf8'),
+  part('const magePriorityOptions=', 'function saveConfig(){'),
+  part('const $=','const pretty='),part('const option=','const slots='),part('// Strict historical/manual fixed-Cat contract.','function resetSelections()'),part('function resetSelections(){','async function augmentItemizedCatalog()'),part('async function validateTalentSelection(){','function renderTalents()'),part('async function checkBaseline(){','async function loadCatalog()'),part('async function loadCatalog(){','function showItemIcon('),part('async function augmentItemizedCatalog(){','const talentTrees='),saveCode,part('const legacyLoadPreset=loadPreset;','const legacyValidateTalents='),part('const legacyBaseline=checkBaseline;','const legacyPreview='),
   part('const originalLoadNonWarrior=loadPreset;',"for(const id of ['warriorStance'"),part('async function refreshPriorityActionSelect(){','function renderSoloScript()'),part('const originalSoloPreset=loadPreset;','const previousConditionalBody='),part('const oldIconLoadPreset=loadPreset;','// Add actor keys'),part('const beforeElementalPreset=loadPreset;',"$('shadowPreviewRotation').addEventListener"),part('function validateRestrictedCasterImport(data){','const beforeElementalImport='),imports];
  // New readiness boundary is deliberately included only when production has it:
  // the same test first reproduced the old early-ready defect before the fix.
@@ -59,6 +62,18 @@ function environment(){
  return {c,elements,panels,calls,messages,hold,failures,responses,downloads,stored,simulationCalls:()=>simulationCalls};
 }
 if(require.main===module)(async()=>{
+ {
+  const {c}=environment();
+  await c.loadPreset();
+  c.request.useArcaneExplosion=true;
+  c.request.useEvocation=false;
+  const saved=plain(c.saveConfig());
+  c.request.useArcaneExplosion=false;
+  c.request.useEvocation=true;
+  await c.applyConfig(saved);
+  assert.equal(c.request.useArcaneExplosion,true);
+  assert.equal(c.request.useEvocation,false);
+ }
  const {c,elements,panels,calls,messages,hold,downloads,stored,simulationCalls}=environment();
  const delayed=hold('/api/forever/character/base-stats?race=gnome&classKey=mage&level=60&provisional=true');
  const loading=c.loadPreset();await delayed.started;

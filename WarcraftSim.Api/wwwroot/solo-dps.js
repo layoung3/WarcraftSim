@@ -616,6 +616,7 @@ function showTalentSummary(){
  $('talentSummary').textContent=ranked+' rank-derived points · '+Math.max(0,51-ranked)+' remaining / 51. Source-backed historical-only ranks count without awarding combat effects.';
 }
 async function checkBaseline(){
+ if($('mageBaselinePrompt'))$('mageBaselinePrompt').hidden=true;
  const token=++baselineCheckId;++statsRefreshId;baselineAvailable=false;
  if(isFeral())invalidateFeralPreview();
  if(isCombatRogue())invalidateCombatPreview();
@@ -632,6 +633,7 @@ async function checkBaseline(){
      x.race===$('race').value&&x.classKey===$('classKey').value);
    if(matching?.status!=='reviewed-forever-in-game'){
     baselineAvailable=false;
+    if($('mageBaselinePrompt'))$('mageBaselinePrompt').hidden=$('classKey').value!=='mage';
     $('baselineStatus').textContent='No reviewed Forever baseline for this race/class';
     $('statStatus').textContent='Select Historical baseline to preview provisional stats';
     return;
@@ -663,13 +665,16 @@ async function loadCatalog(){
  let page=1;catalog=[];
  while(page<=100){const filters=new URLSearchParams({page:String(page),pageSize:'200',usableOnly:'true',classKey:c,race,level:'60'});
  const data=await api('/api/forever/equipment/items?'+filters);if(!current())return;catalog.push(...data.items);if(catalog.length>=data.total)break;page++;}
+ if(c==='mage')catalog.sort((a,b)=>Number(b.verificationStatus==='observed')-Number(a.verificationStatus==='observed')||
+  Number(b.quality==='epic')-Number(a.quality==='epic')||b.requiredLevel-a.requiredLevel);
  page=1;catalogAll=[];
  while(page<=100){const data=await api('/api/forever/equipment/items?page='+page+'&pageSize=200');
  if(!current())return;catalogAll.push(...data.items);if(catalogAll.length>=data.total)break;page++;}
  const coverage=await api('/api/forever/equipment/coverage');if(!current())return;
- $('catalogCoverage').textContent='Curated local data: '+coverage.totalItems+' items; '+
+ gearSetBonuses=coverage.sets||[];
+ $('catalogCoverage').textContent='Offline catalog: '+coverage.totalItems+' records · '+catalog.length+' eligible for this character · '+
   coverage.executableEnchants+' executable enchants; '+
-  coverage.unsupportedEquipmentEffects+' unmodeled effects.';
+  coverage.withUnmodeledReferencedEffects+' items with unmodeled effects. Some records are inspection only.';
  page=1;enchants=[];
  while(page<=100){const data=await api('/api/forever/equipment/enchants?page='+page+'&pageSize=200');if(!current())return;enchants.push(...data.enchants);if(enchants.length>=data.total)break;page++;}
  const m=await api('/api/forever/character/modifiers');if(!current())return;modifiers=m.modifiers;renderGear();renderMods();
@@ -687,7 +692,61 @@ function showItemIcon(container,item){
  container.append(img);
 }
 const slotSymbols={'head':'◉','neck':'◇','shoulder':'◆','back':'▧','chest':'▤','wrist':'⌁','hands':'✥','waist':'▰','legs':'▥','feet':'▱','finger1':'◌','finger2':'◌','trinket1':'✦','trinket2':'✦','main-hand':'⚔','off-hand':'⛨','ranged':'➶'};
+const bulk=window.createBulkPlanner?.({
+ $, human, setup:()=>body(), equipment:()=>cfg.equipment,
+ catalog:()=>catalog, enchants:()=>enchants, api,
+ apply:items=>{cfg.equipment.items=items;buildDirty=true;renderGear();renderMods();}
+});
+let gearSetBonuses=[];
+function renderGearConditions(){
+ const panel=$('gearConditions');
+ if(!panel)return;
+ panel.hidden=$('classKey').value!=='mage';
+ if(panel.hidden)return;
+ const gear=cfg.equipment, list=$('gearThresholds');
+ list.replaceChildren();
+ const counts=new Map();
+ for(const selected of gear.items){
+  const item=catalog.find(i=>i.id===selected.itemId);
+  if(item?.setKey)counts.set(item.setKey,(counts.get(item.setKey)||0)+1);
+ }
+ for(const [key,count] of counts){
+  const levels=gearSetBonuses.filter(x=>x.key===key).sort((a,b)=>a.requiredPieces-b.requiredPieces);
+  if(!levels.length)continue;
+  const title=document.createElement('strong');
+  title.textContent=levels[0].name+' · '+count+' equipped';list.append(title);
+  for(const level of levels){
+   const line=document.createElement('div');
+   const active=count>=level.requiredPieces&&level.modeled;
+   if(!active)line.className='inline-note';
+   line.textContent=(active?'✓ ':level.modeled?'Locked · ':'Unmodeled · ')+level.requiredPieces+' pieces · '+(level.notes||Object.entries(level.stats).map(([k,v])=>v+' '+human(k)).join(', '));
+   list.append(line);
+  }
+ }
+ const rules=$('conditionRules');rules.replaceChildren();
+ for(const [index,rule] of (gear.conditionalStats||[]).entries()){
+  const row=document.createElement('p'),remove=document.createElement('button');
+  row.textContent=[catalog.find(i=>i.id===rule.itemId)?.name||'#'+rule.itemId,rule.biome,rule.enemyType,rule.modifier,
+   ...Object.entries(rule.stats).map(([k,v])=>v+' '+human(k))].filter(Boolean).join(' · ')+' ';
+  remove.type='button';remove.textContent='Remove';
+  remove.onclick=()=>{gear.conditionalStats.splice(index,1);buildDirty=true;renderGear();};
+  row.append(remove);rules.append(row);
+ }
+}
+if($('conditionAdd'))$('conditionAdd').onclick=()=>{
+ const itemId=Number($('conditionItem').value),biome=$('conditionBiome').value.trim(),
+  enemyType=$('conditionEnemy').value.trim(),modifier=$('conditionModifier').value.trim(),
+  amount=Number($('conditionAmount').value),stat=$('conditionStat').value;
+ if(!catalog.some(i=>i.id===itemId)||!(biome||enemyType||modifier)||!amount||Math.abs(amount)>10000){
+  note('Enter an available item ID, at least one condition and a nonzero amount up to 10,000.');return;
+ }
+ (cfg.equipment.conditionalStats??=[]).push({itemId,biome,enemyType,modifier,stats:{[stat]:amount}});
+ buildDirty=true;renderGear();
+};
 function renderGear(){
+ renderGearConditions();
+ renderRaidSettings();
+ bulk?.refresh();
  queueStatRefresh();
  const root=$('gearRows');root.replaceChildren();
  for(const slot of slots){
@@ -725,7 +784,12 @@ function setPickerTab(tab){
  $('pickerItemsPanel').hidden=!items;$('pickerEnchantsPanel').hidden=items;
  if(!items)renderPickerEnchants().catch(showError);
 }
+$('enableMageEstimate').onclick=()=>{
+ $('provisional').checked=true;$('provisional').dispatchEvent(new Event('change',{bubbles:true}));
+};
+$('itemSource').onchange=()=>{pickerPage=1;renderPicker();};
 function openPicker(slot,tab='items'){
+ $('itemSource').value='';$('itemSource').parentElement.hidden=$('classKey').value!=='mage';
  if(isRestrictedCaster()){note(restrictedCasterName()+' equipment is pending eligibility evidence. No item is permanently prohibited.');return;}
  activeSlot=slot;pickerPage=1;pickerSelected=null;pickerCompatible=null;pickerDetailsLoad++;
  $('pickerDetails').classList.remove('is-loading');$('pickerDetails').removeAttribute('aria-busy');
@@ -736,7 +800,7 @@ function openPicker(slot,tab='items'){
  if(pickerSelected)renderPickerDetails().catch(showError);
  if(tab==='items')$('itemSearch').focus();else $('pickerTabEnchants').focus();
 }
-function pickerCandidates(){const q=$('itemSearch').value.trim().toLowerCase();return (showCatalogAll?catalogAll:catalog).filter(i=>slotsFor(i).includes(activeSlot)&&(!q||i.name.toLowerCase().includes(q)||String(i.id).includes(q)));}
+function pickerCandidates(){const q=$('itemSearch').value.trim().toLowerCase();return (showCatalogAll?catalogAll:catalog).filter(i=>slotsFor(i).includes(activeSlot)&&(!$('itemSource').value||(i.acquisition||'unknown')===$('itemSource').value)&&(!q||i.name.toLowerCase().includes(q)||String(i.id).includes(q)));}
 function renderPicker(){
  const matches=pickerCandidates(),pageSize=12,pages=Math.max(1,Math.ceil(matches.length/pageSize));pickerPage=Math.max(1,Math.min(pages,pickerPage));
  const root=$('pickerItems');root.replaceChildren();for(const item of matches.slice((pickerPage-1)*pageSize,pickerPage*pageSize)){
@@ -750,6 +814,7 @@ function renderPicker(){
  const controls=$('pickerPagination');controls.replaceChildren();const prev=document.createElement('button');prev.className='subtle';prev.textContent='Previous';prev.disabled=pickerPage===1;prev.addEventListener('click',()=>{pickerPage--;renderPicker();});
  const text=document.createElement('span');text.textContent='Page '+pickerPage+' of '+pages+' · '+matches.length+' items';
  const next=document.createElement('button');next.className='subtle';next.textContent='Next';next.disabled=pickerPage>=pages;next.addEventListener('click',()=>{pickerPage++;renderPicker();});controls.append(prev,text,next);
+ bulk?.offerPage(controls,activeSlot,matches.slice((pickerPage-1)*pageSize,pickerPage*pageSize));
 }
 // Compatibility is server-owned, and stale requests never overwrite newer selections.
 async function resolvePickerEnchants(item,slot){
@@ -781,7 +846,12 @@ async function renderPickerDetails(){
  const header=document.createElement('div');header.className='selected-item-heading';
  const portrait=document.createElement('span');portrait.className='slot-icon';portrait.textContent='◇';showItemIcon(portrait,item);
  const title=document.createElement('h3');title.textContent=item.name;title.className=qualityClass(item.quality);header.append(portrait,title);attachSourceIndicators(header,item,true);root.append(header);
- const p=document.createElement('p');p.className='inline-note';p.textContent='Level '+item.requiredLevel+' · '+(item.verificationStatus||item.sourceStatus||'Source pending');root.append(p);
+ if(item.sourceStatus?.startsWith('published-mage-')||item.sourceStatus==='community-provisional'){
+  const info=document.createElement('p');info.className='inline-note';
+  info.textContent='Forever '+(item.sourceBuild||'community')+' · '+human(item.acquisition)+' · '+(item.notes||[]).join(' · ');
+  root.append(info);
+ }
+ const p=document.createElement('p');p.className='inline-note';p.textContent='#'+item.id+' · Level '+item.requiredLevel+' · '+(item.verificationStatus||item.sourceStatus||'Source pending');root.append(p);
  const stats=document.createElement('p');stats.textContent=Object.entries(item.stats||{}).map(([k,v])=>human(k)+': '+v).join(' · ')||'No static stats listed';root.append(stats);
  const weapon=item.weapon;
  if(weapon){
@@ -816,6 +886,7 @@ async function renderPickerDetails(){
   equip.addEventListener('click',()=>commitPicker(item));
  const enchant=document.createElement('button');enchant.type='button';enchant.className='subtle';enchant.textContent='Enchants';enchant.addEventListener('click',()=>setPickerTab('enchants'));
  actions.append(equip,enchant);
+ if(usable)bulk?.offer(actions,item,slot,()=>pickerEnchantSelection);
  const equipped=cfg.equipment.items.find(x=>x.slotKey===slot);
  if(equipped){
   const remove=document.createElement('button');remove.type='button';remove.className='subtle';
@@ -896,6 +967,7 @@ async function renderPickerEnchants(){
  search.addEventListener('input',drawChoices);
  drawChoices();layout.append(fields,inspection);root.append(layout);
  const apply=document.createElement('button');apply.type='button';apply.className='simulate';apply.textContent='Apply enchants';apply.addEventListener('click',()=>commitPicker(item));root.append(apply);
+ if(catalog.some(x=>x.id===item.id))bulk?.offer(root,item,slot,()=>pickerEnchantSelection,pickerCompatible.enchants);
 }
 // Shared source confidence and mechanical execution disclosure, reusable by talents.
 function sourceStatusInfo(entry){
@@ -1019,8 +1091,14 @@ function renderMods(){
  for(const group of sections){
   const section=document.createElement('section');section.className='modifier-group modifier-tiles';
   const heading=document.createElement('h2');heading.textContent=group.title;section.append(heading);
+  if(group.field==='consumables'&&group.title.startsWith('Flasks')){
+   const rules=document.createElement('p');rules.className='inline-note';
+   rules.textContent='Only the strongest bonus per stat counts across elixirs, scrolls, Juju Power, Arcane Intellect and Fortitude. Elixir crit counts once. Food and flasks stack separately.';
+   section.append(rules);
+  }
   const tiles=document.createElement('div');tiles.className='modifier-tile-grid';
   for(const m of modifiers.filter(x=>x.category===group.category&&(!group.match||group.match(x)))){
+   if((m.stats?.['fire-spell-power']||m.stats?.['frost-spell-power'])&&$('classKey').value!=='mage')continue;
    const tile=modifierTile({name:m.name,selected:cfg.effects[group.field].includes(m.key),tooltip:modifierTooltip(m),
     disabled:isEnhancement()||m.modeled===false||(isRestrictedCaster()&&(m.category==='target-debuff'||!Object.keys(m.stats||{}).length)),iconKey:m.iconKey||null,sourceEntry:m,onToggle:checked=>{
      const previous=cfg.effects[group.field];
@@ -1087,7 +1165,7 @@ function renderMods(){
   const section=document.createElement('section');section.className='modifier-group modifier-tiles';
   const heading=document.createElement('h2');heading.textContent='Supported combat consumables';section.append(heading);
   const tiles=document.createElement('div');tiles.className='modifier-tile-grid';
-  const options=[['manaRubyCharges','Mana Ruby'],['manaCitrineCharges','Mana Citrine'],['manaJadeCharges','Mana Jade'],['manaAgateCharges','Mana Agate'],['majorManaPotionCharges','Major Mana Potion'],['superiorManaPotionCharges','Superior Mana Potion'],['superiorHealingPotionCharges','Superior Healing Potion'],['minorHealthstoneCharges','Minor Healthstone'],['lesserHealthstoneCharges','Lesser Healthstone'],['healthstoneCharges','Healthstone'],['greaterHealthstoneCharges','Greater Healthstone'],['majorHealthstoneCharges','Major Healthstone'],['darkRuneCharges','Dark Rune'],['demonicRuneCharges','Demonic Rune'],['majorHealingPotionCharges','Major Healing Potion'],['mightyRagePotionCharges','Mighty Rage Potion'],['denseDynamiteCharges','Dense Dynamite'],['goblinSapperCharges','Goblin Sapper Charge']];
+  const options=[['manaRubyCharges','Mana Ruby'],['manaCitrineCharges','Mana Citrine'],['manaJadeCharges','Mana Jade'],['manaAgateCharges','Mana Agate'],['majorManaPotionCharges','Major Mana Potion'],['superiorManaPotionCharges','Superior Mana Potion'],['superiorHealingPotionCharges','Superior Healing Potion'],['minorHealthstoneCharges','Minor Healthstone'],['lesserHealthstoneCharges','Lesser Healthstone'],['healthstoneCharges','Healthstone'],['greaterHealthstoneCharges','Greater Healthstone'],['majorHealthstoneCharges','Major Healthstone'],['darkRuneCharges','Dark Rune'],['demonicRuneCharges','Demonic Rune'],['majorHealingPotionCharges','Major Healing Potion'],['mightyRagePotionCharges','Mighty Rage Potion'],['thoriumGrenadeCharges','Thorium Grenade'],['ironGrenadeCharges','Iron Grenade'],['crystalChargeCharges','Crystal Charge'],['stratholmeHolyWaterCharges','Stratholme Holy Water'],['denseDynamiteCharges','Dense Dynamite'],['goblinSapperCharges','Goblin Sapper Charge']];
   const abilityKeys={manaRubyCharges:'mana-ruby',manaCitrineCharges:'mana-citrine',
    manaJadeCharges:'mana-jade',manaAgateCharges:'mana-agate',
    majorManaPotionCharges:'major-mana-potion',superiorManaPotionCharges:'superior-mana-potion',superiorHealingPotionCharges:'superior-healing-potion',minorHealthstoneCharges:'minor-healthstone',
@@ -1095,23 +1173,41 @@ function renderMods(){
    greaterHealthstoneCharges:'greater-healthstone',majorHealthstoneCharges:'major-healthstone',
    darkRuneCharges:'dark-rune',demonicRuneCharges:'demonic-rune',
    majorHealingPotionCharges:'major-healing-potion',mightyRagePotionCharges:'mighty-rage-potion',
+   thoriumGrenadeCharges:'thorium-grenade',
+   ironGrenadeCharges:'iron-grenade',
+   crystalChargeCharges:'crystal-charge',
+   stratholmeHolyWaterCharges:'stratholme-holy-water',
    denseDynamiteCharges:'dense-dynamite',goblinSapperCharges:'goblin-sapper-charge'};
+  const explosiveIds={stratholmeHolyWaterCharges:13180,crystalChargeCharges:11566,
+   ironGrenadeCharges:4390,thoriumGrenadeCharges:15993,denseDynamiteCharges:18641,goblinSapperCharges:10646};
+  const explosiveInfo={
+   denseDynamiteCharges:'Engineering 250. 340–460 Fire damage. 1s cast.\n',
+   goblinSapperCharges:'Engineering 205. 450–750 Fire damage. 375–625 self damage.\n',
+   stratholmeHolyWaterCharges:'438–562 Holy damage to undead only. Shared 60s lockout (provisional).\n',
+   crystalChargeCharges:'383–517 Fire damage. Shared 60s lockout (provisional).\n',
+   ironGrenadeCharges:'Engineering 175. 1s cast. 132–218 Fire damage. Shared 60s lockout (provisional).\n',
+   thoriumGrenadeCharges:'Engineering 260. 1s cast. 300–500 Fire damage. Shared 60s lockout (provisional).\n',
+  };
   const potionSources={superiorManaPotionCharges:'https://www.wowhead.com/forever/item=13443/superior-mana-potion',
    superiorHealingPotionCharges:'https://www.wowhead.com/forever/item=3928/superior-healing-potion'};
   for(const [key,name] of options){
    if(['manaRubyCharges','manaCitrineCharges','manaJadeCharges','manaAgateCharges'].includes(key)&&$('classKey').value!=='mage')continue;
+   if(key==='stratholmeHolyWaterCharges'&&$('classKey').value!=='mage')continue;
    if(key==='mightyRagePotionCharges'&&$('classKey').value!=='warrior')continue;
    const itemKey=abilityKeys[key],quantityNow=Number(request.combatItems[key]||0);
    const disabled=(request.combatItems.disabledItemKeys||[]).includes(itemKey);
    const enabled=quantityNow>0&&!disabled;
    const wrapper=document.createElement('div');wrapper.className='combat-item-entry';
-   const sourceEntry=potionSources[key]?{sourceUrl:potionSources[key],sourceBuild:'1.60.1',
+   const sourceEntry=explosiveIds[key]?{
+    sourceUrl:'https://bindonforever.com/item/'+explosiveIds[key],sourceBuild:'1.60.1.71346',
+    verificationStatus:'client-tooltip-cooldown-provisional',dataConfidence:'provisional',
+    implementationStatus:'partially-implemented'}:potionSources[key]?{sourceUrl:potionSources[key],sourceBuild:'1.60.1',
     verificationStatus:'published-forever-potion-tooltip-provisional',dataConfidence:'provisional',
     implementationStatus:'fully-implemented'}:null;
    const tile=modifierTile({name,selected:enabled,sourceEntry,
-    tooltip:name+'\\n'+(disabled?'Disabled despite available inventory.':
+    tooltip:name+'\n'+(explosiveInfo[key]||'')+(disabled?'Disabled despite available inventory.':
      quantityNow===0?'No prepared inventory.':'Enabled with '+quantityNow+' available uses.')+
-     '\\nActual use requires engine-owned personal/shared cooldown and legal resource thresholds.',
+     '\nActual use requires engine-owned personal/shared cooldown and legal resource thresholds.',
     onToggle:checked=>{
      const disabledKeys=new Set(request.combatItems.disabledItemKeys||[]);
      if(checked){
@@ -1141,11 +1237,29 @@ function renderMods(){
    wrapper.append(quantity);tiles.append(wrapper);
   }
   section.append(tiles);
-  const skill=document.createElement('label');skill.textContent='Engineering skill (explosives require 205/250)';
+  const skill=document.createElement('label');skill.textContent='Engineering skill (Iron 175 · Sapper 205 · Dynamite 250 · Thorium 260)';
   skill.className='tree-points';const field=document.createElement('input');field.type='number';field.min=0;field.max=300;
   field.value=request.combatItems.engineeringSkill||0;
   field.addEventListener('change',()=>{const v=Number(field.value);if(Number.isInteger(v)&&v>=0&&v<=300){request.combatItems.engineeringSkill=v;buildDirty=true;}});
-  skill.append(field);section.append(skill);root.append(section);
+  skill.append(field);section.append(skill);
+  for(const [key,label,defaultValue] of [
+   ['firstExplosiveUseSeconds','Earliest explosive use (seconds)',0],
+   ['minimumHealthToUseSapper','Health to reserve after Sapper',1000]
+  ]){
+   const row=document.createElement('label');row.className='tree-points';row.textContent=label;
+   const input=document.createElement('input');input.type='number';input.min='0';input.step='any';
+   input.value=request.combatItems[key]??defaultValue;
+   input.addEventListener('change',()=>{
+    const value=input.valueAsNumber;
+    if(!Number.isFinite(value)||value<0){input.value=request.combatItems[key]??defaultValue;return;}
+    request.combatItems[key]=value;buildDirty=true;
+   });
+   row.append(input);section.append(row);
+  }
+  const hint=document.createElement('p');hint.className='inline-note';
+  hint.textContent='Explosives share a provisional 60s cooldown. Sapper has a 5 min cooldown and costs 375–625 health.'+
+   ($('classKey').value==='mage'?' Holy Water is used only against undead.':'');
+  section.append(hint);root.append(section);
  }
  const racial=document.createElement('section');racial.className='modifier-group modifier-tiles';
  const title=document.createElement('h2');title.textContent='Relevant racial actives';racial.append(title);
@@ -1365,12 +1479,28 @@ async function replayLastResult(){
   throw Error('Replay differs from saved seed/configuration. Preserve both reports for investigation.');
  note(results.originalSimulationRequest.classKey==='rogue'&&results.originalSimulationRequest.specialization==='combat'?'Deterministic Combat replay matched every parsed response field, preparation, timing and ordered event with generated identity relationships preserved.':results.originalSimulationRequest.specialization==='feral'?'Deterministic Feral replay matched the complete preparation, timing, metrics and ordered events (generated IDs normalized).':'Deterministic replay matched damage, DPS, ability summary, pets and consumables.');
 }
+// [request field, label, optional required talent, optional starting spec]
+const magePriorityOptions=[
+ ['useArcaneExplosion','Arcane Explosion during adds',null,'arcane'],
+ ['useBlastWave','Blast Wave during adds','blast-wave','fire'],
+ ['useFlamestrike','Flamestrike during adds',null,'fire'],
+ ['useBlizzard','Blizzard during adds',null,'frost'],
+ ['useFrostNova','Frost Nova during adds',null,'frost'],
+ ['useIceBarrier','Ice Barrier','ice-barrier','frost'],
+ ['useColdSnap','Cold Snap for Ice Lance','cold-snap','frost'],
+ ['useCombustion','Combustion','combustion'],
+ ['useFrostfireBolt','Frostfire Bolt filler'],
+ ['useScorch','Maintain Improved Scorch or use Scorch as filler if untalented',null,'fire'],
+ ['useEvocation','Evocation for mana']
+];
 function saveConfig(){return {schema:'warcraftsim.solo-dps-build',version:1,itemizedMode,classKey:$('classKey').value,specialization:$('spec').value,race:$('race').value,provisional:$('provisional').checked,gear:cfg.equipment,modifiers:cfg.effects,
  preparedCombatConsumables:[
   ...Object.entries(request?.combatItems||{}).filter(([key,value])=>key.endsWith('Charges')&&Number(value)>0)
     .map(([key,charges])=>({key,charges:Number(charges)}))
  ],racialActive:$('racialActive').checked,encounter:{duration:$('duration').value,seed:$('seed').value,iterations:$('iterations').value,targetHealth:$('targetHealth').value,timeline:$('timeline').checked,petFamily:$('petFamily').value,demonType:$('demonType').value,companionEnabled:$('companionEnabled').checked,rotation:$('rotation').value,
  useArcanePower:!!request?.useArcanePower,usePresenceOfMind:!!request?.usePresenceOfMind,
+ ...($('classKey').value==='mage'?{magePriority:Object.fromEntries(
+   magePriorityOptions.map(([key])=>[key,!!request?.[key]]))}:{}),
  useMajorManaPotion:false,
  majorManaPotionCharges:0,
  customPriority:clone(request?.customPriority||[]),priorityRows:clone(priorityRows),hunterMelee:!!request?.useMeleeAuto,
@@ -1424,6 +1554,12 @@ async function applyConfig(data){
   if("scriptedParryEverySeconds" in request)
    request.scriptedParryEverySeconds=parry==null?null:Number(parry);
  }if(request&&data.classKey==='mage'){
+  for(const [key] of magePriorityOptions){
+   const value=data.encounter?.magePriority?.[key];
+   if(value===undefined)continue;
+   if(typeof value!=='boolean')throw Error('Invalid Mage priority setting '+key);
+   request[key]=value;
+  }
   // Old exports contain no prepared Major Mana Potion selection; default OFF.
   const charges=Number(data.encounter?.majorManaPotionCharges??0);
   if(!Number.isInteger(charges)||charges<0||charges>20)throw Error('Invalid prepared Mana Potion quantity.');
@@ -1548,15 +1684,16 @@ function renderPriorityConditions(){
   ['lifeTapAboveHealthPercent','Life Tap above health (%)']
  ]:[];
  if(cls==='mage'){
-  for(const [key,name,talent] of [['useArcanePower','Use learned Arcane Power','arcane-power'],
-   ['usePresenceOfMind','Use learned Presence of Mind','presence-of-mind']]){
-   if(Number(request.talents?.ranks?.[talent]||0)===0)continue;
+  for(const [key,name,talent,spec] of [['useArcanePower','Use learned Arcane Power','arcane-power'],
+   ['usePresenceOfMind','Use learned Presence of Mind','presence-of-mind'],...magePriorityOptions]){
+   if(spec && spec!==$('spec').value)continue;
+   if(talent && Number(request.talents?.ranks?.[talent]||0)===0)continue;
    const label=document.createElement('label');label.className='check-row';
    const control=document.createElement('input');control.type='checkbox';control.checked=!!request[key];
    control.id=key;control.setAttribute('aria-label',name);
    control.addEventListener('change',async()=>{const prior=request[key];request[key]=control.checked;
     try{await previewPriority();buildDirty=true;}
-    catch(error){request[key]=prior;control.checked=prior;note('Cooldown priority rejected: '+error.message);}
+    catch(error){request[key]=prior;control.checked=prior;note('Mage priority rejected: '+error.message);}
    });
    label.append(control,document.createTextNode(' '+name));root.append(label);
   }
@@ -2047,7 +2184,71 @@ loadPreset=async function(token=generation){
 };
 
 
+for(const [zone,name] of ForeverRaids.roster)
+ $('raidProfile').append(option(name,zone+' · '+name));
+function explainRaid(){
+ const {raid,notes,url}=ForeverRaids.describe($('raidProfile').value);
+ $('raidDescription').textContent=raid?notes:'Clear all scripted targets, health milestones and damage windows.';
+ $('raidSource').hidden=!raid;
+ $('raidSource').href=url;
+}
+$('raidProfile').addEventListener('change',explainRaid);
+function renderRaidSettings(){
+ $('mageRaid').hidden=$('classKey').value!=='mage';
+ if($('mageRaid').hidden)return;
+ const equipment=cfg.equipment;
+ $('raidEnemy').value=equipment.enemyType||'';
+ $('raidBiome').value=equipment.biome||'';
+ $('raidModifiers').value=(equipment.modifiers||[]).join(', ');
+ $('raidProfile').value=soloScript.profile||'';
+ explainRaid();
+ const {id}=ForeverRaids.describe(soloScript.profile);
+ $('activeRaid').textContent=(soloScript.enabled?'Enabled · ':'Disabled · ')+(soloScript.profile||'Custom');
+ const windows=soloScript.damageWindows||[];
+ $('raidWindows').replaceChildren();
+ $('addRaidWindow').hidden=!id||windows.length>=30;
+ windows.forEach((window,index)=>{
+  const row=document.createElement('div');row.className='settings-grid';
+  for(const key of ['start','end']){
+   const label=document.createElement('label'),input=document.createElement('input');
+   label.textContent='Spell '+window.spellId+' '+key+' (s)';
+   input.type='number';input.min='0';input.step='any';input.value=window[key];
+   input.addEventListener('change',()=>{window[key]=Number(input.value);buildDirty=true;});
+   label.append(input);row.append(label);
+  }
+  const remove=document.createElement('button');remove.type='button';remove.className='subtle';
+  remove.textContent='Remove effect';
+  remove.addEventListener('click',()=>{windows.splice(index,1);renderRaidSettings();buildDirty=true;});
+  row.append(remove);$('raidWindows').append(row);
+ });
+}
+$('addRaidWindow').addEventListener('click',()=>{
+ const windows=soloScript.damageWindows||=[];
+ const start=windows.at(-1)?.end||0,end=Math.min(start+10,Number($('duration').value));
+ if(end<=start)return note('No time left after the last effect.');
+ windows.push({spellId:ForeverRaids.describe(soloScript.profile).id,start,end});
+ renderRaidSettings();buildDirty=true;
+});
+$('applyRaid').addEventListener('click',()=>{
+ try{
+  const name=$('raidProfile').value;
+  const script=ForeverRaids.create(name,Number($('duration').value));
+  while(soloScript.addWindows?.length)removeSoloEnemy(soloScript.addWindows.length-1);
+  soloScript=script;
+  cfg.equipment.enemyType=name==='Onyxia'?'dragonkin':'';
+  buildDirty=true;renderSoloScript();drawPriorityRows();queueStatRefresh();
+  note('Fight script replaced. Check enemy type and equipment conditions.');
+ }catch(error){showError(error);}
+});
+for(const [id,key] of [['raidEnemy','enemyType'],['raidBiome','biome'],['raidModifiers','modifiers']]){
+ $(id).addEventListener('change',()=>{
+  const value=$(id).value.trim();
+  cfg.equipment[key]=key==='modifiers'?[...new Set(value.split(',').map(s=>s.trim()).filter(Boolean))]:value;
+  buildDirty=true;queueStatRefresh();
+ });
+}
 function renderSoloScript(){
+ renderRaidSettings();
  const enabled=$('scriptedBossEnabled');enabled.checked=!!soloScript.enabled;
  $('scriptedBossStart').value=soloScript.startingHealthPercent;
  const root=$('bossMilestones');root.replaceChildren();
@@ -2069,7 +2270,7 @@ function renderSoloScript(){
  });
 }
 $('scriptedBossEnabled').addEventListener('change',()=>{
- soloScript.enabled=$('scriptedBossEnabled').checked;buildDirty=true;
+ soloScript.enabled=$('scriptedBossEnabled').checked;buildDirty=true;renderRaidSettings();
 });
 $('scriptedBossStart').addEventListener('change',()=>{
  soloScript.startingHealthPercent=Number($('scriptedBossStart').value);buildDirty=true;

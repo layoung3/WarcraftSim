@@ -78,6 +78,114 @@ public static class ForeverExternalModifierCatalog
             "https://wow-forever.gg/db/spells/25291-blessing-of-might/",
             "published-forever-client-tooltip-provisional",
             Stats(("melee-attack-power",133m))),
+        new("crystal-force","Crystal Force","consumable",15231,11563,1,
+            1800m,"crystal-force","1.60.1.71346",
+            "https://bindonforever.com/item/11563","client-tooltip-stacking-provisional",
+            Stats(("spirit",30m))),
+        new("crystal-ward","Crystal Ward","consumable",15233,11564,1,
+            1800m,"crystal-ward","1.60.1.71346",
+            "https://bindonforever.com/item/11564","client-tooltip-stacking-provisional",
+            Stats(("armor",200m))),
+        new("mageblood-elixir","Mageblood Elixir","consumable",24363,20007,40,
+            3600m,"elixir-mp5","1.60.1.71346",
+            "https://bindonforever.com/item/20007","client-tooltip-stacking-provisional",
+            Stats(("mp5",12m))) { MechanicalCoverage="partially-implemented" },
+        new("arcane-elixir","Arcane Elixir","consumable",11390,9155,37,
+            1800m,"elixir-spell-power","1.60.1.71346",
+            "https://bindonforever.com/item/9155","client-tooltip-stacking-provisional",
+            Stats(("spell-power",20m))),
+        new("elixir-of-fire-power","Elixir of Fire Power","consumable",7844,6373,18,
+            1800m,"elixir-fire","1.60.1.71346",
+            "https://bindonforever.com/item/6373","client-tooltip-stacking-provisional",
+            Stats(("fire-spell-power",10m))) { MechanicalCoverage="partially-implemented" },
+        new("elixir-of-frost-power","Elixir of Frost Power","consumable",21920,17708,28,
+            1800m,"elixir-frost","1.60.1.71346",
+            "https://bindonforever.com/item/17708","client-tooltip-stacking-provisional",
+            Stats(("frost-spell-power",15m))) { MechanicalCoverage="partially-implemented" },
+        new("juju-guile","Juju Guile","consumable",16327,12458,1,
+            1800m,"juju-guile","1.60.1.71346",
+            "https://bindonforever.com/item/12458","client-tooltip-stacking-provisional",
+            Stats(("intellect",30m))),
+        new("juju-power","Juju Power","consumable",16323,12451,1,
+            1800m,"juju-power","1.60.1.71346",
+            "https://bindonforever.com/item/12451","client-tooltip-stacking-provisional",
+            Stats(("strength",30m))),
+        new("rumsey-rum-black-label","Rumsey Rum Black Label","consumable",25804,21151,1,
+            900m,"rum","1.60.1.71346",
+            "https://bindonforever.com/item/21151","client-tooltip-stacking-provisional",
+            Stats(("stamina",15m))),
+        new("spirit-of-zanza","Spirit of Zanza","consumable",24382,20079,55,
+            7200m,"zanza","1.60.1.71346",
+            "https://bindonforever.com/item/20079","client-tooltip-stacking-provisional",
+            Stats(("spirit",50m),("stamina",50m))),
+        new("cerebral-cortex-compound","Cerebral Cortex Compound","consumable",10692,8423,1,
+            3600m,"blasted-lands","1.60.1.71346",
+            "https://bindonforever.com/item/8423","client-tooltip-stacking-provisional",
+            Stats(("intellect",25m))),
+        new("gizzard-gum","Gizzard Gum","consumable",10693,8424,1,
+            3600m,"blasted-lands","1.60.1.71346",
+            "https://bindonforever.com/item/8424","client-tooltip-stacking-provisional",
+            Stats(("spirit",25m))),
+        new("ground-scorpok-assay","Ground Scorpok Assay","consumable",10669,8412,1,
+            3600m,"blasted-lands","1.60.1.71346",
+            "https://bindonforever.com/item/8412","client-tooltip-stacking-provisional",
+            Stats(("agility",25m))),
+        new("lung-juice-cocktail","Lung Juice Cocktail","consumable",10668,8411,1,
+            3600m,"blasted-lands","1.60.1.71346",
+            "https://bindonforever.com/item/8411","client-tooltip-stacking-provisional",
+            Stats(("stamina",25m))),
+        new("roids","R.O.I.D.S.","consumable",10667,8410,1,
+            3600m,"blasted-lands","1.60.1.71346",
+            "https://bindonforever.com/item/8410","client-tooltip-stacking-provisional",
+            Stats(("strength",25m))),
+        new("minor-arcane-elixir","Minor Arcane Elixir","consumable",1245244,247754,1,
+            1800m,"elixir-spell-power","1.60.1.71346",
+            "https://bindonforever.com/item/247754","client-tooltip-stacking-provisional",
+            Stats(("spell-power",5m))),
+        new("lesser-arcane-elixir","Lesser Arcane Elixir","consumable",1250971,250342,25,
+            1800m,"elixir-spell-power","1.60.1.71346",
+            "https://bindonforever.com/item/250342","client-tooltip-stacking-provisional",
+            Stats(("spell-power",15m))),
+        new("minor-mageblood-elixir","Minor Mageblood Elixir","consumable",1250942,250339,5,
+            1800m,"elixir-mp5","1.60.1.71346",
+            "https://bindonforever.com/item/250339","client-tooltip-stacking-provisional",
+            Stats(("mp5",3m))) { MechanicalCoverage="partially-implemented" },
+        new("lesser-mageblood-elixir","Lesser Mageblood Elixir","consumable",1250944,250340,25,
+            1800m,"elixir-mp5","1.60.1.71346",
+            "https://bindonforever.com/item/250340","client-tooltip-stacking-provisional",
+            Stats(("mp5",6m))) { MechanicalCoverage="partially-implemented" },
+        new("elixir-of-sages","Elixir of Sages","consumable",1250941,250338,55,
+            1800m,"elixir-spirit-critical","1.60.1.71346",
+            "https://bindonforever.com/item/250338","client-tooltip-stacking-provisional",
+            Stats(("spirit",25m),("attack-critical-chance-percent",2m),("spell-critical-chance-percent",2m))) { SharedStatGroup=ElixirCriticalGroup,SharedStats=ElixirCriticalStats() },
+        new("elixir-of-the-whale","Elixir of the Whale","consumable",1250981,250348,55,
+            1800m,"elixir-spirit-critical","1.60.1.71346",
+            "https://bindonforever.com/item/250348","client-tooltip-stacking-provisional",
+            Stats(("spirit",25m),("attack-critical-chance-percent",2m),("spell-critical-chance-percent",2m))) { SharedStatGroup=ElixirCriticalGroup,SharedStats=ElixirCriticalStats() },
+        new("scroll-of-intellect-iv","Scroll of Intellect IV","consumable",12176,10308,50,
+            1800m,"scroll-intellect","1.60.1.71346",
+            "https://bindonforever.com/item/10308","client-tooltip-stacking-provisional",
+            Stats(("intellect",16m))),
+        new("scroll-of-spirit-iv","Scroll of Spirit IV","consumable",12177,10306,45,
+            1800m,"scroll-spirit","1.60.1.71346",
+            "https://bindonforever.com/item/10306","client-tooltip-stacking-provisional",
+            Stats(("spirit",15m))),
+        new("scroll-of-stamina-iv","Scroll of Stamina IV","consumable",12178,10307,50,
+            1800m,"scroll-stamina","1.60.1.71346",
+            "https://bindonforever.com/item/10307","client-tooltip-stacking-provisional",
+            Stats(("stamina",16m))),
+        new("scroll-of-protection-iv","Scroll of Protection IV","consumable",12175,10305,45,
+            1800m,"scroll-armor","1.60.1.71346",
+            "https://bindonforever.com/item/10305","client-tooltip-stacking-provisional",
+            Stats(("armor",240m))),
+        new("scroll-of-strength-iv","Scroll of Strength IV","consumable",12179,10310,55,
+            1800m,"scroll-strength","1.60.1.71346",
+            "https://bindonforever.com/item/10310","client-tooltip-stacking-provisional",
+            Stats(("strength",17m))),
+        new("scroll-of-agility-iv","Scroll of Agility IV","consumable",12174,10309,55,
+            1800m,"scroll-agility","1.60.1.71346",
+            "https://bindonforever.com/item/10309","client-tooltip-stacking-provisional",
+            Stats(("agility",17m))),
         new("greater-arcane-elixir","Greater Arcane Elixir","consumable",16889,13454,45,
             1800m,"elixir-spell-power",SourceBuild,
             "https://wow-forever.gg/db/spells/16889-greater-arcane-elixir/",
@@ -380,6 +488,20 @@ public static class ForeverExternalModifierCatalog
     internal static IReadOnlyList<CharacterBuffSelection> BuildSelfContributions(
         IReadOnlyList<(ForeverExternalModifierDefinition Effect,string Key)> self)
     {
+        // EV-0185 and R-0054: only the strongest contribution to each
+        // overlapping stat survives. An overwritten elixir keeps its other
+        // components. Break ties by key so attribution survives reordering.
+        static bool Competes(ForeverExternalModifierDefinition effect) =>
+            effect.ExclusiveGroup.StartsWith("elixir-", StringComparison.Ordinal) ||
+            effect.ExclusiveGroup.StartsWith("scroll-", StringComparison.Ordinal) ||
+            effect.Key is "juju-power" or "arcane-intellect" or "power-word-fortitude";
+        var winners = self.Where(x => Competes(x.Effect))
+            .SelectMany(x => x.Effect.IndependentStats.Select(stat =>
+                (Stat: stat.Key, stat.Value, Source: x.Effect.Key)))
+            .GroupBy(x => x.Stat, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.OrderByDescending(x => x.Value)
+                .ThenBy(x => x.Source, StringComparer.Ordinal).First().Source,
+                StringComparer.OrdinalIgnoreCase);
         var result=new List<CharacterBuffSelection>();
         foreach(var (effect,key) in self)
         {
@@ -390,8 +512,12 @@ public static class ForeverExternalModifierCatalog
                 throw new InvalidOperationException($"Invalid shared stat component '{effect.Key}'.");
             if(effect.SharedStatGroup is null && effect.SharedStats.Count!=0)
                 throw new InvalidOperationException($"Ungrouped shared stats '{effect.Key}'.");
+            var active = effect.IndependentStats;
+            if (Competes(effect))
+                foreach (var stat in active.Keys.ToArray())
+                    if (winners[stat] != effect.Key) active.Remove(stat);
             result.Add(new CharacterBuffSelection { BuffKey=key,Name=effect.Name,
-                Stats=new StatCollection { Values=effect.IndependentStats } });
+                Stats=new StatCollection { Values=active } });
         }
         var participants=self.Where(x=>x.Effect.SharedStatGroup==ElixirCriticalGroup)
             .Select(x=>x.Effect.Name).OrderBy(x=>x,StringComparer.Ordinal).ToArray();

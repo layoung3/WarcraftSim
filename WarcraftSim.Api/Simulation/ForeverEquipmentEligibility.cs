@@ -13,6 +13,17 @@ public static class ForeverEquipmentEligibility
         ArgumentNullException.ThrowIfNull(item);
         if(string.IsNullOrWhiteSpace(classKey))throw new ArgumentException("Equipment needs a class.");
         classKey=classKey.Trim().ToLowerInvariant();
+        if(item.MageSnapshot)
+        {
+            var mage = classKey == "mage";
+            var available = item.ImplementationStatus == "static";
+            return new(item.Id,classKey,mage ? "provisional" : "pending",mage ? "provisional" : "pending",
+                item.Effects.Count == 0 ? "supported" : "unimplemented",mage && available,
+                item.SourceBuild,item.SourceUrl,null,null,null,null,null,"provisional",
+                !mage ? ["The published simulation slice covers Mage only."] :
+                !available ? ["Pending values or unsupported equipment effects."] :
+                ["Provisional Mage compatibility based on item type and published restrictions where present."]);
+        }
         var reasons=new List<string>();
         var evidence=item.ClassRestrictionEvidence;
         var restriction=evidence?.IsConsistentWith(item)==true

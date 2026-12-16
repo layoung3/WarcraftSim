@@ -27,6 +27,10 @@ public static class ForeverCombatItemCatalog
     public const string DemonicRune = "demonic-rune";
     public const string MightyRagePotion = "mighty-rage-potion";
     public const string MajorHealingPotion = "major-healing-potion";
+    public const string ThoriumGrenade = "thorium-grenade";
+    public const string IronGrenade = "iron-grenade";
+    public const string CrystalCharge = "crystal-charge";
+    public const string StratholmeHolyWater = "stratholme-holy-water";
     public const string DenseDynamite = "dense-dynamite";
     public const string GoblinSapperCharge = "goblin-sapper-charge";
     public const string MightyRageStrengthAura = "item-mighty-rage-strength";
@@ -45,6 +49,14 @@ public static class ForeverCombatItemCatalog
         CreateRune(DarkRune, "Dark Rune"),
         CreateRune(DemonicRune, "Demonic Rune"), CreateMightyRagePotion(),
         CreateMajorHealingPotion(),
+        Item(ThoriumGrenade, "Thorium Grenade", 60m, "engineering-explosive", 60m,
+            AreaDamage("thorium-grenade-impact", 300m, 500m)),
+        Item(IronGrenade, "Iron Grenade", 60m, "engineering-explosive", 60m,
+            AreaDamage("iron-grenade-impact", 132m, 218m)),
+        Item(CrystalCharge, "Crystal Charge", 60m, "engineering-explosive", 60m,
+            AreaDamage("crystal-charge-impact", 383m, 517m)),
+        Item(StratholmeHolyWater, "Stratholme Holy Water", 60m, "engineering-explosive", 60m,
+            AreaDamage("stratholme-holy-water-impact", 438m, 562m, "holy")),
         CreateDenseDynamite(), CreateGoblinSapperCharge()
     ];
 
@@ -52,6 +64,7 @@ public static class ForeverCombatItemCatalog
         string group, decimal groupSeconds, params AbilityEffectDefinition[] effects) => new()
     {
         Key = key, Name = name, CooldownSeconds = cooldown,
+        CastTimeSeconds = key is IronGrenade or ThoriumGrenade or DenseDynamite ? 1m : 0m,
         SharedCooldownGroupKey = group, SharedCooldownSeconds = groupSeconds,
         GlobalCooldownSeconds = 0m, IsOffGlobalCooldown = true,
         Effects = effects.ToList(), Tags = ["combat-use-item"]
@@ -76,10 +89,10 @@ public static class ForeverCombatItemCatalog
         MinimumValue = minimum, MaximumValue = maximum
     };
 
-    private static AbilityEffectDefinition FireDamage(string key, decimal minimum, decimal maximum) => new()
+    private static AbilityEffectDefinition AreaDamage(string key, decimal minimum, decimal maximum, string school = "fire") => new()
     {
         Key = key, EffectType = AbilityEffectTypes.DirectDamage,
-        TargetType = AbilityTargetTypes.Enemy, SchoolKey = "fire",
+        TargetType = AbilityTargetTypes.Enemy, SchoolKey = school, MaxTargets = 9,
         ResolutionType = CombatResolutionTypes.AlwaysHits,
         MitigationType = DamageMitigationTypes.None,
         CanMiss = false, CanCrit = false,
@@ -167,10 +180,10 @@ public static class ForeverCombatItemCatalog
 
     public static AbilityDefinition CreateDenseDynamite() => Item(DenseDynamite,
         "Dense Dynamite", 60m, "engineering-explosive", 60m,
-        FireDamage("dense-dynamite-fire", 340m, 460m));
+        AreaDamage("dense-dynamite-fire", 340m, 460m));
 
     public static AbilityDefinition CreateGoblinSapperCharge() => Item(GoblinSapperCharge,
         "Goblin Sapper Charge", 300m, "engineering-explosive", 60m,
-        FireDamage("sapper-fire", 450m, 750m),
+        AreaDamage("sapper-fire", 450m, 750m),
         HealthCost("sapper-self-damage", 375m, 625m));
 }

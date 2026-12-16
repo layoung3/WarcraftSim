@@ -30,6 +30,7 @@ public static class ForeverSharedEquipmentResolver
         if(loadout.Items.Count>Slots.Length)
             throw new ArgumentException("Equipment contains more than 17 slot selections.");
 
+        ForeverGearConditions.Validate(loadout);
         var result=new ForeverResolvedEquipment();
         var slots=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var uniqueIds=new HashSet<int>();
@@ -71,6 +72,8 @@ public static class ForeverSharedEquipmentResolver
                 throw new ArgumentException("Catalog equipment cannot override item stats or modifiers.");
 
             var item=ForeverEquipmentCatalog.FindItem(selection.ItemId.Value);
+            if(item.MageSnapshot && item.ImplementationStatus != "static")
+                throw new ArgumentException($"Item {item.Id} is listed for reference only ({item.VerificationStatus}, {item.Effects.Count} unsupported effects).");
             ForeverPaladinEquipmentCatalog.ValidateReviewedExecutionScope(item,classKey);
             if(item.SourceStatus.StartsWith("classic-proxy",StringComparison.OrdinalIgnoreCase))
                 throw new ArgumentException($"{item.Name} has only provisional Classic data; current Forever stats are not verified.");
@@ -106,6 +109,11 @@ public static class ForeverSharedEquipmentResolver
                 Stats=new StatCollection{Values=new Dictionary<string,decimal>(
                     item.Stats,StringComparer.OrdinalIgnoreCase)}
             };
+            ForeverGearConditions.ResolveBiome(normalized.Stats,loadout.Biome);
+            if (classKey=="mage" && normalized.Stats.Values.Remove("mana-per-5",out var regen))
+                normalized.Stats.Set("mp5",regen);
+            ForeverGearConditions.Apply(loadout,normalized);
+            ForeverGearConditions.ResolveEnemy(normalized.Stats,loadout.EnemyType);
             if(selection.EnchantSpellId is int enchantId)
             {
                 var enchant=ForeverEquipmentCatalog.FindEnchant(enchantId);
@@ -138,6 +146,7 @@ public static class ForeverSharedEquipmentResolver
                     Stats=new StatCollection{Values=new Dictionary<string,decimal>(
                         temp.Stats,StringComparer.OrdinalIgnoreCase)}
                 });
+                ForeverGearConditions.ResolveEnemy(normalized.Modifiers.Last().Stats,loadout.EnemyType);
             }
             if(!string.IsNullOrWhiteSpace(item.SetKey))
             {
@@ -183,6 +192,7 @@ public static class ForeverSharedEquipmentResolver
                 Stats=new StatCollection{Values=new Dictionary<string,decimal>(
                     bonus.Stats,StringComparer.OrdinalIgnoreCase)}
             });
+            ForeverGearConditions.ResolveEnemy(pieces[0].Modifiers.Last().Stats,loadout.EnemyType);
         }
         foreach(var item in result.Loadout.Items)
         {

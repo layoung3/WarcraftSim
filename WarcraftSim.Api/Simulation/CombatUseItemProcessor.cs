@@ -27,7 +27,7 @@ public sealed class CombatUseItemProcessor : ICombatEventProcessor
     private readonly List<string> _selectionReasons = [];
 
     public CombatUseItemProcessor(CombatUseItemsOptions options, AbilityExecutor executor,
-        SimulationActorState actor, string targetKey, string classKey)
+        SimulationActorState actor, string targetKey, string classKey, string? enemyType = null)
     {
         _options = options ?? throw new ArgumentNullException(nameof(options));
         _executor = executor ?? throw new ArgumentNullException(nameof(executor));
@@ -50,6 +50,11 @@ public sealed class CombatUseItemProcessor : ICombatEventProcessor
         Add(ForeverCombatItemCatalog.DemonicRune, options.DemonicRuneCharges);
         Add(ForeverCombatItemCatalog.MightyRagePotion, options.MightyRagePotionCharges);
         Add(ForeverCombatItemCatalog.MajorHealingPotion, options.MajorHealingPotionCharges);
+        Add(ForeverCombatItemCatalog.ThoriumGrenade, options.ThoriumGrenadeCharges);
+        Add(ForeverCombatItemCatalog.IronGrenade, options.IronGrenadeCharges);
+        Add(ForeverCombatItemCatalog.CrystalCharge, options.CrystalChargeCharges);
+        if (string.Equals(enemyType, "undead", StringComparison.OrdinalIgnoreCase))
+            Add(ForeverCombatItemCatalog.StratholmeHolyWater, options.StratholmeHolyWaterCharges);
         Add(ForeverCombatItemCatalog.DenseDynamite, options.DenseDynamiteCharges);
         Add(ForeverCombatItemCatalog.GoblinSapperCharge, options.GoblinSapperCharges);
         var catalog = ForeverCombatItemCatalog.CreateAll();
@@ -207,12 +212,20 @@ public sealed class CombatUseItemProcessor : ICombatEventProcessor
         if (Available(ForeverCombatItemCatalog.GoblinSapperCharge,actor,now) &&
             actor.CurrentHealth > _options.MinimumHealthToUseSapper + 625m)
             explosives.Add((ForeverCombatItemCatalog.GoblinSapperCharge,600m));
+        if (Available(ForeverCombatItemCatalog.ThoriumGrenade,actor,now))
+            explosives.Add((ForeverCombatItemCatalog.ThoriumGrenade,400m));
+        if (Available(ForeverCombatItemCatalog.IronGrenade,actor,now))
+            explosives.Add((ForeverCombatItemCatalog.IronGrenade,175m));
+        if (Available(ForeverCombatItemCatalog.CrystalCharge,actor,now))
+            explosives.Add((ForeverCombatItemCatalog.CrystalCharge,450m));
+        if (Available(ForeverCombatItemCatalog.StratholmeHolyWater,actor,now))
+            explosives.Add((ForeverCombatItemCatalog.StratholmeHolyWater,500m));
         if (Available(ForeverCombatItemCatalog.DenseDynamite,actor,now))
             explosives.Add((ForeverCombatItemCatalog.DenseDynamite,400m));
         foreach(var choice in explosives.OrderByDescending(x=>x.ExpectedDamage)
                      .ThenBy(x=>x.Key,StringComparer.Ordinal))
             if(Try(choice.Key,true,context,
-                $"expected single-target fire damage {choice.ExpectedDamage:0}; shared explosive cooldown; health safety checked"))
+                $"expected damage per target {choice.ExpectedDamage:0}; shared explosive cooldown; health safety checked"))
                 return;
     }
 

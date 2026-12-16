@@ -1,0 +1,672 @@
+[
+  {
+    "key": "forever-set-1972",
+    "name": "Stormcloth Regalia",
+    "requiredPieces": 3,
+    "notes": "+10 Spirit.",
+    "stats": {
+      "spirit": 10
+    },
+    "sourceUrl": "https://bindonforever.com/item/10039",
+    "sourceBuild": "1.60.1.71346",
+    "dataConfidence": "published-client-tooltip",
+    "implementationStatus": "modeled"
+  },
+  {
+    "key": "forever-set-1972",
+    "name": "Stormcloth Regalia",
+    "requiredPieces": 6,
+    "notes": "Increases healing done by spells and effects by up to 22 and damage done by spells and effects by up to 8.",
+    "stats": {
+      "spell-power": 8
+    },
+    "sourceUrl": "https://bindonforever.com/item/10039",
+    "sourceBuild": "1.60.1.71346",
+    "dataConfidence": "published-client-tooltip",
+    "implementationStatus": "modeled"
+  },
+  {
+    "key": "forever-set-81",
+    "name": "The Postmaster",
+    "requiredPieces": 3,
+    "notes": "Increases damage and healing done by magical spells and effects by up to 23.",
+    "stats": {
+      "spell-power": 23
+    },
+    "sourceUrl": "https://bindonforever.com/item/13392",
+    "sourceBuild": "1.60.1.71346",
+    "dataConfidence": "published-client-tooltip",
+    "implementationStatus": "modeled"
+  },
+  {
+    "key": "forever-set-81",
+    "name": "The Postmaster",
+    "requiredPieces": 5,
+    "notes": "Improves your chance to hit by 1%.",
+    "stats": {
+      "spell-hit-chance-percent": 1.0
+    },
+    "sourceUrl": "https://bindonforever.com/item/13392",
+    "sourceBuild": "1.60.1.71346",
+    "dataConfidence": "published-client-tooltip",
+    "implementationStatus": "modeled"
+  },
+  {
+    "key": "forever-set-122",
+    "name": "Necropile Raiment",
+    "requiredPieces": 2,
+    "notes": "Improves your chance to hit by 0.5%.",
+    "stats": {
+      "spell-hit-chance-percent": 0.5
+    },
+    "sourceUrl": "https://bindonforever.com/item/14633",
+    "sourceBuild": "1.60.1.71346",
+    "dataConfidence": "published-client-tooltip",
+    "implementationStatus": "modeled"
+  },
+  {
+    "key": "forever-set-122",
+    "name": "Necropile Raiment",
+    "requiredPieces": 4,
+    "notes": "+5 All Resistances.",
+    "stats": {
+      "frost-resistance": 5,
+      "arcane-resistance": 5,
+      "fire-resistance": 5,
+      "nature-resistance": 5,
+      "shadow-resistance": 5
+    },
+    "sourceUrl": "https://bindonforever.com/item/14633",
+    "sourceBuild": "1.60.1.71346",
+    "dataConfidence": "published-client-tooltip",
+    "implementationStatus": "modeled"
+  },
+  {
+    "key": "forever-set-122",
+    "name": "Necropile Raiment",
+    "requiredPieces": 5,
+    "notes": "Increases damage and healing done by magical spells and effects by up to 23.",
+    "stats": {
+      "spell-power": 23
+    },
+    "sourceUrl": "https://bindonforever.com/item/14633",
+    "sourceBuild": "1.60.1.71346",
+    "dataConfidence": "published-client-tooltip",
+    "implementationStatus": "modeled"
+  },
+  {
+    "key": "forever-set-341",
+    "name": "Champion's Regalia",
+    "requiredPieces": 2,
+    "notes": "Increases damage and healing done by magical spells and effects by up to 23.",
+    "stats": {
+      "spell-power": 23
+    },
+    "sourceUrl": "https://bindonforever.com/item/16492",
+    "sourceBuild": "1.60.1.71346",
+    "dataConfidence": "published-client-tooltip",
+    "implementationStatus": "modeled"
+  },
+  {
+    "key": "forever-set-341",
+    "name": "Champion's Regalia",
+    "requiredPieces": 6,
+    "notes": "+15 Stamina.",
+    "stats": {
+      "stamina": 15
+    },
+    "sourceUrl": "https://bindonforever.com/item/16492",
+    "sourceBuild": "1.60.1.71346",
+    "dataConfidence": "published-client-tooltip",
+    "implementationStatus": "modeled"
+  },
+  {
+    "key": "forever-set-182",
+    "name": "Vestments of the Devout",
+    "requiredPieces": 2,
+    "notes": "+8 All Resistances.",
+    "stats": {
+      "frost-resistance": 8,
+      "arcane-resistance": 8,
+      "fire-resistance": 8,
+      "nature-resistance": 8,
+      "shadow-resistance": 8
+    },
+    "sourceUrl": "https://bindonforever.com/item/16697",
+    "sourceBuild": "1.60.1.71346",
+    "dataConfidence": "published-client-tooltip",
+    "implementationStatus": "modeled"
+  },
+  {
+    "key": "forever-set-182",
+    "name": "Vestments of the Devout",
+    "requiredPieces": 3,
+    "notes": "Increases damage and healing done by magical spells and effects by up to 18.",
+    "stats": {
+      "spell-power": 18
+    },
+    "sourceUrl": "https://bindonforever.com/item/16697",
+    "sourceBuild": "1.60.1.71346",
+    "dataConfidence": "published-client-tooltip",
+    "implementationStatus": "modeled"
+  },
+  {
+    "key": "forever-set-182",
+    "name": "Vestments of the Devout",
+    "requiredPieces": 5,
+    "notes": "Your spellcasts have a 5% chance to energize you for 200 mana.",
+    "stats": {
+      "mage-set-energize": 1
+    },
+    "sourceUrl": "https://bindonforever.com/item/16697",
+    "sourceBuild": "1.60.1.71346",
+    "dataConfidence": "published-client-tooltip",
+    "implementationStatus": "modeled"
+  },
+  {
+    "key": "forever-set-182",
+    "name": "Vestments of the Devout",
+    "requiredPieces": 6,
+    "notes": "Restores 8 mana per 5 sec.",
+    "stats": {
+      "mp5": 8
+    },
+    "sourceUrl": "https://bindonforever.com/item/16697",
+    "sourceBuild": "1.60.1.71346",
+    "dataConfidence": "published-client-tooltip",
+    "implementationStatus": "modeled"
+  },
+  {
+    "key": "forever-set-183",
+    "name": "Dreadmist Raiment",
+    "requiredPieces": 2,
+    "notes": "+8 All Resistances.",
+    "stats": {
+      "frost-resistance": 8,
+      "arcane-resistance": 8,
+      "fire-resistance": 8,
+      "nature-resistance": 8,
+      "shadow-resistance": 8
+    },
+    "sourceUrl": "https://bindonforever.com/item/16705",
+    "sourceBuild": "1.60.1.71346",
+    "dataConfidence": "published-client-tooltip",
+    "implementationStatus": "modeled"
+  },
+  {
+    "key": "forever-set-183",
+    "name": "Dreadmist Raiment",
+    "requiredPieces": 3,
+    "notes": "Increases damage and healing done by magical spells and effects by up to 18.",
+    "stats": {
+      "spell-power": 18
+    },
+    "sourceUrl": "https://bindonforever.com/item/16705",
+    "sourceBuild": "1.60.1.71346",
+    "dataConfidence": "published-client-tooltip",
+    "implementationStatus": "modeled"
+  },
+  {
+    "key": "forever-set-183",
+    "name": "Dreadmist Raiment",
+    "requiredPieces": 6,
+    "notes": "Restores 8 mana per 5 sec.",
+    "stats": {
+      "mp5": 8
+    },
+    "sourceUrl": "https://bindonforever.com/item/16705",
+    "sourceBuild": "1.60.1.71346",
+    "dataConfidence": "published-client-tooltip",
+    "implementationStatus": "modeled"
+  },
+  {
+    "key": "forever-set-482",
+    "name": "Illusionist's Attire",
+    "requiredPieces": 2,
+    "notes": "Increases damage and healing done by magical spells and effects by up to 12.",
+    "stats": {
+      "spell-power": 12
+    },
+    "sourceUrl": "https://bindonforever.com/item/20034",
+    "sourceBuild": "1.60.1.71346",
+    "dataConfidence": "published-client-tooltip",
+    "implementationStatus": "modeled"
+  },
+  {
+    "key": "forever-set-473",
+    "name": "The Highlander's Intent",
+    "requiredPieces": 2,
+    "notes": "+5 Stamina.",
+    "stats": {
+      "stamina": 5
+    },
+    "sourceUrl": "https://bindonforever.com/item/20061",
+    "sourceBuild": "1.60.1.71346",
+    "dataConfidence": "published-client-tooltip",
+    "implementationStatus": "modeled"
+  },
+  {
+    "key": "forever-set-473",
+    "name": "The Highlander's Intent",
+    "requiredPieces": 3,
+    "notes": "Improves your chance to get a critical strike with spells by 1%.",
+    "stats": {
+      "spell-critical-chance-percent": 1
+    },
+    "sourceUrl": "https://bindonforever.com/item/20061",
+    "sourceBuild": "1.60.1.71346",
+    "dataConfidence": "published-client-tooltip",
+    "implementationStatus": "modeled"
+  },
+  {
+    "key": "forever-set-485",
+    "name": "The Defiler's Intent",
+    "requiredPieces": 2,
+    "notes": "+5 Stamina.",
+    "stats": {
+      "stamina": 5
+    },
+    "sourceUrl": "https://bindonforever.com/item/20176",
+    "sourceBuild": "1.60.1.71346",
+    "dataConfidence": "published-client-tooltip",
+    "implementationStatus": "modeled"
+  },
+  {
+    "key": "forever-set-485",
+    "name": "The Defiler's Intent",
+    "requiredPieces": 3,
+    "notes": "Improves your chance to get a critical strike with spells by 1%.",
+    "stats": {
+      "spell-critical-chance-percent": 1
+    },
+    "sourceUrl": "https://bindonforever.com/item/20176",
+    "sourceBuild": "1.60.1.71346",
+    "dataConfidence": "published-client-tooltip",
+    "implementationStatus": "modeled"
+  },
+  {
+    "key": "forever-set-518",
+    "name": "Deathmist Raiment",
+    "requiredPieces": 2,
+    "notes": "+8 All Resistances.",
+    "stats": {
+      "frost-resistance": 8,
+      "arcane-resistance": 8,
+      "fire-resistance": 8,
+      "nature-resistance": 8,
+      "shadow-resistance": 8
+    },
+    "sourceUrl": "https://bindonforever.com/item/22077",
+    "sourceBuild": "1.60.1.71346",
+    "dataConfidence": "published-client-tooltip",
+    "implementationStatus": "modeled"
+  },
+  {
+    "key": "forever-set-518",
+    "name": "Deathmist Raiment",
+    "requiredPieces": 6,
+    "notes": "Increases damage and healing done by magical spells and effects by up to 23.",
+    "stats": {
+      "spell-power": 23
+    },
+    "sourceUrl": "https://bindonforever.com/item/22077",
+    "sourceBuild": "1.60.1.71346",
+    "dataConfidence": "published-client-tooltip",
+    "implementationStatus": "modeled"
+  },
+  {
+    "key": "forever-set-518",
+    "name": "Deathmist Raiment",
+    "requiredPieces": 8,
+    "notes": "+200 Armor.",
+    "stats": {
+      "armor": 200
+    },
+    "sourceUrl": "https://bindonforever.com/item/22077",
+    "sourceBuild": "1.60.1.71346",
+    "dataConfidence": "published-client-tooltip",
+    "implementationStatus": "modeled"
+  },
+  {
+    "key": "forever-set-514",
+    "name": "Vestments of the Virtuous",
+    "requiredPieces": 2,
+    "notes": "+8 All Resistances.",
+    "stats": {
+      "frost-resistance": 8,
+      "arcane-resistance": 8,
+      "fire-resistance": 8,
+      "nature-resistance": 8,
+      "shadow-resistance": 8
+    },
+    "sourceUrl": "https://bindonforever.com/item/22085",
+    "sourceBuild": "1.60.1.71346",
+    "dataConfidence": "published-client-tooltip",
+    "implementationStatus": "modeled"
+  },
+  {
+    "key": "forever-set-514",
+    "name": "Vestments of the Virtuous",
+    "requiredPieces": 6,
+    "notes": "Increases damage and healing done by magical spells and effects by up to 23.",
+    "stats": {
+      "spell-power": 23
+    },
+    "sourceUrl": "https://bindonforever.com/item/22085",
+    "sourceBuild": "1.60.1.71346",
+    "dataConfidence": "published-client-tooltip",
+    "implementationStatus": "modeled"
+  },
+  {
+    "key": "forever-set-514",
+    "name": "Vestments of the Virtuous",
+    "requiredPieces": 8,
+    "notes": "+200 Armor.",
+    "stats": {
+      "armor": 200
+    },
+    "sourceUrl": "https://bindonforever.com/item/22085",
+    "sourceBuild": "1.60.1.71346",
+    "dataConfidence": "published-client-tooltip",
+    "implementationStatus": "modeled"
+  },
+  {
+    "key": "forever-set-520",
+    "name": "Ironweave Battlesuit",
+    "requiredPieces": 2,
+    "notes": "+200 Armor.",
+    "stats": {
+      "armor": 200
+    },
+    "sourceUrl": "https://bindonforever.com/item/22313",
+    "sourceBuild": "1.60.1.71346",
+    "dataConfidence": "published-client-tooltip",
+    "implementationStatus": "modeled"
+  },
+  {
+    "key": "forever-set-520",
+    "name": "Ironweave Battlesuit",
+    "requiredPieces": 5,
+    "notes": "Increases damage and healing done by magical spells and effects by up to 23.",
+    "stats": {
+      "spell-power": 23
+    },
+    "sourceUrl": "https://bindonforever.com/item/22313",
+    "sourceBuild": "1.60.1.71346",
+    "dataConfidence": "published-client-tooltip",
+    "implementationStatus": "modeled"
+  },
+  {
+    "key": "forever-set-542",
+    "name": "Champion's Arcanum",
+    "requiredPieces": 2,
+    "notes": "Increases damage and healing done by magical spells and effects by up to 23.",
+    "stats": {
+      "spell-power": 23
+    },
+    "sourceUrl": "https://bindonforever.com/item/23264",
+    "sourceBuild": "1.60.1.71346",
+    "dataConfidence": "published-client-tooltip",
+    "implementationStatus": "modeled"
+  },
+  {
+    "key": "forever-set-542",
+    "name": "Champion's Arcanum",
+    "requiredPieces": 6,
+    "notes": "+20 Stamina.",
+    "stats": {
+      "stamina": 20
+    },
+    "sourceUrl": "https://bindonforever.com/item/23264",
+    "sourceBuild": "1.60.1.71346",
+    "dataConfidence": "published-client-tooltip",
+    "implementationStatus": "modeled"
+  },
+  {
+    "key": "forever-set-1634",
+    "name": "Knight-Lieutenant's Dreadweave",
+    "requiredPieces": 3,
+    "notes": "+15 Stamina.",
+    "stats": {
+      "stamina": 15
+    },
+    "sourceUrl": "https://bindonforever.com/item/220891",
+    "sourceBuild": "1.60.1.71346",
+    "dataConfidence": "published-client-tooltip",
+    "implementationStatus": "modeled"
+  },
+  {
+    "key": "forever-set-1634",
+    "name": "Knight-Lieutenant's Dreadweave",
+    "requiredPieces": 6,
+    "notes": "Increases damage and healing done by magical spells and effects by up to 18.",
+    "stats": {
+      "spell-power": 18
+    },
+    "sourceUrl": "https://bindonforever.com/item/220891",
+    "sourceBuild": "1.60.1.71346",
+    "dataConfidence": "published-client-tooltip",
+    "implementationStatus": "modeled"
+  },
+  {
+    "key": "forever-set-1636",
+    "name": "Knight Lieutenant's Satin",
+    "requiredPieces": 3,
+    "notes": "+15 Stamina.",
+    "stats": {
+      "stamina": 15
+    },
+    "sourceUrl": "https://bindonforever.com/item/220897",
+    "sourceBuild": "1.60.1.71346",
+    "dataConfidence": "published-client-tooltip",
+    "implementationStatus": "modeled"
+  },
+  {
+    "key": "forever-set-1635",
+    "name": "Blood Guard's Satin",
+    "requiredPieces": 3,
+    "notes": "+15 Stamina.",
+    "stats": {
+      "stamina": 15
+    },
+    "sourceUrl": "https://bindonforever.com/item/220903",
+    "sourceBuild": "1.60.1.71346",
+    "dataConfidence": "published-client-tooltip",
+    "implementationStatus": "modeled"
+  },
+  {
+    "key": "forever-set-1633",
+    "name": "Blood Guard's Dreadweave",
+    "requiredPieces": 3,
+    "notes": "+15 Stamina.",
+    "stats": {
+      "stamina": 15
+    },
+    "sourceUrl": "https://bindonforever.com/item/220909",
+    "sourceBuild": "1.60.1.71346",
+    "dataConfidence": "published-client-tooltip",
+    "implementationStatus": "modeled"
+  },
+  {
+    "key": "forever-set-1633",
+    "name": "Blood Guard's Dreadweave",
+    "requiredPieces": 6,
+    "notes": "Increases damage and healing done by magical spells and effects by up to 18.",
+    "stats": {
+      "spell-power": 18
+    },
+    "sourceUrl": "https://bindonforever.com/item/220909",
+    "sourceBuild": "1.60.1.71346",
+    "dataConfidence": "published-client-tooltip",
+    "implementationStatus": "modeled"
+  },
+  {
+    "key": "forever-set-1727",
+    "name": "Warlord's Regalia",
+    "requiredPieces": 2,
+    "notes": "+20 Stamina.",
+    "stats": {
+      "stamina": 20
+    },
+    "sourceUrl": "https://bindonforever.com/item/231601",
+    "sourceBuild": "1.60.1.71346",
+    "dataConfidence": "published-client-tooltip",
+    "implementationStatus": "modeled"
+  },
+  {
+    "key": "forever-set-1727",
+    "name": "Warlord's Regalia",
+    "requiredPieces": 6,
+    "notes": "Increases damage and healing done by magical spells and effects by up to 23.",
+    "stats": {
+      "spell-power": 23
+    },
+    "sourceUrl": "https://bindonforever.com/item/231601",
+    "sourceBuild": "1.60.1.71346",
+    "dataConfidence": "published-client-tooltip",
+    "implementationStatus": "modeled"
+  },
+  {
+    "key": "forever-set-1740",
+    "name": "Field Marshal's Regalia",
+    "requiredPieces": 2,
+    "notes": "+20 Stamina.",
+    "stats": {
+      "stamina": 20
+    },
+    "sourceUrl": "https://bindonforever.com/item/231609",
+    "sourceBuild": "1.60.1.71346",
+    "dataConfidence": "published-client-tooltip",
+    "implementationStatus": "modeled"
+  },
+  {
+    "key": "forever-set-1740",
+    "name": "Field Marshal's Regalia",
+    "requiredPieces": 6,
+    "notes": "Increases damage and healing done by magical spells and effects by up to 23.",
+    "stats": {
+      "spell-power": 23
+    },
+    "sourceUrl": "https://bindonforever.com/item/231609",
+    "sourceBuild": "1.60.1.71346",
+    "dataConfidence": "published-client-tooltip",
+    "implementationStatus": "modeled"
+  },
+  {
+    "key": "forever-set-546",
+    "name": "Champion's Regalia",
+    "requiredPieces": 2,
+    "notes": "Increases damage and healing done by magical spells and effects by up to 23.",
+    "stats": {
+      "spell-power": 23
+    },
+    "sourceUrl": "https://bindonforever.com/item/272680",
+    "sourceBuild": "1.60.1.71346",
+    "dataConfidence": "published-client-tooltip",
+    "implementationStatus": "modeled"
+  },
+  {
+    "key": "forever-set-546",
+    "name": "Champion's Regalia",
+    "requiredPieces": 6,
+    "notes": "+20 Stamina.",
+    "stats": {
+      "stamina": 20
+    },
+    "sourceUrl": "https://bindonforever.com/item/272680",
+    "sourceBuild": "1.60.1.71346",
+    "dataConfidence": "published-client-tooltip",
+    "implementationStatus": "modeled"
+  },
+  {
+    "key": "forever-set-387",
+    "name": "Warlord's Regalia",
+    "requiredPieces": 2,
+    "notes": "+20 Stamina.",
+    "stats": {
+      "stamina": 20
+    },
+    "sourceUrl": "https://bindonforever.com/item/272505",
+    "sourceBuild": "1.60.1.71346",
+    "dataConfidence": "published-client-tooltip",
+    "implementationStatus": "modeled"
+  },
+  {
+    "key": "forever-set-387",
+    "name": "Warlord's Regalia",
+    "requiredPieces": 6,
+    "notes": "Increases damage and healing done by magical spells and effects by up to 23.",
+    "stats": {
+      "spell-power": 23
+    },
+    "sourceUrl": "https://bindonforever.com/item/272505",
+    "sourceBuild": "1.60.1.71346",
+    "dataConfidence": "published-client-tooltip",
+    "implementationStatus": "modeled"
+  },
+  {
+    "key": "forever-set-343",
+    "name": "Lieutenant Commander's Regalia",
+    "requiredPieces": 2,
+    "notes": "Increases damage and healing done by magical spells and effects by up to 23.",
+    "stats": {
+      "spell-power": 23
+    },
+    "sourceUrl": "https://bindonforever.com/item/272725",
+    "sourceBuild": "1.60.1.71346",
+    "dataConfidence": "published-client-tooltip",
+    "implementationStatus": "modeled"
+  },
+  {
+    "key": "forever-set-343",
+    "name": "Lieutenant Commander's Regalia",
+    "requiredPieces": 6,
+    "notes": "+20 Stamina.",
+    "stats": {
+      "stamina": 20
+    },
+    "sourceUrl": "https://bindonforever.com/item/272725",
+    "sourceBuild": "1.60.1.71346",
+    "dataConfidence": "published-client-tooltip",
+    "implementationStatus": "modeled"
+  },
+  {
+    "key": "forever-set-388",
+    "name": "Field Marshal's Regalia",
+    "requiredPieces": 2,
+    "notes": "+20 Stamina.",
+    "stats": {
+      "stamina": 20
+    },
+    "sourceUrl": "https://bindonforever.com/item/272753",
+    "sourceBuild": "1.60.1.71346",
+    "dataConfidence": "published-client-tooltip",
+    "implementationStatus": "modeled"
+  },
+  {
+    "key": "forever-set-388",
+    "name": "Field Marshal's Regalia",
+    "requiredPieces": 6,
+    "notes": "Increases damage and healing done by magical spells and effects by up to 23.",
+    "stats": {
+      "spell-power": 23
+    },
+    "sourceUrl": "https://bindonforever.com/item/272753",
+    "sourceBuild": "1.60.1.71346",
+    "dataConfidence": "published-client-tooltip",
+    "implementationStatus": "modeled"
+  },
+  {
+    "key": "forever-set-2134",
+    "name": "Violet Sorcerer's Vestments",
+    "requiredPieces": 3,
+    "notes": "+10 Spirit.",
+    "stats": {
+      "spirit": 10
+    },
+    "sourceUrl": "https://bindonforever.com/item/286989",
+    "sourceBuild": "1.60.1.71346",
+    "dataConfidence": "published-client-tooltip",
+    "implementationStatus": "modeled"
+  }
+]

@@ -37,7 +37,7 @@ public sealed class Cp175F2B1ProvisionalEnchants
     public void TwentyThreeProvisionalDefinitionsHaveSourceAndIndependentImplementationMetadata()
     {
         var all=ForeverEquipmentCatalog.GetCatalog().Enchants;
-        Assert.Equal(54,all.Count);
+        Assert.Equal(175,all.Count);
         Assert.Equal(all.Count,all.Select(x=>x.SpellId).Distinct().Count());
         foreach(var (id,slot,stat,value) in Reviewed)
         {

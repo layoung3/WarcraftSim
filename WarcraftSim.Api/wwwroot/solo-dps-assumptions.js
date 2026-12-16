@@ -56,6 +56,7 @@
    majorHealthstoneCharges:0,healthstoneBelowHealthPercent:75,darkRuneCharges:0,demonicRuneCharges:0,
    runeBelowManaPercent:40,minimumHealthToUseRune:1200,mightyRagePotionCharges:0,majorHealingPotionCharges:0,
    majorHealingPotionBelowHealthPercent:55,mightyRageBelowRage:35,engineeringSkill:0,denseDynamiteCharges:0,
+   thoriumGrenadeCharges:0,ironGrenadeCharges:0,crystalChargeCharges:0,stratholmeHolyWaterCharges:0,
    goblinSapperCharges:0,firstExplosiveUseSeconds:0,minimumHealthToUseSapper:1000}
  };
  function exactDefault(value,expected){

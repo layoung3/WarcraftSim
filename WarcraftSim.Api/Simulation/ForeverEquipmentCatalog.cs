@@ -13,8 +13,11 @@ public static class ForeverEquipmentCatalog
 
     public static ForeverEquipmentCatalogDocument GetCatalog() => Catalog.Value;
 
+    private static readonly Lazy<Dictionary<int, ForeverEquipmentItem>> ById = new(
+        () => Catalog.Value.Items.ToDictionary(x => x.Id));
+
     public static ForeverEquipmentItem FindItem(int id) =>
-        Catalog.Value.Items.FirstOrDefault(x => x.Id == id) ??
+        ById.Value.GetValueOrDefault(id) ??
         throw new ArgumentException($"Unknown Forever catalog item ID {id}. The curated catalog is not complete.");
 
     public static ForeverEquipmentEnchant FindEnchant(int spellId) =>
@@ -325,6 +328,23 @@ public static class ForeverEquipmentCatalog
             var approvedDigest = Environment.GetEnvironmentVariable("WARCRAFTSIM_FOREVER_APPROVED_SHA256");
             document = LoadApprovedLocalManifest(document, approvedPath, approvedDigest ?? "");
         }
+        using (var enchantStream = assembly.GetManifestResourceStream(assembly.GetManifestResourceNames()
+            .Single(x => x.EndsWith("forever-enchants-71427.json", StringComparison.Ordinal)))!)
+        using (var json = JsonDocument.Parse(enchantStream))
+        {
+            var root = json.RootElement;
+            foreach (var enchant in root.GetProperty("enchants").Deserialize<List<ForeverEquipmentEnchant>>(JsonSerializerOptions.Web)!)
+            {
+                enchant.SourceBuild = root.GetProperty("build").GetString()!;
+                enchant.SourceUrl = root.GetProperty("sourceUrl").GetString()!;
+                enchant.DataConfidence = "provisional";
+                enchant.SourceStatus = "published-profession-tooltip";
+                enchant.VerificationStatus = "published-profession-tooltip";
+                enchant.ImplementationStatus = enchant.Modeled ? "static" : "not-modeled";
+                document.Enchants.Add(enchant);
+            }
+        }
+        ForeverMageCatalog.Register(document);
         if (document.Items.Select(x => x.Id).Distinct().Count() != document.Items.Count ||
             document.Enchants.Select(x => x.SpellId).Distinct().Count() != document.Enchants.Count)
             throw new InvalidOperationException("The equipment catalog contains duplicate item or enchant IDs.");
@@ -347,6 +367,9 @@ public sealed class ForeverEquipmentCatalogDocument
 
 public sealed class ForeverEquipmentItem
 {
+    public string Acquisition { get; set; } = "unknown";
+    [System.Text.Json.Serialization.JsonIgnore]
+    internal bool MageSnapshot { get; set; }
     public int Id { get; set; }
     public string Name { get; set; } = "";
     public int RequiredLevel { get; set; }

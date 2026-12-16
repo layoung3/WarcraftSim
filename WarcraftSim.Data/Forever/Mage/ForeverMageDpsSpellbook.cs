@@ -8,11 +8,17 @@ namespace WarcraftSim.Data.Forever.Mage;
 /// tuning assumptions. CP132's specialization processor handles stateful procs.</summary>
 public static class ForeverMageDpsSpellbook
 {
-    public static IReadOnlyList<AbilityDefinition> Create(ForeverMageTalentBuild t, ForeverMageTuning tuning, decimal sp, decimal spirit = 0m, decimal maximumMana = 0m)
+    public static IReadOnlyList<AbilityDefinition> Create(ForeverMageTalentBuild t, ForeverMageTuning tuning, decimal sp, decimal spirit = 0m, decimal maximumMana = 0m,
+        decimal firePowerBonus = 0m, decimal frostPowerBonus = 0m, decimal arcanePowerBonus = 0m)
     {
         // Forever Arcane Instability increases ALL spell damage, not Arcane
         // damage alone. Fire Power remains a separate dynamic target modifier.
         decimal globalSpellDamage = 1m + t.Rank("arcane-instability") * .01m;
+        var arcaneSp = sp + arcanePowerBonus;
+        var fireSp = sp + firePowerBonus;
+        var frostSp = sp + frostPowerBonus;
+        // A dual-school spell receives one school bonus, never both.
+        var frostfireSp = sp + Math.Max(firePowerBonus, frostPowerBonus);
         decimal fire = globalSpellDamage;
         // Piercing Ice is removed in current Forever (build 70532).
         // Do not apply the obsolete Classic Frost-damage passive.
@@ -48,7 +54,7 @@ public static class ForeverMageDpsSpellbook
         decimal frostfireMult = Math.Max(fire, frost); // Provisional dual-school talent benefit.
         var fireball = spell("fireball", "Fireball", tuning.FireballMana,
             Math.Max(1m, tuning.FireballCastSeconds - .1m * t.Rank("accelerant")),
-            hit("fireball-impact", "fire", tuning.FireballDamage + sp * .857m, fire),
+            hit("fireball-impact", "fire", tuning.FireballDamage + fireSp * .857m, fire),
             dot("fireball-dot-tick","fireball-dot","fire",
                 tuning.FireballDotTick*fire,8m,2m));
         // Level-60 rank 12: the 60-damage/8s DoT is attached only when
@@ -61,7 +67,7 @@ public static class ForeverMageDpsSpellbook
         fireball.Effects[1].CanCrit=false;
         var frostbolt = spell("frostbolt", "Frostbolt", tuning.FrostboltMana,
             Math.Max(1m,tuning.FrostboltCastSeconds - .1m*t.Rank("improved-frostbolt")),
-            hit("frostbolt-impact", "frost", tuning.FrostboltDamage + sp * .814m, frost),
+            hit("frostbolt-impact", "frost", tuning.FrostboltDamage + frostSp * .814m, frost),
             new AbilityEffectDefinition {
                 Key="frostbolt-chill",EffectType=AbilityEffectTypes.ApplyAura,
                 TargetType=AbilityTargetTypes.Enemy,SchoolKey="frost",
@@ -73,9 +79,9 @@ public static class ForeverMageDpsSpellbook
             });
         var frostfire = spell("frostfire-bolt", "Frostfire Bolt", tuning.FrostfireBoltMana,
             Math.Max(1m, 3m - t.Rank("accelerant") * .1m),
-            hit("frostfire-impact", "fire", tuning.FrostfireBoltDamage + sp * .857m, frostfireMult),
+            hit("frostfire-impact", "fire", tuning.FrostfireBoltDamage + frostfireSp * .857m, frostfireMult),
             dot("frostfire-tick", "frostfire-dot", "fire",
-                (tuning.FrostfireDotTick + sp * .08m) * frostfireMult, 9m, 3m));
+                (tuning.FrostfireDotTick + frostfireSp * .08m) * frostfireMult, 9m, 3m));
         frostfire.Effects.Single(e => e.Key == "frostfire-tick")
             .DependsOnEffectKey = "frostfire-impact";
         // Current Forever Frostfire Bolt counts as both Fire and Frost and
@@ -91,10 +97,10 @@ public static class ForeverMageDpsSpellbook
         });
         // 70425: 1.5s, 40% less damage and coefficient, granting timed Int-based Spell Damage stacks.
         var arcaneBlast = spell("arcane-blast", "Arcane Blast", tuning.ArcaneBlastMana, 1.5m,
-            hit("arcane-blast-impact", "arcane", tuning.ArcaneBlastDamage * .6m + sp * .4284m, arcane));
+            hit("arcane-blast-impact", "arcane", tuning.ArcaneBlastDamage * .6m + arcaneSp * .4284m, arcane));
         var arcaneWrath = spell("arcane-wrath", "Arcane Wrath", tuning.ArcaneWrathMana, 3.5m,
             hit("arcane-wrath-impact", "arcane",
-                tuning.ArcaneWrathDamage + (sp + maximumMana * .05m) * .857m, arcane));
+                tuning.ArcaneWrathDamage + (arcaneSp + maximumMana * .05m) * .857m, arcane));
         // Accelerant was expanded in 70685 to Arcane Wrath as well.
         arcaneWrath.CastTimeSeconds=Math.Max(1m,
             arcaneWrath.CastTimeSeconds-.1m*t.Rank("accelerant"));
@@ -108,7 +114,7 @@ public static class ForeverMageDpsSpellbook
         // Utility slow replaces extreme Frostbolt downranking, not a default raid filler.
         var frostBlast = spell("frost-blast", "Frost Blast", tuning.FrostBlastMana,
             Math.Max(1m,1.5m-.1m*t.Rank("improved-frostbolt")),
-            hit("frost-blast-impact", "frost", tuning.FrostBlastDamage + sp * tuning.FrostBlastSpellPowerCoefficient, frost),
+            hit("frost-blast-impact", "frost", tuning.FrostBlastDamage + frostSp * tuning.FrostBlastSpellPowerCoefficient, frost),
             new AbilityEffectDefinition {
                 Key="frost-blast-chill",EffectType=AbilityEffectTypes.ApplyAura,
                 TargetType=AbilityTargetTypes.Enemy,SchoolKey="frost",
@@ -121,7 +127,7 @@ public static class ForeverMageDpsSpellbook
         foreach (var cost in frostBlast.ResourceCosts.Where(c => c.ResourceKey == "mana"))
             cost.Amount *= frostCostMultiplier;
         var missilesEffect = hit("arcane-missiles-tick", "arcane",
-            (tuning.ArcaneMissilesTick + sp * .19m) * arcane);
+            (tuning.ArcaneMissilesTick + arcaneSp * .19m) * arcane);
         missilesEffect.ApplyOnChannelTick = true;
         var missiles = spell("arcane-missiles", "Arcane Missiles", tuning.ArcaneMissilesMana, 0m,
             missilesEffect);
@@ -131,18 +137,18 @@ public static class ForeverMageDpsSpellbook
         // (53 per 3-second tick). Both components require landed direct impact.
         // Exact spell-power distribution between the two effects is provisional.
         var pyro = spell("pyroblast", "Pyroblast", tuning.PyroblastMana, 6m,
-            hit("pyroblast-impact", "fire", tuning.PyroblastDamage + sp * 1.15m, fire),
+            hit("pyroblast-impact", "fire", tuning.PyroblastDamage + fireSp * 1.15m, fire),
             dot("pyroblast-dot-tick", "pyroblast-dot", "fire",
-                (tuning.PyroblastDotTick + sp * tuning.PyroblastDotPowerPerTick) * fire,
+                (tuning.PyroblastDotTick + fireSp * tuning.PyroblastDotPowerPerTick) * fire,
                 12m, 3m));
         pyro.Effects[1].DependsOnEffectKey = "pyroblast-impact";
         pyro.Effects[1].CanMiss = false;
         // Forever client 70630 rank 7: 166-196 Fire damage, 150 Mana, 1.5s cast.
         // The 1.5/3.5 direct-spell coefficient follows existing caster conventions.
         var scorch = spell("scorch", "Scorch", tuning.ScorchMana, 1.5m,
-            hit("scorch-impact", "fire", tuning.ScorchDamage + sp * .429m, fire));
+            hit("scorch-impact", "fire", tuning.ScorchDamage + fireSp * .429m, fire));
         var fireblast = spell("fire-blast", "Fire Blast", tuning.FireBlastMana, 0m,
-            hit("fire-blast-impact", "fire", tuning.FireBlastDamage + sp * .429m, fire));
+            hit("fire-blast-impact", "fire", tuning.FireBlastDamage + fireSp * .429m, fire));
         // Current 70532 Improved Fire Blast: -1/-2 seconds; additional
         // range is encounter geometry, not bonus damage.
         fireblast.CooldownSeconds = 8m - t.Rank("improved-fire-blast");
@@ -152,7 +158,7 @@ public static class ForeverMageDpsSpellbook
         fireblast.SharedCooldownGroupKey="mage-fire-blast-ice-lance";
         fireblast.SharedCooldownSeconds=8m;
         var lance = spell("ice-lance", "Ice Lance", tuning.IceLanceMana, 0m,
-            hit("ice-lance-impact", "frost", tuning.IceLanceDamage + sp * .143m, frost));
+            hit("ice-lance-impact", "frost", tuning.IceLanceDamage + frostSp * .143m, frost));
         lance.CooldownSeconds=8m;
         lance.SharedCooldownGroupKey="mage-fire-blast-ice-lance";
         lance.SharedCooldownSeconds=8m;
@@ -163,7 +169,7 @@ public static class ForeverMageDpsSpellbook
         // slow geometry and target cap remain encounter-dependent.
         var cone = spell("cone-of-cold", "Cone of Cold", 555m *
             frostCostMultiplier, 0m,
-            hit("cone-of-cold-impact", "frost", 340m + sp * .129m,
+            hit("cone-of-cold-impact", "frost", 340m + frostSp * .129m,
                 frost*(1m+(t.Rank("improved-cone-of-cold") switch {
                     1=>.12m, 2=>.23m, 3=>.35m, _=>0m }))));
         cone.CooldownSeconds = 10m;
@@ -234,7 +240,7 @@ public static class ForeverMageDpsSpellbook
         // Current Forever 70630 rank 5 Blast Wave: 453-533 Fire, 545 Mana,
         // instant with a 45s cooldown and 6s movement-speed daze.
         // Distance/radius remains caller-supplied through explicit enemy sets.
-        var blastWaveDamage=hit("blast-wave-impact","fire",493m+sp*.129m,fire);
+        var blastWaveDamage=hit("blast-wave-impact","fire",493m+fireSp*.129m,fire);
         blastWaveDamage.MaxTargets=9;
         var blastWaveSlow=new AbilityEffectDefinition {
             Key="blast-wave-daze",EffectType=AbilityEffectTypes.ApplyAura,

@@ -1,0 +1,68 @@
+"""Run against a running API with Python Playwright and Chromium.
+
+python tools/test_forever_mage_workflow.py http://localhost:5093
+"""
+import os
+import shutil
+import sys
+
+from playwright.sync_api import sync_playwright, expect
+
+
+def run(browser, origin, spec):
+    page = browser.new_page()
+    page.set_default_timeout(45000)
+    errors = []
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    page.goto(origin.rstrip("/") + "/solo-dps.html")
+    find = page.locator
+    expect(find("#enableMageEstimate")).to_be_visible(timeout=45000)
+    if spec != "arcane":
+        page.select_option("#spec", spec)
+        expect(find("#spec")).to_be_enabled(timeout=45000)
+    page.click("#enableMageEstimate")
+    expect(find("#statStatus")).to_have_text("Up to date", timeout=45000)
+    page.click("#bulkPanel summary")
+    page.click("#bulkTier")
+    expect(find("#bulkSet")).to_contain_text("8 / 8")
+    expect(find("#gearThresholds")).to_contain_text("23 spell power")
+    page.click("#tab-encounter")
+    page.check("#timeline")
+    page.select_option("#raidProfile", "Onyxia")
+    page.click("#applyRaid")
+    expect(find("#raidEnemy")).to_have_value("dragonkin")
+    page.click("#run")
+    expect(find("#mageInsights")).to_contain_text("Mana & procs", timeout=45000)
+    print(spec, find("#metrics").inner_text().splitlines()[:2])
+    if spec == "arcane":
+        find("#mageInsights input").fill("2")
+        for action, result in [("Stat scaling", "baseline DPS"), ("DPS by fight length", "240 s")]:
+            find("#mageInsights").get_by_text(action, exact=True).click()
+            expect(find("#mageInsights")).to_contain_text(result, timeout=60000)
+        page.click("#tab-equipment")
+        for slot in ("head", "chest", "hands"):
+            page.click(f'[data-slot="{slot}"]')
+            find(".picker-item").first.click()
+            find("#pickerDetails").get_by_text("Add to bulk", exact=True).click()
+            if slot == "hands":
+                page.click("#pickerTabEnchants")
+                find("#pickerEnchantDetails").get_by_text("Add caster enchants", exact=False).click()
+            page.click("#closePicker")
+        find("#bulkQueue select").first.select_option("dungeon")
+        page.fill("#bulkRuns", "2")
+        page.click("#bulkRun")
+        expect(find("#bulkStatus")).to_contain_text("alternatives", timeout=60000)
+        assert find("#bulkResults article").count() == find("#bulkQueue select").count() > 3
+        expect(find("#bulkSet")).to_contain_text("8 / 8")
+        print(find("#bulkStatus").inner_text())
+    assert not errors, errors
+    page.close()
+
+
+if __name__ == "__main__":
+    with sync_playwright() as playwright:
+        executable = os.environ.get("CHROMIUM") or shutil.which("chromium")
+        browser = playwright.chromium.launch(executable_path=executable)
+        for specialization in ("arcane", "fire", "frost"):
+            run(browser, sys.argv[1], specialization)
+        browser.close()

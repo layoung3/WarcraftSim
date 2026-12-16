@@ -1,0 +1,61 @@
+"use strict";
+// Roster and spell IDs from https://metammo.com/wow-forever/raids/{zone}.
+// All time fractions are editable modeling assumptions, never kill-log samples.
+const ForeverRaids=(()=>{
+ const barrow="Barrow Deeps",hyjal="Hyjal Summit",onyxia="Onyxia’s Lair";
+ const roster=[
+  [barrow,"Deepscar Matriarch"],
+  [barrow,"Khalith the Dreadspinner","Life Mate (1308290). Both targets remain active.", "pair"],
+  [barrow,"Elder Tangleclaw","Summon Totem (1298801) and Earth Totem (1299020). One two-totem wave with four Rumblers.", "totems"],
+  [barrow,"Well of Sorrow"],
+  [barrow,"Amethrax","Amethyst Attunement (1304518) has no confirmed player damage coefficient."],
+  [barrow,"Del'lynar Songwood","Astral Presence (1297871) excludes immune images. Time Stop is outside this benchmark."],
+  [barrow,"Ravus and Darlissa","Eternal Bondage (1292353, 1292357). Both targets remain active.", "pair"],
+  [barrow,"Sonya Darkhallow"],
+  [hyjal,"Bandalar"],
+  [hyjal,"Ancient of Decay","Marked for Detonation (1258041). No movement penalty assumed."],
+  [hyjal,"Time-Lost Battalion","Time-Lost (1291635). Soldier pack size is adjustable.", "pack"],
+  [hyjal,"Sylvestris Dusksong","Stormwraith shares health (1272446). Elune’s Grace reduces boss damage taken by 99%.","pair",1272794],
+  [hyjal,"Old Gloomlurker","Renewing Fog (1289927). Assumes successful kiting out of healing range."],
+  [hyjal,"Gharalis the Abyssal","Unstable Possession increases boss damage taken by 20%.",null,1287664],
+  [hyjal,"Kathris the Haunted","Aura of Fear (1294620). No control loss assumed."],
+  [hyjal,"Elder Minderel","Crystallize increases Fire damage taken by 25%.",null,1293889],
+  [hyjal,"Anara Chillwind","Singularity (1293989). Assumes successful avoidance."],
+  [hyjal,"Tracker Stillwind"],
+  [hyjal,"Council of Thorns","Council size and co-target uptime are assumptions.","pack"],
+  [hyjal,"The Wild King","Kingly Conviction prevents boss damage. Convoke (1269047) summons spirits every 8s. First eight modeled.", "spirits",1294510],
+  [hyjal,"Nythus the Dreambound","Unstable Dream (1270810) mana bonus excluded pending uptime."],
+  [onyxia,"Onyxia","Dragonkin. Air phase at 65–40% with two whelp waves. Mage retains ranged uptime. Fear and movement excluded.","whelps"]
+ ];
+ function describe(name){
+  const [raid,,notes,pattern,id]=roster.find(r=>r[1]===name)||[];
+  const path=raid===barrow?'barrow-deeps':raid===hyjal?'hyjal-summit':'onyxias-lair';
+  return {raid,pattern,id,notes:notes||'No confirmed damage mechanic. Single-target benchmark only.',
+   url:raid===onyxia?'https://wowfdb.com/zones/onyxia-s-lair/bosses/':'https://metammo.com/wow-forever/raids/'+path};
+ }
+ function create(profile,duration){
+  if(!profile)return {enabled:false,startingHealthPercent:100,bossHealthMilestones:[],addWindows:[]};
+  const {raid,pattern,id}=describe(profile);
+  if(!raid||!Number.isFinite(duration)||duration<1||duration>1200)throw Error('Check raid and fight duration.');
+  const time=f=>Number((duration*f).toFixed(3));
+  const bossHealthMilestones=(pattern==='whelps'?[65,40,20]:[75,50,35,20]).map(healthPercent=>({
+   healthPercent,timeSeconds:time(1-healthPercent/100)
+  }));
+  const addWindows=[];
+  function wave(count,spawnTimeSeconds,despawnTimeSeconds){
+   for(let i=0;i<count;i++)addWindows.push({targetKey:'target-'+(addWindows.length+1),spawnTimeSeconds,
+    despawnTimeSeconds,startingHealthPercent:100,healthMilestonesRelativeToSpawn:false,
+    healthMilestones:pattern==='pair'?bossHealthMilestones.map(p=>({...p})):[]});
+  }
+  switch(pattern){
+   case 'pair':wave(1,0,duration);break;
+   case 'pack':wave(2,0,duration);break;
+   case 'totems':wave(2,time(.25),time(.45));wave(4,time(.3),time(.5));break;
+   case 'whelps':wave(5,time(.35),time(.45));wave(3,time(.5),time(.6));break;
+   case 'spirits':for(let t=8;t<duration&&t<=64;t+=8)wave(1,t,Math.min(duration,t+6));break;
+  }
+  return {profile,enabled:true,startingHealthPercent:100,bossHealthMilestones,addWindows,
+   damageWindows:id?[{spellId:id,start:time(.4),end:time(.5)}]:[]};
+ }
+ return {roster,describe,create};
+})();

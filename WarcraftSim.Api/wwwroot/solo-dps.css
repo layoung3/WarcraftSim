@@ -260,3 +260,24 @@
 #feralTalentLimitations li{margin:7px 0;overflow-wrap:anywhere}
 #rogueCombatTalentLimitations li{overflow-wrap:anywhere}
 #feralPriorityOrder{line-height:1.7;overflow-wrap:anywhere}
+
+#bulkPanel {margin: 0 0 1rem; padding: 1rem; border:1px solid var(--line); border-radius:10px; background:var(--panel)}
+#bulkPanel summary {color:var(--gold2); font-weight:700; cursor:pointer}
+#bulkPanel .bulk-line, #bulkQueue>div {display:flex; flex-wrap:wrap; gap:.7rem; align-items:center; margin:.65rem 0}
+#bulkPanel input {width:6rem; margin-left:.5rem}
+#bulkPanel span, #bulkResults p {color:var(--muted); font-size:.9rem}
+#bulkQueue strong {flex:1 1 17rem; font-weight:500}
+#bulkResults article {padding:.85rem 0; border-top:1px solid var(--line)}
+#bulkResults article strong {color:var(--gold2)}
+#bulkResults p {margin:.4rem 0;line-height:1.5}
+#bulkResults .gain {color:var(--green)}
+
+#mageInsights {margin:1rem 0; padding:1rem; background:var(--panel); border:1px solid var(--line);border-radius:10px}
+#mageInsights h2 {margin:.5rem 0;color:var(--gold2)}
+#mageInsights .chart-row {display:grid;grid-template-columns:minmax(9rem,1fr) 2fr minmax(10rem,auto);align-items:center;gap:12px;margin:.6rem 0;font-variant-numeric:tabular-nums}
+#mageInsights .chart-row i {display:block;height:9px;background:#79bbdc;border-radius:2px}
+#mageInsights .chart-row span:last-child {text-align:right}
+#mageInsights .toolbar {flex-wrap:wrap;margin:1rem 0}
+#mageInsights input {width:6rem;margin-left:.4rem}
+@media(max-width:680px){#mageInsights .chart-row {grid-template-columns:1fr 1fr;font-size:.88rem;gap:6px}#mageInsights .chart-row i {grid-column:1/-1;grid-row:2}}
+#itemDialog .picker-pagination {flex-wrap:wrap}

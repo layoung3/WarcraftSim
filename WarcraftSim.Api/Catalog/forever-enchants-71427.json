@@ -1,0 +1,1639 @@
+{
+  "sourceUrl": "https://foreverchanges.pro/professions/enchanting",
+  "build": "1.60.1.71427",
+  "sourceSha256": "c780ddb26c858b72987acbc9ad3c1f408c4543e0c8821db4c9c247f5fbbc366a",
+  "spellIndexUrl": "https://bindonforever.com/data/search.json",
+  "spellIndexBuild": "1.60.1.71346",
+  "spellIndexSha256": "fd28bca43ffdf5fdacee42899cc24e6b23b2184d0d4dcb3d367c36f2069eb48e",
+  "enchants": [
+    {
+      "spellId": 7418,
+      "name": "Enchant Bracer - Inferior Stamina",
+      "allowedSlots": [
+        "wrist"
+      ],
+      "stats": {
+        "stamina": 2
+      },
+      "modeled": true,
+      "notes": [
+        "Stamina +2"
+      ]
+    },
+    {
+      "spellId": 7443,
+      "name": "Enchant Chest - Minor Intellect",
+      "allowedSlots": [
+        "chest"
+      ],
+      "stats": {
+        "intellect": 2
+      },
+      "modeled": true,
+      "notes": [
+        "Intellect +2"
+      ]
+    },
+    {
+      "spellId": 7766,
+      "name": "Enchant Bracer - Minor Spirit",
+      "allowedSlots": [
+        "wrist"
+      ],
+      "stats": {
+        "spirit": 3
+      },
+      "modeled": true,
+      "notes": [
+        "Spirit +3"
+      ]
+    },
+    {
+      "spellId": 7420,
+      "name": "Enchant Chest - Inferior Stamina",
+      "allowedSlots": [
+        "chest"
+      ],
+      "stats": {
+        "stamina": 2
+      },
+      "modeled": true,
+      "notes": [
+        "Stamina +2"
+      ]
+    },
+    {
+      "spellId": 1248458,
+      "name": "Enchant Bracer - Minor Intellect",
+      "allowedSlots": [
+        "wrist"
+      ],
+      "stats": {
+        "intellect": 3
+      },
+      "modeled": true,
+      "notes": [
+        "Intellect +3"
+      ]
+    },
+    {
+      "spellId": 7428,
+      "name": "Enchant Bracer - Minor Deflect",
+      "allowedSlots": [
+        "wrist"
+      ],
+      "stats": {
+        "defense": 3
+      },
+      "modeled": true,
+      "notes": [
+        "Defense +3"
+      ]
+    },
+    {
+      "spellId": 7782,
+      "name": "Enchant Bracer - Minor Strength",
+      "allowedSlots": [
+        "wrist"
+      ],
+      "stats": {
+        "strength": 3
+      },
+      "modeled": true,
+      "notes": [
+        "Strength +3"
+      ]
+    },
+    {
+      "spellId": 7776,
+      "name": "Enchant Chest - Lesser Intellect",
+      "allowedSlots": [
+        "chest"
+      ],
+      "stats": {
+        "intellect": 3
+      },
+      "modeled": true,
+      "notes": [
+        "Intellect +3"
+      ]
+    },
+    {
+      "spellId": 7426,
+      "name": "Enchant Chest - Minor Absorption",
+      "allowedSlots": [
+        "chest"
+      ],
+      "stats": {},
+      "modeled": false,
+      "notes": [
+        "Has a 2% chance per hit of giving you 10 points of damage absorption. Cannot occur more often than once every 5 sec."
+      ]
+    },
+    {
+      "spellId": 7771,
+      "name": "Enchant Cloak - Minor Protection",
+      "allowedSlots": [
+        "back"
+      ],
+      "stats": {
+        "armor": 10
+      },
+      "modeled": true,
+      "notes": [
+        "Armor +10"
+      ]
+    },
+    {
+      "spellId": 7786,
+      "name": "Enchant Weapon - Minor Beastslayer",
+      "allowedSlots": [
+        "main-hand",
+        "off-hand"
+      ],
+      "stats": {},
+      "modeled": false,
+      "notes": [
+        "Beastslaying +2"
+      ],
+      "requiresWeapon": true
+    },
+    {
+      "spellId": 7454,
+      "name": "Enchant Cloak - Minor Resistance",
+      "allowedSlots": [
+        "back"
+      ],
+      "stats": {
+        "fire-resistance": 2,
+        "frost-resistance": 2,
+        "arcane-resistance": 2,
+        "nature-resistance": 2,
+        "shadow-resistance": 2,
+        "holy-resistance": 2
+      },
+      "modeled": true,
+      "notes": [
+        "+2 All Resistances"
+      ]
+    },
+    {
+      "spellId": 7457,
+      "name": "Enchant Bracer - Minor Stamina",
+      "allowedSlots": [
+        "wrist"
+      ],
+      "stats": {
+        "stamina": 3
+      },
+      "modeled": true,
+      "notes": [
+        "Stamina +3"
+      ]
+    },
+    {
+      "spellId": 7793,
+      "name": "Enchant 2H Weapon - Lesser Intellect",
+      "allowedSlots": [
+        "main-hand"
+      ],
+      "stats": {
+        "intellect": 5
+      },
+      "modeled": true,
+      "notes": [
+        "Intellect +5"
+      ],
+      "requiresWeapon": true,
+      "requiresTwoHandedWeapon": true
+    },
+    {
+      "spellId": 7748,
+      "name": "Enchant Chest - Lesser Stamina",
+      "allowedSlots": [
+        "chest"
+      ],
+      "stats": {
+        "stamina": 3
+      },
+      "modeled": true,
+      "notes": [
+        "Stamina +3"
+      ]
+    },
+    {
+      "spellId": 13380,
+      "name": "Enchant 2H Weapon - Lesser Spirit",
+      "allowedSlots": [
+        "main-hand"
+      ],
+      "stats": {
+        "spirit": 5
+      },
+      "modeled": true,
+      "notes": [
+        "Spirit +5"
+      ],
+      "requiresWeapon": true,
+      "requiresTwoHandedWeapon": true
+    },
+    {
+      "spellId": 13419,
+      "name": "Enchant Cloak - Minor Agility",
+      "allowedSlots": [
+        "back"
+      ],
+      "stats": {
+        "agility": 3
+      },
+      "modeled": true,
+      "notes": [
+        "Agility +3"
+      ]
+    },
+    {
+      "spellId": 7779,
+      "name": "Enchant Bracer - Minor Agility",
+      "allowedSlots": [
+        "wrist"
+      ],
+      "stats": {
+        "agility": 3
+      },
+      "modeled": true,
+      "notes": [
+        "Agility +3"
+      ]
+    },
+    {
+      "spellId": 13464,
+      "name": "Enchant Shield - Lesser Protection",
+      "allowedSlots": [
+        "off-hand"
+      ],
+      "stats": {
+        "armor": 30
+      },
+      "modeled": true,
+      "notes": [
+        "Armor +30"
+      ],
+      "requiresShield": true
+    },
+    {
+      "spellId": 7788,
+      "name": "Enchant Weapon - Minor Striking",
+      "allowedSlots": [
+        "main-hand",
+        "off-hand"
+      ],
+      "stats": {},
+      "modeled": true,
+      "notes": [
+        "Weapon Damage +1"
+      ],
+      "weaponDamageBonus": 1,
+      "requiresWeapon": true
+    },
+    {
+      "spellId": 7859,
+      "name": "Enchant Bracer - Lesser Spirit",
+      "allowedSlots": [
+        "wrist"
+      ],
+      "stats": {
+        "spirit": 4
+      },
+      "modeled": true,
+      "notes": [
+        "Spirit +4"
+      ]
+    },
+    {
+      "spellId": 7867,
+      "name": "Enchant Boots - Minor Agility",
+      "allowedSlots": [
+        "feet"
+      ],
+      "stats": {
+        "agility": 3
+      },
+      "modeled": true,
+      "notes": [
+        "Agility +3"
+      ]
+    },
+    {
+      "spellId": 7863,
+      "name": "Enchant Boots - Minor Stamina",
+      "allowedSlots": [
+        "feet"
+      ],
+      "stats": {
+        "stamina": 3
+      },
+      "modeled": true,
+      "notes": [
+        "Stamina +3"
+      ]
+    },
+    {
+      "spellId": 7745,
+      "name": "Enchant 2H Weapon - Minor Impact",
+      "allowedSlots": [
+        "main-hand"
+      ],
+      "stats": {},
+      "modeled": true,
+      "notes": [
+        "Weapon Damage +4"
+      ],
+      "weaponDamageBonus": 4,
+      "requiresWeapon": true,
+      "requiresTwoHandedWeapon": true
+    },
+    {
+      "spellId": 13378,
+      "name": "Enchant Shield - Minor Stamina",
+      "allowedSlots": [
+        "off-hand"
+      ],
+      "stats": {
+        "stamina": 3
+      },
+      "modeled": true,
+      "notes": [
+        "Stamina +3"
+      ],
+      "requiresShield": true
+    },
+    {
+      "spellId": 13522,
+      "name": "Enchant Cloak - Lesser Shadow Resistance",
+      "allowedSlots": [
+        "back"
+      ],
+      "stats": {
+        "shadow-resistance": 10
+      },
+      "modeled": true,
+      "notes": [
+        "+10 Shadow Resistance"
+      ]
+    },
+    {
+      "spellId": 13421,
+      "name": "Enchant Cloak - Lesser Protection",
+      "allowedSlots": [
+        "back"
+      ],
+      "stats": {
+        "armor": 20
+      },
+      "modeled": true,
+      "notes": [
+        "Armor +20"
+      ]
+    },
+    {
+      "spellId": 1248757,
+      "name": "Enchant Weapon - Insight",
+      "allowedSlots": [
+        "main-hand",
+        "off-hand"
+      ],
+      "stats": {},
+      "modeled": false,
+      "notes": [
+        "A chance to grant Insight when you cast a spell, increasing Spirit by 100% for 10 sec."
+      ],
+      "requiresWeapon": true
+    },
+    {
+      "spellId": 1248760,
+      "name": "Enchant Weapon - Recovery",
+      "allowedSlots": [
+        "main-hand",
+        "off-hand"
+      ],
+      "stats": {},
+      "modeled": false,
+      "notes": [
+        "Trigger Recovery when you are Parried or Dodged, healing you for 5% of your maximum health. Cannot occur more often than once every 10 sec."
+      ],
+      "requiresWeapon": true
+    },
+    {
+      "spellId": 1248805,
+      "name": "Enchant Weapon - Revelation",
+      "allowedSlots": [
+        "main-hand",
+        "off-hand"
+      ],
+      "stats": {},
+      "modeled": false,
+      "notes": [
+        "A chance to trigger Revelation when a non-periodic spell fails to critically strike. Revelation grants 100% increased critical strike chance to the next spell cast. Revelation's chance to trigger is diminished as your critical strike chance increases."
+      ],
+      "requiresWeapon": true
+    },
+    {
+      "spellId": 13536,
+      "name": "Enchant Bracer - Lesser Strength",
+      "allowedSlots": [
+        "wrist"
+      ],
+      "stats": {
+        "strength": 4
+      },
+      "modeled": true,
+      "notes": [
+        "Strength +4"
+      ]
+    },
+    {
+      "spellId": 7857,
+      "name": "Enchant Chest - Stamina",
+      "allowedSlots": [
+        "chest"
+      ],
+      "stats": {
+        "stamina": 4
+      },
+      "modeled": true,
+      "notes": [
+        "Stamina +4"
+      ]
+    },
+    {
+      "spellId": 13620,
+      "name": "Enchant Gloves - Fishing",
+      "allowedSlots": [
+        "hands"
+      ],
+      "stats": {},
+      "modeled": false,
+      "notes": [
+        "Fishing +2"
+      ]
+    },
+    {
+      "spellId": 13617,
+      "name": "Enchant Gloves - Herbalism",
+      "allowedSlots": [
+        "hands"
+      ],
+      "stats": {},
+      "modeled": false,
+      "notes": [
+        "Herbalism +2"
+      ]
+    },
+    {
+      "spellId": 13612,
+      "name": "Enchant Gloves - Mining",
+      "allowedSlots": [
+        "hands"
+      ],
+      "stats": {},
+      "modeled": false,
+      "notes": [
+        "Mining +2"
+      ]
+    },
+    {
+      "spellId": 7861,
+      "name": "Enchant Cloak - Lesser Fire Resistance",
+      "allowedSlots": [
+        "back"
+      ],
+      "stats": {
+        "fire-resistance": 10
+      },
+      "modeled": true,
+      "notes": [
+        "+10 Fire Resistance"
+      ]
+    },
+    {
+      "spellId": 13501,
+      "name": "Enchant Bracer - Lesser Stamina",
+      "allowedSlots": [
+        "wrist"
+      ],
+      "stats": {
+        "stamina": 4
+      },
+      "modeled": true,
+      "notes": [
+        "Stamina +4"
+      ]
+    },
+    {
+      "spellId": 13485,
+      "name": "Enchant Shield - Lesser Spirit",
+      "allowedSlots": [
+        "off-hand"
+      ],
+      "stats": {
+        "spirit": 3
+      },
+      "modeled": true,
+      "notes": [
+        "Spirit +3"
+      ],
+      "requiresShield": true
+    },
+    {
+      "spellId": 13538,
+      "name": "Enchant Chest - Lesser Absorption",
+      "allowedSlots": [
+        "chest"
+      ],
+      "stats": {},
+      "modeled": false,
+      "notes": [
+        "Has a 5% chance per hit of giving you 25 points of damage absorption. Cannot occur more often than once every 5 sec."
+      ]
+    },
+    {
+      "spellId": 13503,
+      "name": "Enchant Weapon - Lesser Striking",
+      "allowedSlots": [
+        "main-hand",
+        "off-hand"
+      ],
+      "stats": {},
+      "modeled": true,
+      "notes": [
+        "Weapon Damage +2"
+      ],
+      "weaponDamageBonus": 2,
+      "requiresWeapon": true
+    },
+    {
+      "spellId": 13529,
+      "name": "Enchant 2H Weapon - Lesser Impact",
+      "allowedSlots": [
+        "main-hand"
+      ],
+      "stats": {},
+      "modeled": true,
+      "notes": [
+        "Weapon Damage +5"
+      ],
+      "weaponDamageBonus": 5,
+      "requiresWeapon": true,
+      "requiresTwoHandedWeapon": true
+    },
+    {
+      "spellId": 13607,
+      "name": "Enchant Chest - Intellect",
+      "allowedSlots": [
+        "chest"
+      ],
+      "stats": {
+        "intellect": 4
+      },
+      "modeled": true,
+      "notes": [
+        "Intellect +4"
+      ]
+    },
+    {
+      "spellId": 13646,
+      "name": "Enchant Bracer - Lesser Deflection",
+      "allowedSlots": [
+        "wrist"
+      ],
+      "stats": {
+        "defense": 5
+      },
+      "modeled": true,
+      "notes": [
+        "Defense +5"
+      ]
+    },
+    {
+      "spellId": 13622,
+      "name": "Enchant Bracer - Lesser Intellect",
+      "allowedSlots": [
+        "wrist"
+      ],
+      "stats": {
+        "intellect": 3
+      },
+      "modeled": true,
+      "notes": [
+        "Intellect +3"
+      ]
+    },
+    {
+      "spellId": 13626,
+      "name": "Enchant Chest - Minor Stats",
+      "allowedSlots": [
+        "chest"
+      ],
+      "stats": {
+        "intellect": 1,
+        "spirit": 1,
+        "agility": 1,
+        "strength": 1,
+        "stamina": 1
+      },
+      "modeled": true,
+      "notes": [
+        "All Stats +1"
+      ]
+    },
+    {
+      "spellId": 13635,
+      "name": "Enchant Cloak - Defense",
+      "allowedSlots": [
+        "back"
+      ],
+      "stats": {
+        "armor": 30
+      },
+      "modeled": true,
+      "notes": [
+        "Armor +30"
+      ]
+    },
+    {
+      "spellId": 13631,
+      "name": "Enchant Shield - Lesser Stamina",
+      "allowedSlots": [
+        "off-hand"
+      ],
+      "stats": {
+        "stamina": 5
+      },
+      "modeled": true,
+      "notes": [
+        "Stamina +5"
+      ],
+      "requiresShield": true
+    },
+    {
+      "spellId": 13653,
+      "name": "Enchant Weapon - Lesser Beastslayer",
+      "allowedSlots": [
+        "main-hand",
+        "off-hand"
+      ],
+      "stats": {},
+      "modeled": false,
+      "notes": [
+        "Beastslaying +6"
+      ],
+      "requiresWeapon": true
+    },
+    {
+      "spellId": 13655,
+      "name": "Enchant Weapon - Lesser Elemental Slayer",
+      "allowedSlots": [
+        "main-hand",
+        "off-hand"
+      ],
+      "stats": {},
+      "modeled": false,
+      "notes": [
+        "Elemental Slayer +6"
+      ],
+      "requiresWeapon": true
+    },
+    {
+      "spellId": 13637,
+      "name": "Enchant Boots - Lesser Agility",
+      "allowedSlots": [
+        "feet"
+      ],
+      "stats": {
+        "agility": 4
+      },
+      "modeled": true,
+      "notes": [
+        "Agility +4"
+      ]
+    },
+    {
+      "spellId": 13640,
+      "name": "Enchant Chest - Greater Stamina",
+      "allowedSlots": [
+        "chest"
+      ],
+      "stats": {
+        "stamina": 6
+      },
+      "modeled": true,
+      "notes": [
+        "Stamina +6"
+      ]
+    },
+    {
+      "spellId": 13642,
+      "name": "Enchant Bracer - Spirit",
+      "allowedSlots": [
+        "wrist"
+      ],
+      "stats": {
+        "spirit": 5
+      },
+      "modeled": true,
+      "notes": [
+        "Spirit +5"
+      ]
+    },
+    {
+      "spellId": 13644,
+      "name": "Enchant Boots - Lesser Stamina",
+      "allowedSlots": [
+        "feet"
+      ],
+      "stats": {
+        "stamina": 4
+      },
+      "modeled": true,
+      "notes": [
+        "Stamina +4"
+      ]
+    },
+    {
+      "spellId": 13648,
+      "name": "Enchant Bracer - Stamina",
+      "allowedSlots": [
+        "wrist"
+      ],
+      "stats": {
+        "stamina": 5
+      },
+      "modeled": true,
+      "notes": [
+        "Stamina +5"
+      ]
+    },
+    {
+      "spellId": 13687,
+      "name": "Enchant Boots - Lesser Spirit",
+      "allowedSlots": [
+        "feet"
+      ],
+      "stats": {
+        "spirit": 4
+      },
+      "modeled": true,
+      "notes": [
+        "Spirit +4"
+      ]
+    },
+    {
+      "spellId": 21931,
+      "name": "Enchant Weapon - Winter's Might",
+      "allowedSlots": [
+        "main-hand",
+        "off-hand"
+      ],
+      "stats": {
+        "frost-spell-power": 15
+      },
+      "modeled": true,
+      "notes": [
+        "Frost Spell Damage +15"
+      ],
+      "requiresWeapon": true
+    },
+    {
+      "spellId": 13657,
+      "name": "Enchant Cloak - Fire Resistance",
+      "allowedSlots": [
+        "back"
+      ],
+      "stats": {
+        "fire-resistance": 12
+      },
+      "modeled": true,
+      "notes": [
+        "+12 Fire Resistance"
+      ]
+    },
+    {
+      "spellId": 13689,
+      "name": "Enchant Shield - Lesser Block",
+      "allowedSlots": [
+        "off-hand"
+      ],
+      "stats": {},
+      "modeled": false,
+      "notes": [
+        "Blocking +2%"
+      ],
+      "requiresShield": true
+    },
+    {
+      "spellId": 13661,
+      "name": "Enchant Bracer - Strength",
+      "allowedSlots": [
+        "wrist"
+      ],
+      "stats": {
+        "strength": 5
+      },
+      "modeled": true,
+      "notes": [
+        "Strength +5"
+      ]
+    },
+    {
+      "spellId": 13659,
+      "name": "Enchant Shield - Spirit",
+      "allowedSlots": [
+        "off-hand"
+      ],
+      "stats": {
+        "spirit": 5
+      },
+      "modeled": true,
+      "notes": [
+        "Spirit +5"
+      ],
+      "requiresShield": true
+    },
+    {
+      "spellId": 13698,
+      "name": "Enchant Gloves - Skinning",
+      "allowedSlots": [
+        "hands"
+      ],
+      "stats": {},
+      "modeled": false,
+      "notes": [
+        "Skinning +5"
+      ]
+    },
+    {
+      "spellId": 13663,
+      "name": "Enchant Chest - Greater Intellect",
+      "allowedSlots": [
+        "chest"
+      ],
+      "stats": {
+        "intellect": 6
+      },
+      "modeled": true,
+      "notes": [
+        "Intellect +6"
+      ]
+    },
+    {
+      "spellId": 1249060,
+      "name": "Enchant Necklace - Deflection",
+      "allowedSlots": [
+        "neck"
+      ],
+      "stats": {
+        "defense": 5
+      },
+      "modeled": true,
+      "notes": [
+        "Defense +5"
+      ]
+    },
+    {
+      "spellId": 1248510,
+      "name": "Enchant 2H Weapon - Lesser Agility",
+      "allowedSlots": [
+        "main-hand"
+      ],
+      "stats": {
+        "agility": 15
+      },
+      "modeled": true,
+      "notes": [
+        "Agility +15"
+      ],
+      "requiresWeapon": true,
+      "requiresTwoHandedWeapon": true
+    },
+    {
+      "spellId": 13817,
+      "name": "Enchant Shield - Stamina",
+      "allowedSlots": [
+        "off-hand"
+      ],
+      "stats": {
+        "stamina": 7
+      },
+      "modeled": true,
+      "notes": [
+        "Stamina +7"
+      ],
+      "requiresShield": true
+    },
+    {
+      "spellId": 13693,
+      "name": "Enchant Weapon - Striking",
+      "allowedSlots": [
+        "main-hand",
+        "off-hand"
+      ],
+      "stats": {},
+      "modeled": true,
+      "notes": [
+        "Weapon Damage +3"
+      ],
+      "weaponDamageBonus": 3,
+      "requiresWeapon": true
+    },
+    {
+      "spellId": 13841,
+      "name": "Enchant Gloves - Advanced Mining",
+      "allowedSlots": [
+        "hands"
+      ],
+      "stats": {},
+      "modeled": false,
+      "notes": [
+        "Mining +5"
+      ]
+    },
+    {
+      "spellId": 13695,
+      "name": "Enchant 2H Weapon - Impact",
+      "allowedSlots": [
+        "main-hand"
+      ],
+      "stats": {},
+      "modeled": true,
+      "notes": [
+        "Weapon Damage +6"
+      ],
+      "weaponDamageBonus": 6,
+      "requiresWeapon": true,
+      "requiresTwoHandedWeapon": true
+    },
+    {
+      "spellId": 13700,
+      "name": "Enchant Chest - Lesser Stats",
+      "allowedSlots": [
+        "chest"
+      ],
+      "stats": {
+        "intellect": 2,
+        "spirit": 2,
+        "agility": 2,
+        "strength": 2,
+        "stamina": 2
+      },
+      "modeled": true,
+      "notes": [
+        "All Stats +2"
+      ]
+    },
+    {
+      "spellId": 1249071,
+      "name": "Enchant Chest - Absorption",
+      "allowedSlots": [
+        "chest"
+      ],
+      "stats": {},
+      "modeled": false,
+      "notes": [
+        "Has a 25% chance per hit of giving you 50 points of damage absorption. Cannot occur more often than once every 5 sec."
+      ]
+    },
+    {
+      "spellId": 1248511,
+      "name": "Enchant 2H Weapon - Lesser Strength",
+      "allowedSlots": [
+        "main-hand"
+      ],
+      "stats": {
+        "strength": 15
+      },
+      "modeled": true,
+      "notes": [
+        "Strength +15"
+      ],
+      "requiresWeapon": true,
+      "requiresTwoHandedWeapon": true
+    },
+    {
+      "spellId": 13846,
+      "name": "Enchant Bracer - Greater Spirit",
+      "allowedSlots": [
+        "wrist"
+      ],
+      "stats": {
+        "spirit": 7
+      },
+      "modeled": true,
+      "notes": [
+        "Spirit +7"
+      ]
+    },
+    {
+      "spellId": 13746,
+      "name": "Enchant Cloak - Greater Defense",
+      "allowedSlots": [
+        "back"
+      ],
+      "stats": {
+        "armor": 60
+      },
+      "modeled": true,
+      "notes": [
+        "Armor +60"
+      ]
+    },
+    {
+      "spellId": 13794,
+      "name": "Enchant Cloak - Resistance",
+      "allowedSlots": [
+        "back"
+      ],
+      "stats": {
+        "fire-resistance": 3,
+        "frost-resistance": 3,
+        "arcane-resistance": 3,
+        "nature-resistance": 3,
+        "shadow-resistance": 3,
+        "holy-resistance": 3
+      },
+      "modeled": true,
+      "notes": [
+        "+3 All Resistances"
+      ]
+    },
+    {
+      "spellId": 13882,
+      "name": "Enchant Cloak - Lesser Agility",
+      "allowedSlots": [
+        "back"
+      ],
+      "stats": {
+        "agility": 3
+      },
+      "modeled": true,
+      "notes": [
+        "Agility +3"
+      ]
+    },
+    {
+      "spellId": 13868,
+      "name": "Enchant Gloves - Advanced Herbalism",
+      "allowedSlots": [
+        "hands"
+      ],
+      "stats": {},
+      "modeled": false,
+      "notes": [
+        "Herbalism +5"
+      ]
+    },
+    {
+      "spellId": 13822,
+      "name": "Enchant Bracer - Intellect",
+      "allowedSlots": [
+        "wrist"
+      ],
+      "stats": {
+        "intellect": 5
+      },
+      "modeled": true,
+      "notes": [
+        "Intellect +5"
+      ]
+    },
+    {
+      "spellId": 13915,
+      "name": "Enchant Weapon - Demonslaying",
+      "allowedSlots": [
+        "main-hand",
+        "off-hand"
+      ],
+      "stats": {},
+      "modeled": false,
+      "notes": [
+        "A chance of stunning and doing heavy damage to demons."
+      ],
+      "requiresWeapon": true
+    },
+    {
+      "spellId": 13836,
+      "name": "Enchant Boots - Stamina",
+      "allowedSlots": [
+        "feet"
+      ],
+      "stats": {
+        "stamina": 5
+      },
+      "modeled": true,
+      "notes": [
+        "Stamina +5"
+      ]
+    },
+    {
+      "spellId": 13931,
+      "name": "Enchant Bracer - Deflection",
+      "allowedSlots": [
+        "wrist"
+      ],
+      "stats": {
+        "defense": 7
+      },
+      "modeled": true,
+      "notes": [
+        "Defense +7"
+      ]
+    },
+    {
+      "spellId": 13933,
+      "name": "Enchant Shield - Frost Resistance",
+      "allowedSlots": [
+        "off-hand"
+      ],
+      "stats": {
+        "frost-resistance": 8
+      },
+      "modeled": true,
+      "notes": [
+        "+8 Frost Resistance"
+      ],
+      "requiresShield": true
+    },
+    {
+      "spellId": 13858,
+      "name": "Enchant Chest - Superior Stamina",
+      "allowedSlots": [
+        "chest"
+      ],
+      "stats": {
+        "stamina": 8
+      },
+      "modeled": true,
+      "notes": [
+        "Stamina +8"
+      ]
+    },
+    {
+      "spellId": 1248500,
+      "name": "Enchant Bracer - Greater Agility",
+      "allowedSlots": [
+        "wrist"
+      ],
+      "stats": {
+        "agility": 7
+      },
+      "modeled": true,
+      "notes": [
+        "Agility +7"
+      ]
+    },
+    {
+      "spellId": 13890,
+      "name": "Enchant Boots - Minor Speed",
+      "allowedSlots": [
+        "feet"
+      ],
+      "stats": {},
+      "modeled": false,
+      "notes": [
+        "Give a slight movement speed increase."
+      ]
+    },
+    {
+      "spellId": 13887,
+      "name": "Enchant Gloves - Strength",
+      "allowedSlots": [
+        "hands"
+      ],
+      "stats": {
+        "strength": 7
+      },
+      "modeled": true,
+      "notes": [
+        "Strength +7"
+      ]
+    },
+    {
+      "spellId": 13945,
+      "name": "Enchant Bracer - Greater Stamina",
+      "allowedSlots": [
+        "wrist"
+      ],
+      "stats": {
+        "stamina": 7
+      },
+      "modeled": true,
+      "notes": [
+        "Stamina +7"
+      ]
+    },
+    {
+      "spellId": 13917,
+      "name": "Enchant Chest - Superior Intellect",
+      "allowedSlots": [
+        "chest"
+      ],
+      "stats": {
+        "intellect": 8
+      },
+      "modeled": true,
+      "notes": [
+        "Intellect +8"
+      ]
+    },
+    {
+      "spellId": 13905,
+      "name": "Enchant Shield - Greater Spirit",
+      "allowedSlots": [
+        "off-hand"
+      ],
+      "stats": {
+        "spirit": 7
+      },
+      "modeled": true,
+      "notes": [
+        "Spirit +7"
+      ],
+      "requiresShield": true
+    },
+    {
+      "spellId": 1248528,
+      "name": "Enchant Gloves - Advanced Skinning",
+      "allowedSlots": [
+        "hands"
+      ],
+      "stats": {},
+      "modeled": false,
+      "notes": [
+        "Skinning +10"
+      ]
+    },
+    {
+      "spellId": 13947,
+      "name": "Enchant Gloves - Riding Skill",
+      "allowedSlots": [
+        "hands"
+      ],
+      "stats": {},
+      "modeled": false,
+      "notes": [
+        "Grant a minor movement bonus while mounted."
+      ]
+    },
+    {
+      "spellId": 13935,
+      "name": "Enchant Boots - Agility",
+      "allowedSlots": [
+        "feet"
+      ],
+      "stats": {
+        "agility": 5
+      },
+      "modeled": true,
+      "notes": [
+        "Agility +5"
+      ]
+    },
+    {
+      "spellId": 13937,
+      "name": "Enchant 2H Weapon - Greater Impact",
+      "allowedSlots": [
+        "main-hand"
+      ],
+      "stats": {},
+      "modeled": true,
+      "notes": [
+        "Weapon Damage +7"
+      ],
+      "weaponDamageBonus": 7,
+      "requiresWeapon": true,
+      "requiresTwoHandedWeapon": true
+    },
+    {
+      "spellId": 13939,
+      "name": "Enchant Bracer - Greater Strength",
+      "allowedSlots": [
+        "wrist"
+      ],
+      "stats": {
+        "strength": 7
+      },
+      "modeled": true,
+      "notes": [
+        "Strength +7"
+      ]
+    },
+    {
+      "spellId": 13941,
+      "name": "Enchant Chest - Stats",
+      "allowedSlots": [
+        "chest"
+      ],
+      "stats": {
+        "intellect": 3,
+        "spirit": 3,
+        "agility": 3,
+        "strength": 3,
+        "stamina": 3
+      },
+      "modeled": true,
+      "notes": [
+        "All Stats +3"
+      ]
+    },
+    {
+      "spellId": 13943,
+      "name": "Enchant Weapon - Greater Striking",
+      "allowedSlots": [
+        "main-hand",
+        "off-hand"
+      ],
+      "stats": {},
+      "modeled": true,
+      "notes": [
+        "Weapon Damage +4"
+      ],
+      "weaponDamageBonus": 4,
+      "requiresWeapon": true
+    },
+    {
+      "spellId": 20017,
+      "name": "Enchant Shield - Greater Stamina",
+      "allowedSlots": [
+        "off-hand"
+      ],
+      "stats": {
+        "stamina": 9
+      },
+      "modeled": true,
+      "notes": [
+        "Stamina +9"
+      ],
+      "requiresShield": true
+    },
+    {
+      "spellId": 13948,
+      "name": "Enchant Gloves - Minor Haste",
+      "allowedSlots": [
+        "hands"
+      ],
+      "stats": {},
+      "modeled": false,
+      "notes": [
+        "Haste +1%"
+      ]
+    },
+    {
+      "spellId": 20009,
+      "name": "Enchant Bracer - Superior Spirit",
+      "allowedSlots": [
+        "wrist"
+      ],
+      "stats": {
+        "spirit": 9
+      },
+      "modeled": true,
+      "notes": [
+        "Spirit +9"
+      ]
+    },
+    {
+      "spellId": 1328948,
+      "name": "Enchant Boots - Speed",
+      "allowedSlots": [
+        "feet"
+      ],
+      "stats": {},
+      "modeled": false,
+      "notes": [
+        "Speed Increase"
+      ]
+    },
+    {
+      "spellId": 20029,
+      "name": "Enchant Weapon - Icy Chill",
+      "allowedSlots": [
+        "main-hand",
+        "off-hand"
+      ],
+      "stats": {},
+      "modeled": false,
+      "notes": [
+        "Often chill the target reducing their movement and attack speed."
+      ],
+      "requiresWeapon": true
+    },
+    {
+      "spellId": 1294054,
+      "name": "Enchant Gloves - Lotus Claw",
+      "allowedSlots": [
+        "hands"
+      ],
+      "stats": {},
+      "modeled": false,
+      "notes": [
+        "Give a small chance to acquire Death Lotus when gathering any herb in Hyjal."
+      ]
+    },
+    {
+      "spellId": 20030,
+      "name": "Enchant 2H Weapon - Superior Impact",
+      "allowedSlots": [
+        "main-hand"
+      ],
+      "stats": {},
+      "modeled": true,
+      "notes": [
+        "Weapon Damage +9"
+      ],
+      "weaponDamageBonus": 9,
+      "requiresWeapon": true,
+      "requiresTwoHandedWeapon": true
+    },
+    {
+      "spellId": 20033,
+      "name": "Enchant Weapon - Unholy Weapon",
+      "allowedSlots": [
+        "main-hand",
+        "off-hand"
+      ],
+      "stats": {},
+      "modeled": false,
+      "notes": [
+        "Often inflict a curse on the target reducing their melee damage."
+      ],
+      "requiresWeapon": true
+    },
+    {
+      "spellId": 25086,
+      "name": "Enchant Cloak - Dodge",
+      "allowedSlots": [
+        "back"
+      ],
+      "stats": {},
+      "modeled": false,
+      "notes": [
+        "Dodge +1%"
+      ]
+    },
+    {
+      "spellId": 25081,
+      "name": "Enchant Cloak - Greater Fire Resistance",
+      "allowedSlots": [
+        "back"
+      ],
+      "stats": {
+        "fire-resistance": 15
+      },
+      "modeled": true,
+      "notes": [
+        "+15 Fire Resistance"
+      ]
+    },
+    {
+      "spellId": 25082,
+      "name": "Enchant Cloak - Greater Nature Resistance",
+      "allowedSlots": [
+        "back"
+      ],
+      "stats": {
+        "nature-resistance": 15
+      },
+      "modeled": true,
+      "notes": [
+        "+15 Nature Resistance"
+      ]
+    },
+    {
+      "spellId": 25083,
+      "name": "Enchant Cloak - Stealth",
+      "allowedSlots": [
+        "back"
+      ],
+      "stats": {},
+      "modeled": false,
+      "notes": [
+        "Give an increase to your stealth as if you were 1 level higher."
+      ]
+    },
+    {
+      "spellId": 25084,
+      "name": "Enchant Cloak - Subtlety",
+      "allowedSlots": [
+        "back"
+      ],
+      "stats": {},
+      "modeled": false,
+      "notes": [
+        "Decrease threat caused by the wearer by 2%."
+      ]
+    },
+    {
+      "spellId": 1213626,
+      "name": "Enchant Gloves - Arcane Power",
+      "allowedSlots": [
+        "hands"
+      ],
+      "stats": {
+        "arcane-spell-power": 20
+      },
+      "modeled": true,
+      "notes": [
+        "Arcane Damage +20"
+      ]
+    },
+    {
+      "spellId": 25078,
+      "name": "Enchant Gloves - Fire Power",
+      "allowedSlots": [
+        "hands"
+      ],
+      "stats": {
+        "fire-spell-power": 20
+      },
+      "modeled": true,
+      "notes": [
+        "Fire Damage +20"
+      ]
+    },
+    {
+      "spellId": 25074,
+      "name": "Enchant Gloves - Frost Power",
+      "allowedSlots": [
+        "hands"
+      ],
+      "stats": {
+        "frost-spell-power": 20
+      },
+      "modeled": true,
+      "notes": [
+        "Frost Damage +20"
+      ]
+    },
+    {
+      "spellId": 1213622,
+      "name": "Enchant Gloves - Holy Power",
+      "allowedSlots": [
+        "hands"
+      ],
+      "stats": {},
+      "modeled": false,
+      "notes": [
+        "Holy Damage +20"
+      ]
+    },
+    {
+      "spellId": 1248645,
+      "name": "Enchant Gloves - Natural Power",
+      "allowedSlots": [
+        "hands"
+      ],
+      "stats": {},
+      "modeled": false,
+      "notes": [
+        "Nature Damage +20"
+      ]
+    },
+    {
+      "spellId": 25073,
+      "name": "Enchant Gloves - Shadow Power",
+      "allowedSlots": [
+        "hands"
+      ],
+      "stats": {},
+      "modeled": false,
+      "notes": [
+        "Shadow Damage +20"
+      ]
+    },
+    {
+      "spellId": 25072,
+      "name": "Enchant Gloves - Threat",
+      "allowedSlots": [
+        "hands"
+      ],
+      "stats": {},
+      "modeled": false,
+      "notes": [
+        "Threat +2%"
+      ]
+    },
+    {
+      "spellId": 20032,
+      "name": "Enchant Weapon - Lifestealing",
+      "allowedSlots": [
+        "main-hand",
+        "off-hand"
+      ],
+      "stats": {},
+      "modeled": false,
+      "notes": [
+        "Often steal life from the enemy and give it to the wielder."
+      ],
+      "requiresWeapon": true
+    }
+  ]
+}

@@ -22,6 +22,7 @@ public sealed class ForeverEquipmentController : ControllerBase
         return Ok(new {
             catalogVersion=catalog.CatalogVersion,
             totalItems=items.Count,
+            sets=catalog.Sets,
             bySlot=items.SelectMany(x=>x.AllowedSlots.Distinct(StringComparer.OrdinalIgnoreCase))
                 .GroupBy(x=>x,StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(x=>x.Key,x=>x.Count(),StringComparer.OrdinalIgnoreCase),
@@ -46,6 +47,35 @@ public sealed class ForeverEquipmentController : ControllerBase
         });
     }
 
+    // The embedded catalog never changes during the process. Cache complete
+    // eligibility results for the bounded set of level-60 planner inputs so
+    // paging/search doesn't revalidate thousands of items on every request.
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<
+        (string Class, string Race), Lazy<ForeverEquipmentItem[]>> Eligible = new();
+
+    private static ForeverEquipmentItem[] Available(string cls, string race, int level)
+    {
+        bool CanEquip(ForeverEquipmentItem item) => item.AllowedSlots.Any(slot =>
+        {
+            try
+            {
+                _ = ForeverSharedEquipmentResolver.Resolve(new CharacterEquipmentLoadout {
+                    Items = [new CharacterEquipmentItem {SlotKey=slot, ItemId=item.Id}]
+                }, cls, level, race);
+                return true;
+            }
+            catch (Exception error) when (error is ArgumentException or InvalidOperationException)
+            {
+                return false;
+            }
+        });
+        ForeverEquipmentItem[] Compute() => ForeverEquipmentCatalog.GetCatalog().Items.Where(CanEquip).ToArray();
+        if (level != 60 || cls is not ("mage" or "hunter" or "warlock" or "warrior") ||
+            race is not ("gnome" or "human" or "dwarf" or "night-elf" or "troll" or "orc" or "tauren" or "undead"))
+            return Compute();
+        return Eligible.GetOrAdd((cls, race), _ => new Lazy<ForeverEquipmentItem[]>(Compute)).Value;
+    }
+
     [HttpGet("items")]
     public IActionResult Items([FromQuery] string? search=null,
         [FromQuery] string? slot=null,[FromQuery] int page=1,[FromQuery] int pageSize=25,
@@ -55,26 +85,14 @@ public sealed class ForeverEquipmentController : ControllerBase
         if(page<1 || pageSize is <1 or >200)
             return BadRequest(new { Error="Page must be positive and pageSize 1–200." });
         var catalog=ForeverEquipmentCatalog.GetCatalog();
-        IEnumerable<ForeverEquipmentItem> source=catalog.Items;
+        if(usableOnly && (string.IsNullOrWhiteSpace(classKey)||string.IsNullOrWhiteSpace(race)))
+            return BadRequest(new{Error="Class and race required for compatible item filtering."});
+        IEnumerable<ForeverEquipmentItem> source=usableOnly?Available(classKey!,race!,level):catalog.Items;
         if(!string.IsNullOrWhiteSpace(search))
             source=source.Where(x=>x.Name.Contains(search,StringComparison.OrdinalIgnoreCase) ||
                 x.Id.ToString().Contains(search,StringComparison.Ordinal));
         if(!string.IsNullOrWhiteSpace(slot))
             source=source.Where(x=>x.AllowedSlots.Contains(slot,StringComparer.OrdinalIgnoreCase));
-        if(usableOnly)
-        {
-            if(string.IsNullOrWhiteSpace(classKey)||string.IsNullOrWhiteSpace(race))
-                return BadRequest(new{Error="Class and race required for compatible item filtering."});
-            source=source.Where(item=>item.AllowedSlots.Any(equipSlot=>{
-                try{
-                    _=ForeverSharedEquipmentResolver.Resolve(new CharacterEquipmentLoadout {
-                        Items=[new CharacterEquipmentItem {SlotKey=equipSlot,ItemId=item.Id}]
-                    },classKey,level,race);
-                    return true;
-                }catch(ArgumentException){return false;}
-                catch(InvalidOperationException){return false;}
-            }));
-        }
         var sorted=source.OrderBy(x=>x.Id).ToArray();
         return Ok(new {
             catalogVersion=catalog.CatalogVersion,

@@ -954,6 +954,10 @@ public sealed class ForeverEquipmentCatalogTests
         Assert.All(document.Items, item => Assert.True(
             item.SourceUrl.StartsWith("https://www.wowhead.com/forever/",StringComparison.Ordinal) ||
             item.SourceUrl.StartsWith("https://theforeverera.com/en/items/",StringComparison.Ordinal) ||
+            (item.SourceUrl=="https://xnwlk.github.io/WarlockSIM/data/item-db.js" &&
+             item.Id is 278976 or 278419 && item.SourceStatus=="community-provisional") ||
+            (item.SourceUrl==$"https://theforeverera.com/data/items/chunk-{item.Id/2000}.json" &&
+             item.SourceBuild=="1.60.1.71346" && item.SourceStatus.StartsWith("published-mage-",StringComparison.Ordinal)) ||
             (item.SourceUrl.StartsWith("https://bindonforever.com/item/",StringComparison.Ordinal) &&
              item.VerificationStatus=="published-client-tooltip") ||
             (item.SourceUrl.StartsWith("https://metammo.com/wow-forever/items/",StringComparison.Ordinal) &&

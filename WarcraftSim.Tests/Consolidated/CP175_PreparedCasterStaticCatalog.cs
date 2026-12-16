@@ -249,11 +249,11 @@ public sealed class Cp175PreparedCasterStaticCatalog
         f.External.Buffs=["arcane-intellect"];f.External.Consumables=["elixir-of-the-owl"];
         f.S.Talents.Ranks["ancestral-knowledge"]=5;
         var actor=f.Actor(1.1m);
-        Assert.Equal(309.1m,actor.Stats.Get("intellect"));
+        Assert.Equal(281.6m,actor.Stats.Get("intellect"));
         Assert.Equal(4m,actor.Stats.Get("mp5"));Assert.Equal(0m,actor.Stats.Get("mana-per-5"));
-        Assert.Equal(309.1m/ForeverPrimarySpellStatProfiles.GetIntellectPerSpellCriticalPercent("shaman",60)+2m,
+        Assert.Equal(281.6m/ForeverPrimarySpellStatProfiles.GetIntellectPerSpellCriticalPercent("shaman",60)+2m,
             actor.Stats.Get("spell-critical-chance-percent"));
-        Assert.Equal(5000m+(309.1m-200m)*15m,f.Run().Mana);
+        Assert.Equal(5000m+(281.6m-200m)*15m,f.Run().Mana);
     }
 
     [Theory]
@@ -338,7 +338,7 @@ public sealed class Cp175PreparedCasterStaticCatalog
         f.Profile.Buffs.Selections=[new() {BuffKey="roll-budget",Stats=new() {Values=new() {
             ["hit-rating"]=50m,["spell-hit-chance-percent"]=3m,["spell-hit-percent"]=2m}}}];
         authored.Profile.Buffs.Selections=[new() {BuffKey="equivalent-budget",Stats=new() {Values=new() {
-            ["intellect"]=shaman?109.1m:81m,["spell-power"]=shaman?0m:91m,
+            ["intellect"]=shaman?81.6m:56m,["spell-power"]=shaman?0m:91m,
             ["spell-critical-chance-percent"]=shaman?2m:3m,
             ["mp5"]=shaman?4m:0m,["stamina"]=shaman?27m:0m,
             ["hit-rating"]=50m,["spell-hit-chance-percent"]=3m,["spell-hit-percent"]=2m}}}];

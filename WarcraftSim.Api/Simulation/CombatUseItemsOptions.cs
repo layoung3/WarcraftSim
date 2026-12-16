@@ -40,6 +40,10 @@ public sealed class CombatUseItemsOptions
     public decimal MajorHealingPotionBelowHealthPercent { get; set; } = 55m;
     public decimal MightyRageBelowRage { get; set; } = 35m;
     public int EngineeringSkill { get; set; }
+    public int ThoriumGrenadeCharges { get; set; }
+    public int IronGrenadeCharges { get; set; }
+    public int CrystalChargeCharges { get; set; }
+    public int StratholmeHolyWaterCharges { get; set; }
     public int DenseDynamiteCharges { get; set; }
     public int GoblinSapperCharges { get; set; }
     public decimal FirstExplosiveUseSeconds { get; set; } = 0m;
@@ -59,7 +63,11 @@ public sealed class CombatUseItemsOptions
                 MinorHealthstoneCharges, LesserHealthstoneCharges, HealthstoneCharges,
                 GreaterHealthstoneCharges, MajorHealthstoneCharges,
                 DarkRuneCharges, DemonicRuneCharges,
-                MightyRagePotionCharges,MajorHealingPotionCharges, DenseDynamiteCharges, GoblinSapperCharges }
+                MightyRagePotionCharges,MajorHealingPotionCharges,
+                ThoriumGrenadeCharges,
+                IronGrenadeCharges,
+                CrystalChargeCharges,
+                StratholmeHolyWaterCharges, DenseDynamiteCharges, GoblinSapperCharges }
             .Any(x => x is < 0 or > 20) || EngineeringSkill is < 0 or > 300 ||
             ManaRubyBelowManaPercent is < 0m or > 100m ||
             MajorManaPotionBelowManaPercent is < 0m or > 100m ||
@@ -83,9 +91,17 @@ public sealed class CombatUseItemsOptions
             throw new ArgumentException("Only Mages may use conjured mana gems.");
         if (MightyRagePotionCharges > 0 && classKey is not ("warrior" or "druid"))
             throw new ArgumentException("Mighty Rage Potion requires a Warrior or Druid.");
-        if (DenseDynamiteCharges > 0 && EngineeringSkill < 250)
+        if (ThoriumGrenadeCharges > 0 && EngineeringSkill < 260 &&
+            !DisabledItemKeys.Contains(ForeverCombatItemCatalog.ThoriumGrenade, StringComparer.OrdinalIgnoreCase))
+            throw new ArgumentException("Thorium Grenade requires Engineering 260.");
+        if (IronGrenadeCharges > 0 && EngineeringSkill < 175 &&
+            !DisabledItemKeys.Contains(ForeverCombatItemCatalog.IronGrenade, StringComparer.OrdinalIgnoreCase))
+            throw new ArgumentException("Iron Grenade requires Engineering 175.");
+        if (DenseDynamiteCharges > 0 && EngineeringSkill < 250 &&
+            !DisabledItemKeys.Contains(ForeverCombatItemCatalog.DenseDynamite, StringComparer.OrdinalIgnoreCase))
             throw new ArgumentException("Dense Dynamite requires Engineering 250.");
-        if (GoblinSapperCharges > 0 && EngineeringSkill < 205)
+        if (GoblinSapperCharges > 0 && EngineeringSkill < 205 &&
+            !DisabledItemKeys.Contains(ForeverCombatItemCatalog.GoblinSapperCharge, StringComparer.OrdinalIgnoreCase))
             throw new ArgumentException("Goblin Sapper Charge requires Engineering 205.");
     }
 }

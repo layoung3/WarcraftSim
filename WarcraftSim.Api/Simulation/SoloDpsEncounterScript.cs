@@ -7,6 +7,9 @@ namespace WarcraftSim.Api.Simulation;
 /// ordinary raid and survivability actors keep real HP semantics.</summary>
 public sealed class SoloDpsEncounterScript
 {
+    // The profile is provenance. Timing remains editable after applying a preset.
+    public string? Profile { get; set; }
+    public List<BossDamageWindow> DamageWindows { get; set; } = [];
     public bool Enabled { get; set; }
     public decimal StartingHealthPercent { get; set; } = 100m;
     public List<SoloDpsHealthMilestone> BossHealthMilestones { get; set; } = [];
@@ -20,6 +23,16 @@ public sealed class SoloDpsEncounterScript
         if(duration is <=0m or >1200m || StartingHealthPercent is <=0m or >100m ||
            BossHealthMilestones is null || BossHealthMilestones.Count>30)
             throw new ArgumentException("Invalid solo DPS health milestone configuration.");
+        if (DamageWindows is null || DamageWindows.Count > 30)
+            throw new ArgumentException("At most thirty boss damage windows are supported.");
+        decimal previousEnd = 0;
+        foreach (var window in DamageWindows)
+        {
+            if (window is null || window.Start < previousEnd || window.End <= window.Start ||
+                window.End > duration || !BossDamageWindow.Supports(window.SpellId))
+                throw new ArgumentException("Check boss spell IDs and times. Damage windows must be ordered, non-overlapping and within the fight.");
+            previousEnd = window.End;
+        }
         var checkpoints=new List<ScriptedTargetHealthCheckpoint> {new(0m,StartingHealthPercent)};
         decimal lastTime=0m,lastHp=StartingHealthPercent;
         foreach(var m in BossHealthMilestones)
@@ -54,4 +67,26 @@ public sealed class SoloDpsAddWindow
     // false=absolute encounter seconds; true=seconds after SpawnTimeSeconds.
     public bool HealthMilestonesRelativeToSpawn { get; set; }
     public List<SoloDpsHealthMilestone> HealthMilestones { get; set; } = [];
+}
+
+
+// Forever spell descriptions from metammo.com/wow-forever/raids/hyjal-summit.
+// Spell coefficients are server-owned. The timeline is an explicit assumption.
+public sealed class BossDamageWindow
+{
+    public int SpellId { get; set; }
+    public decimal Start { get; set; }
+    public decimal End { get; set; }
+
+    public static bool Supports(int id) => id is 1272794 or 1287664 or 1293889 or 1294510;
+
+    public decimal Multiplier(decimal now, string? school) =>
+        now < Start || now >= End ? 1m : SpellId switch
+        {
+            1272794 => .01m, // Elune's Grace
+            1287664 => 1.20m, // Unstable Possession
+            1293889 when school == "fire" => 1.25m, // Crystallize
+            1294510 => 0m, // Kingly Conviction
+            _ => 1m
+        };
 }
