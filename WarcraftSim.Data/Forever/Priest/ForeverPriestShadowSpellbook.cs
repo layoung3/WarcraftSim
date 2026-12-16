@@ -124,6 +124,8 @@ public sealed class ForeverPriestShadowTuning
     public decimal VampiricEmbraceMana { get; set; } = 40m;
     public decimal VampiricEmbraceHealingFraction { get; set; } = .20m;
     public decimal ShadowWeavingDamagePerStackPercent { get; set; } = 3m;
+    // Explicit replay option for pre-calibration simulations only.
+    public bool LegacyPerTickHitAndWeaving { get; set; }
     // Leave null for the current talent curve. Explicit overrides support historical replays.
     public decimal? ImprovedMindFlayGrowthPercent { get; set; }
     // Forever: 10% of the Priest's MAXIMUM health if the victim survives.

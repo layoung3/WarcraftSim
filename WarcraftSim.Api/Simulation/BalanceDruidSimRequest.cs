@@ -43,8 +43,14 @@ public sealed class BalanceDruidSimRequest
     public string RotationPolicy {get;set;}="adaptive";
     public List<string> CustomPriority {get;set;}=[];
     public bool UseOmenOfClarity {get;set;}=true;
-    // 6% is a clearly marked placeholder until Forever proc-rate validation.
-    public decimal OmenProcChancePercent {get;set;}=6m;
+    // Build 71427 uses a 1.5-second reference roll at two procs per minute.
+    // Legacy profiles retain their flat 6% default.
+    private decimal? _omenChance;
+    public decimal OmenProcChancePercent
+    {
+        get => _omenChance ?? (Talents?.UseBuild71427 == true ? 5m : 6m);
+        set => _omenChance = value;
+    }
     // Historical default. Prepared callers selecting no potion must set both inventories to zero.
     public int MajorManaPotionCharges {get;set;}=1;
     public decimal MajorManaPotionBelowManaPercent {get;set;}=50m;

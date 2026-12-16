@@ -41,7 +41,8 @@ public sealed class ForeverWarlockDemonTuning
     public decimal ManaRegenPerSecond { get; set; } = 12m;
     public decimal OwnerHealthInheritance { get; set; } = 0m;
     public decimal OwnerArmorInheritance { get; set; } = .20m;
-    public decimal OwnerSpellPowerInheritance { get; set; } = .15m;
+    public decimal OwnerSpellPowerInheritance { get; set; } = .10m;
+    public decimal FireboltBaseDamage { get; set; } = 45.2m;
     public decimal SpellBaseDamage { get; set; } = 165m;
     public decimal FelhunterSpellDamage { get; set; } = 120m;
     public decimal InfernalTickDamage { get; set; } = 50m;
@@ -61,7 +62,7 @@ public sealed class ForeverWarlockDemonTuning
         if (BaseHealth<=0m || BaseArmor<0m || BaseMana<0m ||
             ManaRegenPerSecond<0m || OwnerHealthInheritance<0m ||
             OwnerArmorInheritance<0m || OwnerSpellPowerInheritance<0m ||
-            SpellBaseDamage<0m || FelhunterSpellDamage<0m ||
+            FireboltBaseDamage<0m || SpellBaseDamage<0m || FelhunterSpellDamage<0m ||
             InfernalTickDamage<0m || VoidwalkerTormentThreat<0m ||
             VoidwalkerSufferingThreat<0m || HealthFunnelHealing<0m ||
             DemonEngagementDelaySeconds<0m || TemporaryDemonDurationSeconds<=0m ||
@@ -105,12 +106,12 @@ public static class ForeverWarlockDemonSpellbook
             case "imp":
                 // Improved Imp modifies the entire Firebolt result, including
                 // inherited spell power, not only the untalented base component.
-                var firebolt=Damage("firebolt-hit","fire",tuning.SpellBaseDamage);
+                var firebolt=Damage("firebolt-hit","fire",tuning.FireboltBaseDamage);
                 var impMultiplier=1m+.10m*improvedImpRanks;
                 firebolt.MinimumValue*=impMultiplier;
                 firebolt.MaximumValue*=impMultiplier;
-                firebolt.ScalingCoefficient*=impMultiplier;
-                list.Add(Cast("firebolt",180m,0m,2m,firebolt));
+                firebolt.ScalingCoefficient=.571m*impMultiplier;
+                list.Add(Cast("firebolt",115m,0m,2m,firebolt));
                 list.Add(Cast("fire-shield",165m,0m,0m,new AbilityEffectDefinition {
                     Key="fire-shield-aura",EffectType=AbilityEffectTypes.ApplyAura,
                     TargetType=AbilityTargetTypes.Friendly,

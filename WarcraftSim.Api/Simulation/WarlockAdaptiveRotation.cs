@@ -116,6 +116,11 @@ public static class WarlockAdaptiveRotation
                 rot.Entries.Add(e);
             }
         }
+        if (r.RotationPolicy == "adaptive" && r.CustomPriority.Count == 0 && r.Talents.Rank("nightfall") > 0)
+            rot.Entries.Add(new RotationEntry {
+                Priority = order++, AbilityKey = "shadow-bolt",
+                Conditions = [new() { ConditionType = RotationConditionTypes.SourceAuraActive, Key = "warlock-shadow-trance" }]
+            });
         foreach(var key in keys)
         {
             var entry=new RotationEntry{Priority=order++,AbilityKey=key};
@@ -238,7 +243,11 @@ public static class WarlockAdaptiveRotation
             a.InsertRange(firstFiller>=0?firstFiller:a.Count,additional);
         }
         if(r.UseRainOfFire && r.AdditionalTargets>0)a.Insert(0,"rain-of-fire");
-        if(r.UseSearingPain)a.Insert(0,"searing-pain");
+        if (r.UseSearingPain)
+        {
+            var filler = a.IndexOf("shadow-bolt");
+            a.Insert(r.RotationPolicy == "adaptive" && filler >= 0 ? filler : 0, "searing-pain");
+        }
         // Pet survival can protect sustained DPS; check live pet HP on each
         // decision rather than preemptively channeling at full health.
         if(r.UseHealthFunnel && r.EnablePet)a.Insert(0,"health-funnel");
@@ -303,6 +312,9 @@ public sealed class WarlockAdaptivePriorityProcessor(WarlockSimRequest request,R
                 "hellfire" => remaining>=5m,
                 "rain-of-fire" => remaining>=8m,
                 "shadowburn" => remaining>=1.5m,
+                "soul-fire" when request.UseSearingPain && request.Talents.Rank("decimation") > 0 =>
+                    actor.ActiveAuras.Any(a => a.Definition.Key == "warlock-decimation" && a.IsActiveAt(now)) &&
+                    remaining >= actor.Abilities["soul-fire"].Definition.CastTimeSeconds * (1m - .2m * request.Talents.Rank("decimation")),
                 "soul-fire" => remaining>=4m && (remaining<=20m || manaPercent>=40m),
                 "life-tap" => remaining>=3m && actor.CurrentHealth >
                     actor.Abilities["life-tap"].Definition.Effects.Single(e => e.Key == "life-tap-health").MinimumValue,

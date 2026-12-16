@@ -132,5 +132,6 @@
   validateReportTuning:validateLegacyRogueReportTuning,
   wireTuning:tuning=>({...projectLegacyRogueTuning(tuning),[inactiveTuningKey]:null})
  });
- return {validateWarrior,validateWarlock,legacyRogue};
+ const warlockFlags=Object.freeze(['assumeExternalHealingForLifeTap','useSearingPain','useBaneOfDoom','useBaneOfAgony','useCurseOfTheElements','useAmplifyCurse','useCorruption']);
+ return {validateWarrior,validateWarlock,legacyRogue,warlockFlags};
 });

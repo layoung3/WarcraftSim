@@ -85,7 +85,9 @@ public sealed class WarlockDemonCompanion : ICombatEventProcessor
         // Official Forever notes reserve brand bonus threat for tanking demons.
         Actor.Stats.Set("demonic-brand-tank-threat",_family.Key=="voidwalker"?1m:0m);
         _lastManaSample=Actor.Resources["mana"].Current;
-        Actor.Stats.Set("spell-power",owner.Stats.Get("spell-power")*_tuning.OwnerSpellPowerInheritance+
+        var schoolPower = Math.Max(owner.Stats.Get("fire-spell-power"),
+            owner.Stats.Get("shadow-damage") + owner.Stats.Get("shadow-spell-power"));
+        Actor.Stats.Set("spell-power",(owner.Stats.Get("spell-power") + schoolPower)*_tuning.OwnerSpellPowerInheritance+
             Warlock70425DamageModifiers.DemonicKnowledgeSpellPower(
                 request.Talents.Rank("demonic-knowledge"),owner.Level,true));
         Actor.Stats.Set("intellect",owner.Stats.Get("intellect"));
@@ -404,7 +406,7 @@ public sealed class WarlockDemonCompanion : ICombatEventProcessor
                     // amount, but never report more than the regeneration rate
                     // could produce in this sampling interval. This prevents
                     // queued spend events from inflating Imp gains by a whole
-                    // Firebolt cost (180 Mana) at boundary timestamps.
+                    // Firebolt cost (115 Mana) at boundary timestamps.
                     var elapsed=Math.Max(0m,now-_lastManaSampleAt);
                     var available=Math.Max(0m,currentMana-_lastManaSample+_spentSinceSample);
                     var regen=Math.Min(available,manaResource.RegenerationPerSecond*elapsed);
@@ -506,7 +508,7 @@ public sealed class WarlockDemonCompanion : ICombatEventProcessor
             var permanentPower=1m+.02m*_request.Talents.Rank("unholy-power");
             var activeMaster=Warlock70425DamageModifiers.Multiplier(
                 Actor.Key,"demon-fire-shield","fire",CombatEffectDeliveryType.Direct,
-                false,false,_family.Key,
+                false,_family.Key,
                 _request.Talents.Rank("master-demonologist"),
                 _request.Talents.Rank("soul-link")>0,0);
             var raw=13m*improved*permanentPower*activeMaster;
@@ -528,7 +530,7 @@ public sealed class WarlockDemonCompanion : ICombatEventProcessor
         // companion processor: AbilityExecutor has already deducted the cost.
         // Its ResourceChanged notification is queued separately and can arrive
         // AFTER the same-timestamp regeneration sampler. Tracking that later
-        // event used to shift a 180-Mana Firebolt into the next interval.
+        // event used to shift a 115-Mana Firebolt into the next interval.
         if(ev.Type==CombatEventType.AbilityCastCompleted &&
             ev.AbilityKey is not null &&
             Actor.Abilities.TryGetValue(ev.AbilityKey,out var finishedAbility))

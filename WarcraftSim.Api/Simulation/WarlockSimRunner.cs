@@ -198,20 +198,31 @@ public sealed class WarlockSimRunner
         }
         var spells=ForeverWarlockDpsSpellbook.Create(
             request.Specialization,request.Talents,request.Tuning,ownerBaseSpellPower,spirit).ToList();
-        // November 2 Forever notes certify dynamically updated Agony damage.
-        // Other DoTs retain the conservative equipment snapshot policy.
+        var zero = ForeverWarlockDpsSpellbook.Create(request.Specialization, request.Talents, request.Tuning, 0m, spirit);
+        var unit = ForeverWarlockDpsSpellbook.Create(request.Specialization, request.Talents, request.Tuning, 1m, spirit);
+        var dynamicDirect = request.CombatItems.MajorSpellblastingPotionCharges > 0 ||
+            request.CombatItems.SuperiorSpellblastingPotionCharges > 0 || ForeverEquipmentEffectsCatalog.Select(request.Character.Equipment)
+            .Any(x => x.StatBonuses.ContainsKey("spell-power") && x.DurationSeconds > 0m) ||
+            request.UseRacialActive && request.Character.Race == "orc";
         ForeverEquipmentDynamicSpellScaling.Enable(
-            spells.Where(x=>x.Key=="bane-of-agony").ToList(),
-            ForeverWarlockDpsSpellbook.Create(request.Specialization,request.Talents,request.Tuning,0m,spirit),
-            ForeverWarlockDpsSpellbook.Create(request.Specialization,request.Talents,request.Tuning,1m,spirit),
-            ownerBaseSpellPower,warlock.Stats,dynamicAgonyTicks:true);
-        if(ForeverEquipmentEffectsCatalog.Select(request.Character.Equipment)
-            .Any(x=>x.StatBonuses.ContainsKey("spell-power") && x.DurationSeconds>0m) ||
-           request.UseRacialActive && request.Character.Race=="orc")
-            ForeverEquipmentDynamicSpellScaling.Enable(spells,
-                ForeverWarlockDpsSpellbook.Create(request.Specialization,request.Talents,request.Tuning,0m,spirit),
-                ForeverWarlockDpsSpellbook.Create(request.Specialization,request.Talents,request.Tuning,1m,spirit),
-                ownerBaseSpellPower,warlock.Stats);
+            dynamicDirect ? spells : spells.Where(x => x.Key == "bane-of-agony").ToList(),
+            zero, unit, ownerBaseSpellPower, warlock.Stats, dynamicAgonyTicks: true, dynamicPeriodicDamage: dynamicDirect);
+
+        // Isolate school bonuses from generic power and from pet inheritance.
+        // Derive each coefficient after the spellbook applies its own talents.
+        var bareEffects = zero.SelectMany(a => a.Effects).ToDictionary(e => e.Key);
+        var unitEffects = unit.SelectMany(a => a.Effects).ToDictionary(e => e.Key);
+        foreach (var effect in spells.SelectMany(a => a.Effects))
+        {
+            var extra = effect.SchoolKey switch {
+                "shadow" => stats.Get("shadow-damage") + stats.Get("shadow-spell-power"),
+                "fire" => stats.Get("fire-spell-power"),
+                _ => 0m
+            };
+            var delta = extra * (unitEffects[effect.Key].MinimumValue - bareEffects[effect.Key].MinimumValue);
+            effect.MinimumValue += delta;
+            effect.MaximumValue += delta;
+        }
         foreach (var ability in spells)
         {
             if (request.AssumeExternalHealingForLifeTap && ability.Key == "life-tap")
@@ -434,7 +445,7 @@ public sealed class WarlockSimRunner
                 replacement?.ApplyOwnerDynamicDelta(delta);
             });
         var processors=new List<ICombatEventProcessor>{
-            executor,auras,equipmentEffects,racialActive,externalDebuffs,decimation,nightfall,conflagrateConsumption,shadowAndFlame,destructionControl,improvedShadowBolt,baneOfHavoc,curses,
+            executor,auras,new WarlockWrackProcessor(),equipmentEffects,racialActive,externalDebuffs,decimation,nightfall,conflagrateConsumption,shadowAndFlame,destructionControl,improvedShadowBolt,baneOfHavoc,curses,
             healthDrains,shadowburnShards,drainSoulShards,drainMana,soulHarvest,amplifyCurse,demonicBrand,demonicEnergies,
             incoming,casterInterruption,auto,regen,items,adaptive,healthFunnel,new WarlockWaveRotation(request, rotation),priority,
             new ThreatManager(new WarlockDemonThreat(request.Talents.Rank("improved-health-funnel"))),prePull
@@ -560,7 +571,7 @@ public sealed class WarlockSimRunner
                 "Demonic Knowledge and Soul Link now provide their level-based Spell Power / 3% pet-and-owner damage with an active pet. Unholy Power grants 2% pet damage per rank.",
                 "Forever Demonic Sacrifice grants Imp Shadow damage, Sayaad Fire damage, Voidwalker Mana or Felhunter Health; Demonic Pact retains the buff across different-family replacement.",
                 "CP168: optional independent Curse/Bane and Immolate/Conflagrate targeting across multiple configured enemies uses the shared rotation selector.",
-                "Incinerate gains 25% damage against a currently Immolated target; Wrack grants a six-second Shadow DoT vulnerability.",
+                "Incinerate gains 25% damage against a currently Immolated target; Wrack adds midpoint ticks to your Corruption, Agony and Siphon Life while channeling.",
                 "Landed Conflagrate requires own Immolate; Shadow and Flame grants rank-based retention and Shadow damage, while landed Shadowburn grants Fire damage and an instant shard refund chance.",
                 "Warlock beta spell ranks, hit, spell coefficients, pet scaling and Mana regeneration are configurable illustrative assumptions, not calibrated DPS predictions.",
                 request.AssumeExternalHealingForLifeTap
@@ -637,7 +648,7 @@ public sealed class WarlockSimRunner
                     request.ReplacementDemonType : request.PetType;
                 var meleeBonus=Warlock70425DamageModifiers.Multiplier(
                     source.Key,ability.Key,effect.SchoolKey,deliveryType,
-                    false,false,attackingFamily??"",
+                    false,attackingFamily??"",
                     petActive()?request.Talents.Rank("master-demonologist"):0,
                     petActive()&&request.Talents.Rank("soul-link")>0,
                     request.Talents.Rank("agonizing-flames"));
@@ -701,16 +712,14 @@ public sealed class WarlockSimRunner
             var pandemicBonus = !pet && pandemicEligible &&
                 (deliveryType is CombatEffectDeliveryType.Periodic or CombatEffectDeliveryType.ChannelTick)
                 ? .5m * pandemicRankBonus : 0m;
-            var baseRoll = crit ? CombatRollResult.Critical(pet ? 2m :
+            var baseRoll = crit ? CombatRollResult.Critical(pet ? 1.5m :
                 1.5m + pandemicBonus +
                 (isDestructionSpell ? request.Talents.Rank("ruin") * .1m : 0m)) :
                 CombatRollResult.Hit();
             bool immolate = target.ActiveAuras.Any(a => a.SourceActorKey == "warlock" &&
                 a.Definition.Key == "immolate" && a.IsActiveAt(context.CurrentTimeSeconds));
-            bool wrack = target.ActiveAuras.Any(a => a.SourceActorKey == "warlock" &&
-                a.Definition.Key == "wrack-vulnerability" && a.IsActiveAt(context.CurrentTimeSeconds));
             var bonus = Warlock70425DamageModifiers.Multiplier(source.Key, ability.Key,
-                effect.SchoolKey, deliveryType, immolate, wrack, activeDemonType(),
+                effect.SchoolKey, deliveryType, immolate, activeDemonType(),
                 petActive() ? request.Talents.Rank("master-demonologist") : 0,
                 petActive() && request.Talents.Rank("soul-link") > 0,
                 request.Talents.Rank("agonizing-flames"));
@@ -727,12 +736,9 @@ public sealed class WarlockSimRunner
             if(!pet && (sacrificed=="imp" && effect.SchoolKey=="shadow" ||
                 sacrificed is "succubus" or "incubus" && effect.SchoolKey=="fire"))
                 bonus*=1.15m;
-            // Decimation augments only its two eligible damaging casts against
-            // targets already below 35% health (not Soul Fire itself).
+            // The execute threshold gates the Soul Fire proc only.
             if (!pet && deliveryType == CombatEffectDeliveryType.Direct &&
-                ability.Key is ("shadow-bolt" or "searing-pain") &&
-                target.MaximumHealth > 0m &&
-                target.CurrentHealth * 100m < target.MaximumHealth * 35m)
+                ability.Key is ("shadow-bolt" or "searing-pain"))
                 bonus *= 1m + .03m * request.Talents.Rank("decimation");
             bonus *= WarlockImprovedShadowBoltProcessor.DamageMultiplier(
                 target, context.CurrentTimeSeconds, source.Key, effect.SchoolKey,
@@ -758,7 +764,13 @@ public sealed class WarlockSimRunner
                 {
                     var index=ForeverWarlockAgonyRamp.TickIndex(
                         context.CurrentTimeSeconds-ownerAgony.AppliedAtSeconds);
-                    bonus*=ForeverWarlockAgonyRamp.FactorForTick(index);
+                    // The ramp changes the base only. Spell power stays live and flat.
+                    var tick = ability.Effects.Single(e => e.Key == effect.Key);
+                    var raw = tick.MinimumValue + tick.ScalingCoefficient * source.Stats.Get("spell-power");
+                    var baseTick = request.Tuning.BaneTick * (1m + .02m * request.Talents.Rank("shadow-mastery")) *
+                        (1m + .05m * request.Talents.Rank("improved-bane-of-agony"));
+                    if (raw > 0m)
+                        bonus *= 1m + (ForeverWarlockAgonyRamp.FactorForTick(index) - 1m) * baseTick / raw;
                 }
             }
             if(!pet && ability.Key=="bane-of-agony" &&

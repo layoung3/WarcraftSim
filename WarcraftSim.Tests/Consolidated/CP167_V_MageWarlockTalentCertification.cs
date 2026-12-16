@@ -111,7 +111,7 @@ public sealed class Cp167VMageWarlockTalentCertification
             e.AbilityKey=="bane-of-agony" && e.Amount is >0m);
         var tick=enhanced.Run.Timeline.First(e=>e.Type==CombatEventType.Damage &&
             e.AbilityKey=="bane-of-agony" && e.Amount is >0m);
-        Assert.Equal(original.Amount!.Value*(1m+.05m*rank),tick.Amount!.Value);
+        Assert.Equal(original.Amount!.Value*(1m+.05m*rank),tick.Amount!.Value, 12);
         Assert.InRange(Math.Abs(enhanced.DamageDone-enhanced.DamageByAbility.Values.Sum()),0m,.000001m);
         var json=JsonSerializer.Deserialize<WarlockSimRequest>(
             JsonSerializer.Serialize(setup(rank)));

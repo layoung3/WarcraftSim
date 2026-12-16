@@ -17,7 +17,7 @@ public sealed class CombatUseItemProcessor : ICombatEventProcessor
     private readonly AbilityExecutor _executor;
     private readonly string _actorKey;
     private readonly string _targetKey;
-    private readonly bool _mage;
+    private readonly bool _timedCaster;
     private sealed record TimedChoice(string Key, decimal Mean, decimal HealthCost, decimal Threshold,
         decimal[] Times, decimal SpellPower = 0m);
     private readonly List<TimedChoice> _timedChoices = [];
@@ -67,8 +67,9 @@ public sealed class CombatUseItemProcessor : ICombatEventProcessor
             Add(ForeverCombatItemCatalog.StratholmeHolyWater, options.StratholmeHolyWaterCharges);
         Add(ForeverCombatItemCatalog.DenseDynamite, options.DenseDynamiteCharges);
         Add(ForeverCombatItemCatalog.GoblinSapperCharge, options.GoblinSapperCharges);
-        _mage = classKey.Equals("mage", StringComparison.OrdinalIgnoreCase);
-        _potionMultiplier = _mage &&
+        var mage = classKey.Equals("mage", StringComparison.OrdinalIgnoreCase);
+        _timedCaster = mage || classKey.Equals("warlock", StringComparison.OrdinalIgnoreCase);
+        _potionMultiplier = mage &&
             actor.Stats.Get(ForeverMageCasterEquipment.PotionBonus) == 20m ? 1.20m : 1m;
         var catalog = ForeverCombatItemCatalog.CreateAll();
         foreach (var definition in catalog.Where(a => _remaining.ContainsKey(a.Key)))
@@ -169,14 +170,21 @@ public sealed class CombatUseItemProcessor : ICombatEventProcessor
 
     public void Process(SimulationContext context, CombatEvent ev)
     {
-        if (_mage && _timedChoices.Count > 0 && ev.Type == CombatEventType.SimulationStarted)
+        if (_actorKey == "warlock" && ev.TargetActorKey == _actorKey && ev.AbilityKey != null &&
+            ev.Type is CombatEventType.AuraApplied or CombatEventType.AuraRemoved)
+        {
+            var power = ForeverCombatItemCatalog.SpellblastingPower(ev.AbilityKey);
+            if (power > 0m)
+                context.GetActor(_actorKey)!.Stats.Add("spell-power", ev.Type == CombatEventType.AuraApplied ? power : -power);
+        }
+        if (_timedCaster && _timedChoices.Count > 0 && ev.Type == CombatEventType.SimulationStarted)
         {
             foreach (var choice in _timedChoices)
                 foreach (var time in choice.Times) Wake(context,time);
             return;
         }
         if (!string.Equals(ev.SourceActorKey, _actorKey, StringComparison.OrdinalIgnoreCase)) return;
-        if (_mage && _timedChoices.Count > 0 && ev.Type == CombatEventType.ResourceChanged &&
+        if (_timedCaster && _timedChoices.Count > 0 && ev.Type == CombatEventType.ResourceChanged &&
             ev.ResourceKey == "mana" && ev.Amount < 0m)
         {
             // The deficit can first become large enough on a spend that
@@ -222,12 +230,12 @@ public sealed class CombatUseItemProcessor : ICombatEventProcessor
                 if (choice.HealthCost > 0m && actor.CurrentHealth <= _options.MinimumHealthToUseRune + 1000m)
                     continue;
                 var useful = Math.Min(deficit,choice.Mean);
-                if (choice.SpellPower == 0m && (_mage || _options.RestorationPolicy != "legacy-half-mean"))
+                if (choice.SpellPower == 0m && (_timedCaster || _options.RestorationPolicy != "legacy-half-mean"))
                 {
                     if (deficit < _maximumRestoration[key]) continue;
                 }
                 else if (useful < choice.Mean / 2m) continue;
-                if (_mage)
+                if (_timedCaster)
                 {
                     var next = Math.Max(Math.Max(actor.CastReadyAtSeconds,actor.OffGlobalCooldownInputReadyAtSeconds),
                         Math.Max(state.GetNextReadyTime(now),
@@ -249,7 +257,7 @@ public sealed class CombatUseItemProcessor : ICombatEventProcessor
                     continue;
                 // Multiple simultaneous requests must never spend against
                 // the same pre-restoration balance.
-                if (_mage) _pendingTimedItem = choice.Key;
+                if (_timedCaster) _pendingTimedItem = choice.Key;
                 return;
             }
         }

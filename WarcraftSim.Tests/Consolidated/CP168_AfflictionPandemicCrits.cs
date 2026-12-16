@@ -42,9 +42,9 @@ public sealed class Cp168AfflictionPandemicCrits
                 e.ResultKey=="critical" && e.Amount>0m).Amount!.Value;
         }
         var baseDamage=FirstCrit(0);
-        Assert.Equal(baseDamage*1.665m/1.5m,FirstCrit(1));
-        Assert.Equal(baseDamage*1.835m/1.5m,FirstCrit(2));
-        Assert.Equal(baseDamage*2m/1.5m,FirstCrit(3));
+        Assert.Equal(baseDamage*1.665m/1.5m,FirstCrit(1), 12);
+        Assert.Equal(baseDamage*1.835m/1.5m,FirstCrit(2), 12);
+        Assert.Equal(baseDamage*2m/1.5m,FirstCrit(3), 12);
     }
 
     [Fact]

@@ -1089,7 +1089,7 @@ function modifierTooltip(m){
  if(m.key==='greater-blessing-of-kings')
   return 'Greater Blessing of Kings · +10% to all five primary attributes for one hour. Stacks multiplicatively with Arcane Mind.';
  if(m.key==='judgement-of-wisdom')
-  return 'Judgement of Wisdom (Rank 3) · 40 seconds\nLanded direct Mage spells and each Arcane Missile have a 50% chance to restore 59 mana. Applies to the primary target only. Provisional.';
+  return 'Judgement of Wisdom (Rank 3) · 40 seconds\nEligible Warlock spells, demon hits, direct Mage spells and each Arcane Missile have a 50% chance to restore 59 mana. Applies to configured bosses only. Provisional.';
  const describe=stats=>Object.entries(stats||{}).map(([k,v])=>human(k)+': '+v).join(' · ');
  const stats=m.sharedStatGroup?['Independent: '+(describe(m.independentStats)||'None'),
   'Shared elixir critical chance (counted once across selected elixirs): '+describe(m.sharedStats)].join('\n'):
@@ -1133,7 +1133,7 @@ function renderMods(){
   }
   const tiles=document.createElement('div');tiles.className='modifier-tile-grid';
   for(const m of modifiers.filter(x=>x.category===group.category&&(!group.match||group.match(x)))){
-   if((m.key==='greater-blessing-of-kings'||m.key==='judgement-of-wisdom'||m.exclusiveGroup==='mage-familiar')&&$('classKey').value!=='mage')continue;
+   if((m.key==='greater-blessing-of-kings'||m.key==='judgement-of-wisdom'&&$('classKey').value!=='warlock'||m.exclusiveGroup==='mage-familiar')&&$('classKey').value!=='mage')continue;
    if((m.stats?.['fire-spell-power']||m.stats?.['frost-spell-power'])&&$('classKey').value!=='mage')continue;
    const tile=modifierTile({name:m.name,selected:cfg.effects[group.field].includes(m.key),tooltip:modifierTooltip(m),
     disabled:isEnhancement()||m.modeled===false||(isRestrictedCaster()&&(m.category==='target-debuff'||!Object.keys(m.stats||{}).length)),iconKey:m.iconKey||null,sourceEntry:m,onToggle:checked=>{
@@ -1206,7 +1206,7 @@ function renderMods(){
    'mana-ruby','mana-citrine','mana-jade','mana-agate',
    'major-mana-potion','superior-mana-potion','dark-rune','demonic-rune']);
   const options=[['manaRubyCharges','Mana Ruby'],['manaCitrineCharges','Mana Citrine'],['manaJadeCharges','Mana Jade'],['manaAgateCharges','Mana Agate'],['majorManaPotionCharges','Major Mana Potion'],['superiorManaPotionCharges','Superior Mana Potion'],['superiorHealingPotionCharges','Superior Healing Potion'],['minorHealthstoneCharges','Minor Healthstone'],['lesserHealthstoneCharges','Lesser Healthstone'],['healthstoneCharges','Healthstone'],['greaterHealthstoneCharges','Greater Healthstone'],['majorHealthstoneCharges','Major Healthstone'],['darkRuneCharges','Dark Rune'],['demonicRuneCharges','Demonic Rune'],['majorHealingPotionCharges','Major Healing Potion'],['mightyRagePotionCharges','Mighty Rage Potion'],['thoriumGrenadeCharges','Thorium Grenade'],['ironGrenadeCharges','Iron Grenade'],['crystalChargeCharges','Crystal Charge'],['stratholmeHolyWaterCharges','Stratholme Holy Water'],['denseDynamiteCharges','Dense Dynamite'],['goblinSapperCharges','Goblin Sapper Charge']];
-  if($('classKey').value==='mage')options.push(
+  if(['mage','warlock'].includes($('classKey').value))options.push(
    ['majorSpellblastingPotionCharges','Major Spellblasting Potion'],
    ['superiorSpellblastingPotionCharges','Superior Spellblasting Potion']);
   const abilityKeys={majorSpellblastingPotionCharges:'major-spellblasting-potion',
@@ -1286,7 +1286,7 @@ function renderMods(){
     quantityNow===0?'No inventory':'Enabled · '+quantityNow+' available';
    wrapper.append(status);
    wrapper.append(quantity);tiles.append(wrapper);
-   if(enabled&&$('classKey').value==='mage'&&timedKeys.has(itemKey)){
+   if(enabled&&['mage','warlock'].includes($('classKey').value)&&timedKeys.has(itemKey)){
     const label=document.createElement('label');label.textContent=name+' times (s)';
     const times=document.createElement('input');times.type='text';times.placeholder='Automatic';
     times.setAttribute('aria-label',name+' times (s)');
@@ -1962,7 +1962,10 @@ body=function(){
   }
   if(c==='warlock'){
    child.useLifeTap=$('warlockLifeTap').checked;
-   child.assumeExternalHealingForLifeTap=false;
+   child.startingSoulShards=Number($('warlockShards').value);
+   if(!$('warlockShards').value||!Number.isInteger(child.startingSoulShards)||child.startingSoulShards<0||child.startingSoulShards>20)
+    throw Error('Choose 0–20 starting soul shards.');
+   for(const key of SoloDpsAssumptions.warlockFlags)child[key]=$('wl-'+key).checked;
    child.prePullSacrificedDemon=$('warlockSacrifice').value||null;
    child.allowTemporaryDemon=$('warlockTemporary').checked;
    child.allowDoomguardRitual=$('warlockRitual').checked;
@@ -2165,6 +2168,10 @@ saveConfig=function(){
   mageArmor:$('mageArmor').checked,
   magePrePullActions:$('classKey').value==='mage'?magePrepActions():[],
   magePrePullSpell:$('magePrePullSpell').value||null,
+  ...($('classKey').value==='warlock'?{
+   startingSoulShards:Number($('warlockShards').value),
+   ...Object.fromEntries(SoloDpsAssumptions.warlockFlags.map(key=>[key,$('wl-'+key).checked]))
+  }:{}),
   warlockLifeTap:$('warlockLifeTap').checked,
   warlockSacrifice:$('warlockSacrifice').value,
   allowTemporaryDemon:$('warlockTemporary').checked,
@@ -2214,6 +2221,15 @@ applyConfig=async function(data){
   $('magePrePullSpell').value=c.magePrePullSpell||'';
   if(c.magePrePullSpell&&$('magePrePullSpell').value!==c.magePrePullSpell)
    throw Error('Unknown Mage pre-pull spell.');
+  if(data.classKey==='warlock'){
+   if(c.startingSoulShards!==undefined&&(!Number.isInteger(c.startingSoulShards)||c.startingSoulShards<0||c.startingSoulShards>20))
+    throw Error('Invalid starting soul shards.');
+   $('warlockShards').value=String(c.startingSoulShards??request.startingSoulShards??3);
+   for(const key of SoloDpsAssumptions.warlockFlags){
+    if(c[key]!==undefined&&typeof c[key]!=='boolean')throw Error('Invalid Warlock setting '+key);
+    $('wl-'+key).checked=c[key]??(key!=='assumeExternalHealingForLifeTap'&&!!request[key]);
+   }
+  }
   $('warlockLifeTap').checked=c.warlockLifeTap!==false;
   $('warlockSacrifice').value=c.warlockSacrifice||'';
   for(const key of ['allowTemporaryDemon','allowDoomguardRitual'])
@@ -2349,7 +2365,11 @@ loadPreset=async function(token=generation){
   request.useAspectOfTheBeast?'beast':request.useAspectOfTheMonkey?'monkey':'none';
  $('hunterSpecial').checked=!!request.usePetSpecial;
  $('hunterDelay').value=request.petEngagementDelaySeconds||0;
- if($('classKey').value==='warlock')request.assumeExternalHealingForLifeTap=false;
+ if($('classKey').value==='warlock'){
+  request.assumeExternalHealingForLifeTap=false;
+  $('warlockShards').value=String(request.startingSoulShards??3);
+  for(const key of SoloDpsAssumptions.warlockFlags)$('wl-'+key).checked=!!request[key];
+ }
  if($('classKey').value==='hunter'){
   $('priorityEditor').hidden=false;$('rotationRow').hidden=true;
   $('priorityStatus').textContent='Hunter executes runner-supported custom owner priorities. Unsupported actions are rejected.';
@@ -2357,7 +2377,7 @@ loadPreset=async function(token=generation){
 };
 for(const id of ['warriorStance','warriorRage','warriorDance','warriorIncoming','warriorBerserkerRage','warriorArmor',
  'warriorTank','warriorManualShield','warriorWeaponMode','warriorWeaponMin','warriorWeaponMax','warriorWeaponSpeed','warriorBlockChance','warriorBlockValue',
- ...magePrepSpells.map(key=>'prep-'+key),'mageArmor','mageMissilesRank','magePrePullSpell','elementalPurgingPrePullSeconds','warlockLifeTap','warlockSacrifice','warlockTemporary','warlockRitual','hunterAspect','hunterSpecial','hunterDelay']){
+ ...magePrepSpells.map(key=>'prep-'+key),'mageArmor','mageMissilesRank','magePrePullSpell','elementalPurgingPrePullSeconds','warlockLifeTap','warlockShards',...SoloDpsAssumptions.warlockFlags.map(k=>'wl-'+k),'warlockSacrifice','warlockTemporary','warlockRitual','hunterAspect','hunterSpecial','hunterDelay']){
  $(id).addEventListener('change',()=>{buildDirty=true;queueStatRefresh();});
 }
 $('warriorProtectionExample').addEventListener('click',()=>{

@@ -2,6 +2,8 @@ namespace WarcraftSim.Core.Simulation.Engine;
 
 public sealed class CombatEvent
 {
+    [System.Text.Json.Serialization.JsonIgnore]
+    public Guid? RequiredChannelExecutionId { get; init; }
     internal Abilities.AbilityEffectDefinition? LaunchedEffect { get; init; }
     public decimal TimeSeconds { get; set; }
     public CombatEventType Type { get; set; }

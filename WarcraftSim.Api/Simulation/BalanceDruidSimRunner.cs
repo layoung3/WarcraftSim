@@ -104,7 +104,9 @@ public sealed class BalanceDruidSimRunner
                 request.Talents.UseBuild71427
                     ? "Nature's Grace begins 10ms after a direct crit. It grants 10% cast speed and reduces the global cooldown another 10% for three seconds."
                     : "Historical Nature's Grace reduces cast time and GCD by 10% for three seconds after a direct crit.",
-                "Omen uses a configurable chance and 10s cooldown. Wrath cannot consume it. Insect Swarm rolls hit once on application.",
+                request.Talents.UseBuild71427
+                    ? "Omen scales its 1.5s reference chance by base cast time. Moonkin doubles the chance and halves the 10s cooldown. Clearcasting lasts 15s and excludes Wrath."
+                    : "Omen uses a configurable chance and 10s cooldown. Wrath cannot consume it.",
                 request.Talents.UseBuild71427
                     ? "Eclipse grants two charges per landed Wrath for 15 seconds, capped at four. Fixed rank timings supersede the legacy per-rank setting."
                     : "Eclipse grants two charges on completed Wrath, capped at four, for 15s. Each empowered Starfire consumes one charge.",
@@ -167,6 +169,10 @@ public sealed class BalanceDruidSimRunner
         {
             if (request.Talents.UseBuild71427 && !request.UseEclipse && spell.Key == "wrath")
                 spell.Effects[0].BonusCriticalChancePercent = 0m;
+            // Swarming Idol (1291061) adds a tick independently of Nature's Splendor.
+            if (spell.Key == "insect-swarm" && request.Character.Equipment.Items.Any(item =>
+                item.ItemId == 272430 && item.SlotKey is "ranged" or "relic"))
+                spell.Effects[0].DurationSeconds += 2m;
             actor.AddAbility(spell);
         }
         actor.AddAbility(ForeverDruidSharedCooldowns.CreateInnervate());
@@ -213,6 +219,29 @@ public sealed class BalanceDruidSimRunner
         private Guid? _empoweredCast;
         private decimal _nextOmenEligible;
         private bool _omen;
+        private decimal _omenExpires;
+        private bool CanConsumeOmen(string key) => r.Talents.UseBuild71427
+            ? key is "moonfire" or "starfire" or "insect-swarm" or "hurricane"
+            : key != "wrath";
+
+        private void TryOmen(SimulationContext ctx, string key, int rolls = 1)
+        {
+            if (!r.UseOmenOfClarity || _omen || ctx.CurrentTimeSeconds < _nextOmenEligible) return;
+            var moonkin = r.Talents.Rank("moonkin-form") > 0;
+            var chance = r.OmenProcChancePercent * (moonkin ? 2m : 1m);
+            if (r.Talents.UseBuild71427 && actor.Abilities[key].Definition.CastTimeSeconds > 0)
+                chance *= actor.Abilities[key].Definition.CastTimeSeconds / 1.5m;
+            for (var i = 0; i < rolls; i++)
+            {
+                if ((decimal)ctx.Random.NextDouble() * 100m >= chance) continue;
+                _omen = true;
+                OmenProcs++;
+                _omenExpires = ctx.CurrentTimeSeconds + 15m;
+                _nextOmenEligible = ctx.CurrentTimeSeconds + (r.Talents.UseBuild71427 && moonkin ? 5m : 10m);
+                DiscountOmen();
+                return;
+            }
+        }
         private string? _freeCast;
         public int ChargesGenerated{get;private set;}
         public int EmpoweredStarfires{get;private set;}
@@ -308,7 +337,7 @@ public sealed class BalanceDruidSimRunner
         private void DiscountOmen()
         {
             foreach(var (key,cost) in _baseCosts)
-                if(key!="wrath"&&actor.Abilities.TryGetValue(key,out var ability)&&
+                if(CanConsumeOmen(key)&&actor.Abilities.TryGetValue(key,out var ability)&&
                     ability.Definition.ResourceCosts.Count>0)
                     ability.Definition.ResourceCosts[0].Amount=0m;
         }
@@ -332,6 +361,11 @@ public sealed class BalanceDruidSimRunner
         public void Process(SimulationContext ctx,CombatEvent ev)
         {
             EffectiveCharges(ctx);
+            if (r.Talents.UseBuild71427 && _omen && ctx.CurrentTimeSeconds >= _omenExpires)
+            {
+                _omen = false;
+                RestoreCosts();
+            }
             if(ev.SourceActorKey=="druid")
             {
                 if(ev.Type==CombatEventType.AbilityCastStarted)
@@ -340,7 +374,7 @@ public sealed class BalanceDruidSimRunner
                     {
                         _empoweredCast=ev.AbilityExecutionId;
                     }
-                    if(_omen&&ev.AbilityKey is not null&&ev.AbilityKey!="wrath"&&
+                    if(_omen&&ev.AbilityKey is not null&&CanConsumeOmen(ev.AbilityKey)&&
                         _baseCosts.ContainsKey(ev.AbilityKey))
                     {
                         _omen=false;_freeCast=ev.AbilityKey;OmenConsumed++;
@@ -378,14 +412,18 @@ public sealed class BalanceDruidSimRunner
                         _graceExpires=applied+3m;
                         NaturesGraceProcs++;
                     }
-                    if(r.UseOmenOfClarity&&!_omen&&ctx.CurrentTimeSeconds>=_nextOmenEligible&&
-                        (ev.AbilityKey is "wrath" or "starfire" or "moonfire")&&
-                        (decimal)ctx.Random.NextDouble()*100m<r.OmenProcChancePercent*
-                        (r.Talents.Rank("moonkin-form")>0?2m:1m))
-                    {
-                        _omen=true;OmenProcs++;_nextOmenEligible=ctx.CurrentTimeSeconds+10m;
-                        DiscountOmen();
-                    }
+                    if (ev.AbilityKey is "wrath" or "starfire" or "moonfire")
+                        TryOmen(ctx, ev.AbilityKey);
+                }
+                if (r.Talents.UseBuild71427)
+                {
+                    if (ev.Type == CombatEventType.AuraApplied && ev.AbilityKey is "insect-swarm" or "faerie-fire")
+                        TryOmen(ctx, ev.AbilityKey);
+                    if (ev.Type == CombatEventType.AbilityCastCompleted && ev.AbilityKey == "innervate" &&
+                        r.Talents.Rank("moonkin-form") > 0)
+                        TryOmen(ctx, "innervate");
+                    if (ev.Type == CombatEventType.AbilityCastStarted && ev.AbilityKey == "hurricane")
+                        TryOmen(ctx, "hurricane", 1 + Math.Min(r.AdditionalTargets, r.HurricaneSecondaryTargetLimit));
                 }
             }
             if(ev.Type==CombatEventType.RotationDecision||ev.Type is

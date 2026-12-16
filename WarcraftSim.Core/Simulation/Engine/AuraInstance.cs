@@ -4,6 +4,8 @@ namespace WarcraftSim.Core.Simulation.Engine;
 
 public sealed class AuraInstance
 {
+    [System.Text.Json.Serialization.JsonIgnore]
+    public Guid? PeriodicExecutionId { get; internal set; }
     public Guid InstanceId { get; set; } = Guid.NewGuid();
 
     public AuraDefinition Definition { get; set; } = new();

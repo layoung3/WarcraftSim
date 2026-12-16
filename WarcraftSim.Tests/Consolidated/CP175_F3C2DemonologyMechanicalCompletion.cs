@@ -53,9 +53,9 @@ public sealed class Cp175F3C2DemonologyMechanicalCompletion
         var effect=family=="imp"?
             book.Single(a=>a.Key=="demon-firebolt").Effects.Single() :
             book.Single(a=>a.Key=="demon-lash-of-pain").Effects.Single();
-        var baseDamage=family=="imp"?165m:55m;
+        var baseDamage=family=="imp"?45.2m:55m;
         Assert.Equal(baseDamage*(decimal)expected,effect.MinimumValue);
-        Assert.Equal(.15m*(decimal)expected,effect.ScalingCoefficient);
+        Assert.Equal((family=="imp"?.571m:.15m)*(decimal)expected,effect.ScalingCoefficient);
     }
 
     [Theory]

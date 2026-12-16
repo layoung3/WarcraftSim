@@ -15,14 +15,14 @@ public static class ForeverEquipmentEligibility
         classKey=classKey.Trim().ToLowerInvariant();
         if(item.MageSnapshot)
         {
-            var mage = classKey == "mage";
+            var admitted = item.AllowedClasses.Contains(classKey);
             var available = item.MageExecutable;
-            return new(item.Id,classKey,mage ? "provisional" : "pending",mage ? "provisional" : "pending",
-                item.Effects.All(e=>e.ExecutionStatus=="modeled") ? "supported" : "unimplemented",mage && available,
+            return new(item.Id,classKey,admitted ? "provisional" : "pending",admitted ? "provisional" : "pending",
+                item.Effects.All(e=>e.ExecutionStatus=="modeled") ? "supported" : "unimplemented",admitted && available,
                 item.SourceBuild,item.SourceUrl,null,null,null,null,null,"provisional",
-                !mage ? ["The published simulation slice covers Mage only."] :
+                !admitted ? ["This class is outside the published item scope."] :
                 !available ? ["Pending values or unsupported equipment effects."] :
-                ["Provisional Mage compatibility based on item type and published restrictions where present."]);
+                ["Provisional class compatibility based on item type and published restrictions where present."]);
         }
         var reasons=new List<string>();
         var evidence=item.ClassRestrictionEvidence;

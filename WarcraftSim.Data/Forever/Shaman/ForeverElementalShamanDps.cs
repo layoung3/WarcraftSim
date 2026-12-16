@@ -181,12 +181,17 @@ public static class ForeverElementalShamanSpellbook
         nova.RequiredSourceAuraKeys.Add("shaman-fire-totem-active");
         // Elemental Mastery uses a source aura; a separate event processor applies the cast-time
         // adjustment during its 15-second active window without touching shared timing logic.
-        var mastery=spell("elemental-mastery","Elemental Mastery",0m,0m,180m,
+        var mastery=spell("elemental-mastery","Lightning Mastery",0m,0m,120m,
             new AbilityEffectDefinition{Key="elemental-mastery-buff",EffectType=AbilityEffectTypes.ApplyAura,
                 TargetType=AbilityTargetTypes.Self,ResolutionType=CombatResolutionTypes.AlwaysHits,
                 AuraKey="elemental-mastery",DurationSeconds=15m,CanMiss=false,CanCrit=false});
+        // 16166 has no global cooldown. Keep the saved priority key for compatibility.
+        mastery.IsOffGlobalCooldown=true;
+        mastery.GlobalCooldownSeconds=0m;
         var extraBolt = spell("lightning-overload-bolt", "Lightning Overload: Lightning Bolt",0m,0m,0m,
             impact("overload-bolt-impact","nature",(v.LightningBoltDamage+spellPower*.714m)*nature*.5m));
+        var extraRank7 = spell("lightning-overload-bolt-rank7", "Lightning Overload: Lightning Bolt Rank 7",0m,0m,0m,
+            impact("overload-rank7-impact","nature",rank7.Effects.Single().MinimumValue*.5m));
         var extraChain = spell("lightning-overload-chain", "Lightning Overload: Chain Lightning",0m,0m,0m,
             impact("overload-chain-impact","nature",(v.ChainLightningDamage+spellPower*.714m)*nature*.5m));
         extraChain.Effects.Single().MaxTargets=3;
@@ -201,14 +206,14 @@ public static class ForeverElementalShamanSpellbook
                 AuraKey="mana-spring-totem", DurationSeconds=300m, TickIntervalSeconds=2m,
                 MinimumValue=10m, MaximumValue=10m, CanMiss=false, CanCrit=false
             });
-        foreach (var extra in new[] {extraBolt,extraChain})
+        foreach (var extra in new[] {extraBolt,extraRank7,extraChain})
         { extra.IsOffGlobalCooldown=true; extra.GlobalCooldownSeconds=0m; }
         var shield=ForeverShamanSharedAbilities.CreateLightningShield();
         shield.ResourceCosts.Single(c=>c.ResourceKey=="mana").Amount*=shockFocusMultiplier;
         var earthTotem=ForeverShamanTotemCalls.StrengthOfEarth();
         var stoneskinTotem=ForeverShamanTotemCalls.Stoneskin();
         var windfuryTotem=ForeverShamanSharedAbilities.CreateWindfuryTotem();
-        return t.Rank("lava-burst")>0 ? [bolt,rank7,chain,flameShock,earthShock,lava,searing,nova,mastery,extraBolt,extraChain,manaSpring,shield,earthTotem,stoneskinTotem,windfuryTotem] :
-            [bolt,rank7,chain,flameShock,earthShock,searing,nova,extraBolt,extraChain,manaSpring,shield,earthTotem,stoneskinTotem,windfuryTotem];
+        return t.Rank("lava-burst")>0 ? [bolt,rank7,chain,flameShock,earthShock,lava,searing,nova,mastery,extraBolt,extraRank7,extraChain,manaSpring,shield,earthTotem,stoneskinTotem,windfuryTotem] :
+            [bolt,rank7,chain,flameShock,earthShock,searing,nova,extraBolt,extraRank7,extraChain,manaSpring,shield,earthTotem,stoneskinTotem,windfuryTotem];
     }
 }

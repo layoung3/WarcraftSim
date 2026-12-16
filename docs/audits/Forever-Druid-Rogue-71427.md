@@ -22,7 +22,26 @@ All Balance profiles respect zero cast times for Moonfire, Insect Swarm, Hurrica
 
 In the explicit 71427 profile, [Nature's Grace](https://github.com/wowsims/forever/blob/7f10bcf381a8bcfce5163a0b66085293f05437fb/sim/druid/talents_balance.go) starts one [10 ms batch](https://github.com/wowsims/forever/blob/7f10bcf381a8bcfce5163a0b66085293f05437fb/sim/core/constants.go) after a direct crit. It divides cast time by 1.10 and applies a further 10% reduction to the global cooldown, producing a 1.227 s GCD from 1.5 s. A Starfire queued immediately after a Wrath crit receives Eclipse and misses the new Grace window. Older profiles retain their historical immediate 10% time reduction.
 
-The solo builder still uses historical ranks. Wrath still lands at cast completion. Split travel and hit timing, Spirit scaling, Omen proc rate, scripted adds and high-percentile raid comparisons remain open. The pinned source provides implementation evidence, not raid calibration.
+The solo builder still uses historical ranks. Wrath still lands at cast completion. Split travel and hit timing, automatic Spirit scaling and scripted adds remain open.
+
+### Ancient of Decay, 99th percentile
+
+[Report vQ26kbGZcRVp7jNK, fight 7, source 20](https://forever.warcraftlogs.com/reports/vQ26kbGZcRVp7jNK#fight=7&source=20) records 165,493 ranked spell damage across 202.622 seconds, or 816.76 DPS. Excluding 5,458 Mycosis damage reproduces that number. The first Insect Swarm applied at 1.213 seconds and ticked eight times through 17.210. The player had Nature's Splendor and [Swarming Idol](https://github.com/wowsims/forever/blob/7f10bcf381a8bcfce5163a0b66085293f05437fb/sim/druid/item_idols.go#L76-L82). Item 272430 adds two seconds to the existing 14-second talented duration.
+
+The build 71427 profile follows [Omen of Clarity](https://github.com/wowsims/forever/blob/7f10bcf381a8bcfce5163a0b66085293f05437fb/sim/druid/omen_of_clarity.go) at two procs per minute, giving a 5% reference chance for 1.5 seconds. Moonkin doubles the chance and halves the 10-second cooldown. Landed Insect Swarm and Faerie Fire applications can proc it. Wrath cannot consume it. The simulation still applies Clearcasting immediately and does not roll refreshes while holding a proc. Precise batching remains open.
+
+Run `python tools/balance_ancient.py http://localhost:5080` against the API. The 40 seeds 134001–134040 use 6,154 mana, Starfire VI at 477.4 base and 315 mana, and average logged spell power of 740.86 from 727 plus 47 for 59.74 seconds. The scenario spreads 45 Wisdom returns of 59 mana and seven Nature's Bounty returns of 200 across the kill. It assumes 20 other MP5, 30 mana per second from Spirit, 92% base hit and 15% base crit.
+
+| Measurement | Log | Previous | Revised |
+|---|---:|---:|---:|
+| DPS | 816.76 | 697.69 | 702.40 |
+| Clearcasting applications | 11 | 7.68 | 10.43 |
+| Starfire completions | 41 | 38.8 | 42.85 |
+| Wrath completions | 22 | 45.98 | 39.53 |
+| Moonfire completions | 23 | 12.25 | 12.30 |
+| Insect Swarm completions | 13 | 13.33 | 12.28 |
+
+The 14.0% deficit remains unresolved. The log has eleven rank IX Moonfires alongside twelve rank X casts. Rank IX direct hits left the stronger DoT running. The sim uses rank X maintenance and extra Wraths. It also lacks raid damage amplification, exact gear and talents, and Dreamstate sharing with another player. The logged noncritical Starfire median was 1,690 versus a nominal 1,340 with Moonkin and the simulated average spell power. Investigate this discrepancy before attributing the gap to rotation alone.
 
 ## Rogue
 

@@ -190,7 +190,7 @@ public sealed class SimulationContext
         _scriptedTargetHealth[actorKey] = timeline;
     }
 
-    public decimal GetHealthPercentForConditions(SimulationActorState actor)
+    public decimal GetHealthPercentForConditions(SimulationActorState actor, decimal undoDamage = 0m)
     {
         ArgumentNullException.ThrowIfNull(actor);
         // A despawned add must not satisfy execute or target-health checks
@@ -199,7 +199,7 @@ public sealed class SimulationContext
         if (_scriptedTargetHealth.TryGetValue(actor.Key, out var timeline))
             return timeline.GetHealthPercentAt(CurrentTimeSeconds);
         return actor.MaximumHealth > 0m ?
-            actor.CurrentHealth * 100m / actor.MaximumHealth : 0m;
+            Math.Min(actor.MaximumHealth, actor.CurrentHealth + undoDamage) * 100m / actor.MaximumHealth : 0m;
     }
 
     public void BeginResourceStarvation(

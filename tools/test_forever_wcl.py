@@ -19,6 +19,19 @@ class RankedCasts(unittest.TestCase):
                            masterData=dict(actors=[dict(name="Example", id=7, subType="Mage")],
                                            abilities=[dict(gameID=10199, name="Fire Blast")]))
 
+    def test_other_caster_requires_verified_class_and_percentile(self):
+        self.player.update({"class": "Warlock", "spec": "Destruction", "rankPercent": 95})
+        self.report["masterData"]["actors"][0]["subType"] = "Warlock"
+        def select():
+            return match(self.report, self.candidate, 3337, "Destruction", 95, "Warlock")
+        self.candidate.update({"class": "Warlock", "spec": "Destruction"})
+        self.assertEqual(select()[:2], (7, 95))
+        self.player["rankPercent"] = 94.99
+        self.assertIsNone(select())
+        self.player["rankPercent"] = 99
+        self.report["masterData"]["actors"][0]["subType"] = "Mage"
+        self.assertIsNone(select())
+
     def test_actor_not_character_id(self):
         encounter = dict(zone={"id": 3002}, name="Bandalar", characterRankings={"rankings": [self.candidate]})
         event = dict(type="cast", timestamp=280, sourceID=7, abilityGameID=10199)

@@ -25,6 +25,8 @@ public sealed class ShadowPriestSimRequest
     public bool UseDevouringPlague { get; set; } = true;
     public bool UseVampiricEmbrace { get; set; } = true;
     public bool UseShadowWordDeathExecute { get; set; } = true;
+    public bool UseShadowWordDeathOnCooldown { get; set; }
+    public bool MaintainCurseOfElements { get; set; }
     public bool UseInnerFocus { get; set; } // cross-tree discipline opt-in
     public bool UsePowerInfusion { get; set; } // cross-tree discipline opt-in
     public bool UseMindBlast { get; set; } = true;

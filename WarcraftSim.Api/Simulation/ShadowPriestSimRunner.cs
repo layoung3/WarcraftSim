@@ -23,10 +23,11 @@ public sealed class ShadowPriestSimRunner
              prepared.Form,prepared.BaseDamageBonus);
         var auraManager = new AuraManager();
         var majorCooldowns = new PriestMajorCooldownProcessor(priest, auraManager);
+        var legacyTicks = request.Tuning.LegacyPerTickHitAndWeaving;
         var roll = new ShadowPriestRollResolver(
             SpellHitPercent(prepared),
             // The magic critical bonus is 50%, doubled by active Shadowform.
-            Math.Clamp(crit, 0m, 100m), form ? 2m : 1.5m, majorCooldowns);
+            Math.Clamp(crit, 0m, 100m), form ? 2m : 1.5m, majorCooldowns) { LegacyTicks = legacyTicks };
         var executor = new AbilityExecutor(auraManager, roll, new ShadowPriestNoMitigation());
         var rotation = prepared.Rotation;
         var priority = new PriorityRotationExecutor(rotation, "priest", "target", executor,
@@ -40,8 +41,11 @@ public sealed class ShadowPriestSimRunner
         // multiplier rather than a static bonus on every Mind Flay tick.
         var progressiveFlay = new ShadowPriestProgressiveMindFlayProcessor(
             priest, request.Talents.Rank("improved-mind-flay"), request.Tuning.ImprovedMindFlayGrowthPercent);
-        var engine = new SimulationEngine([progressiveFlay, executor, auraManager,
-            majorCooldowns, reactive, regen, new ThreatManager(new PriestShadowDamageThreat()), priority]);
+        var flayApplication = new MindFlayApplication(SpellHitPercent(prepared), executor, reactive);
+        var processors = new List<ICombatEventProcessor> { progressiveFlay, executor, auraManager,
+            majorCooldowns, reactive, regen, new ThreatManager(new PriestShadowDamageThreat()), priority };
+        if (!legacyTicks) processors.Insert(0, flayApplication);
+        var engine = new SimulationEngine(processors);
         regen.Initialize(context);
         var run = engine.Run(context);
         var actorSummary = run.Summary.ActorSummaries["priest"];
@@ -68,7 +72,8 @@ public sealed class ShadowPriestSimRunner
                 "Shadowform is assumed active from the pull when talented; damage, mana and critical bonus are applied.",
                 "Periodic damage is crit-enabled; proc chance and internal RNG use the configured seed.",
                 "Devouring Contagion cost reduction works; on-death multi-target plague spread is deferred.",
-                "No trinket procs, wand auto-attacks, boss resistances or raid buffs are modeled in this first Shadow preview."
+                "Trinket procs, wand auto-attacks and boss resistances are omitted.",
+                request.MaintainCurseOfElements ? "Curse of the Elements is maintained throughout." : "No external curse assumed."
             ]
         };
     }
@@ -159,6 +164,11 @@ public sealed class ShadowPriestSimRunner
         // Darkness and active Shadowform are independent school multipliers.
         var baseDamageBonus = 100m * ((1m + request.Talents.Rank("darkness") * .02m) *
             (form ? 1.10m : 1m) - 1m);
+        if (request.MaintainCurseOfElements)
+        {
+            var vulnerability = ForeverExternalModifierCatalog.Find("curse-of-elements").Stats["external-magic-vulnerability-percent"];
+            baseDamageBonus = (100m + baseDamageBonus) * (1m + vulnerability / 100m) - 100m;
+        }
         priest.Stats.Set("shadow-damage-bonus-percent", baseDamageBonus);
         foreach (var ability in ForeverPriestShadowSpellbook.Create(request.Tuning,
             request.Talents, spellPower)) priest.AddAbility(ability);
@@ -254,7 +264,8 @@ public sealed class ShadowPriestSimRunner
             add(0, "vampiric-embrace", missing("vampiric-embrace"));
         if (request.UseShadowWordPain) addDot(1, "shadow-word-pain");
         if (request.UseDevouringPlague) addDot(2, "devouring-plague");
-        if (request.UseShadowWordDeathExecute)
+        if (request.UseShadowWordDeathOnCooldown) add(3, "shadow-word-death");
+        else if (request.UseShadowWordDeathExecute)
             add(3, "shadow-word-death", new RotationConditionDefinition
             {
                 ConditionType = RotationConditionTypes.TargetHealthPercent,
@@ -263,6 +274,30 @@ public sealed class ShadowPriestSimRunner
         if (request.UseMindBlast) add(4, "mind-blast");
         if (request.UseMindFlay) add(5, "mind-flay");
         return rotation;
+    }
+
+    // Mind Flay lands once on application. Damage ticks still roll independent crits.
+    private sealed class MindFlayApplication(decimal hit, AbilityExecutor executor,
+        ForeverPriestShadowReactiveProcessor reactive) : ICombatEventProcessor
+    {
+        public void Process(SimulationContext context, CombatEvent e)
+        {
+            if (e.Type != CombatEventType.AbilityChannelStarted || e.SourceActorKey != "priest" ||
+                e.AbilityKey != "mind-flay") return;
+            if ((decimal)context.Random.NextDouble() * 100m < hit)
+            {
+                reactive.ApplyWeaving(context, e.AbilityKey);
+                return;
+            }
+            context.EmitEvent(new CombatEvent {
+                TimeSeconds = context.CurrentTimeSeconds, Type = CombatEventType.Damage,
+                SourceActorKey = e.SourceActorKey, TargetActorKey = e.TargetActorKey,
+                AbilityKey = e.AbilityKey, AbilityExecutionId = e.AbilityExecutionId,
+                ResultKey = CombatResultTypes.Miss, Amount = 0m, RawAmount = 0m,
+                SchoolKey = "shadow", Description = "Mind Flay failed to apply."
+            });
+            executor.TryCancelCurrentCast(context, e.SourceActorKey);
+        }
     }
 
     private sealed class PriestShadowDamageThreat : IThreatGenerationResolver
@@ -287,6 +322,7 @@ public sealed class ShadowPriestSimRunner
     private sealed class ShadowPriestRollResolver(decimal hit, decimal crit,
         decimal criticalMultiplier, PriestMajorCooldownProcessor major) : ICombatRollResolver
     {
+        public bool LegacyTicks { get; init; }
         public CombatRollResult Resolve(SimulationContext context, SimulationActorState source,
             SimulationActorState target, AbilityDefinition ability, AbilityEffectDefinition effect) =>
             Resolve(context, source, target, ability, effect, CombatEffectDeliveryType.Direct);
@@ -294,7 +330,7 @@ public sealed class ShadowPriestSimRunner
             SimulationActorState target, AbilityDefinition ability, AbilityEffectDefinition effect,
             CombatEffectDeliveryType deliveryType)
         {
-            if (effect.CanMiss && (decimal)context.Random.NextDouble() * 100m >= hit)
+            if (effect.CanMiss && (LegacyTicks || deliveryType != CombatEffectDeliveryType.ChannelTick) && (decimal)context.Random.NextDouble() * 100m >= hit)
                 return CombatRollResult.Miss();
             var power = major.PowerInfusionActive(context) ? 1.2m : 1m;
             if (!effect.CanCrit) return new CombatRollResult {

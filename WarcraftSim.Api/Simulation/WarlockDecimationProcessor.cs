@@ -86,9 +86,7 @@ public sealed class WarlockDecimationProcessor : ICombatEventProcessor, IAbility
                 target.MaximumHealth <= 0m) return;
             // Damage events are emitted after health is applied. Check the
             // health BEFORE this hit, not the health it just reduced.
-            var priorHealth = Math.Min(target.MaximumHealth,
-                target.CurrentHealth + ev.Amount.Value);
-            if (priorHealth * 100m >= target.MaximumHealth * 35m) return;
+            if (!target.IsAlive || context.GetHealthPercentForConditions(target, ev.Amount.Value) >= 35m) return;
             _activeUntil = now + 10m;
             Triggers++;
             _auras.ApplyAura(context, _owner, new AuraDefinition {

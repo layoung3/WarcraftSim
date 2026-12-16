@@ -336,6 +336,7 @@ public static class ForeverEquipmentCatalog
             }
         }
         ForeverMageCatalog.Register(document);
+        ForeverWarlockCatalog.Register(document);
         foreach(var sourceEffect in cp172.Effects.Where(x=>x.ItemId is not null))
         {
             var sourceItem=document.Items.FirstOrDefault(x=>x.Id==sourceEffect.ItemId);

@@ -30,7 +30,7 @@ public static class Warlock70753TalentCoverageCatalog
         new("siphon-life","affliction",1,5,"partially-modeled","B,E","Target-owned periodic damage and owner healing execute; edge context limited"),
         new("soul-siphon","affliction",3,5,"fully-modeled","","Target-affliction effect count, drain damage cap"),
         new("shadow-mastery","affliction",5,6,"fully-modeled","","Shadow damage and drain scaling"),
-        new("wrack","affliction",1,7,"fully-modeled","D","Six channel ticks and DoT vulnerability; 60.2 + 0.2002 SP per tick (1316697)"),
+        new("wrack","affliction",1,7,"fully-modeled","D","Six channel ticks and extra DoT midpoint ticks; 60.2 + 0.2002 SP per tick (1316697)"),
         new("improved-health-funnel","demonology",2,1,"partially-modeled","B,E","Pet healing, owner cost/threat, incomplete emergency contexts"),
         new("improved-imp","demonology",3,1,"fully-modeled","C,D","Firebolt including SP and source-backed rank-5 Fire Shield retaliation; explicit physical incoming fixture, no raid-target selection"),
         new("demonic-embrace","demonology",5,1,"fully-modeled","D","Owner effective Stamina and health; demon inherits effective Stamina"),

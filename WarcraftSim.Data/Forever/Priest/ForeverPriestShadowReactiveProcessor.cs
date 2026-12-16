@@ -39,6 +39,13 @@ public sealed class ForeverPriestShadowReactiveProcessor : ICombatEventProcessor
             return;
         }
 
+        if (!_tuning.LegacyPerTickHitAndWeaving && e.Type == CombatEventType.AuraApplied && e.SourceActorKey == _priestKey &&
+            e.TargetActorKey != _priestKey && e.AbilityKey is "shadow-word-pain" or "devouring-plague")
+        {
+            ApplyWeaving(context, e.AbilityKey);
+            return;
+        }
+
         if (e.Type != CombatEventType.Damage || e.Amount is not > 0m ||
             !string.Equals(e.SourceActorKey, _priestKey, StringComparison.OrdinalIgnoreCase) ||
             string.Equals(e.AbilityKey, "shadow-word-death-backlash", StringComparison.OrdinalIgnoreCase))
@@ -86,6 +93,14 @@ public sealed class ForeverPriestShadowReactiveProcessor : ICombatEventProcessor
         if (e.AbilityKey == "devouring-plague")
             ApplySelfHealing(context, priest, e.Amount.Value, "devouring-plague-heal");
 
+        if (_tuning.LegacyPerTickHitAndWeaving || e.AbilityKey is "mind-blast" or "shadow-word-death")
+            ApplyWeaving(context, e.AbilityKey);
+    }
+
+    public void ApplyWeaving(SimulationContext context, string? abilityKey)
+    {
+        var priest = context.GetActor(_priestKey);
+        if (priest is null) return;
         // In Forever, Shadow Weaving is PERSONAL, not a raid-wide boss debuff.
         var weaving = _talents.Rank("shadow-weaving");
         if (weaving > 0 && priest.IsAlive &&
@@ -96,7 +111,7 @@ public sealed class ForeverPriestShadowReactiveProcessor : ICombatEventProcessor
             {
                 Key = "shadow-weaving-personal", Name = "Shadow Weaving (personal)",
                 DurationSeconds = 15m, StackingMode = AuraStackingMode.Stack, MaxStacks = 5
-            }, priest.Key, e.AbilityKey, "shadow-weaving-personal");
+            }, priest.Key, abilityKey, "shadow-weaving-personal");
             MaximumStacksReached = Math.Max(MaximumStacksReached, aura.Stacks);
             RefreshWeavingBonus(context);
         }

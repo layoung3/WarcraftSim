@@ -74,11 +74,11 @@ public sealed class Cp175ShadowDamageFactorsTests
     {
         var r=Request("mind-flay",form,critical,5);r.Talents.Ranks["shadow-weaving"]=3;r.Talents.Ranks["improved-mind-flay"]=2;
         decimal[] expected=(form,critical) switch {
-            (false,false)=>[110m,152.9550m,212.503500m], (false,true)=>[165m,229.4325m,318.755250m],
-            (true,false)=>[121m,168.2505m,233.753850m], _=>[242m,336.5010m,467.507700m]};
+            (false,false)=>[113.30m,152.9550m,206.489250m], (false,true)=>[169.95m,229.4325m,309.733875m],
+            (true,false)=>[124.63m,168.2505m,227.138175m], _=>[249.26m,336.5010m,454.276350m]};
         var result=new ShadowPriestSimRunner().Run(r);var hits=Damage(result,"mind-flay");
         Assert.Equal(expected,hits.Select(e=>e.Amount!.Value));Assert.Equal(new[]{1m,2m,3m},hits.Select(e=>e.TimeSeconds));
-        Assert.Equal(3,result.MaximumShadowWeavingStacks);
+        Assert.Equal(2,result.MaximumShadowWeavingStacks); // At 0s and 3s, one per application.
     }
 
     [Theory][InlineData(false,150,202.5,273.375)][InlineData(true,220,297,400.95)]

@@ -235,9 +235,9 @@ public sealed class Cp175F3C4WarlockIntegratedCombat
             e.IsPeriodic && e.TimeSeconds==at).Amount!.Value;
         // Stage 2 is identical for ticks at 10s and 16s. A living Imp
         // grants precisely 60 SP from rank-3 Knowledge; death removes it.
-        Assert.Equal(72m,Tick(10m));
-        Assert.Equal(66m,Tick(16m));
-        Assert.Equal(6m,Tick(10m)-Tick(16m));
+        Assert.Equal(80.58m,Tick(10m));
+        Assert.Equal(72.6m,Tick(16m));
+        Assert.Equal(7.98m,Tick(10m)-Tick(16m));
         Assert.True(run.DemonDied);
     }
 

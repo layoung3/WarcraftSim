@@ -7,25 +7,14 @@ namespace WarcraftSim.Tests;
 public sealed class Warlock70425Cp1401Tests
 {
     private static decimal M(string ability, string school, CombatEffectDeliveryType delivery,
-        bool imm = false, bool wrack = false, string pet = "felhunter", int mastery = 0,
+        bool imm = false, string pet = "felhunter", int mastery = 0,
         bool soul = false, int agony = 0, string source = "warlock") =>
         Warlock70425DamageModifiers.Multiplier(source,ability,school,delivery,
-            imm,wrack,pet,mastery,soul,agony);
+            imm,pet,mastery,soul,agony);
 
     [Fact] public void IncinerateBonusRequiresOwnImmolate() {
         Assert.Equal(1m,M("incinerate","fire",CombatEffectDeliveryType.Direct));
         Assert.Equal(1.25m,M("incinerate","fire",CombatEffectDeliveryType.Direct,imm:true));
-    }
-    [Fact] public void WrackOnlyAmplifiesOtherShadowDots() {
-        Assert.Equal(1.1m,M("corruption","shadow",CombatEffectDeliveryType.Periodic,wrack:true));
-        Assert.Equal(1.1m,M("bane-of-agony","shadow",CombatEffectDeliveryType.Periodic,wrack:true));
-        Assert.Equal(1m,M("corruption","shadow",CombatEffectDeliveryType.Periodic));
-        Assert.Equal(1m,M("wrack","shadow",CombatEffectDeliveryType.ChannelTick,wrack:true));
-    }
-    [Fact] public void WrackHasSixSecondVulnerabilityEffect() {
-        var r=WarlockSimRequest.CreatePreset("affliction");
-        var wrack=Assert.Single(ForeverWarlockDpsSpellbook.Create("affliction",r.Talents,r.Tuning,200m,180m), x=>x.Key=="wrack");
-        Assert.Contains(wrack.Effects,e=>e.AuraKey=="wrack-vulnerability" && e.DurationSeconds==6m);
     }
     [Fact] public void GrimReachIsValidButMaledictionIsRejected() {
         var t=WarlockSimRequest.CreatePreset("affliction").Talents;
@@ -64,8 +53,7 @@ public sealed class Warlock70425Cp1401Tests
     [Fact] public void NewWarlockEffectsAppearInFullRun() {
         var a=WarlockSimRequest.CreatePreset("affliction"); a.CaptureTimeline=true;
         Assert.Contains(new WarlockSimRunner().Run(a).Run.Timeline,
-            ev=>ev.Type==CombatEventType.AuraApplied && ev.AbilityKey=="wrack" &&
-                ev.EffectKey=="wrack-vulnerability-effect");
+            ev=>ev.Type==CombatEventType.AbilityChannelStarted && ev.AbilityKey=="wrack");
         var d=WarlockSimRequest.CreatePreset("destruction"); d.CaptureTimeline=true;
         Assert.Contains(new WarlockSimRunner().Run(d).Run.Timeline,
             ev=>ev.AbilityKey=="incinerate" && ev.Type==CombatEventType.Damage);

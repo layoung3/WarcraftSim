@@ -111,7 +111,7 @@
             <label>Biome<input id="conditionBiome" placeholder="forest"></label>
             <label>Enemy type<input id="conditionEnemy" placeholder="undead"></label>
             <label>Modifier<input id="conditionModifier" placeholder="night"></label>
-            <label>Stat<select id="conditionStat"><option value="spell-power">Spell power</option><option value="intellect">Intellect</option><option value="spirit">Spirit</option><option value="spell-critical-chance-percent">Spell crit %</option><option value="spell-hit-chance-percent">Spell hit %</option><option value="mp5">Mana per 5s</option><option value="fire-spell-power">Fire spell power</option><option value="frost-spell-power">Frost spell power</option></select></label>
+            <label>Stat<select id="conditionStat"><option value="spell-power">Spell power</option><option value="intellect">Intellect</option><option value="spirit">Spirit</option><option value="spell-critical-chance-percent">Spell crit %</option><option value="spell-hit-chance-percent">Spell hit %</option><option value="mp5">Mana per 5s</option><option value="fire-spell-power">Fire spell power</option><option value="frost-spell-power">Frost spell power</option><option value="shadow-damage">Shadow spell power (Warlock)</option></select></label>
             <label>Amount<input id="conditionAmount" type="number" step="any"></label>
           </div>
           <button type="button" id="conditionAdd">Add bonus</button>
@@ -306,6 +306,14 @@
        <label class="check-row"><input id="mageArmor" type="checkbox"> Maintain Mage Armor in combat (adaptive)</label></details>
       <details class="settings-group" id="warlockSettings" hidden><summary>Warlock health &amp; demon</summary><div class="settings-grid">
        <label class="check-row"><input id="warlockLifeTap" type="checkbox"> Use Life Tap (real health cost)</label>
+       <label>Starting soul shards<input type="number" id="warlockShards" min="0" max="20" step="1" value="3"></label>
+       <label class="check-row"><input type="checkbox" id="wl-assumeExternalHealingForLifeTap"> Raid healers cover Life Tap</label>
+       <label class="check-row"><input type="checkbox" id="wl-useSearingPain"> Searing Pain filler with Decimation</label>
+       <label class="check-row"><input type="checkbox" id="wl-useBaneOfDoom"> Use Doom with 60 seconds left</label>
+       <label class="check-row"><input type="checkbox" id="wl-useBaneOfAgony"> Use Agony when Doom cannot finish</label>
+       <label class="check-row"><input type="checkbox" id="wl-useCurseOfTheElements"> Cast Curse of the Elements</label>
+       <label class="check-row"><input type="checkbox" id="wl-useAmplifyCurse"> Amplify Curse when talented</label>
+       <label class="check-row"><input type="checkbox" id="wl-useCorruption"> Maintain Corruption</label>
        <label>Sacrificed demon<select id="warlockSacrifice"><option value="">None</option><option value="imp">Imp</option><option value="voidwalker">Voidwalker</option><option value="succubus">Succubus</option><option value="incubus">Incubus</option><option value="felhunter">Felhunter</option></select></label>
        <label class="check-row"><input id="warlockTemporary" type="checkbox"> Assume temporary demon is available (Infernal / Doomguard)</label>
        <label class="check-row"><input id="warlockRitual" type="checkbox"> Assume Doomguard ritual prerequisites are satisfied</label>

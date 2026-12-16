@@ -24,6 +24,11 @@ def run(page, base, folder, caster):
         page.click("#tab-rotation")
         page.fill("#innervateAtSeconds","10, 25")
         page.click("#tab-encounter")
+    else:
+        page.click("#warlockSettings summary")
+        page.check("#wl-assumeExternalHealingForLifeTap")
+        page.check("#wl-useBaneOfDoom")
+        page.fill("#warlockShards", "17")
     page.fill("#duration", "45")
     page.click("#scriptedBossSection summary")
     page.fill("#soloAddGroupCount", "6")
@@ -48,6 +53,9 @@ def run(page, base, folder, caster):
         page.click("#run")
     assert response.value.ok, response.value.text()[:200]
     request = response.value.request.post_data_json[caster]
+    if caster == "warlock":
+        assert request["assumeExternalHealingForLifeTap"] and request["useBaneOfDoom"]
+        assert request["startingSoulShards"] == 17
     adds = request["soloEncounter"]["addWindows"]
     assert [a["cleaveGroup"] for a in adds] == [1]*3 + [2]*3 + [1]*3 + [2]*3
     spell = "arcane-explosion" if caster == "mage" else "rain-of-fire"

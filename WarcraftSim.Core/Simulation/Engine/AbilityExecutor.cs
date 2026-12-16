@@ -2008,6 +2008,7 @@ public sealed class AbilityExecutor : ICombatEventProcessor
                 scheduleExpiration: false
             );
 
+        aura.PeriodicExecutionId = abilityExecutionId;
         PeriodicEffectScheduler.ScheduleTicks(
             context,
             source,
@@ -2074,6 +2075,9 @@ public sealed class AbilityExecutor : ICombatEventProcessor
         SimulationContext context,
         CombatEvent combatEvent)
     {
+        if (combatEvent.RequiredChannelExecutionId is Guid channel &&
+            context.GetAbilityExecution(channel)?.IsChanneling != true) return;
+
         var source =
             GetSourceActor(
                 context,

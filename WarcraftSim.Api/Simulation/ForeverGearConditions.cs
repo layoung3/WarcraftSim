@@ -85,7 +85,7 @@ internal static class ForeverGearConditions
                 rule.Stats.Any(pair=> pair.Value is < -10000 or > 10000 || pair.Key is not
                     ("spell-power" or "intellect" or "spirit" or "mana" or "mp5" or
                      "spell-critical-chance-percent" or "spell-hit-chance-percent" or
-                     "fire-spell-power" or "frost-spell-power")))
+                     "fire-spell-power" or "frost-spell-power" or "shadow-damage")))
                 throw new ArgumentException("Each custom item bonus needs a condition and supported stats within ±10000.");
         }
     }

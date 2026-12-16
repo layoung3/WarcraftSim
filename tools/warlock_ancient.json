@@ -1,0 +1,387 @@
+[
+  {
+    "spec": "affliction",
+    "report": "zCygLpmvZ4j18DR9",
+    "source": 13,
+    "fight": 27,
+    "rank": 99,
+    "dps": 945.567695112,
+    "seconds": 178.846,
+    "gear": {
+      "items": [
+        {
+          "slotKey": "head",
+          "itemId": 22267,
+          "enchantSpellId": 22844
+        },
+        {
+          "slotKey": "neck",
+          "itemId": 19426,
+          "enchantSpellId": 1249057
+        },
+        {
+          "slotKey": "shoulder",
+          "itemId": 272801
+        },
+        {
+          "slotKey": "chest",
+          "itemId": 14136,
+          "enchantSpellId": 1254770
+        },
+        {
+          "slotKey": "waist",
+          "itemId": 272393
+        },
+        {
+          "slotKey": "legs",
+          "itemId": 22342,
+          "enchantSpellId": 22844
+        },
+        {
+          "slotKey": "feet",
+          "itemId": 272794
+        },
+        {
+          "slotKey": "wrist",
+          "itemId": 11766,
+          "enchantSpellId": 1220624
+        },
+        {
+          "slotKey": "hands",
+          "itemId": 18407,
+          "enchantSpellId": 1254770
+        },
+        {
+          "slotKey": "finger1",
+          "itemId": 22433
+        },
+        {
+          "slotKey": "finger2",
+          "itemId": 22339
+        },
+        {
+          "slotKey": "trinket1",
+          "itemId": 12930
+        },
+        {
+          "slotKey": "trinket2",
+          "itemId": 272438
+        },
+        {
+          "slotKey": "back",
+          "itemId": 272411
+        },
+        {
+          "slotKey": "main-hand",
+          "itemId": 22335,
+          "enchantSpellId": 1219580,
+          "temporaryEnchantSpellId": 25121
+        },
+        {
+          "slotKey": "ranged",
+          "itemId": 13938
+        }
+      ],
+      "modifiers": [
+        "suffix-12980"
+      ],
+      "conditionalStats": [
+        {
+          "itemId": 11766,
+          "modifier": "suffix-12980",
+          "stats": {
+            "shadow-damage": 19
+          }
+        }
+      ]
+    },
+    "talents": {
+      "afflictionPointsSpent": 35,
+      "destructionPointsSpent": 5,
+      "demonologyPointsSpent": 11,
+      "ranks": {
+        "malevolence": 5,
+        "improved-shadow-bolt": 5,
+        "demonic-sacrifice": 1,
+        "fel-vitality": 3,
+        "improved-voidwalker": 2,
+        "demonic-embrace": 5,
+        "wrack": 1,
+        "shadow-mastery": 5,
+        "soul-siphon": 3,
+        "siphon-life": 1,
+        "nightfall": 2,
+        "amplify-curse": 1,
+        "pandemic": 3,
+        "improved-bane-of-agony": 2,
+        "improved-life-tap": 2,
+        "improved-corruption": 5,
+        "suppression": 5
+      }
+    },
+    "casts": {
+      "Shadow Bolt": 10,
+      "Curse of the Elements": 1,
+      "Siphon Life": 6,
+      "Corruption": 10,
+      "Amplify Curse": 1,
+      "Bane of Agony": 7,
+      "Analyzing Weaknesses": 1,
+      "Wrack": 28,
+      "Major Spellblasting Potion": 2,
+      "Death Coil": 1,
+      "Dark Rune": 1,
+      "Life Tap": 6
+    }
+  },
+  {
+    "spec": "destruction",
+    "report": "nRgv67CPzH8FajMA",
+    "source": 13,
+    "fight": 41,
+    "rank": 97,
+    "dps": 674.12882235859,
+    "seconds": 229.603,
+    "gear": {
+      "items": [
+        {
+          "slotKey": "head",
+          "itemId": 22267,
+          "enchantSpellId": 22844
+        },
+        {
+          "slotKey": "neck",
+          "itemId": 22403,
+          "enchantSpellId": 1249057
+        },
+        {
+          "slotKey": "shoulder",
+          "itemId": 18720
+        },
+        {
+          "slotKey": "chest",
+          "itemId": 280057,
+          "enchantSpellId": 1254770
+        },
+        {
+          "slotKey": "waist",
+          "itemId": 11662
+        },
+        {
+          "slotKey": "legs",
+          "itemId": 13170,
+          "enchantSpellId": 1254770
+        },
+        {
+          "slotKey": "feet",
+          "itemId": 22231
+        },
+        {
+          "slotKey": "wrist",
+          "itemId": 272555,
+          "enchantSpellId": 1220624
+        },
+        {
+          "slotKey": "hands",
+          "itemId": 226911,
+          "enchantSpellId": 1254770
+        },
+        {
+          "slotKey": "finger1",
+          "itemId": 22339
+        },
+        {
+          "slotKey": "finger2",
+          "itemId": 272406
+        },
+        {
+          "slotKey": "trinket1",
+          "itemId": 270225
+        },
+        {
+          "slotKey": "trinket2",
+          "itemId": 272438
+        },
+        {
+          "slotKey": "back",
+          "itemId": 272411
+        },
+        {
+          "slotKey": "main-hand",
+          "itemId": 22335,
+          "enchantSpellId": 1219580,
+          "temporaryEnchantSpellId": 25121
+        },
+        {
+          "slotKey": "ranged",
+          "itemId": 22408
+        }
+      ]
+    },
+    "talents": {
+      "destructionPointsSpent": 33,
+      "demonologyPointsSpent": 11,
+      "afflictionPointsSpent": 7,
+      "ranks": {
+        "fire-and-brimstone": 3,
+        "incinerate": 1,
+        "shadow-and-flame": 5,
+        "bane-of-havoc": 1,
+        "agonizing-flames": 3,
+        "conflagrate": 1,
+        "destructive-reach": 2,
+        "intensity": 3,
+        "ruin": 5,
+        "shadowburn": 1,
+        "cataclysm": 3,
+        "bane": 5,
+        "demonic-sacrifice": 1,
+        "demonic-aegis": 2,
+        "fel-vitality": 3,
+        "demonic-embrace": 5,
+        "improved-life-tap": 2,
+        "suppression": 5
+      }
+    },
+    "casts": {
+      "Incinerate": 46,
+      "Bane of Doom": 3,
+      "Curse of the Elements": 1,
+      "Shadowburn": 14,
+      "Immolate": 14,
+      "Conflagrate": 19,
+      "Life Tap": 25,
+      "Analyzing Weaknesses": 1,
+      "Bane of Agony": 2,
+      "Major Spellblasting Potion": 1,
+      "Demonic Rune": 1
+    }
+  },
+  {
+    "spec": "demonology",
+    "report": "R1c6h7DXPFva8VYx",
+    "source": 3,
+    "fight": 15,
+    "rank": 99,
+    "dps": 768.10983018576,
+    "seconds": 239.497,
+    "gear": {
+      "items": [
+        {
+          "slotKey": "head",
+          "itemId": 22267,
+          "enchantSpellId": 22844
+        },
+        {
+          "slotKey": "neck",
+          "itemId": 22403,
+          "enchantSpellId": 1249057
+        },
+        {
+          "slotKey": "shoulder",
+          "itemId": 18681
+        },
+        {
+          "slotKey": "chest",
+          "itemId": 14153,
+          "enchantSpellId": 1254770
+        },
+        {
+          "slotKey": "waist",
+          "itemId": 226905
+        },
+        {
+          "slotKey": "legs",
+          "itemId": 226910,
+          "enchantSpellId": 1254770
+        },
+        {
+          "slotKey": "feet",
+          "itemId": 22231
+        },
+        {
+          "slotKey": "wrist",
+          "itemId": 226907,
+          "enchantSpellId": 1220624
+        },
+        {
+          "slotKey": "hands",
+          "itemId": 226911,
+          "enchantSpellId": 1254770
+        },
+        {
+          "slotKey": "finger1",
+          "itemId": 22339
+        },
+        {
+          "slotKey": "finger2",
+          "itemId": 272406
+        },
+        {
+          "slotKey": "trinket1",
+          "itemId": 272438
+        },
+        {
+          "slotKey": "trinket2",
+          "itemId": 18467
+        },
+        {
+          "slotKey": "back",
+          "itemId": 272411
+        },
+        {
+          "slotKey": "main-hand",
+          "itemId": 22335,
+          "enchantSpellId": 1219580,
+          "temporaryEnchantSpellId": 25121
+        },
+        {
+          "slotKey": "ranged",
+          "itemId": 13938
+        }
+      ]
+    },
+    "talents": {
+      "destructionPointsSpent": 18,
+      "demonologyPointsSpent": 31,
+      "afflictionPointsSpent": 2,
+      "ranks": {
+        "agonizing-flames": 3,
+        "destructive-reach": 2,
+        "ruin": 5,
+        "cataclysm": 3,
+        "bane": 5,
+        "demonic-pact": 1,
+        "master-demonologist": 5,
+        "soul-link": 1,
+        "demonic-knowledge": 3,
+        "fel-domination": 1,
+        "demonic-brand": 2,
+        "decimation": 2,
+        "master-summoner": 2,
+        "demonic-energies": 2,
+        "demonic-sacrifice": 1,
+        "fel-vitality": 3,
+        "unholy-power": 5,
+        "improved-imp": 3,
+        "improved-corruption": 1,
+        "suppression": 1
+      }
+    },
+    "casts": {
+      "Curse of the Elements": 1,
+      "Bane of Doom": 3,
+      "Searing Pain": 80,
+      "Corruption": 11,
+      "Immolate": 13,
+      "Life Tap": 18,
+      "Analyzing Weaknesses": 1,
+      "Eureka!": 1,
+      "Soul Fire": 6,
+      "Death Coil": 1,
+      "Bane of Agony": 2,
+      "Drain Life": 1,
+      "Major Healthstone": 1
+    }
+  }
+]

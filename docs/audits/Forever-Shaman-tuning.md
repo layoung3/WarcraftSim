@@ -23,4 +23,21 @@ For the standalone Elemental runner, the same build 71427 data gives the followi
 
 Elemental Focus rolls once per eligible completed cast including misses and overload launches when no charge is active. A charge lasts 15 seconds (16246). Overloads and utility casts preserve it. See [the reference talent implementation](https://github.com/wowsims/forever/blob/7f10bcf381a8bcfce5163a0b66085293f05437fb/sim/shaman/talents_elemental.go).
 
-The runner still assumes one to three persistent enemies, immediate Bolt impact, provisional downrank scaling and no R7 Overload. Lava Burst, mana regeneration, priority choices and raid-level DPS need independent validation. The separate class-wide Shaman runner uses its own tuning and proc rules.
+The runner still assumes one to three persistent enemies, immediate Bolt impact, provisional downrank scaling. Lava Burst, mana regeneration, priority choices and raid-level DPS need independent validation. The separate class-wide Shaman runner uses its own tuning and proc rules.
+
+## Ancient of Decay, 99th percentile
+
+[Report Dc3WbwNZ2L4mCpQ9, fight 21, source 4](https://forever.warcraftlogs.com/reports/Dc3WbwNZ2L4mCpQ9#fight=21&source=4) recorded 753.72 ranked DPS over 169.964 seconds. The player completed 49 Lightning Bolts, 14 Chain Lightnings, eight rank 5 Flame Shocks, two Searing Totems, three Cure Diseases, one Earth Shock and no Lava Bursts. Lightning Mastery (16166) was already affecting early cast times and was cast at 123.796 s, shortly after Major Spellblasting Potion. The first eight Bolt completions were 1.47–1.49 seconds apart.
+
+The standalone runner now uses the [71427 spell data](https://github.com/wowsims/forever/blob/7f10bcf381a8bcfce5163a0b66085293f05437fb/sim/core/spelldata/spells_auto_gen.go) for Lightning Mastery's 120-second cooldown and zero GCD. The saved key remains elemental-mastery. Single-target adaptive Chain Lightning uses clearcasting or surplus mana outside Mastery. The reserve assumes Bolt filler at base talented cast speed and continuous MP5. Custom priorities retain explicit control. Rank 7 Bolt now triggers its own half-power Overload (408473).
+
+Run `python tools/elemental_ancient.py http://localhost:5080` against the local API. Seeds 1–50 use the observed mana pool (5,995), cast-weighted spell power (49 casts at 721 and 30 at 768), rank 5 Flame Shock (10448), no Lava Burst and no mana potion. The historical raid-sustain talents, assumed 99% hit and 20% crit, and constant spell power approximate the player's build. The comparison isolates the effects of changing mana availability.
+
+| Mana scenario | Previous mean DPS | Revised mean DPS | Revised Bolt / Chain / Flame Shock casts |
+|---|---:|---:|---:|
+| Visible returns only | 460.94 | 460.01 | 43.14 / 2.80 / 4.88 |
+| Nominal cost sensitivity | 708.46 | 749.49 | 56.90 / 20.02 / 8.08 |
+
+Visible returns sum Blessing of Wisdom, Mana Spring and Judgement of Wisdom (1,166 + 734 + 1,947 mana) into 113.17 MP5. The second scenario assumes all logged nominal costs through the penultimate cast were paid. Subtracting the observed 1,035 mana deficit from those 18,096 costs implies 510.49 effective MP5 through 167.103 s. This is a sensitivity test only. Actual spend reductions and passive regeneration remain unresolved. Neither value changes the defaults.
+
+The close second result masks an important disagreement. Normal Bolt hits averaged 1,216.78 in the log and predict 933.38 before raid damage multipliers in this setup. Extra simulated casts compensate for low per-hit damage. Raid debuffs, school-specific bonuses, equipment effects, dispel downtime, projectile timing and actual mana accounting still need verification. Elemental has yet to pass raid calibration.

@@ -16,6 +16,7 @@ public sealed class ForeverExternalTargetDebuffProcessor : ICombatEventProcessor
     private readonly IReadOnlyList<ForeverExternalModifierDefinition> _effects;
     private readonly bool _maintained;
     private readonly bool _wisdom;
+    private readonly HashSet<Guid> _wisdomChannels = [];
     private readonly Dictionary<Guid,ForeverExternalModifierDefinition> _active=[];
     public int Applications { get; private set; }
 
@@ -50,15 +51,27 @@ public sealed class ForeverExternalTargetDebuffProcessor : ICombatEventProcessor
     // Missile is a separate triggered direct spell (10274 or 25346).
     private void TryWisdom(SimulationContext context,CombatEvent ev)
     {
-        if(ev.SourceActorKey!="mage" || ev.TargetActorKey!=_targetKey ||
-           ev.ResultKey is not ("hit" or "critical") || ev.IsPeriodic ||
-           ev.IsChannelTick && ev.AbilityKey!="arcane-missiles" || ev.AbilityKey is null)
-            return;
-        var mage=context.GetActor("mage");
+        if (ev.TargetActorKey != _targetKey || ev.AbilityKey == null || ev.IsPeriodic ||
+            ev.SourceActorKey is not ("mage" or "warlock" or "warlock-pet" or "warlock-replacement")) return;
+        if (ev.Type == CombatEventType.AuraApplied)
+        {
+            // Immolate already rolls on direct damage. Doom has two application events.
+            if (ev.SourceActorKey != "warlock" || ev.AbilityKey is not ("bane-of-agony" or
+                "corruption" or "siphon-life" or "curse-of-the-elements" or "curse-of-recklessness" or
+                "bane-of-doom") || ev.EffectKey == "bane-of-doom-application") return;
+        }
+        else
+        {
+            if (ev.ResultKey is not ("hit" or "critical")) return;
+            if (ev.IsChannelTick && ev.AbilityKey != "arcane-missiles" &&
+                (ev.SourceActorKey != "warlock" || ev.AbilityKey is not ("wrack" or "drain-life" or "drain-soul") ||
+                 ev.AbilityExecutionId is not Guid id || !_wisdomChannels.Add(id))) return;
+        }
+        var caster=context.GetActor(ev.SourceActorKey);
         var target=context.GetActor(_targetKey);
-        if(mage is null || target is null || !mage.IsAlive ||
-           !mage.Abilities.TryGetValue(ev.AbilityKey,out var spell) || spell.Definition.ClassKey!="mage" ||
-           !mage.Resources.TryGetValue("mana",out var mana) ||
+        if(caster is null || target is null || !caster.IsAlive ||
+           !caster.Abilities.TryGetValue(ev.AbilityKey,out var spell) || caster.Key=="mage" && spell.Definition.ClassKey!="mage" ||
+           !caster.Resources.TryGetValue("mana",out var mana) ||
            !target.ActiveAuras.Any(a=>a.Definition.Key=="cp173-judgement-of-wisdom" &&
                a.SourceActorKey=="configured-external" && a.IsActiveAt(context.CurrentTimeSeconds)) ||
            context.Random.NextDouble()>=.5) return;
@@ -67,7 +80,7 @@ public sealed class ForeverExternalTargetDebuffProcessor : ICombatEventProcessor
         if(restored<=0m)return;
         context.EmitEvent(new CombatEvent {
             TimeSeconds=context.CurrentTimeSeconds,Type=CombatEventType.ResourceChanged,
-            SourceActorKey=mage.Key,TargetActorKey=mage.Key,AbilityKey="judgement-of-wisdom",
+            SourceActorKey=caster.Key,TargetActorKey=caster.Key,AbilityKey="judgement-of-wisdom",
             EffectKey="judgement-of-wisdom-mana",ResourceKey="mana",Amount=restored,
             ResourceTotalAfter=mana.Current,Description=$"Judgement of Wisdom restored {restored:0.##} mana."
         });
@@ -75,11 +88,11 @@ public sealed class ForeverExternalTargetDebuffProcessor : ICombatEventProcessor
 
     public void Process(SimulationContext context,CombatEvent ev)
     {
-        if(_wisdom && ev.Type==CombatEventType.Damage)TryWisdom(context,ev);
+        if(_wisdom && ev.Type is CombatEventType.Damage or CombatEventType.AuraApplied)TryWisdom(context,ev);
         if(ev.Type==CombatEventType.SimulationStarted)
         {
-            if(_wisdom && context.GetActor("mage") is null)
-                throw new ArgumentException("External Judgement of Wisdom currently supports Mage spell hits only.");
+            if(_wisdom && context.GetActor("mage") is null && context.GetActor("warlock") is null)
+                throw new ArgumentException("External Judgement of Wisdom currently supports Mage and Warlock hits only.");
             var target=context.GetActor(_targetKey) ??
                 throw new InvalidOperationException($"External debuff target '{_targetKey}' missing.");
             foreach(var selectedEffect in _effects)

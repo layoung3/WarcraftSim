@@ -79,7 +79,7 @@ public static class ForeverWarlockDpsSpellbook
                 (1m + talents.Rank("improved-corruption") * .02m), 18m));
         var bane = spell("bane-of-agony", "Bane of Agony", cost(tuning.BaneMana), 0m,
             dot("bane-tick", "bane-of-agony", "shadow",
-                (tuning.BaneTick + spellPower * .10m) * periodicBonus * shadowBonus *
+                (tuning.BaneTick + spellPower * .133m) * periodicBonus * shadowBonus *
                 (1m + .05m * talents.Rank("improved-bane-of-agony")), 24m, 2m));
         // Forever Bane affects Immolate hardcast too (0.1s per rank).
         var immolate = spell("immolate", "Immolate", cost(tuning.ImmolateMana, true),
@@ -164,7 +164,7 @@ public static class ForeverWarlockDpsSpellbook
             CanMiss=true,CanCrit=false
         };
         var doomTick=dot("bane-of-doom-tick","bane-of-doom","shadow",
-            1742m*shadowBonus,60m,60m);
+            (1742m + 4m * spellPower)*shadowBonus,60m,60m);
         doomTick.DependsOnEffectKey="bane-of-doom-application";
         doomTick.CanMiss=false;
         var doom=spell("bane-of-doom","Bane of Doom",300m,0m,
@@ -264,13 +264,7 @@ public static class ForeverWarlockDpsSpellbook
             var wrackTick = hit("wrack-tick", "shadow", (tuning.WrackTick + spellPower * .2002m) *
                 periodicBonus * shadowBonus);
             wrackTick.ApplyOnChannelTick = true;
-            var wrack = spell("wrack", "Wrack", cost(tuning.WrackMana), 0m, wrackTick,
-                new AbilityEffectDefinition { Key = "wrack-vulnerability-effect",
-                    EffectType = AbilityEffectTypes.ApplyAura,
-                    AuraKey = "wrack-vulnerability", DurationSeconds = 6m,
-                    TargetType = AbilityTargetTypes.Enemy,
-                    CanMiss = false, CanCrit = false,
-                    ResolutionType = CombatResolutionTypes.AlwaysHits });
+            var wrack = spell("wrack", "Wrack", cost(tuning.WrackMana), 0m, wrackTick);
             wrack.ChannelDurationSeconds = 6m; wrack.ChannelTickIntervalSeconds = 1m;
             if (talents.Rank("wrack") > 0) spells.Add(wrack);
         // Soul Fire rank 2 is a baseline level-56 Warlock spell, not a
@@ -336,7 +330,7 @@ public sealed class ForeverWarlockTuning
     public decimal DrainLifeCoefficientPerTick { get; set; } = .1m; // provisional
     public decimal SiphonLifeTick { get; set; } = 41m; // Forever level-58 rank 4.
     public decimal SiphonLifeMana { get; set; } = 365m;
-    public decimal SiphonLifeCoefficientPerTick { get; set; } = .1m; // provisional
+    public decimal SiphonLifeCoefficientPerTick { get; set; } = .05m;
     public decimal SearingPainDamage { get; set; } = 116.4m; // 17923, 114 + 2 levels at 1.2
     public decimal SearingPainMana { get; set; } = 168m;
     public decimal ShadowburnDamage { get; set; } = 273.2m; // 18871, 266 + 4 levels at 1.8

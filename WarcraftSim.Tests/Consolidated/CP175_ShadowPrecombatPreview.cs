@@ -24,7 +24,7 @@ public sealed class Cp175ShadowPrecombatPreview
     {
         // Replay the original CP175 calibration, including its explicit pre-update spell values.
         var request = Request(mode);
-        request.Tuning = new() { MindBlastDamage = 490m, ShadowWordDeathDamage = 420m,
+        request.Tuning = new() { LegacyPerTickHitAndWeaving = true, MindBlastDamage = 490m, ShadowWordDeathDamage = 420m,
             ShadowWordDeathMana = 245m, ShadowWordPainMana = 325m, DevouringPlagueMana = 790m,
             ImprovedMindFlayGrowthPercent = 20m, ShadowWeavingDamagePerStackPercent = 2m };
         var r=new ShadowPriestSimRunner().Run(request);

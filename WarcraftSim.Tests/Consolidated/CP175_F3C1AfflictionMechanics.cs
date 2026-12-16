@@ -176,10 +176,10 @@ public sealed class Cp175F3C1AfflictionMechanics
             dynamicAgonyTicks:true);
         var agony=spells.Single(x=>x.Key=="bane-of-agony").Effects.Single(x=>x.Key=="bane-tick");
         Assert.Equal("spell-power",agony.ScalingStatKey);
-        Assert.Equal(.10m,agony.ScalingCoefficient);
+        Assert.Equal(.133m,agony.ScalingCoefficient);
         Assert.Equal(46m,agony.MinimumValue);
         stats.Set("spell-power",400m);
-        Assert.Equal(86m,agony.MinimumValue+
+        Assert.Equal(99.2m,agony.MinimumValue+
             stats.Get(agony.ScalingStatKey!)*agony.ScalingCoefficient);
         Assert.Null(spells.Single(x=>x.Key=="corruption").Effects.Single().ScalingStatKey);
     }

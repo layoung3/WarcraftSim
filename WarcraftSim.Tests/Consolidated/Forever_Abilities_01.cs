@@ -958,7 +958,11 @@ public sealed class ForeverEquipmentCatalogTests
              item.Id is 647 or 811 or 11803 or 13053 or 17068 or 23046 &&
              item.SourceBuild=="WoWSims Forever 30719d8" && item.DataConfidence=="provisional") ||
             (item.SourceUrl=="https://github.com/wowsims/forever/blob/7f10bcf381a8bcfce5163a0b66085293f05437fb/assets/database/db.json" &&
-             item.Id is 278454 or 280208 && item.SourceBuild=="1.60.1.71427" && item.DataConfidence=="provisional") ||
+             item.DataConfidence=="provisional" &&
+             ((item.Id is 278454 or 280208 && item.SourceBuild=="1.60.1.71427") ||
+              (item.Id is 14153 or 18467 or (>=226905 and <=226912) or 272555 or 272794 or 272801 &&
+               item.SourceBuild=="7f10bcf381a8bcfce5163a0b66085293f05437fb" &&
+               item.SourceStatus=="published-warlock-client" && item.AllowedClasses is ["warlock"]))) ||
             (item.SourceUrl=="https://xnwlk.github.io/WarlockSIM/data/item-db.js" &&
              item.Id is 278976 or 278419 && item.SourceStatus=="community-provisional") ||
             (item.SourceUrl==$"https://theforeverera.com/data/items/chunk-{item.Id/2000}.json" &&

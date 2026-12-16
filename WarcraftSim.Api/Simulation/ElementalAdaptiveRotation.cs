@@ -64,7 +64,7 @@ public static class ElementalAdaptiveRotation
                 keys.Add("flame-shock");
             if (request.UseLavaBurst && t.Rank("lava-burst")>0) keys.Add("lava-burst");
             if (request.UseEarthShock) keys.Add("earth-shock");
-            if (request.UseChainLightning && (request.TargetCount>1 || request.RotationPolicy=="legacy"))
+            if (request.UseChainLightning)
                 keys.Add("chain-lightning");
             keys.Add("lightning-bolt");
             if (request.AllowDownranking) keys.Add("lightning-bolt-rank7");

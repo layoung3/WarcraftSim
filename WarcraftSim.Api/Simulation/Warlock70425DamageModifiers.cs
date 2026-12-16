@@ -13,7 +13,7 @@ public static class Warlock70425DamageModifiers
     }
 
     public static decimal Multiplier(string sourceKey, string abilityKey, string? school,
-        CombatEffectDeliveryType delivery, bool hasOwnImmolate, bool hasOwnWrack,
+        CombatEffectDeliveryType delivery, bool hasOwnImmolate,
         string petType, int masterRanks, bool hasSoulLink, int agonyRanks)
     {
         bool pet = sourceKey is "warlock-pet" or "warlock-replacement";
@@ -21,11 +21,6 @@ public static class Warlock70425DamageModifiers
         if (!pet)
         {
             if (abilityKey == "incinerate" && hasOwnImmolate) result *= 1.25m;
-            if (hasOwnWrack && school == "shadow" &&
-                delivery == CombatEffectDeliveryType.Periodic &&
-                abilityKey is ("corruption" or "bane-of-agony" or
-                    "bane-of-doom" or "siphon-life"))
-                result *= 1.10m;
             if (abilityKey is "shadow-bolt" or "immolate" or "incinerate" or
                 "conflagrate" or "soul-fire" or "searing-pain" or
                 "shadowburn" or "rain-of-fire" or "hellfire")

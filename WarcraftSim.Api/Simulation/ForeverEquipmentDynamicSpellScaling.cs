@@ -18,7 +18,7 @@ public static class ForeverEquipmentDynamicSpellScaling
         IEnumerable<AbilityDefinition> atOneSpellPower,
         decimal baseSpellPower,
         StatCollection liveActorStats,
-        bool dynamicAgonyTicks = false)
+        bool dynamicAgonyTicks = false, bool dynamicPeriodicDamage = false)
     {
         var zero=atZeroSpellPower.ToDictionary(x=>x.Key,StringComparer.OrdinalIgnoreCase);
         var one=atOneSpellPower.ToDictionary(x=>x.Key,StringComparer.OrdinalIgnoreCase);
@@ -32,7 +32,7 @@ public static class ForeverEquipmentDynamicSpellScaling
                 // damage. Preserve conservative snapshots for every other DoT.
                 var agonyTick = dynamicAgonyTicks && ability.Key=="bane-of-agony" &&
                     effect.EffectType==AbilityEffectTypes.PeriodicDamage;
-                if(!agonyTick && effect.EffectType is not (
+                if(!agonyTick && !(dynamicPeriodicDamage && effect.EffectType == AbilityEffectTypes.PeriodicDamage) && effect.EffectType is not (
                     AbilityEffectTypes.DirectDamage or AbilityEffectTypes.DirectHealing))
                     continue;
                 if(effect.ScalingStatKey is not null || effect.ScalingCoefficient!=0m)

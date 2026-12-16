@@ -89,7 +89,9 @@ public sealed class WarlockDemonicBrandProcessor : ICombatEventProcessor
         var school=shadow?"shadow":"fire";
         // Rank 1/2/3 share the current client base damage, while the rank
         // controls charges. Coefficient is provisional from the beta guide.
-        var value=66.5m+_spellPower*.078m;
+        var power = _owner.Stats.Values.GetValueOrDefault("spell-power", _spellPower) +
+            _owner.Stats.Get("shadow-damage") + _owner.Stats.Get("shadow-spell-power");
+        var value=66.5m+power*.078m;
         _executor.ExecuteBackgroundDirectDamage(context,source,target,
             shadow?"demonic-brand-shadow":"demonic-brand-fire",
             "Demonic Brand",new AbilityEffectDefinition {
