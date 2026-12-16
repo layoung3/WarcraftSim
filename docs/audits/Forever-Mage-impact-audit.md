@@ -6,7 +6,23 @@ This experiment uses one Orc Mage’s five kills, all 17 logged items per kill, 
 
 Each simulation column is a mean over seeds 132001–132100 at the recorded kill duration. The simulated mean has no guaranteed relationship to the high-ranked sample. Using an upper-tail log for calibration and then forcing the mean above it would bias the result.
 
-### Maintained Wisdom and reported consumables
+### Equipped runs with inferred Greater Blessing of Kings
+
+The five pull snapshots show Flask of Supreme Power, Greater Arcane Elixir, Mongoose, Kreeg’s Stout Beatdown and spell damage food. All five weapons have Wizard Oil. Kreeg’s costs 5 Intellect. The two Blasted Lands auras are Gizzard Gum (+25 Spirit), never Cerebral Cortex Compound (+25 Intellect). Logged Spirit rises from 264 to 291 on those two pulls. Headmaster’s Charge grants +20 Intellect to the party on two pulls. The sim uses the player-reported Cat Familiar for all five and Potion of Elemental Purging only on Ancient. Arcane Intellect (+31), Mark (+16), Fortitude and boss-only Wisdom remain raid assumptions.
+
+| Encounter | Staff | Gum | Intellect before Kings | Intellect with Kings / log | Max mana with Kings / log | Log DPS | Mean DPS | Gap |
+|---|---|---|---:|---:|---:|---:|---:|---:|
+| Ancient of Decay | No | No | 418 | 459 / 459 | 7,818 / 7,818 | 811.5 | 866.6 | +6.8% |
+| Kathris the Haunted | No | Yes | 418 | 459 / 459 | 7,818 / 7,818 | 971.0 | 844.1 | −13.1% |
+| Old Gloomlurker | Yes | Yes | 440 | 484 / 484 | 8,193 / 8,193 | 760.3 | 845.9 | +11.3% |
+| Anara Chillwind | No | No | 418 | 459 / 459 | 7,818 / 7,818 | 823.3 | 831.3 | +1.0% |
+| Elder Minderel | Yes | No | 440 | 484 / 484 | 8,193 / 8,193 | 655.8 | 700.5 | +6.8% |
+
+Each roster includes two Paladins. The snapshots omit Kings, so this is an inference from the stat pattern. With the [10% Kings modifier](https://github.com/wowsims/forever/blob/7f10bcf381a8bcfce5163a0b66085293f05437fb/sim/core/spelldata/spells_auto_gen.go#L21922-L21925), floor once after multiplying raw Intellect by Arcane Mind and Kings. This yields floor(380 × 1.10 × 1.10) = 459 or floor(400 × 1.10 × 1.10) = 484. Maximum mana follows from Intellect, so these matches share a cause. No primary stats were overridden.
+
+The starting spell power field remains 630 versus 656 logged, or 622 versus 632 on Kathris. The representative replays match mana potion, Ruby and Dark Rune counts. Automatic robe use starts at 3.4 seconds on all five versus 9.6–48.8 seconds logged. Elder gets a second simulated use at 303.4 seconds and one logged use total. Earlier use is possible while the scheduled mana items wait for their requested times.
+
+### Previous comparison with maintained Wisdom before Kings
 
 All five replays assume continuous Judgement of Wisdom on the boss, no Wisdom on adds and Scroll of Cat Familiar. Ancient of Decay also has Potion of Elemental Purging at −120 seconds. These runs use calculated character stats without overrides.
 

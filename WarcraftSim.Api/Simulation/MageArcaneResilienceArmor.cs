@@ -32,7 +32,7 @@ public static class MageArcaneResilienceArmor
         // derived Arcane Resilience armor. The typed combat runner computes its
         // own intellect from base stats and does not consume this display value.
         var mindRanks=Rank("arcane-mind");
-        if(mindRanks>0)
+        if(mindRanks>0 && !MageKingsContributor.Active(stats))
         {
             if(mindRanks>5)throw new ArgumentException("Invalid Arcane Mind rank.");
             stats.Set("intellect",Math.Max(0m,stats.Get("intellect"))*(1m+.02m*mindRanks));

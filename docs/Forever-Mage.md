@@ -5,6 +5,10 @@ See the [Mage benchmark and rotation audit](audits/Forever-Mage-benchmark.md) fo
 
 With .NET 10, run `dotnet run --project WarcraftSim.Api --no-launch-profile --urls http://localhost:5080` at the repository root. Open [Solo DPS](http://localhost:5080/solo-dps.html).
 
+## Raid buffs
+
+Mage builds can select Greater Blessing of Kings (+10% to all five primary attributes). The sim combines it multiplicatively with Arcane Mind and rounds down once. Choose Headmaster’s Charge separately when the party has its +20 Intellect effect. The [equipped raid audit](audits/Forever-Mage-impact-audit.md) lists the evidence for each selection.
+
 ## Arcane charges and elemental targets
 
 Each [Arcane charge](https://github.com/wowsims/forever/blob/7f10bcf381a8bcfce5163a0b66085293f05437fb/docs/evidence/EV-0190-arcane-blast-counts-the-arcane-charge-it-adds.md) adds 12% of effective Intellect as spell power, up to 48%. Blast pays for the previous stack count and benefits from its own new charge. The first charge starts an 18-second window. The results panel shows the bonuses at starting Intellect and the highest bonus recorded on charge gain.

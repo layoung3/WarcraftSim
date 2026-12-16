@@ -22,9 +22,12 @@ public sealed class MageManaItemProcessor : ICombatEventProcessor
     private readonly List<Item> _items = [];
     private readonly decimal _mindMultiplier;
 
-    public MageManaItemProcessor(MageSimRequest request)
+    private readonly decimal _tappedMindLoss;
+
+    public MageManaItemProcessor(MageSimRequest request, decimal? scaledTappedMindLoss = null)
     {
-        _mindMultiplier = 1m + .02m * request.Talents.Rank("arcane-mind");
+        _tappedMindLoss = scaledTappedMindLoss ?? 60m;
+        _mindMultiplier = scaledTappedMindLoss.HasValue ? 1m : 1m + .02m * request.Talents.Rank("arcane-mind");
         var gear = request.Character.Equipment;
         var mountains = gear.Biome?.Trim().ToLowerInvariant() is "mountain" or "mountainous";
         foreach (var slot in gear.Items.OrderBy(i => i.SlotKey, StringComparer.OrdinalIgnoreCase))
@@ -81,7 +84,7 @@ public sealed class MageManaItemProcessor : ICombatEventProcessor
             if (item.ReadyAt > now) continue;
             var mindtap = e.ItemId == 18371;
             var intellect = Math.Max(0m, mage.Stats.Get("intellect"));
-            var loss = mindtap ? Math.Min(60m, intellect) : 0m;
+            var loss = mindtap ? Math.Min(_tappedMindLoss, intellect) : 0m;
             // Match the level-60 Mage mana formula. Require enough headroom
             // after Tapped Mind to avoid immediately discarding restored mana.
             var capLoss = Math.Min(mana.Maximum,

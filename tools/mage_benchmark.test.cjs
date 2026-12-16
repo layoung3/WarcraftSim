@@ -45,6 +45,10 @@ for (const [index,kill] of kills.entries()) {
   assert.equal(row.combatItems.manaRubyCharges||0,kill.casts.filter(c=>c[1]===10058).length);
   assert.equal(row.modifiers.consumables.includes('kreegs-stout-beatdown'),kill.pullAuras.includes(22790));
   assert.equal(row.modifiers.buffs.includes('headmasters-charge'),kill.pullAuras.includes(18264));
+  assert.equal(row.modifiers.buffs.includes('greater-blessing-of-kings'),
+    !!kill.inferredKings || kill.pullAuras.some(id=>id===20217 || id===25898));
+  assert.equal(row.modifiers.consumables.includes('cerebral-cortex-compound'),kill.pullAuras.includes(10692));
+  assert.equal(row.modifiers.consumables.includes('gizzard-gum'),kill.pullAuras.includes(10693));
   const remaining = [...row.combatItems.manaItemTimings];
   for (const [time,name] of row.simulatedMana) {
     if (name==='Robe of the Archmage') continue;

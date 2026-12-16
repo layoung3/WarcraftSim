@@ -10,7 +10,7 @@ Each comparison uses that player's fight length with [pre-raid equipment](Foreve
 
 The [saved snapshot](../../tools/mage_benchmark_kills.json) comes from Forever Warcraft Logs on 2026-12-16. Match the encounter, kill, player name, server, class, spec, actor, fight length, partition 1, difficulty 3, 20 players in Hyjal or 10 in Barrow Deeps and a reported rank percentile of 95–100. Keep 16–17 occupied non-cosmetic slots, ≥10 shared item IDs, and mean item level within 1.5 of the reference. The six-piece Sorcerer requirement here matches these specific builds. Bulk upgrades continue to compare to the user's equipped gear. Permanent enchants, race, talents, external buffs, cooldown coordination and player skill can differ.
 
-The original screen covered 184 leaderboard entries. Gloomlurker, Anara, Elder and Arcane Well used zero-based positions 37 × i modulo 100, with i from 0 through 9. Other boards and supplementary Anara and Elder Frost pulls used positions 2, 4, 6 and 8 counting from one. Gharalis Fire and Kathris Frost also used positions 3, 5, 7 and 9. After 138 matches, four additional 99th-percentile Arcane kills from a requested character met the same filters. These are marked `additionalSample`. A fifth at percentile 94 was excluded.
+The original screen covered 184 leaderboard entries. Gloomlurker, Anara, Elder and Arcane Well used zero-based positions 37 × i modulo 100, with i from 0 through 9. Other boards and supplementary Anara and Elder Frost pulls used positions 2, 4, 6 and 8 counting from one. Gharalis Fire and Kathris Frost also used positions 3, 5, 7 and 9. After 138 matches, four additional 99th-percentile Arcane kills from a requested character met the same filters. These are marked `additionalSample`. The four rows also assume Greater Blessing of Kings based on [equipped stat comparisons](Forever-Mage-impact-audit.md). A fifth at percentile 94 was excluded.
 
 Pull auras determine supported consumes and party effects. Wizard Oil is applied to the weapon in the 138 kills with temporary enchant 2627. Observed cast events supply counts and earliest use times for mana items and Spellblasting potions. The engine still checks cooldowns, health and missing mana. The robe waits behind available mana items. A manual use requested for a future time does not prevent an earlier robe use. Unreported raid support is an explicit assumption. See [per-kill matching](Forever-Mage-benchmark-buffs.md).
 
@@ -37,7 +37,7 @@ Across 142 matched player kills, the benchmark ran 14,200 simulations. There wer
 | Old Gloomlurker | Arcane | 11 | 788.5 | 781.3 | 870.8 | -2.8% | 6.8% |
 | Old Gloomlurker | Fire | 10 | 734.1 | 807.2 | 905.7 | +7.5% | 7.6% |
 | Old Gloomlurker | Frost | 7 | 584.9 | 527.6 | 596.0 | -16.9% | 16.9% |
-| Anara Chillwind | Arcane | 11 | 774.2 | 791.1 | 897.7 | -1.0% | 3.0% |
+| Anara Chillwind | Arcane | 11 | 774.2 | 791.1 | 897.7 | +1.6% | 3.0% |
 | Anara Chillwind | Fire | 4 | 760.8 | 846.4 | 949.1 | +11.2% | 11.2% |
 | Anara Chillwind | Frost | 6 | 657.9 | 710.5 | 818.7 | +5.7% | 5.7% |
 | Elder Minderel | Arcane | 8 | 705.1 | 594.8 | 670.9 | -16.8% | 16.8% |
@@ -58,17 +58,17 @@ These counts compare observed actions with one representative run per player kil
 
 | Spec | Spell | Players using spell | Logged | Simulated |
 |---|---|---:|---:|---:|
-| Arcane | arcane-blast | 61/61 | 1588 | 1030 |
-| Arcane | fire-blast | 61/61 | 1288 | 1117 |
-| Arcane | arcane-wrath | 61/61 | 558 | 568 |
+| Arcane | arcane-blast | 61/61 | 1588 | 1038 |
+| Arcane | fire-blast | 61/61 | 1288 | 1118 |
+| Arcane | arcane-wrath | 61/61 | 558 | 566 |
 | Arcane | scorch | 22/61 | 101 | 1019 |
 | Arcane | arcane-missiles | 61/61 | 668 | 419 |
 | Arcane | pyroblast | 61/61 | 499 | 470 |
-| Arcane | arcane-explosion | 21/61 | 513 | 271 |
+| Arcane | arcane-explosion | 21/61 | 513 | 270 |
 | Arcane | arcane-power | 61/61 | 75 | 82 |
-| Arcane | presence-of-mind | 60/61 | 72 | 72 |
+| Arcane | presence-of-mind | 60/61 | 72 | 71 |
 | Arcane | evocation | 22/61 | 22 | 61 |
-| Arcane | flamestrike | 9/61 | 31 | 41 |
+| Arcane | flamestrike | 9/61 | 31 | 42 |
 | Arcane | fireball | 16/61 | 60 | 0 |
 | Fire | scorch | 43/43 | 1524 | 1411 |
 | Fire | fire-blast | 43/43 | 1027 | 920 |

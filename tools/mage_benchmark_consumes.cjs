@@ -30,6 +30,8 @@ function matchConsumes(kill, base, scheduleMana=false) {
   if (kill.reportedCatFamiliar) auras.add(1302303);
   const externalModifiers = structuredClone(base.externalModifiers);
   externalModifiers.consumables = [...pullItems].filter(([id])=>auras.has(id)).map(([,key])=>key);
+  if (kill.inferredKings || auras.has(20217) || auras.has(25898))
+    externalModifiers.buffs.push('greater-blessing-of-kings');
   if (auras.has(18264)) externalModifiers.buffs.push('headmasters-charge');
 
   // Derive quantities from logged uses. Do not grant unobserved gems or spare potions.

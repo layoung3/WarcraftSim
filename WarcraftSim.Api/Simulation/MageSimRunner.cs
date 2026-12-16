@@ -79,17 +79,20 @@ public sealed class MageSimRunner
             request.Tuning.ArcaneMissilesMana=595m; // 10212
             request.Tuning.ArcaneMissilesTick=171m+4m*.9m; // 10274 at level 60
         }
-        var stats = ForeverCharacterSimulationRuntimeCalculatorFactory.CreateStandard(_ => request.MageMaximumHealth)
+        var kings = new MageKingsContributor(request.Talents.Rank("arcane-mind"));
+        var stats = ForeverCharacterSimulationRuntimeCalculatorFactory.CreateStandard(
+                _ => request.MageMaximumHealth,
+                additionalStatContributors: [kings])
             .Calculate(ForeverRacialPassives.ApplyToProfile(
                 ForeverEquipmentStatBridge.ResolveProfile(
                     ForeverExternalModifierCatalog.ApplyToProfile(
                         request.Character,request.ExternalModifiers,request.DurationSeconds)),
                 observedPrimariesAlreadyContainRacials:observedBaseline?.IncludesRacialPassives==true)).EffectiveStats;
-        var intellect = Math.Max(0m, stats.Get("intellect")) *
-            (1m + request.Talents.Rank("arcane-mind") * .02m);
+        var remainingMind = MageKingsContributor.Active(stats) ? 0 : request.Talents.Rank("arcane-mind");
+        var intellect = Math.Max(0m, stats.Get("intellect")) * (1m + remainingMind * .02m);
         var arcaneResilienceBonusArmor = MageArcaneResilienceArmor.Apply(
             stats, request.Talents.Rank("arcane-resilience"),
-            request.Talents.Rank("arcane-mind"));
+            remainingMind);
         var spellPower = Math.Max(0m, stats.Get("spell-power"));
         var spirit = Math.Max(0m, stats.Get("spirit"));
         var maxMana = observedBaseline?.ObservedUnbuffedMaximumMana is { } observedMana ?
@@ -229,7 +232,7 @@ public sealed class MageSimRunner
                         ForeverMageDpsSpellbook.EvocationManaPerTick(actor.Stats.Get("spirit"));
                 }
             });
-        var manaItems = new MageManaItemProcessor(request);
+        var manaItems = new MageManaItemProcessor(request, kings.TappedMindLoss);
         var engine = new SimulationEngine([new SoloDpsAddLifecycleProcessor(request.SoloEncounter,"mage"),revelation,executor, auraManager, equipmentEffects, manaItems, racialActive, externalDebuffs, regen, state,scorchVulnerability,armorState,
             incoming,firePushback,magicAbsorption,improvedChanneling,
             new MageIgniteRollingProcessor(auraManager,
@@ -606,7 +609,7 @@ public sealed class MageSimRunner
         public int ClearcastingProcs { get; private set; }
         public int ClearcastingConsumed { get; private set; }
         private decimal _intellect => Math.Max(0m,_actor.Stats.Get("intellect"))*
-            (1m+_r.Talents.Rank("arcane-mind")*.02m);
+            (MageKingsContributor.Active(_actor.Stats) ? 1m : 1m+_r.Talents.Rank("arcane-mind")*.02m);
         public int PeakArcaneStacks { get; private set; }
         public decimal PeakArcaneBonus { get; private set; }
         public decimal ElementalPurgingUntil { get; }

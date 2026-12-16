@@ -64,6 +64,9 @@ public static class ForeverExternalModifierCatalog
         new("scroll-of-cat-familiar","Scroll of Cat Familiar","consumable",1302303,277493,25,
             3600m,"mage-familiar","wowsims-forever-7f10bcf",SpellData,"client-spell-stacking-provisional",
             Stats(("intellect",12m))),
+        new("greater-blessing-of-kings","Greater Blessing of Kings","external-buff",25898,null,60,
+            3600m,"blessing-of-kings","wowsims-forever-7f10bcf",SpellData,"client-spell-provisional",
+            Stats(("kings-percent",10m))),
         new("headmasters-charge","Headmaster's Charge (party)","external-buff",18264,null,1,
             900m,"headmasters-charge","wowsims-forever-7f10bcf",SpellData,"client-spell-provisional",
             Stats(("intellect",20m))),
@@ -481,6 +484,9 @@ public static class ForeverExternalModifierCatalog
         IReadOnlyList<(ForeverExternalModifierDefinition Effect,string Key)> self)
     {
         if(self.Count==0)return source;
+        if (self.Any(x=>x.Effect.Key=="greater-blessing-of-kings") &&
+            !string.Equals(source.ClassKey,"mage",StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException("External Kings is currently supported for Mage only.");
         if (self.Any(x=>x.Effect.ExclusiveGroup=="mage-familiar") &&
             !string.Equals(source.ClassKey,"mage",StringComparison.OrdinalIgnoreCase))
             throw new ArgumentException("Familiar scrolls require a Mage.");

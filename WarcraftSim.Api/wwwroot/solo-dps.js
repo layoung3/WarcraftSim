@@ -1086,6 +1086,8 @@ function installResponsiveTooltips(root=document,viewport=window){
 }
 installResponsiveTooltips();
 function modifierTooltip(m){
+ if(m.key==='greater-blessing-of-kings')
+  return 'Greater Blessing of Kings · +10% to all five primary attributes for one hour. Stacks multiplicatively with Arcane Mind.';
  if(m.key==='judgement-of-wisdom')
   return 'Judgement of Wisdom (Rank 3) · 40 seconds\nLanded direct Mage spells and each Arcane Missile have a 50% chance to restore 59 mana. Applies to the primary target only. Provisional.';
  const describe=stats=>Object.entries(stats||{}).map(([k,v])=>human(k)+': '+v).join(' · ');
@@ -1131,7 +1133,7 @@ function renderMods(){
   }
   const tiles=document.createElement('div');tiles.className='modifier-tile-grid';
   for(const m of modifiers.filter(x=>x.category===group.category&&(!group.match||group.match(x)))){
-   if((m.key==='judgement-of-wisdom'||m.exclusiveGroup==='mage-familiar')&&$('classKey').value!=='mage')continue;
+   if((m.key==='greater-blessing-of-kings'||m.key==='judgement-of-wisdom'||m.exclusiveGroup==='mage-familiar')&&$('classKey').value!=='mage')continue;
    if((m.stats?.['fire-spell-power']||m.stats?.['frost-spell-power'])&&$('classKey').value!=='mage')continue;
    const tile=modifierTile({name:m.name,selected:cfg.effects[group.field].includes(m.key),tooltip:modifierTooltip(m),
     disabled:isEnhancement()||m.modeled===false||(isRestrictedCaster()&&(m.category==='target-debuff'||!Object.keys(m.stats||{}).length)),iconKey:m.iconKey||null,sourceEntry:m,onToggle:checked=>{

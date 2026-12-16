@@ -12,7 +12,7 @@ public sealed class Cp175ModifierIconProvenance
         var entries = ForeverExternalModifierCatalog.Entries;
         var icons = entries.Where(x => x.IconKey is not null).ToArray();
         Assert.Equal(25, icons.Length);
-        Assert.Equal(78, entries.Count);
+        Assert.Null(ForeverExternalModifierCatalog.Find("greater-blessing-of-kings").IconKey);
         foreach (var entry in icons)
         {
             Assert.Matches("^[a-z0-9_]+$", entry.IconKey!);

@@ -208,7 +208,7 @@ public sealed class ForeverCharacterController : ControllerBase
                         generated,request.Modifiers)),
                 observedPrimariesAlreadyContainRacials:baseline.IncludesRacialPassives);
             var calculated=ForeverCharacterSimulationRuntimeCalculatorFactory
-                .CreateStandard(_=>1m).Calculate(profile);
+                .CreateStandard(_=>1m, additionalStatContributors: [new MageKingsContributor()]).Calculate(profile);
             var mageArcaneArmor=generated.ClassKey=="mage" ?
                 MageArcaneResilienceArmor.ApplyFromProfile(calculated.EffectiveStats, profile) : 0m;
             var hunterPreview=HunterPrecombatStatPreview.Apply(calculated.EffectiveStats,generated,request.Modifiers);
@@ -266,7 +266,7 @@ public sealed class ForeverCharacterController : ControllerBase
                     ForeverExternalModifierCatalog.ApplyToProfile(profile,request.Modifiers)),
                 observedPrimariesAlreadyContainRacials:baseline?.IncludesRacialPassives==true);
             var calculated=ForeverCharacterSimulationRuntimeCalculatorFactory
-                .CreateStandard(_=>1m).Calculate(normalized);
+                .CreateStandard(_=>1m, additionalStatContributors: [new MageKingsContributor()]).Calculate(normalized);
             var mageArcaneArmor=profile.ClassKey=="mage" ?
                 MageArcaneResilienceArmor.ApplyFromProfile(calculated.EffectiveStats, normalized) : 0m;
             var hunterPreview=HunterPrecombatStatPreview.Apply(calculated.EffectiveStats,profile,request.Modifiers);
