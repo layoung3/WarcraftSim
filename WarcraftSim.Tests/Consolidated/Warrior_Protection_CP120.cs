@@ -131,7 +131,7 @@ public sealed class WarriorProtectionCp120Tests
         r.TalentRanks = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
         {
             ["improved-bloodrage"] = 2, ["shield-specialization"] = 5,
-            ["iron-will"] = 5, ["anticipation"] = 5,
+            ["iron-will"] = 3, ["anticipation"] = 5,
             ["improved-revenge"] = 3, ["improved-thunder-clap"] = 3,
             ["last-stand"] = 1, ["master-of-defense"] = 2,
             ["improved-disarm"] = 3, ["defiance"] = 3,
@@ -148,7 +148,15 @@ public sealed class WarriorProtectionCp120Tests
     {
         var r = TalentBuild();
         ForeverWarriorSimRunner.Validate(r);
-        Assert.Equal(50, r.TalentRanks.Values.Sum());
+        Assert.Equal(48, r.TalentRanks.Values.Sum());
+    }
+
+    [Fact]
+    public void IronWillStopsAtThreeRanks()
+    {
+        var r = TalentBuild();
+        r.TalentRanks["iron-will"] = 4;
+        Assert.Throws<ArgumentException>(() => ForeverWarriorTalentCatalog.Validate(r));
     }
 
     [Fact]

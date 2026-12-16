@@ -78,7 +78,8 @@ public sealed class Cp175F3AWarriorTalentCertification(ITestOutputHelper output)
         Assert.Equal(18,byTree["protection"]);
         Assert.All(ForeverWarriorTalentCatalog.Talents,x=>
         {
-            Assert.Equal("1.60.1.70707",x.SourceBuild);
+            var updated = x.Id is "mortal-strike" or "spearing-strike" or "enrage" or "iron-will";
+            Assert.Equal(updated ? "1.60.1.71427" : "1.60.1.70707",x.SourceBuild);
             Assert.Equal("provisional",x.DataConfidence);
             Assert.Contains(x.ImplementationStatus,new[]{"fully-implemented","partially-implemented","not-implemented"});
         });
@@ -106,6 +107,27 @@ public sealed class Cp175F3AWarriorTalentCertification(ITestOutputHelper output)
         r.TalentRanks["deep-wounds"]=1;
         r.TalentRanks["improved-rend"]=2;
         Assert.Throws<ArgumentException>(()=>ForeverWarriorTalentCatalog.Validate(r));
+    }
+
+    [Theory]
+    [InlineData(0,15)]
+    [InlineData(95,5)]
+    public void SpearingStrikeGrantsRageOnDodgeAndRespectsCap(int start,int gain)
+    {
+        var r=SpearingOffTree();
+        r.StartingRage=start;
+        r.TargetDodgePercent=100m;
+        r.MeleeHitPercent=100m;
+        r.OpeningAutoAttackSeconds=5m;
+        var events=new ForeverWarriorSimRunner().Run(r).Batch.RepresentativeRun.Timeline
+            .Where(e=>e.AbilityKey=="spearing-strike" && e.TimeSeconds<5m).ToList();
+        var change=Assert.Single(events,e=>e.Type==CombatEventType.ResourceChanged);
+        var strike=Assert.Single(events,e=>e.Type==CombatEventType.Damage);
+        Assert.Equal("dodge",strike.ResultKey);
+        Assert.Equal("rage",change.ResourceKey);
+        Assert.Equal((decimal)gain,change.Amount);
+        Assert.Equal((decimal)(start+gain),change.ResourceTotalAfter);
+        Assert.Equal(change.AbilityExecutionId,strike.AbilityExecutionId);
     }
 
     [Fact]

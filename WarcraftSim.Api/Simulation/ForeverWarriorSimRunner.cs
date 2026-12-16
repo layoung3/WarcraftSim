@@ -1078,7 +1078,7 @@ public sealed class ForeverWarriorSimRunner
                 warrior.AddAbility(ForeverSpearingStrikeFactory.Create(
                     request.MainHandMinimumDamage, request.MainHandMaximumDamage,
                     NormalizedSpeed(request), MainHandSkillKey,
-                    request.TargetCreatureType is "giant" or "dragonkin" or "mounted"));
+                    request.TargetCreatureType is "giant" or "dragonkin"));
             if (request.UseRend)
             {
                 var rend = ForeverRendFactory.CreateForLevel(request.Level,
@@ -1105,7 +1105,7 @@ public sealed class ForeverWarriorSimRunner
             warrior.AddAbility(ForeverSpearingStrikeFactory.Create(
                 request.MainHandMinimumDamage,request.MainHandMaximumDamage,
                 NormalizedSpeed(request),MainHandSkillKey,
-                request.TargetCreatureType is "giant" or "dragonkin" or "mounted"));
+                request.TargetCreatureType is "giant" or "dragonkin"));
 
         // Learned off-preset capstones are registered from actual tree ranks,
         // not from the template preset. The normal ability factory retains

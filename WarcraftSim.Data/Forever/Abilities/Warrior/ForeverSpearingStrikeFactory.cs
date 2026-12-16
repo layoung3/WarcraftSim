@@ -6,8 +6,8 @@ using WarcraftSim.Data.Forever.Combat;
 namespace WarcraftSim.Data.Forever.Abilities.Warrior;
 
 /// <summary>
-/// Level-60 Forever Spearing Strike. Client-visible base is 40% main-hand
-/// weapon damage, with another 80% against Giants, Dragonkin, or mounted.
+/// Forever 71427 Spearing Strike (1310222), 75% normalized main-hand
+/// weapon damage, doubled against Giants and Dragonkin.
 /// The instant attack uses the already tested normalized AP contribution and
 /// single-roll melee profile. Encounter target category must be explicit.
 /// </summary>
@@ -23,7 +23,7 @@ public static class ForeverSpearingStrikeFactory
         if (minimumWeaponDamage < 0m || maximumWeaponDamage < minimumWeaponDamage ||
             normalizedWeaponSpeed <= 0m || string.IsNullOrWhiteSpace(weaponSkillKey))
             throw new ArgumentException("Invalid Spearing Strike weapon configuration.");
-        var fraction = creatureBonus ? 1.20m : 0.40m;
+        var fraction = creatureBonus ? 1.50m : 0.75m;
         var effect = new AbilityEffectDefinition
         {
             Key = "damage", EffectType = AbilityEffectTypes.DirectDamage,
@@ -44,11 +44,27 @@ public static class ForeverSpearingStrikeFactory
             Name = "Spearing Strike",
             ClassKey = ForeverCharacterClassKeys.Warrior,
             RequiredLevel = 25,
-            CooldownSeconds = 20m,
+            CooldownSeconds = 15m,
             GlobalCooldownSeconds = 1.5m,
             RequiredSourceAuraKeys = [ForeverWarriorAuraKeys.BattleStance],
-            ResourceCosts = [new AbilityResourceCost { ResourceKey = "rage", Amount = 15m }],
-            Effects = [effect]
+            ResourceCosts = [],
+            // EV-0305 observed rage even on dodge and parry. Model the
+            // energize as a self effect before the independent weapon roll.
+            Effects =
+            [
+                new AbilityEffectDefinition
+                {
+                    Key = "spearing-strike-rage",
+                    EffectType = AbilityEffectTypes.ResourceChange,
+                    TargetType = AbilityTargetTypes.Self,
+                    ResolutionType = CombatResolutionTypes.AlwaysHits,
+                    CanMiss = false, CanCrit = false,
+                    ResourceKey = "rage",
+                    ResourceChangeOperation = ResourceChangeOperationTypes.Gain,
+                    MinimumValue = 15m, MaximumValue = 15m
+                },
+                effect
+            ]
         };
     }
 }

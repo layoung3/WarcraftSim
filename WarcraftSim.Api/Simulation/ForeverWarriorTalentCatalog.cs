@@ -9,7 +9,8 @@ public sealed record WarriorTalentDefinition(string Id, string Name, string Tree
     // Only one allocated Deep Wounds rank is required for Impale in 70707.
     // Other prereqs retain the source-reported fully-ranked/one-rank requirement.
     public int? RequiredPrerequisiteRank { get; init; }
-    public string SourceBuild => "1.60.1.70707";
+    public string SourceBuild => Id is "mortal-strike" or "spearing-strike" or "enrage" or "iron-will"
+        ? "1.60.1.71427" : "1.60.1.70707";
     public string DataConfidence => "provisional";
     public string ImplementationStatus => SimulationStatus switch
     {
@@ -21,7 +22,7 @@ public sealed record WarriorTalentDefinition(string Id, string Name, string Tree
 
 public static class ForeverWarriorTalentCatalog
 {
-    public const string Version = "forever-beta-1.60.1.70707-client-provisional";
+    public const string Version = "forever-1.60.1.70707-71427-115073-provisional";
     public static IReadOnlyList<WarriorTalentDefinition> Talents { get; } =
     [
         new("improved-heroic-strike", "Improved Heroic Strike", "arms", 3, 1, 1, null, "modeled", "Reduces Heroic Strike Rage cost by 1 per rank."),
@@ -32,7 +33,7 @@ public static class ForeverWarriorTalentCatalog
         new("improved-overpower", "Improved Overpower", "arms", 2, 2, 3, null, "modeled", "Increases Overpower critical chance by 25% per rank."),
         new("anger-management", "Anger Management", "arms", 1, 3, 1, "improved-tactical-mastery", "partial", "Gain 1 Rage every 3 seconds in combat (out-of-combat retention not modeled)."),
         new("deep-wounds", "Deep Wounds", "arms", 3, 3, 3, "improved-rend", "modeled", "Critical strikes apply a rolling bleed."),
-        new("spearing-strike", "Spearing Strike", "arms", 1, 4, 1, null, "modeled", "Battle Stance weapon strike; additional damage to specific creature types."),
+        new("spearing-strike", "Spearing Strike", "arms", 1, 4, 1, null, "modeled", "Battle Stance. Grants 15 Rage and deals 75% weapon damage, doubled against Giants and Dragonkin."),
         new("two-handed-weapon-specialization", "Two-Handed Weapon Specialization", "arms", 3, 4, 2, null, "partial", "Preview: 1% physical damage per rank when two-handing; weapon-specific delivery still pending."),
         new("impale", "Impale", "arms", 2, 4, 3, "deep-wounds", "modeled", "Improved critical damage of abilities; requires 1/3 Deep Wounds.") { RequiredPrerequisiteRank=1 },
         new("bloodthrill", "Bloodthrill", "arms", 5, 5, 1, null, "modeled", "Your Rend-afflicted targets can enable Overpower on main-hand melee hits."),
@@ -40,7 +41,7 @@ public static class ForeverWarriorTalentCatalog
         new("weaponmaster", "Weaponmaster", "arms", 5, 5, 3, null, "partial", "Different effects for swords, axes, polearms, maces, and staves."),
         new("improved-slam", "Improved Slam", "arms", 2, 6, 1, null, "modeled", "Reduces Slam cast/GCD by 0.25s per point and cooldown by 3s; no longer suspends weapon swings."),
         new("improved-hamstring", "Improved Hamstring", "arms", 3, 6, 3, null, "not-modeled", "Hamstring can immobilize the target."),
-        new("mortal-strike", "Mortal Strike", "arms", 1, 7, 2, "sweeping-strikes", "modeled", "Unlocks Mortal Strike."),
+        new("mortal-strike", "Mortal Strike", "arms", 1, 7, 2, "sweeping-strikes", "modeled", "Deals 150% of normalized weapon damage plus the scaled rank bonus. Reduces healing received by 50% for 10s."),
         new("booming-voice", "Booming Voice", "fury", 5, 1, 1, null, "partial", "Shouts cover a wider area and cost less Rage."),
         new("cruelty", "Cruelty", "fury", 5, 1, 3, null, "modeled", "+1% melee critical chance per rank."),
         new("lingering-rage", "Lingering Rage", "fury", 5, 2, 1, null, "not-modeled", "Delays Rage decay after leaving combat."),
@@ -50,7 +51,7 @@ public static class ForeverWarriorTalentCatalog
         new("blood-craze", "Blood Craze", "fury", 3, 3, 3, null, "partial", "Healing after taking certain damage."),
         new("dual-wield-specialization", "Dual Wield Specialization", "fury", 5, 4, 1, null, "partial", "+5% off-hand damage and +10% white-hit Rage per rank (queued replacement interactions pending)."),
         new("raging-blows", "Raging Blows", "fury", 1, 4, 2, null, "modeled", "Reduces Cleave/Whirlwind cost by 3 Rage."),
-        new("enrage", "Enrage", "fury", 5, 4, 3, null, "partial", "Physical damage bonus after receiving damage."),
+        new("enrage", "Enrage", "fury", 5, 4, 3, null, "partial", "Incoming hits have a 30% chance to grant 2% physical damage per rank for 12s. Crits always trigger Enrage with zero bonus."),
         new("improved-execute", "Improved Execute", "fury", 2, 4, 4, null, "modeled", "Reduces Execute Rage cost."),
         new("improved-berserker-rage", "Improved Berserker Rage", "fury", 2, 5, 1, null, "partial", "An explicitly activated Berserker Rage grants 5/10 Rage by rank; movement impairment break chance 50/100% remains unsupported."),
         new("death-wish", "Death Wish", "fury", 1, 5, 2, null, "partial", "30s physical damage buff; 3 min cooldown."),
@@ -60,7 +61,7 @@ public static class ForeverWarriorTalentCatalog
         new("bloodthirst", "Bloodthirst", "fury", 1, 7, 2, null, "modeled", "Unlocks Bloodthirst."),
         new("improved-bloodrage", "Improved Bloodrage", "protection", 2, 1, 1, null, "modeled", "Increases Rage from Bloodrage."),
         new("shield-specialization", "Shield Specialization", "protection", 5, 1, 2, null, "modeled", "Block chance and Rage when blocking."),
-        new("iron-will", "Iron Will", "protection", 5, 1, 3, null, "not-modeled", "Reduces stun and fear duration."),
+        new("iron-will", "Iron Will", "protection", 3, 1, 3, null, "not-modeled", "Reduces stun and charm duration by 5/10/15%."),
         new("anticipation", "Anticipation", "protection", 5, 2, 1, null, "modeled", "Increases Defense skill."),
         new("improved-revenge", "Improved Revenge", "protection", 3, 2, 2, null, "modeled", "Increases Revenge damage."),
         new("improved-thunder-clap", "Improved Thunder Clap", "protection", 3, 2, 4, null, "partial", "Reduces Thunder Clap cost."),

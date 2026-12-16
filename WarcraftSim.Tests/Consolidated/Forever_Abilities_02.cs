@@ -549,10 +549,10 @@ public sealed class ForeverMortalStrikeTests
             effect => effect.Key == "damage"
         );
         Assert.Equal(WeaponHandKeys.MainHand, damage.WeaponHandKey);
-        Assert.Equal(260m, damage.MinimumValue);
-        Assert.Equal(280m, damage.MaximumValue);
+        Assert.Equal(390m, damage.MinimumValue);
+        Assert.Equal(420m, damage.MaximumValue);
         Assert.Equal(ForeverCombatStatKeys.AttackPower, damage.ScalingStatKey);
-        Assert.Equal(3.3m / 14m, damage.ScalingCoefficient);
+        Assert.Equal(1.5m * 3.3m / 14m, damage.ScalingCoefficient);
         Assert.Equal(ForeverCombatResolutionTypes.PlayerMeleeSpecial, damage.ResolutionType);
         Assert.Equal("two-hand-sword-skill", damage.AttackSkillStatKey);
 
@@ -578,7 +578,7 @@ public sealed class ForeverMortalStrikeTests
         );
 
         Assert.Equal(27m, Assert.Single(ability.ResourceCosts).Amount);
-        Assert.Equal(260m, Assert.Single(ability.Effects, effect => effect.Key == "damage").MinimumValue);
+        Assert.Equal(390m, Assert.Single(ability.Effects, effect => effect.Key == "damage").MinimumValue);
     }
 
     [Fact]
@@ -605,7 +605,7 @@ public sealed class ForeverMortalStrikeTests
                 combatEvent.Type == CombatEventType.Damage &&
                 combatEvent.AbilityKey == ForeverMortalStrikeFactory.AbilityKey
         );
-        Assert.Equal(293m, damage.RawAmount);
+        Assert.Equal(439.5m, damage.RawAmount);
         Assert.Equal(70m, source.Resources["rage"].Current);
         Assert.Contains(
             target.ActiveAuras,

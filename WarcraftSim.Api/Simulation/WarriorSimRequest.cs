@@ -163,7 +163,7 @@ public sealed class WarriorSimRequest
     public string StartingStance { get; set; } = "automatic";
     public decimal StartingRage { get; set; }
 
-    // Humanoid, giant, dragonkin, or mounted for Spearing Strike bonus.
+    // Spearing Strike doubles against giant and dragonkin. Mounted remains an accepted legacy value.
     public string TargetCreatureType { get; set; } = "humanoid";
     public int TargetLevel { get; set; } = 63;
     public decimal TargetArmor { get; set; } = 3500m;

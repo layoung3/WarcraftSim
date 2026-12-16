@@ -69,6 +69,9 @@ public static class ForeverMortalStrikeFactory
                 Math.Max(minimumWeaponDamage, maximumWeaponDamage)
             );
 
+        // 71427, push 115073. EV-0101 confirms that 150% scales the
+        // normalized weapon roll and the flat rank bonus together.
+        const decimal weaponMultiplier = 1.5m;
         var damageEffect =
             new AbilityEffectDefinition
             {
@@ -76,11 +79,11 @@ public static class ForeverMortalStrikeFactory
                 EffectType = AbilityEffectTypes.DirectDamage,
                 TargetType = AbilityTargetTypes.Enemy,
                 WeaponHandKey = WeaponHandKeys.MainHand,
-                MinimumValue = lowerWeaponDamage + rank.BonusWeaponDamage,
-                MaximumValue = upperWeaponDamage + rank.BonusWeaponDamage,
+                MinimumValue = weaponMultiplier * (lowerWeaponDamage + rank.BonusWeaponDamage),
+                MaximumValue = weaponMultiplier * (upperWeaponDamage + rank.BonusWeaponDamage),
                 ScalingStatKey = ForeverCombatStatKeys.AttackPower,
                 ScalingCoefficient =
-                    normalizedWeaponSpeedSeconds /
+                    weaponMultiplier * normalizedWeaponSpeedSeconds /
                     ForeverAutoAttackFactory.AttackPowerPerWeaponDamagePerSecond,
                 MitigationType = DamageMitigationTypes.Armor
             };

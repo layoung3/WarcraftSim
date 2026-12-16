@@ -629,6 +629,40 @@ public sealed class ForeverWarriorCP116Tests
 public sealed class ForeverWarriorCP116IncomingTests
 {
     [Fact]
+    public void Enrage_CritReplacesNormalBonusAndStillEmitsEveryProc()
+    {
+        var context = new SimulationContext(new SimulationRunOptions
+        {
+            Seed = 9, DurationSeconds = 60m, PrimaryActorKey = "warrior"
+        });
+        var actor = new SimulationActorState { Key = "warrior", Name = "Warrior", TeamKey = "raid" };
+        actor.InitializeHealth(1000m);
+        actor.Stats.Set("physical-damage-bonus-percent", 14m);
+        actor.Stats.Set(WarriorIncomingTalentProcessor.EnrageBonusKey, 10m);
+        context.AddActor(actor);
+        var processor = new WarriorIncomingTalentProcessor(new WarriorSimRequest
+        {
+            TalentMode = "tree", TalentRanks = new() { ["enrage"] = 5 }
+        });
+        for (int i = 0; i < 5; ++i)
+            processor.Process(context, new CombatEvent
+            {
+                Type = CombatEventType.Damage, SourceActorKey = "boss",
+                TargetActorKey = "warrior", Amount = 10m, IsCritical = true
+            });
+        Assert.Equal(0m, actor.Stats.Get(WarriorIncomingTalentProcessor.EnrageBonusKey));
+        Assert.Equal(4m, actor.Stats.Get("physical-damage-bonus-percent"));
+        var procs = 0;
+        while (context.TryGetNextEvent(out var next))
+            if (next?.EffectKey == "enrage-proc")
+            {
+                Assert.Equal(0m, next.Amount);
+                procs++;
+            }
+        Assert.Equal(5, procs);
+    }
+
+    [Fact]
     public void Enrage_RespondsOnlyToIncomingDamageAndGrantsRankScaledPhysicalBonus()
     {
         var context = new SimulationContext(new SimulationRunOptions

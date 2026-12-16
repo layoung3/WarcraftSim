@@ -72,10 +72,14 @@ public sealed class WarriorIncomingTalentProcessor : ICombatEventProcessor
                 });
         }
         if (amount <= 0m) return;
-        if (_enrageRank > 0 && context.Random.NextDouble() < 0.30d)
+        // EV-0304: crits taken guarantee a zero-bonus Enrage, which still
+        // primes Gore Drinker. Use the newest proc's bonus on refresh
+        // (provisional). Ordinary damaging hits keep their 30% roll.
+        if (_enrageRank > 0 && (ev.IsCritical || context.Random.NextDouble() < 0.30d))
         {
+            var bonus = ev.IsCritical ? 0m : 2m * _enrageRank;
             _enrageExpiresAt = context.CurrentTimeSeconds + 12m;
-            SetEnrageBonus(warrior, 2m * _enrageRank);
+            SetEnrageBonus(warrior, bonus);
             // A real incoming-hit proc, separately observable from the
             // internal expiration driver; Gore Drinker can consume this trigger.
             context.EmitEvent(new CombatEvent
@@ -84,7 +88,7 @@ public sealed class WarriorIncomingTalentProcessor : ICombatEventProcessor
                 Type=CombatEventType.AbilityEffectImpact,
                 SourceActorKey=warrior.Key,TargetActorKey=warrior.Key,
                 AbilityKey="enrage",EffectKey="enrage-proc",
-                Amount=2m * _enrageRank,
+                Amount=bonus,
                 Description="Enrage activated from incoming damage."
             });
             context.ScheduleEvent(new CombatEvent

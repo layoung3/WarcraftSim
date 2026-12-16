@@ -587,10 +587,14 @@ public sealed class ForeverWarriorTalentRaceBuilderTests
             100m, 200m, 3.3m, "main-hand-weapon-skill", false);
         var bonus = WarcraftSim.Data.Forever.Abilities.Warrior.ForeverSpearingStrikeFactory.Create(
             100m, 200m, 3.3m, "main-hand-weapon-skill", true);
-        Assert.Equal(40m, normal.Effects.Single().MinimumValue);
-        Assert.Equal(120m, bonus.Effects.Single().MinimumValue);
-        Assert.Equal(20m, bonus.CooldownSeconds);
-        Assert.Equal(15m, bonus.ResourceCosts.Single().Amount);
+        var ordinary = normal.Effects.Single(e => e.Key == "damage");
+        var doubled = bonus.Effects.Single(e => e.Key == "damage");
+        Assert.Equal(75m, ordinary.MinimumValue);
+        Assert.Equal(150m, doubled.MinimumValue);
+        Assert.Equal(300m, doubled.MaximumValue);
+        Assert.Equal(1.5m * 3.3m / 14m, doubled.ScalingCoefficient);
+        Assert.Equal(15m, bonus.CooldownSeconds);
+        Assert.Empty(bonus.ResourceCosts);
     }
 
     [Fact]

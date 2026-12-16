@@ -28,7 +28,7 @@ public sealed class WarriorTankAccuracyCp121Tests
         var r = Base(); r.TalentMode = "tree";
         r.TalentRanks = new(StringComparer.OrdinalIgnoreCase)
         {
-            ["shield-specialization"] = 5, ["iron-will"] = 5,
+            ["shield-specialization"] = 5, ["iron-will"] = 3,
             ["anticipation"] = 5, ["improved-revenge"] = 3,
             ["last-stand"] = 1, ["defiance"] = 3,
             ["improved-sunder-armor"] = 3, ["improved-shield-wall"] = 2,
