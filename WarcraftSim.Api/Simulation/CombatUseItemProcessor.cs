@@ -17,6 +17,13 @@ public sealed class CombatUseItemProcessor : ICombatEventProcessor
     private readonly AbilityExecutor _executor;
     private readonly string _actorKey;
     private readonly string _targetKey;
+    private readonly bool _mage;
+    private sealed record ManaChoice(string Key, decimal Mean, decimal HealthCost, decimal Threshold,
+        decimal[] Times);
+    private readonly List<ManaChoice> _manaChoices = [];
+    private readonly HashSet<decimal> _manaWakeups = [];
+    private string? _pendingManaItem;
+    private const string ManaWake = "combat-use-mana-ready";
     private readonly decimal _potionMultiplier;
     private readonly Dictionary<string, int> _remaining = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, int> _uses = new(StringComparer.OrdinalIgnoreCase);
@@ -58,7 +65,8 @@ public sealed class CombatUseItemProcessor : ICombatEventProcessor
             Add(ForeverCombatItemCatalog.StratholmeHolyWater, options.StratholmeHolyWaterCharges);
         Add(ForeverCombatItemCatalog.DenseDynamite, options.DenseDynamiteCharges);
         Add(ForeverCombatItemCatalog.GoblinSapperCharge, options.GoblinSapperCharges);
-        _potionMultiplier = classKey.Equals("mage", StringComparison.OrdinalIgnoreCase) &&
+        _mage = classKey.Equals("mage", StringComparison.OrdinalIgnoreCase);
+        _potionMultiplier = _mage &&
             actor.Stats.Get(ForeverMageCasterEquipment.PotionBonus) == 20m ? 1.20m : 1m;
         var catalog = ForeverCombatItemCatalog.CreateAll();
         foreach (var definition in catalog.Where(a => _remaining.ContainsKey(a.Key)))
@@ -81,6 +89,23 @@ public sealed class CombatUseItemProcessor : ICombatEventProcessor
                 x.EffectType==AbilityEffectTypes.DirectHealing))
                 _maximumRestoration[definition.Key]=Math.Max(
                     _maximumRestoration.GetValueOrDefault(definition.Key),effect.MaximumValue);
+            var gain = definition.Effects.FirstOrDefault(e => e.ResourceKey == "mana" &&
+                e.EffectType == AbilityEffectTypes.ResourceChange &&
+                e.ResourceChangeOperation == ResourceChangeOperationTypes.Gain);
+            if (gain != null)
+            {
+                var threshold = definition.Key switch {
+                    ForeverCombatItemCatalog.MajorManaPotion => options.MajorManaPotionBelowManaPercent,
+                    ForeverCombatItemCatalog.SuperiorManaPotion => options.SuperiorManaPotionBelowManaPercent,
+                    ForeverCombatItemCatalog.DarkRune or ForeverCombatItemCatalog.DemonicRune => options.RuneBelowManaPercent,
+                    _ => options.ManaRubyBelowManaPercent
+                };
+                var cost = definition.Effects.FirstOrDefault(e => e.EffectType == AbilityEffectTypes.HealthChange);
+                var times = options.ManaItemTimings.Where(t => t.ItemKey == definition.Key)
+                    .Select(t => t.TimeSeconds).Order().ToArray();
+                _manaChoices.Add(new(definition.Key,(gain.MinimumValue+gain.MaximumValue)/2m,
+                    cost == null ? 0m : (cost.MinimumValue+cost.MaximumValue)/2m,threshold,times));
+            }
             actor.AddAbility(definition);
         }
     }
@@ -104,11 +129,44 @@ public sealed class CombatUseItemProcessor : ICombatEventProcessor
             actor.IsSharedCooldownReady(definition.SharedCooldownGroupKey, now);
     }
 
+    // Wake the item scheduler independently of spell priority. A Mage can run
+    // out of mana with no future cast to wake the rotation at cooldown expiry.
+    private void Wake(SimulationContext context, decimal at)
+    {
+        if (at >= context.Options.DurationSeconds || !_manaWakeups.Add(at)) return;
+        context.ScheduleEvent(new CombatEvent {
+            TimeSeconds=at, Type=CombatEventType.EquipmentEffectActivation,
+            SourceActorKey=_actorKey, EffectKey=ManaWake, IsInternal=true
+        });
+    }
+
     public void Process(SimulationContext context, CombatEvent ev)
     {
-        if (ev.Type != CombatEventType.RotationDecision ||
-            !string.Equals(ev.SourceActorKey, _actorKey, StringComparison.OrdinalIgnoreCase))
+        if (_mage && _manaChoices.Count > 0 && ev.Type == CombatEventType.SimulationStarted)
+        {
+            foreach (var choice in _manaChoices)
+                foreach (var time in choice.Times) Wake(context,time);
             return;
+        }
+        if (!string.Equals(ev.SourceActorKey, _actorKey, StringComparison.OrdinalIgnoreCase)) return;
+        if (_mage && _manaChoices.Count > 0 && ev.Type == CombatEventType.ResourceChanged &&
+            ev.ResourceKey == "mana" && ev.Amount < 0m)
+        {
+            // The deficit can first become large enough on a spend that
+            // leaves the actor unable to cast anything else.
+            Wake(context,context.CurrentTimeSeconds);
+            return;
+        }
+        if (_pendingManaItem != null && ev.AbilityKey == _pendingManaItem &&
+            ev.Type is CombatEventType.AbilityCastCompleted or CombatEventType.AbilityCastCancelled)
+        {
+            _pendingManaItem = null;
+            Wake(context,context.CurrentTimeSeconds);
+            return;
+        }
+        var manaOnly = ev.Type == CombatEventType.EquipmentEffectActivation && ev.EffectKey == ManaWake;
+        if (manaOnly) _manaWakeups.Remove(context.CurrentTimeSeconds);
+        if (!manaOnly && ev.Type != CombatEventType.RotationDecision) return;
         var actor = context.GetActor(_actorKey);
         if (actor is null || !actor.IsAlive) return;
         var now = context.CurrentTimeSeconds;
@@ -120,60 +178,53 @@ public sealed class CombatUseItemProcessor : ICombatEventProcessor
             _options.RestorationPolicy=="legacy-half-mean" ||
             missing>=_maximumRestoration.GetValueOrDefault(item,decimal.MaxValue);
 
-        // A gem and a rune do not share a cooldown. Runes share their own
-        // group, and their health cost is checked before scoring them.
-        // Sort by expected USABLE mana (not item name), using health cost
-        // only for a tie. Avoid full-mana waste and overcap opportunities.
-        var resources = new List<(string Key,decimal Useful,decimal HealthCost)>();
-        if (mana is not null && deficit > 0m)
+        // Rank due manual uses first. Recheck every candidate against actual
+        // capacity, including potion amplification, after the last gain settles.
+        if (_pendingManaItem != null) return;
+        if (mana != null && deficit > 0m && _manaChoices.Count > 0)
         {
-            if (manaPercent <= _options.ManaRubyBelowManaPercent)
-                foreach(var (key,mean) in new[]{
-                    (ForeverCombatItemCatalog.ManaRuby,1100m),
-                    (ForeverCombatItemCatalog.ManaCitrine,850m),
-                    (ForeverCombatItemCatalog.ManaJade,600m),
-                    (ForeverCombatItemCatalog.ManaAgate,400m)})
-                    if(Available(key,actor,now))
-                        resources.Add((key,Math.Min(deficit,mean),0m));
-            if (manaPercent <= _options.RuneBelowManaPercent &&
-                actor.CurrentHealth > _options.MinimumHealthToUseRune + 1000m)
-                foreach(var key in new[]{ForeverCombatItemCatalog.DarkRune,ForeverCombatItemCatalog.DemonicRune})
-                    if(Available(key,actor,now))
-                        resources.Add((key,Math.Min(deficit,1200m),800m));
-        }
-        if (mana is not null && deficit > 0m &&
-            manaPercent <= _options.MajorManaPotionBelowManaPercent &&
-            Available(ForeverCombatItemCatalog.MajorManaPotion,actor,now) &&
-            FitsMaximum(ForeverCombatItemCatalog.MajorManaPotion,deficit))
-            resources.Add((ForeverCombatItemCatalog.MajorManaPotion,
-                Math.Min(deficit,1800m * _potionMultiplier),0m));
-        if (mana is not null && deficit > 0m &&
-            manaPercent <= _options.SuperiorManaPotionBelowManaPercent &&
-            Available(ForeverCombatItemCatalog.SuperiorManaPotion,actor,now) &&
-            FitsMaximum(ForeverCombatItemCatalog.SuperiorManaPotion,deficit))
-            resources.Add((ForeverCombatItemCatalog.SuperiorManaPotion,
-                Math.Min(deficit,1200m * _potionMultiplier),0m));
-        foreach(var choice in resources.OrderByDescending(x=>x.Useful)
-                     .ThenBy(x=>x.HealthCost).ThenBy(x=>x.Key,StringComparer.Ordinal))
-        {
-            // Preserve a meaningful part of the restoration; don't spend a
-            // shared cooldown for a sliver of mana near full capacity.
-            var minimumUseful = choice.Key switch {
-                ForeverCombatItemCatalog.ManaRuby => 550m,
-                ForeverCombatItemCatalog.ManaCitrine => 425m,
-                ForeverCombatItemCatalog.ManaJade => 300m,
-                ForeverCombatItemCatalog.ManaAgate => 200m,
-                ForeverCombatItemCatalog.MajorManaPotion => 900m * _potionMultiplier,
-                ForeverCombatItemCatalog.SuperiorManaPotion => 600m * _potionMultiplier,
-                _ => 600m
-            };
-            if (!FitsMaximum(choice.Key,deficit) ||
-                (_options.RestorationPolicy=="legacy-half-mean" && choice.Useful < minimumUseful))
-                continue;
-            if (Try(choice.Key,true,context,
-                $"mana deficit {deficit:0}, expected useful recovery {choice.Useful:0}, health cost expectation {choice.HealthCost:0}"))
+            var candidates = new List<(ManaChoice Choice, decimal Due, decimal Useful)>();
+            foreach (var choice in _manaChoices)
+            {
+                var key = choice.Key;
+                if (_remaining[key] <= 0 || !actor.Abilities.TryGetValue(key,out var state)) continue;
+                var used = _uses.GetValueOrDefault(key);
+                var manual = choice.Times.Length != 0;
+                if (manual ? used >= choice.Times.Length || choice.Times[used] > now
+                    : manaPercent > choice.Threshold) continue;
+                if (choice.HealthCost > 0m && actor.CurrentHealth <= _options.MinimumHealthToUseRune + 1000m)
+                    continue;
+                var useful = Math.Min(deficit,choice.Mean);
+                if (_mage || _options.RestorationPolicy != "legacy-half-mean")
+                {
+                    if (deficit < _maximumRestoration[key]) continue;
+                }
+                else if (useful < choice.Mean / 2m) continue;
+                if (_mage)
+                {
+                    var next = Math.Max(Math.Max(actor.CastReadyAtSeconds,actor.OffGlobalCooldownInputReadyAtSeconds),
+                        Math.Max(state.GetNextReadyTime(now),
+                            actor.GetSharedCooldownReadyAt(state.Definition.SharedCooldownGroupKey,now)));
+                    if (next > now) { Wake(context,next); continue; }
+                }
+                if (Available(key,actor,now))
+                    candidates.Add((choice,manual ? choice.Times[used] : decimal.MaxValue,useful));
+            }
+            foreach (var (choice,due,useful) in candidates.OrderBy(c=>c.Due)
+                .ThenByDescending(c=>c.Useful).ThenBy(c=>c.Choice.HealthCost)
+                .ThenBy(c=>c.Choice.Key,StringComparer.Ordinal))
+            {
+                var timing = due == decimal.MaxValue ? "automatic" : $"requested at {due:0.###}s";
+                if (!Try(choice.Key,true,context,
+                    $"{timing}, mana deficit {deficit:0}, expected useful recovery {useful:0}, health cost expectation {choice.HealthCost:0}"))
+                    continue;
+                // Multiple simultaneous requests must never spend against
+                // the same pre-restoration balance.
+                if (_mage) _pendingManaItem = choice.Key;
                 return;
+            }
         }
+        if (manaOnly) return;
 
         // The strongest prepared Healthstone that fits; cooldown category is
         // shared with mana gems but independent of the combat-potion group.

@@ -2,6 +2,9 @@ using WarcraftSim.Data.Forever.Items;
 
 namespace WarcraftSim.Api.Simulation;
 
+/// <summary>Earliest legal time for one prepared Mage consumable.</summary>
+public sealed record ManaItemTiming(string ItemKey, decimal TimeSeconds);
+
 /// <summary>Opt-in, limited-inventory consumables used by any compatible solo runner.
 /// A zero charge count always disables the item. No automatic pre-pull conjuring.
 /// </summary>
@@ -14,6 +17,9 @@ public sealed class CombatUseItemsOptions
     // A disabled item is never registered with the combat executor.
     public List<string> DisabledItemKeys { get; set; } = [];
     public bool AllowEmergencyHealingOvercap { get; set; }
+    // Keys with scheduled uses bypass percentage thresholds. Other inventory
+    // remains automatic. Mage mana recovery always requires full headroom.
+    public List<ManaItemTiming> ManaItemTimings { get; set; } = [];
     public int ManaRubyCharges { get; set; }
     public int ManaCitrineCharges { get; set; }
     public int ManaJadeCharges { get; set; }
@@ -80,6 +86,27 @@ public sealed class CombatUseItemsOptions
             MajorHealingPotionBelowHealthPercent is < 0m or > 100m ||
             FirstExplosiveUseSeconds < 0m || MinimumHealthToUseSapper < 0m)
             throw new ArgumentException("Combat item charges, thresholds or skill are invalid.");
+        if (ManaItemTimings is null || ManaItemTimings.Count > 84 ||
+            (classKey != "mage" && ManaItemTimings.Count != 0) ||
+            ManaItemTimings.Any(t => t is null || string.IsNullOrWhiteSpace(t.ItemKey) ||
+                t.TimeSeconds is < 0m or > 1200m))
+            throw new ArgumentException("Mage mana item timings require a key and 0–1200 seconds.");
+        foreach (var group in ManaItemTimings.GroupBy(t => t.ItemKey))
+        {
+            var charges = group.Key switch {
+                ForeverCombatItemCatalog.ManaAgate => ManaAgateCharges,
+                ForeverCombatItemCatalog.ManaJade => ManaJadeCharges,
+                ForeverCombatItemCatalog.ManaCitrine => ManaCitrineCharges,
+                ForeverCombatItemCatalog.ManaRuby => ManaRubyCharges,
+                ForeverCombatItemCatalog.MajorManaPotion => MajorManaPotionCharges,
+                ForeverCombatItemCatalog.SuperiorManaPotion => SuperiorManaPotionCharges,
+                ForeverCombatItemCatalog.DarkRune => DarkRuneCharges,
+                ForeverCombatItemCatalog.DemonicRune => DemonicRuneCharges,
+                _ => throw new ArgumentException($"Unsupported Mage mana item '{group.Key}'.")
+            };
+            if (!DisabledItemKeys.Contains(group.Key,StringComparer.OrdinalIgnoreCase) && group.Count() > charges)
+                throw new ArgumentException($"Prepare one {group.Key} charge per scheduled use.");
+        }
         // Each named conjured gem is unique; represent its one-use inventory,
         // not an infinitely refillable charge stack.
         if(new[]{ManaRubyCharges,ManaCitrineCharges,ManaJadeCharges,ManaAgateCharges}.Any(x=>x>1))

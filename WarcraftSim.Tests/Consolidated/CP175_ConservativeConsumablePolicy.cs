@@ -108,11 +108,11 @@ public sealed class Cp175ConservativeConsumablePolicyTests
     }
 
     [Fact]
-    public void LegacyHeuristicRequiresExplicitPolicySelection()
+    public void LegacyHeuristicCannotOverrideMageManaHeadroom()
     {
         var options=new CombatUseItemsOptions{ManaRubyCharges=1,
             ManaRubyBelowManaPercent=100m,RestorationPolicy="legacy-half-mean"};
-        Assert.Equal(1,Run("mage",options,manaDeficit:1100m).Item.Uses
+        Assert.Equal(0,Run("mage",options,manaDeficit:1100m).Item.Uses
             .GetValueOrDefault(ForeverCombatItemCatalog.ManaRuby));
         Assert.Throws<ArgumentException>(()=>
             new CombatUseItemsOptions{RestorationPolicy="unknown"}.Validate("mage"));
