@@ -68,9 +68,9 @@ public sealed class BalanceRegressionCp141Tests
     [Theory]
     [InlineData(0, 1, 1.0)]
     [InlineData(2, 1, 1.0)]
-    [InlineData(2, 2, 1.2)]
-    [InlineData(2, 3, 1.44)]
-    [InlineData(1, 3, 1.21)]
+    [InlineData(2, 2, 1.35)]
+    [InlineData(2, 3, 1.8225)]
+    [InlineData(1, 3, 1.3924)]
     public void ImprovedMindFlayGrowsSuccessiveTicks(int talentRank, int tickNumber, double expected)
     {
         Assert.Equal((decimal)expected,
@@ -104,9 +104,9 @@ public sealed class BalanceRegressionCp141Tests
             .GroupBy(ev => ev.AbilityExecutionId)
             .First(group => group.Count() >= 3)
             .Take(3).ToArray();
-        Assert.Equal(firstCompleteChannel[0].Amount!.Value * 1.20m,
+        Assert.Equal(firstCompleteChannel[0].Amount!.Value * 1.35m,
             firstCompleteChannel[1].Amount!.Value);
-        Assert.Equal(firstCompleteChannel[1].Amount!.Value * 1.20m,
+        Assert.Equal(firstCompleteChannel[1].Amount!.Value * 1.35m,
             firstCompleteChannel[2].Amount!.Value);
     }
 

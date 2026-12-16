@@ -14,6 +14,7 @@ public sealed class HolyPriestPreviewRequest
     public CharacterProfile? PriestCharacter { get; set; }
     public ForeverPriestStatAssumptions PriestStatAssumptions { get; set; } = new();
     public bool UsePriestTalentBuild { get; set; }
+    public string PowerInfusionTargetKey { get; set; } = "priest";
     public bool UseMajorCooldowns { get; set; } // opt-in until loadout-aware cooldown optimization
     public ForeverPriestHealingTalentBuild PriestTalents { get; set; } = new();
     public bool UseAdaptiveHealingPolicy { get; set; }
@@ -41,12 +42,12 @@ public sealed class HolyPriestPreviewRequest
     public decimal RaidMemberMaximumHealth { get; set; } = 2500m;
     public decimal PriestInitialHealthPercent { get; set; } = 100m;
     public decimal RaidMemberInitialHealthPercent { get; set; } = 65m;
-    public decimal RenewTickAmount { get; set; } = 145m;
-    public decimal ShieldAbsorbAmount { get; set; } = 650m;
-    public decimal PrayerOfMendingAmount { get; set; } = 250m;
-    public decimal PrayerOfHealingAmount { get; set; } = 540m;
+    public decimal RenewTickAmount { get; set; } = 166m;
+    public decimal ShieldAbsorbAmount { get; set; } = 928m;
+    public decimal PrayerOfMendingAmount { get; set; } = 413m;
+    public decimal PrayerOfHealingAmount { get; set; } = 649m;
     public decimal BindingHealAmount { get; set; } = 590m;
-    public decimal PenanceTickAmount { get; set; } = 280m;
+    public decimal PenanceTickAmount { get; set; } = 850m;
     public bool UsePrayerOfMending { get; set; } = true;
     public bool UsePowerWordShield { get; set; } = true;
     public bool UseRenew { get; set; } = true;
@@ -74,11 +75,32 @@ public sealed class HolyPriestPreviewRequest
     public decimal HealerMaximumHealth { get; set; } = 2000m;
     public decimal PriestMaximumMana { get; set; } = 5000m;
     public decimal PriestManaRegenPerSecond { get; set; } = 12m;
-    public decimal FlashHealAmount { get; set; } = 680m;
-    public decimal FlashHealManaCost { get; set; } = 180m;
+    // Keep the original two-spell fixture and honor explicit overrides in either mode.
+    private decimal? _flashHealAmount;
+    public decimal FlashHealAmount
+    {
+        get => _flashHealAmount ?? (EnableExtendedPriest ? 841.8m : 680m);
+        set => _flashHealAmount = value;
+    }
+    private decimal? _flashHealManaCost;
+    public decimal FlashHealManaCost
+    {
+        get => _flashHealManaCost ?? (EnableExtendedPriest ? 380m : 180m);
+        set => _flashHealManaCost = value;
+    }
     public decimal FlashHealCastSeconds { get; set; } = 1.5m;
-    public decimal GreaterHealAmount { get; set; } = 1550m;
-    public decimal GreaterHealManaCost { get; set; } = 410m;
+    private decimal? _greaterHealAmount;
+    public decimal GreaterHealAmount
+    {
+        get => _greaterHealAmount ?? (EnableExtendedPriest ? 1960m : 1550m);
+        set => _greaterHealAmount = value;
+    }
+    private decimal? _greaterHealManaCost;
+    public decimal GreaterHealManaCost
+    {
+        get => _greaterHealManaCost ?? (EnableExtendedPriest ? 710m : 410m);
+        set => _greaterHealManaCost = value;
+    }
     public decimal GreaterHealCastSeconds { get; set; } = 2.5m;
     public decimal GreaterHealHealthThresholdPercent { get; set; } = 50m;
     public decimal FlashHealHealthThresholdPercent { get; set; } = 85m;

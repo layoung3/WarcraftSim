@@ -74,22 +74,22 @@ public sealed class Cp175ShadowDamageFactorsTests
     {
         var r=Request("mind-flay",form,critical,5);r.Talents.Ranks["shadow-weaving"]=3;r.Talents.Ranks["improved-mind-flay"]=2;
         decimal[] expected=(form,critical) switch {
-            (false,false)=>[110m,134.64m,164.736m], (false,true)=>[165m,201.96m,247.104m],
-            (true,false)=>[121m,148.104m,181.2096m], _=>[242m,296.208m,362.4192m]};
+            (false,false)=>[110m,152.9550m,212.503500m], (false,true)=>[165m,229.4325m,318.755250m],
+            (true,false)=>[121m,168.2505m,233.753850m], _=>[242m,336.5010m,467.507700m]};
         var result=new ShadowPriestSimRunner().Run(r);var hits=Damage(result,"mind-flay");
         Assert.Equal(expected,hits.Select(e=>e.Amount!.Value));Assert.Equal(new[]{1m,2m,3m},hits.Select(e=>e.TimeSeconds));
         Assert.Equal(3,result.MaximumShadowWeavingStacks);
     }
 
-    [Theory][InlineData(false,150,180,216)][InlineData(true,220,264,316.8)]
+    [Theory][InlineData(false,150,202.5,273.375)][InlineData(true,220,297,400.95)]
     public void NoWeavingProgressiveCriticalChannelKeepsSuccessiveTickGrowth(bool form,double a,double b,double c)
     {
         var r=Request("mind-flay",form,true);r.Talents.Ranks["improved-mind-flay"]=2;
         Assert.Equal(new[]{(decimal)a,(decimal)b,(decimal)c},Damage(new ShadowPriestSimRunner().Run(r),"mind-flay").Select(e=>e.Amount!.Value));
     }
 
-    [Theory][InlineData("mind-blast",1078)][InlineData("shadow-word-death",924)][InlineData("shadow-word-pain",279.4)][InlineData("devouring-plague",233.2)][InlineData("mind-flay",286)]
-    public void UnchangedProvisionalBasesAreNotRetunedToHideCorrectCriticalFactor(string spell,double expected)
+    [Theory][InlineData("mind-blast",1078.44)][InlineData("shadow-word-death",1007.6)][InlineData("shadow-word-pain",279.4)][InlineData("devouring-plague",233.2)][InlineData("mind-flay",286)]
+    public void LevelSixtyMeansUseCorrectCriticalFactor(string spell,double expected)
     {
         var r=Request(spell,true,true);r.Tuning=new();
         Assert.All(Damage(new ShadowPriestSimRunner().Run(r),spell),e=>Assert.Equal((decimal)expected,e.Amount));

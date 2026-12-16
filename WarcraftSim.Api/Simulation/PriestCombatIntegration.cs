@@ -135,7 +135,7 @@ internal sealed class PriestCombatIntegration
                 0 => 1m, 1 => 1.03m, 2 => 1.07m, _ => 1.10m
             };
             processors.Add(new PrayerOfMendingProcessor("priest",
-                (_request.PrayerOfMendingAmount + _derived.HealingPower * .25m) * scale,
+                (_request.PrayerOfMendingAmount + _derived.HealingPower * .429m) * scale,
                 auraManager));
         }
         if (_request.UseDivineAegis && rank("divine-aegis") > 0)

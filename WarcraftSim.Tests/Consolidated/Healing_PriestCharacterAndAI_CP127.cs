@@ -140,9 +140,9 @@ public sealed class HealingPriestCharacterAndAiCp127Tests
             return Assert.Single(ForeverPriestHealingSpellbook.Create(tuning),
                 x => x.Key == "flash-heal").Effects[0].MinimumValue;
         }
-        Assert.Equal(680m * 1.03m, amount(1));
-        Assert.Equal(680m * 1.07m, amount(2));
-        Assert.Equal(680m * 1.10m, amount(3));
+        Assert.Equal(841.8m * 1.03m, amount(1));
+        Assert.Equal(841.8m * 1.07m, amount(2));
+        Assert.Equal(841.8m * 1.10m, amount(3));
     }
 
     [Fact]
@@ -153,7 +153,7 @@ public sealed class HealingPriestCharacterAndAiCp127Tests
         var improved = Assert.Single(ForeverPriestHealingSpellbook.Create(
             new ForeverPriestHealingTuning { SoulWarding = true }),
             s => s.Key == "power-word-shield");
-        Assert.Equal(old.ResourceCosts[0].Amount * .85m,
+        Assert.Equal(old.ResourceCosts[0].Amount * .40m,
             improved.ResourceCosts[0].Amount);
         Assert.Equal(0m, improved.CooldownSeconds);
     }

@@ -112,10 +112,10 @@ public sealed class Cp175ShadowPlagueCostTests
         h.At(4m,() => Assert.Equal(0m,h.Mana.RegenerationPerSecond));
         h.At(5.001m,() => Assert.Equal(10m,h.Mana.RegenerationPerSecond));
         h.Run();
-        Assert.Equal(867.5m,h.Mana.Current); // 1000 - 162.5 paid at 0 + 3 seconds * 10 after 5.
+        Assert.Equal(795m,h.Mana.Current); // 1000 - 235 paid at 0 + 3 seconds * 10 after 5.
         var wake = Assert.Single(h.ProcessedEvents,e => e.EffectKey == FiveSecondManaRegenerationProcessor.WakeKey);
         Assert.Equal(5m,wake.TimeSeconds);
-        Assert.Equal(-162.5m,Assert.Single(h.Context.Timeline,e => e.Type == CombatEventType.ResourceChanged && e.AbilityKey == "shadow-word-pain").Amount);
+        Assert.Equal(-235m,Assert.Single(h.Context.Timeline,e => e.Type == CombatEventType.ResourceChanged && e.AbilityKey == "shadow-word-pain").Amount);
         Assert.Equal(0m,Assert.Single(h.Context.Timeline,e => e.Type == CombatEventType.ResourceChanged && e.AbilityKey == Plague).Amount);
     }
 

@@ -6,7 +6,7 @@ namespace WarcraftSim.Data.Forever.Priest;
 
 /// <summary>
 /// Forever Priest healing toolkit for the CP126 integration scenarios.
-/// Amounts are explicit tuning inputs, NOT verified max-rank client values.
+/// Level-60 reference means and costs are documented in docs/audits/Forever-priest-tuning.md.
 /// Talent multipliers are kept in this class, not in Core's healing engine.
 /// </summary>
 public static class ForeverPriestHealingSpellbook
@@ -59,7 +59,7 @@ public static class ForeverPriestHealingSpellbook
             healing("greater-heal-heal", amountWithPower(t.GreaterHealAmount, .857m)));
         var heal = spell("heal", "Heal", reducedCost(t.HealCost),
             Math.Max(1.5m, 3m - t.DivineFuryRanks * .1m),
-            healing("heal-heal", amountWithPower(t.HealAmount, .857m)));
+            healing("heal-heal", amountWithPower(t.HealAmount, .857m * .55m)));
         var renewEffect = healing("renew-tick", amountWithPower(t.RenewTickAmount, .20m) *
             (1m + t.ImprovedRenewRanks * .05m) * instantScale, periodic: true);
         renewEffect.DurationSeconds = 15m;
@@ -69,7 +69,7 @@ public static class ForeverPriestHealingSpellbook
         var renew = spell("renew", "Renew", instantCost(t.RenewCost), 0m, renewEffect);
         // Weakened Soul applies to the selected target on a successful Shield.
         var shield = spell("power-word-shield", "Power Word: Shield",
-            instantCost(t.ShieldCost * (t.SoulWarding ? .85m : 1m)), 0m,
+            instantCost(t.ShieldCost * (t.SoulWarding ? .40m : 1m)), 0m,
             new AbilityEffectDefinition
             {
                 Key = "pws-absorb", EffectType = AbilityEffectTypes.Absorb,
@@ -95,9 +95,10 @@ public static class ForeverPriestHealingSpellbook
         var group = healing("prayer-of-healing-group", amountWithPower(t.PrayerOfHealingAmount, .286m));
         group.MaxTargets = 5; // group filter is a later roster requirement; currently team-limited
         var prayer = spell("prayer-of-healing", "Prayer of Healing", t.PrayerOfHealingCost, 3m, group);
-        var penanceTick = healing("penance-tick", amountWithPower(t.PenanceTickAmount, .143m));
+        // 1316991 heals per bolt. Cast 1316995 matches Improved Healing, not Mental Agility.
+        var penanceTick = healing("penance-tick", amountWithPower(t.PenanceTickAmount, .19m));
         penanceTick.ApplyOnChannelTick = true;
-        var penance = spell("penance", "Penance", instantCost(reducedCost(t.PenanceCost)), 0m, penanceTick);
+        var penance = spell("penance", "Penance", reducedCost(t.PenanceCost), 0m, penanceTick);
         penance.CooldownSeconds = 12m;
         // Forever client: immediate heal, then one tick each second over
         // two seconds; three effective heals, never a three-second channel.
@@ -124,24 +125,24 @@ public static class ForeverPriestHealingSpellbook
 
 public sealed class ForeverPriestHealingTuning
 {
-    public decimal FlashHealAmount { get; set; } = 680m;
-    public decimal FlashHealCost { get; set; } = 180m;
-    public decimal GreaterHealAmount { get; set; } = 1550m;
-    public decimal GreaterHealCost { get; set; } = 410m;
-    public decimal HealAmount { get; set; } = 920m;
-    public decimal HealCost { get; set; } = 230m;
-    public decimal RenewTickAmount { get; set; } = 145m;
-    public decimal RenewCost { get; set; } = 230m;
-    public decimal ShieldAbsorbAmount { get; set; } = 650m;
-    public decimal ShieldCost { get; set; } = 270m;
+    public decimal FlashHealAmount { get; set; } = 841.8m;
+    public decimal FlashHealCost { get; set; } = 380m;
+    public decimal GreaterHealAmount { get; set; } = 1960m;
+    public decimal GreaterHealCost { get; set; } = 710m;
+    public decimal HealAmount { get; set; } = 673.5m;
+    public decimal HealCost { get; set; } = 305m;
+    public decimal RenewTickAmount { get; set; } = 166m;
+    public decimal RenewCost { get; set; } = 410m;
+    public decimal ShieldAbsorbAmount { get; set; } = 928m;
+    public decimal ShieldCost { get; set; } = 500m;
     public decimal BindingHealAmount { get; set; } = 590m;
     public decimal BindingHealCost { get; set; } = 290m;
-    public decimal PrayerOfHealingAmount { get; set; } = 540m;
-    public decimal PrayerOfHealingCost { get; set; } = 540m;
-    public decimal PenanceTickAmount { get; set; } = 280m;
-    public decimal PenanceCost { get; set; } = 240m;
-    public decimal PrayerOfMendingAmount { get; set; } = 250m;
-    public decimal PrayerOfMendingCost { get; set; } = 240m;
+    public decimal PrayerOfHealingAmount { get; set; } = 649m;
+    public decimal PrayerOfHealingCost { get; set; } = 1070m;
+    public decimal PenanceTickAmount { get; set; } = 850m;
+    public decimal PenanceCost { get; set; } = 385m;
+    public decimal PrayerOfMendingAmount { get; set; } = 413m;
+    public decimal PrayerOfMendingCost { get; set; } = 390m;
     public int ImprovedRenewRanks { get; set; }
     public int ImprovedShieldRanks { get; set; }
     public int SpiritualHealingRanks { get; set; }

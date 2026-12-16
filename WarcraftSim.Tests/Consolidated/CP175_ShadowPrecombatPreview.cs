@@ -22,7 +22,12 @@ public sealed class Cp175ShadowPrecombatPreview
     [InlineData(2)]
     public void CanonicalSeededMechanicsPreserved(int mode)
     {
-        var r=new ShadowPriestSimRunner().Run(Request(mode));
+        // Replay the original CP175 calibration, including its explicit pre-update spell values.
+        var request = Request(mode);
+        request.Tuning = new() { MindBlastDamage = 490m, ShadowWordDeathDamage = 420m,
+            ShadowWordDeathMana = 245m, ShadowWordPainMana = 325m, DevouringPlagueMana = 790m,
+            ImprovedMindFlayGrowthPercent = 20m, ShadowWeavingDamagePerStackPercent = 2m };
+        var r=new ShadowPriestSimRunner().Run(request);
         var evidence=JsonSerializer.Serialize(new {r.DamageDone,r.HealingDone,r.EndingMana,
             r.MaximumMana,r.MaximumHealth,r.EndingHealth,r.SpellPower,r.SpellCritPercent,
             r.MaximumShadowWeavingStacks,r.PriestDied,r.DamageByAbility,r.Run.ProcessedEventCount});

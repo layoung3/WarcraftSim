@@ -18,6 +18,7 @@ public static class ForeverPriestShadowSpellbook
         if (spellPower < 0 || tuning.ShadowWordPainTick < 0 ||
             tuning.DevouringPlagueTick < 0 || tuning.MindBlastDamage < 0 ||
             tuning.MindFlayTick < 0 || tuning.ShadowWordDeathDamage < 0 ||
+            tuning.ImprovedMindFlayGrowthPercent is < 0m or > 100m ||
             tuning.MindBlastCooldownSeconds <= 0 || tuning.VampiricEmbraceHealingFraction is < 0m or > 1m)
             throw new ArgumentException("Invalid Shadow spell tuning.");
 
@@ -108,21 +109,23 @@ public static class ForeverPriestShadowSpellbook
 
 public sealed class ForeverPriestShadowTuning
 {
-    // Illustrative max-level spell bases; replace with client data/log calibration.
+    // Level-60 reference means and mana from the generated spell rows in docs/audits/Forever-priest-tuning.md.
     public decimal ShadowWordPainTick { get; set; } = 127m;
-    public decimal ShadowWordPainMana { get; set; } = 325m;
+    public decimal ShadowWordPainMana { get; set; } = 470m;
     public decimal DevouringPlagueTick { get; set; } = 106m;
-    public decimal DevouringPlagueMana { get; set; } = 790m;
-    public decimal MindBlastDamage { get; set; } = 490m;
+    public decimal DevouringPlagueMana { get; set; } = 985m;
+    public decimal MindBlastDamage { get; set; } = 490.2m;
     public decimal MindBlastMana { get; set; } = 350m;
     public decimal MindBlastCooldownSeconds { get; set; } = 8m;
     public decimal MindFlayTick { get; set; } = 130m;
     public decimal MindFlayMana { get; set; } = 205m;
-    public decimal ShadowWordDeathDamage { get; set; } = 420m;
-    public decimal ShadowWordDeathMana { get; set; } = 245m;
+    public decimal ShadowWordDeathDamage { get; set; } = 458m;
+    public decimal ShadowWordDeathMana { get; set; } = 340m;
     public decimal VampiricEmbraceMana { get; set; } = 40m;
     public decimal VampiricEmbraceHealingFraction { get; set; } = .20m;
-    public decimal ShadowWeavingDamagePerStackPercent { get; set; } = 2m;
+    public decimal ShadowWeavingDamagePerStackPercent { get; set; } = 3m;
+    // Leave null for the current talent curve. Explicit overrides support historical replays.
+    public decimal? ImprovedMindFlayGrowthPercent { get; set; }
     // Forever: 10% of the Priest's MAXIMUM health if the victim survives.
     // Kept as a tunable fraction for backward-compatible request shape.
     public decimal ShadowWordDeathBacklashFraction { get; set; } = .10m;

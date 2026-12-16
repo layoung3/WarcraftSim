@@ -135,7 +135,13 @@ public sealed class HolyPriestPreviewRunner
             if (request.UsePriestTalentBuild && rank("inner-focus",0)>0)
                 priest.AddAbility(ForeverPriestMajorCooldowns.InnerFocus());
             if (request.UsePriestTalentBuild && rank("power-infusion",0)>0)
-                priest.AddAbility(ForeverPriestMajorCooldowns.PowerInfusion());
+            {
+                if (string.IsNullOrWhiteSpace(request.PowerInfusionTargetKey) ||
+                    context.GetActor(request.PowerInfusionTargetKey) is not { } recipient ||
+                    recipient.TeamKey != priest.TeamKey)
+                    throw new ArgumentException("Power Infusion requires priest, tank or an existing raid member.");
+                priest.AddAbility(ForeverPriestMajorCooldowns.PowerInfusion(includeAlly: recipient != priest));
+            }
         }
 
         var auraManager = new AuraManager();
@@ -243,7 +249,7 @@ public sealed class HolyPriestPreviewRunner
                         ? rank("spiritual-healing", 0) switch
                             { 0 => 1m, 1 => 1.03m, 2 => 1.07m, _ => 1.10m }
                         : 1m + request.SpiritualHealingRanks * .05m;
-                    prayerHeal = (prayerHeal + (derived?.HealingPower ?? 0m) * .25m) * scale;
+                    prayerHeal = (prayerHeal + (derived?.HealingPower ?? 0m) * .429m) * scale;
                 }
                 processors.Add(new PrayerOfMendingProcessor(priest.Key,
                     prayerHeal, auraManager));
@@ -261,7 +267,7 @@ public sealed class HolyPriestPreviewRunner
         if (request.EnableHealer)
         {
             if (request.UsePriestTalentBuild && request.UseMajorCooldowns)
-                processors.Add(new PriestHealerCooldownUseProcessor(priest, executor));
+                processors.Add(new PriestHealerCooldownUseProcessor(priest, executor, request.PowerInfusionTargetKey));
             processors.Add(healer);
         }
         var run = new SimulationEngine(processors).Run(context, ctx =>
@@ -618,7 +624,8 @@ public sealed class HolyPriestPreviewRunner
             var empowered = major.IsInnerFocusEmpowering(ability) &&
                 deliveryType == CombatEffectDeliveryType.Direct &&
                 effect.EffectType == AbilityEffectTypes.DirectHealing;
-            var power = major.PowerInfusionActive(context) ? 1.2m : 1m;
+            // Including shield absorption is a provisional WoWSims assumption.
+            var power = PriestMajorCooldownProcessor.HasPowerInfusion(context, source) ? 1.2m : 1m;
             if (effect.CanCrit &&
                 (effect.EffectType == AbilityEffectTypes.DirectHealing ||
                  effect.EffectType == AbilityEffectTypes.PeriodicHealing) &&

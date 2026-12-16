@@ -19,21 +19,24 @@ public static class ForeverPriestMajorCooldowns
         ForbiddenSourceAuraKeys = ["priest-inner-focus"]
     };
 
-    // The effect is ally-compatible by client tooltip, but solo runners explicitly
-    // target self until party external-buff targeting is configured.
-    public static AbilityDefinition PowerInfusion(decimal baseMana = 1376m)
+    // 10060 buffs both the caster and a chosen friendly actor. Self casts apply it once.
+    public static AbilityDefinition PowerInfusion(decimal baseMana = 1376m, bool includeAlly = false)
     {
         if (baseMana <= 0m) throw new ArgumentOutOfRangeException(nameof(baseMana));
+        static AbilityEffectDefinition Buff(string key, string target) => new()
+        {
+            Key = key, EffectType = AbilityEffectTypes.ApplyAura,
+            TargetType = target, AuraKey = "priest-power-infusion",
+            DurationSeconds = 15m, ResolutionType = CombatResolutionTypes.AlwaysHits,
+            CanMiss = false, CanCrit = false
+        };
+        var effects = new List<AbilityEffectDefinition> { Buff("power-infusion-buff", AbilityTargetTypes.Self) };
+        if (includeAlly) effects.Add(Buff("power-infusion-ally", AbilityTargetTypes.Friendly));
         return new AbilityDefinition {
             Key = "power-infusion", Name = "Power Infusion", ClassKey = "priest",
             CooldownSeconds = 180m, GlobalCooldownSeconds = 1.5m,
             ResourceCosts = [new AbilityResourceCost {ResourceKey="mana",Amount=baseMana*.2m}],
-            Effects = [new AbilityEffectDefinition {
-                Key = "power-infusion-buff",EffectType=AbilityEffectTypes.ApplyAura,
-                TargetType=AbilityTargetTypes.Self,AuraKey="priest-power-infusion",
-                DurationSeconds=15m,ResolutionType=CombatResolutionTypes.AlwaysHits,
-                CanMiss=false,CanCrit=false
-            }],
+            Effects = effects,
             ForbiddenSourceAuraKeys = ["priest-power-infusion"]
         };
     }

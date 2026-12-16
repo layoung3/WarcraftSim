@@ -33,8 +33,10 @@ public sealed class PriestMajorCooldownProcessor : ICombatEventProcessor
         _focused && _reservedKey == ability.Key && ability.Effects.Any(x =>
             x.EffectType is AbilityEffectTypes.DirectDamage or AbilityEffectTypes.DirectHealing);
 
-    public bool PowerInfusionActive(SimulationContext ctx) =>
-        _priest.ActiveAuras.Any(a => a.Definition.Key == "priest-power-infusion" &&
+    public bool PowerInfusionActive(SimulationContext ctx) => HasPowerInfusion(ctx, _priest);
+
+    public static bool HasPowerInfusion(SimulationContext ctx, SimulationActorState actor) =>
+        actor.ActiveAuras.Any(a => a.Definition.Key == "priest-power-infusion" &&
             a.IsActiveAt(ctx.CurrentTimeSeconds));
 
     private void SetCosts(bool focused)
