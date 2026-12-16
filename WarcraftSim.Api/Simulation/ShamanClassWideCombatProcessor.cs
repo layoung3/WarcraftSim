@@ -69,7 +69,17 @@ public sealed class ShamanClassWideCombatProcessor : ICombatEventProcessor, IAbi
             execution.SourceActorKey==_actor.Key && _actor.Abilities.TryGetValue(execution.AbilityKey,out var state))
         {
             var cost=state.Definition.ResourceCosts.FirstOrDefault(x=>x.ResourceKey=="mana")?.Amount ?? 0m;
-            _casts[id]=(execution.AbilityKey,cost,Clearcast(context)&&IsDamageCast(execution.AbilityKey));
+            // EV-0180: an instant five-stack Bolt keeps Clearcasting. Chain
+            // Lightning keeps it while Ready is active but still casts for free.
+            var keep = execution.AbilityKey switch
+            {
+                "maelstrom-lightning-bolt" => true,
+                "lightning-bolt" => _reactive.CurrentMaelstromStacks == 5,
+                "chain-lightning" => _actor.ActiveAuras.Any(a => a.Definition.Key == "maelstrom-ready" &&
+                    a.IsActiveAt(context.CurrentTimeSeconds)),
+                _ => false
+            };
+            _casts[id]=(execution.AbilityKey,cost,!keep&&Clearcast(context)&&IsDamageCast(execution.AbilityKey));
         }
         if(ev.Type==CombatEventType.Damage && ev.TargetActorKey==_actor.Key && ev.Amount>0m)
             ApplyPushback(context);

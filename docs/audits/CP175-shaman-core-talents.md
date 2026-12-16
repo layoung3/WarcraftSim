@@ -129,3 +129,9 @@ No new branch, PR, deployment, release, merge, paid service or artifact deletion
 is part of this milestone. Full cross-tree class parity, broader equipment
 coverage, tanking/healing workflows and unresolved numerical provenance remain
 separate work.
+
+## Class-wide lightning costs and proc consumption
+
+Call of Thunder (16120) retains the five percentage points of critical chance and halves the cost of Lightning Bolt and Chain Lightning after Convection. The two cost factors multiply. Shocks are outside the mask. See the [generated effects](https://github.com/wowsims/forever/blob/7f10bcf381a8bcfce5163a0b66085293f05437fb/sim/core/spelldata/spells_auto_gen.go) and [cost modifier rules](https://github.com/wowsims/forever/blob/7f10bcf381a8bcfce5163a0b66085293f05437fb/sim/core/spell_mod.go).
+
+[EV-0180](https://github.com/wowsims/forever/blob/7f10bcf381a8bcfce5163a0b66085293f05437fb/docs/evidence/EV-0180-clearcasting-kept-at-five-maelstrom-weapon-stacks.md) observed Clearcasting retained on seven five-stack Bolts and five Ready Chain Lightning casts. The class-wide runner uses the state at cast start. A five-stack Bolt keeps Clearcasting even after Ready drops. Chain Lightning with Ready keeps the charge and casts free under Clearcasting. Without Clearcasting it costs its normal mana. Completing Chain Lightning or either Healing Wave removes Ready and leaves the stacks for Bolt. The limited logs include unexplained lower-stack exceptions, so ordinary lower-stack casts still spend the charge.

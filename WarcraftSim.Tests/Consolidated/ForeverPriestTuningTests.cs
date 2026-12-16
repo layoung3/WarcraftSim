@@ -1,3 +1,5 @@
+using WarcraftSim.Core.Simulation;
+using WarcraftSim.Core.Simulation.Healing;
 using WarcraftSim.Api.Simulation;
 using WarcraftSim.Core.Simulation.Engine;
 using WarcraftSim.Data.Forever.Priest;
@@ -77,5 +79,48 @@ public sealed class ForeverPriestTuningTests
         Assert.Equal(470m, Cost("shadow-word-pain"));
         Assert.Equal(985m, Cost("devouring-plague"));
         Assert.Equal(340m, Cost("shadow-word-death"));
+    }
+
+    [Theory]
+    [InlineData(0, 12, 12)]
+    [InlineData(3, 12, 15)]
+    [InlineData(5, 98, 100)]
+    public void HolySpecializationAddsHealingCritPoints(int rank, int baseline, int expected)
+    {
+        var request = new HolyPriestPreviewRequest {
+            EnableExtendedPriest = true, UsePriestTalentBuild = true, DurationSeconds = 10m,
+            PriestHealingCritPercent = baseline,
+            PriestTalents = new() { HolyPointsSpent = 6, Ranks = new() { ["holy-specialization"] = rank } }
+        };
+        var runner = new HolyPriestPreviewRunner();
+        Assert.Equal((decimal)expected, runner.Run(request).PriestHealingCritPercentUsed);
+        request.PriestTalents.Ranks["holy-specialization"] = 6;
+        Assert.Throws<ArgumentException>(() => runner.Run(request));
+    }
+
+    [Fact]
+    public void DivineAegisAddsToUnspentAbsorbAndReportsOnlyTheGain()
+    {
+        var ctx = new SimulationContext(new SimulationRunOptions {
+            Seed = 1, DurationSeconds = 30m, PrimaryActorKey = "priest", CaptureTimeline = true
+        });
+        var priest = new SimulationActorState { Key = "priest", Name = "Priest", Level = 60, TeamKey = "raid" };
+        priest.InitializeHealth(3000m);
+        ctx.AddActor(priest);
+        var absorbs = new AbsorbManager();
+        var aegis = new DivineAegisProcessor(priest.Key, .15m, absorbs);
+        void Crit() => aegis.Process(ctx, new CombatEvent {
+            Type = CombatEventType.Healing, IsCritical = true, RawAmount = 4000m,
+            SourceActorKey = priest.Key, TargetActorKey = priest.Key
+        });
+        Crit();
+        absorbs.ApplyDamage(ctx, priest, 200m);
+        Crit();
+        Assert.Equal(1000m, Assert.Single(priest.ActiveAbsorbs).RemainingAmount);
+        Crit();
+        Crit();
+        Assert.Equal(1200m, Assert.Single(priest.ActiveAbsorbs).RemainingAmount);
+        var run = new SimulationEngine([absorbs]).Run(ctx);
+        Assert.Equal(1400m, run.Timeline.Where(e => e.Type == CombatEventType.AbsorbApplied).Sum(e => e.Amount));
     }
 }

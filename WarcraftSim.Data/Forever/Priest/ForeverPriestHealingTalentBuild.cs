@@ -25,6 +25,7 @@ public sealed class ForeverPriestHealingTalentBuild
         ["inner-focus"] = ("discipline", 1, 10),
         ["power-infusion"] = ("discipline", 1, 30),
         ["divine-aegis"] = ("discipline", 3, 25),
+        ["holy-specialization"] = ("holy", 5, 0),
         ["improved-renew"] = ("holy", 3, 0),
         ["improved-power-word-shield"] = ("discipline", 3, 10),
         ["divine-fury"] = ("holy", 5, 10),

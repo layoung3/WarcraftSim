@@ -41,7 +41,8 @@ public sealed class HolyPriestPreviewRunner
                 rank("mental-strength", 0), rank("spiritual-guidance", 0))
             : null;
         decimal maximumMana = derived?.MaximumMana ?? request.PriestMaximumMana;
-        decimal healingCritPercent = derived?.HealingCritPercent ?? request.PriestHealingCritPercent;
+        decimal healingCritPercent = Math.Min(100m, (derived?.HealingCritPercent ?? request.PriestHealingCritPercent)
+            + rank("holy-specialization", 0));
         decimal spiritRegen = derived?.SpiritRegenerationPerSecond ?? request.PriestSpiritRegenPerSecond;
         decimal mp5 = derived?.ManaPerFiveSeconds ?? request.PriestMp5;
         decimal meditationFraction = request.UsePriestTalentBuild

@@ -33,7 +33,7 @@ internal sealed class PriestCombatIntegration
             request.PriestCharacter!, request.PriestStatAssumptions,
             rank("mental-strength"), rank("spiritual-guidance"));
         _maximumMana = _derived.MaximumMana;
-        _crit = _derived.HealingCritPercent;
+        _crit = Math.Min(100m, _derived.HealingCritPercent + rank("holy-specialization"));
         _spiritRegen = _derived.SpiritRegenerationPerSecond;
         _mp5 = _derived.ManaPerFiveSeconds;
     }

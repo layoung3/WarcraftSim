@@ -166,14 +166,17 @@ public sealed class ForeverEnhancementShamanReactiveProcessor : ICombatEventProc
                 UpdateFarseer(context, actor);
             }
         }
-        // A five-stack proc can expire unspent; do not lock future proc generation.
-        if (_maelstromStacks == 5 &&
+        // EV-0180 distinguishes the Ready marker from the underlying stacks.
+        // Class-wide stack expiry is managed by the independent timer above.
+        if (!_classWide && _maelstromStacks == 5 &&
             !actor.ActiveAuras.Any(a => a.Definition.Key == "maelstrom-ready" &&
                 a.IsActiveAt(context.CurrentTimeSeconds)))
             _maelstromStacks = 0;
         if (e.Type == CombatEventType.AbilityCastCompleted &&
             e.SourceActorKey == _actorKey)
         {
+            if (_classWide && e.AbilityKey is "chain-lightning" or "healing-wave" or "lesser-healing-wave")
+                _auras.RemoveAuras(context, actor, "maelstrom-ready", actor.Key);
             if (e.AbilityKey == "maelstrom-lightning-bolt")
             {
                 MaelstromInstantBolts++;

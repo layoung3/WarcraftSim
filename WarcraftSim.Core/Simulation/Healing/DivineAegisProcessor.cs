@@ -29,8 +29,26 @@ public sealed class DivineAegisProcessor : ICombatEventProcessor
             string.IsNullOrWhiteSpace(e.TargetActorKey)) return;
         var target = context.GetActor(e.TargetActorKey);
         if (target is not { IsAlive: true }) return;
-        _absorbs.ApplyAbsorb(context, target, "divine-aegis", "Divine Aegis",
-            e.RawAmount!.Value * _healingFraction, 12m, AbsorbStackingMode.Refresh,
-            1, _healerKey, "divine-aegis", "divine-aegis-absorb");
+        var healer = context.GetActor(_healerKey);
+        if (healer is null || _healingFraction == 0m) return;
+        // 431622 effect 2 caps the unspent shield at 20 per caster level.
+        // Only the increase counts as shielding. At cap refresh expiry with no gain.
+        var active = target.ActiveAbsorbs.FirstOrDefault(a => a.AbsorbKey == "divine-aegis" &&
+            string.Equals(a.SourceActorKey, _healerKey, StringComparison.OrdinalIgnoreCase) &&
+            a.IsActiveAt(context.CurrentTimeSeconds));
+        var remaining = active?.RemainingAmount ?? 0m;
+        var gain = Math.Min(e.RawAmount!.Value * _healingFraction, 20m * healer.Level - remaining);
+        if (active is null)
+            _absorbs.ApplyAbsorb(context, target, "divine-aegis", "Divine Aegis",
+                gain, 12m, AbsorbStackingMode.Refresh, 1, _healerKey, "divine-aegis", "divine-aegis-absorb");
+        else
+        {
+            _absorbs.ApplyAbsorb(context, target, "divine-aegis", "Divine Aegis",
+                gain > 0m ? gain : remaining, 12m, AbsorbStackingMode.Stack,
+                gain > 0m ? 2 : 1, _healerKey, "divine-aegis", "divine-aegis-absorb");
+            // Merge the incremental application into a single consumable pool.
+            active.Stacks = 1;
+            active.MaximumAmount = active.RemainingAmount;
+        }
     }
 }
