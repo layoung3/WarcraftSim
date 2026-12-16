@@ -27,11 +27,11 @@ public sealed class PaladinSimRunner
         var condition=key switch {
             "spiritual-focus"=>"Incoming damaging events during Flash of Light, Holy Light or Light's Vigil hard casts.",
             "reverence"=>"Explicit nonzero Spirit-regeneration scenario input while inside the shared five-second rule.",
-            "illumination"=>"Critical qualifying direct heal, including overhealing; one refund roll per execution.",
+            "illumination"=>"Critical heals including overheals have a 20% chance per rank to restore 70% of base cost. One roll per execution.",
             "divine-favor"=>"Next Holy Light, Flash of Light or offensive/friendly Holy Shock; consumed after resolution.",
             "divine-precision"=>"Holy spell hit resolution and explicit incoming silence events; Judgement retains ranged hit classification.",
             "infusion-of-light"=>"Critical Holy Shock or Flash of Light followed by Holy Light within 15 seconds.",
-            "oath-of-light"=>"One explicitly selected friendly or self target; current level-60 source bonuses.",
+            "oath-of-light"=>"Free for one friendly target or self for one hour. Adds 600 to Holy Light and Holy Shock healing and 350 to Flash of Light at level 60.",
             "consecrated-ground"=>"First four stable enemy targets within active Consecration; further enemies retain base ticks.",
             "boundless-light"=>"Friendly Holy Shock target lacks this Paladin's active Oath of Light.",
             "lights-vigil"=>"Explicit living friendly party target; mark followed by Holy Shock; bounded party is player plus configured ally.",

@@ -2,6 +2,19 @@
 
 This ledger supports one class-wide Holy/Protection/Retribution implementation. Allocation legality, runtime component coverage and source confidence are independent. A number with a provisional source can execute; a missing event consumer must be reported as missing or partial regardless of the quality of its tooltip.
 
+## December 16 healing update
+
+The level-60 simulator supersedes the November values below for four Holy mechanics. Sources are the [generated spells and rank curves](https://github.com/wowsims/forever/blob/7f10bcf381a8bcfce5163a0b66085293f05437fb/sim/core/spelldata/spells_auto_gen.go), [effect ranges](https://github.com/wowsims/forever/blob/7f10bcf381a8bcfce5163a0b66085293f05437fb/sim/core/spelldata/effect.go) and [Holy talents](https://github.com/wowsims/forever/blob/7f10bcf381a8bcfce5163a0b66085293f05437fb/sim/paladin/talents_holy.go). These are simulator and client data. Independent live verification is still needed.
+
+| Mechanic | Applied values |
+| --- | --- |
+| Holy Shock | Heal 25903 has base 768 and variance 0.0789473653. Rounding the endpoints gives 738–798. The shared engine samples between those endpoints. It does not reproduce WoWSims’ pre-rounding distribution. Hostile 25902 remains 334–362. |
+| Light’s Vigil | Rank 3 costs 1,070 mana. The one-refund-per-party-cast policy remains provisional. |
+| Oath of Light | Free, lasts 3,600 seconds, and adds 600 to Holy Light, 350 to Flash of Light and 600 to Holy Shock healing at level 60. |
+| Illumination | The 20210 rank curve gives a 20% chance per rank to refund 70% of the base mana cost at every rank. This supersedes the unscaled 50-point effect. |
+
+Infusion of Light still triggers from critical Flash of Light or Holy Shock. The trigger resides on talent 426065. The 15-second buff 437063 reduces the next Holy Light cast time by 0.5 seconds per rank.
+
 ## Reproduction and provenance
 
 `CP175-paladin-source-ledger.json` pins 38 retained inputs with URL, retrieval/capture time, actual byte count, SHA-256, source kind and supported fields. `CP175-paladin-source-facts.json` contains the compact extraction: 51 talent nodes (17 per tree), 61 spellbook groups including explicitly removed groups, and 120 selected spell/effect records. The spellbook groups are an inventory, not a claim that every group is executable. Raw source documents stay in the retained evidence directory, outside the project tree.

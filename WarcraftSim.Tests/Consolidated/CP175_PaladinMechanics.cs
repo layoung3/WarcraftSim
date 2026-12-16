@@ -103,7 +103,7 @@ public sealed partial class Cp175PaladinMechanics
         r.InitialManaPercent=50m;r.InitialHealthPercent=100m;r.DurationSeconds=6m;
         var result=Run(r);var heals=Events(result,"flash-of-light",CombatEventType.Healing);
         Assert.NotEmpty(heals);Assert.All(heals,e=>{Assert.True(e.IsCritical);Assert.Equal(0m,e.Amount);Assert.True(e.OverhealingAmount>0m);});
-        Assert.Equal(heals.Length*70m,Metric(result,"illumination-mana"));
+        Assert.Equal(heals.Length*98m,Metric(result,"illumination-mana"));
         Assert.Equal(heals.Length,Metric(result,"illumination-procs"));
         var removed=Copy(r);removed.Talents.Ranks["illumination"]=0;
         Assert.Equal(0m,Metric(Run(removed),"illumination-mana"));
@@ -129,30 +129,49 @@ public sealed partial class Cp175PaladinMechanics
         Assert.Equal(565m*(1m-.2m*rank),Spent(Run(r),"consecration"));
     }
 
-    [Fact]
-    public void DivineFavorIsConsumedAndInfusionShortensOnlyTheNextHolyLight()
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void DivineFavorIsConsumedAndInfusionShortensOnlyTheNextHolyLight(int rank)
     {
-        var r=Request(("divine-favor",1),("infusion-of-light",2),("holy-shock",1));
+        var r=Request(("divine-favor",1),("infusion-of-light",rank),("holy-shock",1));
         r.CustomPriority=["divine-favor","holy-shock-heal","holy-light"];r.DurationSeconds=7m;
         var run=Run(r);var shock=Assert.Single(Events(run,"holy-shock-heal",CombatEventType.Healing));Assert.True(shock.IsCritical);
         var starts=Events(run,"holy-light",CombatEventType.AbilityCastStarted);
         var ends=Events(run,"holy-light",CombatEventType.AbilityCastCompleted);
         Assert.True(starts.Length>=2);Assert.True(ends.Length>=2);
-        Assert.Equal(1.5m,ends[0].TimeSeconds-starts[0].TimeSeconds);
+        Assert.Equal(2.5m-.5m*rank,ends[0].TimeSeconds-starts[0].TimeSeconds);
         Assert.Equal(2.5m,ends[1].TimeSeconds-starts[1].TimeSeconds);
         Assert.Contains(run.Run.Timeline,e=>e.Type==CombatEventType.AuraRemoved&&e.AbilityKey=="divine-favor");
     }
 
     [Fact]
-    public void OathUsesTheCurrentLevelSixtyBonusOnItsActualTargetAndReversesOnRemoval()
+    public void DecemberHolyShockHealHasItsOwnRangeAndOathIsFreeForAnHour()
     {
-        var a=Request(("oath-of-light",1));a.CustomPriority=["oath-of-light","flash-of-light"];a.DurationSeconds=3.1m;
-        var b=Copy(a);b.CustomPriority=["flash-of-light"];
-        var oathed=Events(Run(a),"flash-of-light",CombatEventType.Healing).First();
-        var baseline=Events(Run(b),"flash-of-light",CombatEventType.Healing).First();
-        Assert.Equal(ForeverPaladinSourceData.OathFlashOfLightAt60*(1m+.04m*a.Talents.Rank("healing-light")),oathed.RawAmount-baseline.RawAmount);
+        var r=Request(("holy-shock",1),("oath-of-light",1),("healing-light",0));
+        var book=PaladinSpellbook.Create(r,"none",false,2000m,10000m);
+        var oath=book.Single(a=>a.Key=="oath-of-light");
+        Assert.Empty(oath.ResourceCosts);
+        Assert.Equal(3600m,Assert.Single(oath.Effects).DurationSeconds);
+        var heal=Assert.Single(book.Single(a=>a.Key=="holy-shock-heal").Effects);
+        var hostile=Assert.Single(book.Single(a=>a.Key=="holy-shock").Effects);
+        Assert.Equal((738m,798m,.429m),(heal.MinimumValue,heal.MaximumValue,heal.ScalingCoefficient));
+        Assert.Equal((334m,362m,.429m),(hostile.MinimumValue,hostile.MaximumValue,hostile.ScalingCoefficient));
+    }
+
+    [Theory]
+    [InlineData("holy-light",600)]
+    [InlineData("flash-of-light",350)]
+    [InlineData("holy-shock-heal",600)]
+    public void OathUsesTheCurrentLevelSixtyBonusOnItsActualTargetAndReversesOnRemoval(string heal,int bonus)
+    {
+        var a=Request(("oath-of-light",1),("holy-shock",1));a.CustomPriority=["oath-of-light",heal];a.DurationSeconds=4.1m;
+        var b=Copy(a);b.CustomPriority=[heal];
+        var oathed=Events(Run(a),heal,CombatEventType.Healing).First();
+        var baseline=Events(Run(b),heal,CombatEventType.Healing).First();
+        Assert.Equal(bonus*(1m+.04m*a.Talents.Rank("healing-light")),oathed.RawAmount-baseline.RawAmount);
         a.FriendlyTargetEnabled=true;a.OathTarget="friendly";
-        Assert.Equal(baseline.RawAmount,Events(Run(a),"flash-of-light",CombatEventType.Healing).First().RawAmount);
+        Assert.Equal(baseline.RawAmount,Events(Run(a),heal,CombatEventType.Healing).First().RawAmount);
     }
 
     [Fact]
@@ -165,7 +184,8 @@ public sealed partial class Cp175PaladinMechanics
         Assert.Equal(2,pulses.Length);Assert.Equal(new[]{"friendly","paladin"},pulses.Select(e=>e.TargetActorKey).OrderBy(x=>x));
         Assert.All(pulses,e=>Assert.True(e.Amount>0m));Assert.Equal(1m,Metric(result,"lights-vigil-holy-shock-resets"));
         var shocks=Events(result,"holy-shock-heal",CombatEventType.Healing);Assert.True(shocks.Length>=2);
-        Assert.Equal(670m+162.5m*shocks.Length,Metric(result,"illumination-mana"));
+        Assert.Equal(1070m,Spent(result,"lights-vigil"));
+        Assert.Equal(749m+227.5m*shocks.Length,Metric(result,"illumination-mana"));
         Assert.Single(pulses.Select(x=>x.AbilityExecutionId).Distinct());
         Assert.DoesNotContain(pulses[0].AbilityExecutionId,shocks.Select(x=>x.AbilityExecutionId));
     }

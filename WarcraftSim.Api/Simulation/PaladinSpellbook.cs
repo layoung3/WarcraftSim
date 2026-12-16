@@ -14,7 +14,7 @@ public static class PaladinSpellbook
     internal static readonly IReadOnlyDictionary<string,decimal> SealCosts=new Dictionary<string,decimal>
     { ["righteousness"]=200m,["fury"]=200m,["light"]=210m,["wisdom"]=200m,["justice"]=-.13m,["crusader"]=160m,["command"]=210m };
     internal static decimal SealCost(string seal,decimal baseMana)=>SealCosts[seal]<0m?-SealCosts[seal]*baseMana:SealCosts[seal];
-    internal static decimal BaseHealCost(string action)=>action switch {"holy-light"=>660m,"flash-of-light"=>140m,"holy-shock-heal"=>325m,"lights-vigil" or "lights-vigil-heal"=>1340m,_=>0m};
+    internal static decimal BaseHealCost(string action)=>action switch {"holy-light"=>660m,"flash-of-light"=>140m,"holy-shock-heal"=>325m,"lights-vigil" or "lights-vigil-heal"=>ForeverPaladinSourceData.LightsVigilManaCost,_=>0m};
 
     public static List<AbilityDefinition> Create(PaladinSimRequest r,string weaponKind,bool shield,decimal baseMana,decimal maxHealth)
     {
@@ -68,18 +68,18 @@ public static class PaladinSpellbook
             favor.IsOffGlobalCooldown=true;
         }
         if(rank("oath-of-light")>0)
-            action("oath-of-light",.08m*baseMana,effects:[AuraEffect("paladin-oath-of-light",300m,AbilityTargetTypes.Friendly)]);
+            action("oath-of-light",effects:[AuraEffect("paladin-oath-of-light",ForeverPaladinSourceData.OathDurationSeconds,AbilityTargetTypes.Friendly)]);
         if(rank("holy-shock")>0)
         {
             foreach(var key in new[]{"holy-shock","holy-shock-heal"})
             {
                 var shock=action(key,325m,10m,effects:[key=="holy-shock"?Damage("holy-shock-damage",334m,362m,ForeverPaladinSourceData.DirectHolySpellPower):
-                    Heal("holy-shock-heal",307m*light,333m*light,ForeverPaladinSourceData.DirectHolySpellPower*light)]);
+                    Heal("holy-shock-heal",ForeverPaladinSourceData.HolyShockHealingMinimumAt60*light,ForeverPaladinSourceData.HolyShockHealingMaximumAt60*light,ForeverPaladinSourceData.DirectHolySpellPower*light)]);
                 shock.SharedCooldownGroupKey="paladin-holy-shock";shock.SharedCooldownSeconds=10m;
             }
         }
         if(rank("lights-vigil")>0&&r.FriendlyTargetEnabled)
-            action("lights-vigil",1340m,6m,1.5m,[AuraEffect("paladin-lights-vigil",30m,AbilityTargetTypes.Friendly)]);
+            action("lights-vigil",BaseHealCost("lights-vigil"),6m,1.5m,[AuraEffect("paladin-lights-vigil",30m,AbilityTargetTypes.Friendly)]);
         if(rank("holy-shield")>0&&shield)
             action("holy-shield",240m,10m,effects:[AuraEffect("paladin-holy-shield",10m)]);
         var sacred=30m*rank("sacred-duty");

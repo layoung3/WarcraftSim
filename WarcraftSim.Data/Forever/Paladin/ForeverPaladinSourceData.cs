@@ -44,11 +44,18 @@ public static class ForeverPaladinSourceData
     public const decimal JudgementOfRighteousnessMaximumAt60 = 186.2m;
     public const decimal JudgementOfFuryMinimumAt60 = 153.38m;
     public const decimal JudgementOfFuryMaximumAt60 = 167.38m;
-    public const decimal OathHolyLightAt60 = 400m;
-    public const decimal OathFlashOfLightAt60 = 115m;
-    // The client float32 coefficient is 3.833329916; its non-damage aura
-    // amount floors to 229 at 60. The mirror's rounded 230 is not consumed.
-    public const decimal OathHolyShockAt60 = 229m;
+    // December healing overlay, WoWSims Forever 7f10bcf381a8bcfce5163a0b66085293f05437fb.
+    // Spell 25903 has base 768 and variance 0.0789473653. Round the endpoints
+    // of base ± half the spread. The hostile child 25902 is unchanged.
+    public const decimal HolyShockHealingMinimumAt60 = 738m;
+    public const decimal HolyShockHealingMaximumAt60 = 798m;
+    public const decimal LightsVigilManaCost = 1070m;
+    public const decimal OathDurationSeconds = 3600m;
+    public const decimal OathHolyLightAt60 = 600m;
+    public const decimal OathFlashOfLightAt60 = 350m;
+    public const decimal OathHolyShockAt60 = 600m;
+    // Spell 20210's rank curve overrides the older unscaled base effect.
+    public const decimal IlluminationRefundFraction = .70m;
     public const decimal SealCrusaderAttackPowerAt60 = 325m;
     public const decimal SealCrusaderHasteFraction = .40m;
     public const decimal FuryAbsorbFraction = .50m;

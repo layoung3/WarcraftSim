@@ -363,7 +363,7 @@ internal sealed class PaladinCombatProcessor : ICombatEventProcessor
             if(PaladinSpellbook.BaseHealCost(e.AbilityKey??"")>0m&&Rank("illumination")>0&&
                 (e.AbilityExecutionId is not Guid id||_illuminationExecutions.Add(id))&&Roll(c,20m*Rank("illumination")))
             {
-                GainMana(c,_actor,"illumination",PaladinSpellbook.BaseHealCost(e.AbilityKey!)*.5m);Count("illumination-procs");
+                GainMana(c,_actor,"illumination",PaladinSpellbook.BaseHealCost(e.AbilityKey!)*ForeverPaladinSourceData.IlluminationRefundFraction);Count("illumination-procs");
             }
         }
     }
