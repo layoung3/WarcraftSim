@@ -3,6 +3,7 @@ import unittest
 from unittest.mock import Mock
 
 from forever_wcl import collect, match
+from mage_benchmark_logs import qualify, summarize_events
 
 
 class RankedCasts(unittest.TestCase):
@@ -38,6 +39,42 @@ class RankedCasts(unittest.TestCase):
         self.assertIsNone(match(self.report, self.candidate, 3342, "Fire"))
         self.report["masterData"]["actors"].append(dict(name="Example", id=8, subType="Mage"))
         self.assertIsNone(match(self.report, self.candidate, 3337, "Fire"))
+
+
+    def test_benchmark_requires_gear_and_exact_kill_with_95_floor(self):
+        self.player.update(rankPercent=95)
+        self.fight.update(duration=280)
+        gear = [dict(id=226929+i, itemLevel=62) for i in range(17)]
+        reference = {i["id"] for i in gear}
+        self.report["events"] = dict(data=[dict(sourceID=7, fight=9, gear=gear)])
+
+        def check():
+            return qualify(self.report, self.candidate, 3337, "Fire", reference)
+
+        self.assertEqual(check()["shared"], 16)
+        self.assertIsNone(match(self.report, self.candidate, 3337, "Fire"))
+        self.player.update(rankPercent=94.99)
+        self.assertIsNone(check())
+        self.player.update(rankPercent=95)
+        self.fight.update(duration=279)
+        self.assertIsNone(check())
+        self.fight.update(duration=280)
+        gear[0]["itemLevel"] = 101
+        self.assertIsNone(check())
+        gear[0]["itemLevel"] = 62
+        reference.clear()
+        self.assertIsNone(check())
+
+    def test_snapshot_separates_instances_and_ignores_foreign_casts(self):
+        row = dict(startMs=50, source=7, fight=9)
+        cast = dict(type="cast", timestamp=51, sourceID=7, fight=9, abilityGameID=10199,
+                    classResources=[dict(type=0, amount=800, max=900)], spellPower=555)
+        hit = dict(cast, type="damage", targetID=11, amount=240)
+        result = summarize_events(row, [dict(cast, fight=8), dict(cast, sourceID=1), cast,
+                                        hit, dict(hit, targetInstance=2, amount=80)])
+        self.assertEqual(result["casts"], [[1, 10199, 800, 900, 555]])
+        self.assertEqual(result["secondaryShare"], 25)
+        self.assertEqual(result["damage"], {10199: 320})
 
 
 if __name__ == "__main__":

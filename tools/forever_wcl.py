@@ -9,7 +9,7 @@ from export_wcl_casts import client, casts
 SPECS = ("Arcane", "Fire", "Frost")
 
 
-def match(report, candidate, encounter, spec):
+def match(report, candidate, encounter, spec, minimum_rank=99):
     """A character ID is not a report actor ID. Require an unambiguous match."""
     fight = candidate["report"]["fightID"]
     rows = [r for r in report["rankings"]["data"] if r["fightID"] == fight
@@ -25,7 +25,7 @@ def match(report, candidate, encounter, spec):
     if len(players) != 1 or len(actors) != 1:
         return None
     rank = players[0].get("rankPercent")
-    if not isinstance(rank, (int, float)) or not 99 <= rank <= 100:
+    if not isinstance(rank, (int, float)) or not minimum_rank <= rank <= 100:
         return None
     return actors[0], rank, players[0]["amount"], row
 
