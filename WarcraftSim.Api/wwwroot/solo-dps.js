@@ -1551,6 +1551,7 @@ const magePriorityOptions=[
  ['useCombustion','Combustion','combustion'],
  ['useFrostfireBolt','Frostfire Bolt filler'],
  ['useScorch','Maintain Improved Scorch or use Scorch as filler if untalented',null,'fire'],
+ ['useScorchFiller','Replace Fireball with Scorch (adaptive Fire, enable Scorch and disable Frostfire Bolt)',null,'fire'],
  ['useEvocation','Evocation for mana']
 ];
 function saveConfig(){return {schema:'warcraftsim.solo-dps-build',version:1,itemizedMode,classKey:$('classKey').value,specialization:$('spec').value,race:$('race').value,provisional:$('provisional').checked,gear:cfg.equipment,modifiers:cfg.effects,
@@ -1758,6 +1759,8 @@ function renderPriorityConditions(){
   ['lifeTapAboveHealthPercent','Life Tap above health (%)']
  ]:[];
  if(cls==='mage'){
+  let scorchFiller;
+  const syncFiller=()=>{if(scorchFiller)scorchFiller.disabled=!request.useScorch||request.useFrostfireBolt;};
   for(const [key,name,talent,spec] of [['useArcanePower','Use learned Arcane Power','arcane-power'],
    ['usePresenceOfMind','Use learned Presence of Mind','presence-of-mind'],...magePriorityOptions]){
    if(spec && spec!==$('spec').value)continue;
@@ -1765,9 +1768,11 @@ function renderPriorityConditions(){
    const label=document.createElement('label');label.className='check-row';
    const control=document.createElement('input');control.type='checkbox';control.checked=!!request[key];
    control.id=key;control.setAttribute('aria-label',name);
+   if(key==='useScorchFiller'){scorchFiller=control;syncFiller();}
    control.addEventListener('change',async()=>{const prior=request[key];request[key]=control.checked;
     try{await previewPriority();buildDirty=true;}
     catch(error){request[key]=prior;control.checked=prior;note('Mage priority rejected: '+error.message);}
+    syncFiller();
    });
    label.append(control,document.createTextNode(' '+name));root.append(label);
   }

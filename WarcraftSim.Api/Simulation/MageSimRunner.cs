@@ -1296,6 +1296,8 @@ public sealed class MageSimRunner
                             _actor.Abilities["arcane-blast"].Definition.CastTimeSeconds ||
                          !wrathReady && manaPercent>=20m+1.3m*remaining),
                     "scorch" when arcaneFire => true,
+                    "scorch" when entry == _rotation.Entries[^1] &&
+                        MageAdaptiveRotation.UsesScorchFiller(_r) => true,
                     "evocation" => _r.UseEvocation &&
                         (_r.RotationPolicy=="legacy" || remaining>9m),
                     "arcane-missiles" => _r.CustomPriority.Count>0 || barrage,

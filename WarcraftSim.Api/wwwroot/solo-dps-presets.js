@@ -29,7 +29,7 @@ const ForeverMagePresets=(()=>{
    arcaneMissilesRank:name==='Arcane Fire'?7:8,
    prePullSpell:{arcane:'arcane-wrath',fire:'pyroblast',frost:'frostbolt'}[spec],
    useArcanePower:!!ranks['arcane-power'],usePresenceOfMind:!!ranks['presence-of-mind'],
-   useScorch:!!ranks['improved-scorch'],useCombustion:!!ranks.combustion,
+   useScorch:!!ranks['improved-scorch'],useScorchFiller:false,useCombustion:!!ranks.combustion,
    useFrostfireBolt:name==='Frostfire Bolt',useColdSnap:!!ranks['cold-snap'],
    useIceBarrier:!!ranks['ice-barrier'],useMageArmor:true,useEvocation:true,
    useArcaneExplosion:false,useFlamestrike:false,useBlastWave:false,useFrostNova:false,useBlizzard:false

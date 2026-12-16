@@ -37,6 +37,46 @@ public sealed class ForeverMageFireBlastTiming
     }
 
     [Fact]
+    public void ScorchFillerKeepsArcaneRefreshAndBarrageAfterScorchStacks()
+    {
+        var r=Fire();
+        r.UseScorchFiller=true;
+        r.Talents.Ranks["arcane-blast"]=1;
+        r.Talents.Ranks["missile-barrage"]=2;
+        r.Tuning.MissileBarrageArcaneBlastChancePercent=100m;
+        r.Tuning.MissileBarrageOtherChancePercent=0m;
+        r.DurationSeconds=35m;
+        r.Character.BaseStats.Values["intellect"]=2000m;
+        var casts=new MageSimRunner().Run(r).Run.Timeline
+            .Where(e=>e.Type==CombatEventType.AbilityCastStarted).Select(e=>e.AbilityKey).ToList();
+        Assert.DoesNotContain("fireball",casts);
+        Assert.Equal(5,casts.TakeWhile(k=>k!="arcane-blast").Count(k=>k=="scorch"));
+        Assert.Contains("arcane-blast",casts);
+        Assert.Contains("arcane-missiles",casts);
+        Assert.Contains("scorch",casts.SkipWhile(k=>k!="arcane-missiles"));
+    }
+
+    [Fact]
+    public void ScorchFillerRespectsOtherRotationChoices()
+    {
+        var r=Fire();
+        r.UseScorchFiller=true;
+        string Filler()=>MageAdaptiveRotation.Build(r).Entries[^1].AbilityKey;
+        Assert.Equal("scorch",Filler());
+        r.UseFrostfireBolt=true;
+        Assert.Equal("frostfire-bolt",Filler());
+        r.UseFrostfireBolt=false;
+        r.UseScorch=false;
+        Assert.Equal("fireball",Filler());
+        r.UseScorch=true;
+        r.RotationPolicy="legacy";
+        Assert.Equal("fireball",Filler());
+        r.RotationPolicy="adaptive";
+        r.CustomPriority=["fireball"];
+        Assert.Equal("fireball",Filler());
+    }
+
+    [Fact]
     public void AdaptiveFireBridgesLastSlotAfterFiveScorchesAndKeepsFireball()
     {
         var r=Fire();

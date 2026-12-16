@@ -9,6 +9,7 @@ for(const {talents,flags,spec} of choices){
  assert.equal(Object.values(talents.ranks).reduce((a,b)=>a+b,0),51);
  assert.equal(flags.useFrostfireBolt,talents.firePointsSpent===29);
  assert.equal(flags.useScorch,spec==='fire');
+ assert.equal(flags.useScorchFiller,false);
  assert.equal(flags.useIceBarrier,spec==='frost');
 }
 async function verifyApplication(){
@@ -28,6 +29,17 @@ async function verifyApplication(){
  assert.equal(elements.mageArmor.checked,true);
  assert.equal(elements.mageMissilesRank.value,'7');
  assert.equal(c.request.arcaneMissilesRank,7);
+ const fire=environment();
+ fire.elements.spec.value='fire';
+ await fire.c.loadPreset();
+ fire.c.request.useScorch=true;
+ fire.c.request.useScorchFiller=true;
+ const saved=JSON.parse(JSON.stringify(fire.c.saveConfig()));
+ assert.equal(saved.encounter.magePriority.useScorchFiller,true);
+ fire.c.request.useScorchFiller=false;
+ await fire.c.applyConfig(saved);
+ assert.equal(fire.c.request.useScorchFiller,true);
+ assert.equal(fire.c.request.useScorch,true);
  const before=JSON.stringify(c.request);
  failures.set('/api/forever/talents/mage/arcane/validate','Rejected setup');
  await assert.rejects(c.applyMagePreset(choices[0]),/Rejected setup/);

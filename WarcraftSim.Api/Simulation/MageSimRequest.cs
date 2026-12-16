@@ -56,6 +56,8 @@ public sealed class MageSimRequest
     public List<MagePreparationAction> PrePullActions { get; set; } = [];
     public bool UseMageArmor { get; set; }
     public bool UseScorch { get; set; }
+    // Deep Fire can maintain Improved Scorch and also use it in every filler slot.
+    public bool UseScorchFiller { get; set; }
     public bool UseFrostfireBolt { get; set; }
     public bool UseIgnite { get; set; } = true;
     public bool UseHeatingUp { get; set; } = true;

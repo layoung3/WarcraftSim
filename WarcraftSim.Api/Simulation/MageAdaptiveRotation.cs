@@ -13,6 +13,14 @@ public static class MageAdaptiveRotation
         request.ProjectileMode == "distance" && request.ProjectileDistanceYards is >= 0m and <= 10m &&
         request.RotationPolicy == "adaptive" && request.CustomPriority.Count == 0;
 
+    private static bool FrostDominates(MageSimRequest r) =>
+        r.Talents.FrostPointsSpent>r.Talents.FirePointsSpent &&
+        r.Talents.FrostPointsSpent>r.Talents.ArcanePointsSpent;
+
+    internal static bool UsesScorchFiller(MageSimRequest r) =>
+        r.Specialization=="fire" && r.RotationPolicy=="adaptive" && r.CustomPriority.Count==0 &&
+        r.UseScorch && r.UseScorchFiller && !r.UseFrostfireBolt && !FrostDominates(r);
+
     internal static bool UsesArcaneFire(MageSimRequest r) =>
         r.Specialization=="arcane" && r.RotationPolicy=="adaptive" && r.CustomPriority.Count==0 &&
         r.UseHeatingUp && !r.UseFrostfireBolt && r.Talents.Rank("heating-up")>0 &&
@@ -83,14 +91,18 @@ public static class MageAdaptiveRotation
                 if(r.UseHeatingUp&&r.Talents.Rank("heating-up")>0&&r.Talents.Rank("pyroblast")>0)
                     actions.Add("pyroblast");
                 actions.Add("fire-blast");
-                if(r.UseScorch && !frostfireScorch) actions.Add("scorch");
+                var scorchFiller=UsesScorchFiller(r);
+                if(r.UseScorch && !frostfireScorch &&
+                    (!scorchFiller || r.Talents.Rank("improved-scorch")>0)) actions.Add("scorch");
                 if(r.RotationPolicy=="adaptive" && !r.UseFrostfireBolt)
                 {
                     if(r.Talents.Rank("arcane-blast")>0)actions.Add("arcane-blast");
                     if(r.UseMissileBarrage && r.Talents.Rank("missile-barrage")>0)
                         actions.Add("arcane-missiles");
                 }
-                actions.Add(r.UseFrostfireBolt?"frostfire-bolt":"fireball");
+                // The earlier Scorch builds vulnerability. The final filler
+                // must leave both Arcane Blast and Missile Barrage reachable.
+                actions.Add(scorchFiller?"scorch":r.UseFrostfireBolt?"frostfire-bolt":"fireball");
                 break;
             case "frost":
                 var closeRange = UsesCloseRangeCone(r);
@@ -116,9 +128,7 @@ public static class MageAdaptiveRotation
         // and permitted in those typed runners. Do not claim cross-spec capstones
         // or other trees execute until their runner gates are reconciled.
         if(!custom && r.RotationPolicy=="adaptive" &&
-           r.Talents.FrostPointsSpent>r.Talents.FirePointsSpent &&
-           r.Talents.FrostPointsSpent>r.Talents.ArcanePointsSpent &&
-           r.Specialization!="frost")
+           FrostDominates(r) && r.Specialization!="frost")
         {
             actions.RemoveAll(x=>x is "fireball" or "frostfire-bolt");
             actions.Add("frostbolt");
