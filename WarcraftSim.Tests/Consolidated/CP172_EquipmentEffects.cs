@@ -20,6 +20,24 @@ public sealed class Cp172EquipmentEffectIntegration
         }).ToList()};
 
     [Fact]
+    public void PreraidArcanumAndArmorKitsApplyOncePerCompatiblePiece()
+    {
+        var bare=Gear(("head",226935,null,null),("legs",226933,null,null),
+            ("chest",14152,null,null),("hands",226930,null,null),("feet",226931,null,null));
+        var gear=Gear(("head",226935,22844,null),("legs",226933,22844,null),
+            ("chest",14152,1254770,null),("hands",226930,1254770,null),("feet",226931,1254770,null));
+        var before=ForeverSharedEquipmentResolver.Resolve(bare,"mage",60).RawStats;
+        var after=ForeverSharedEquipmentResolver.Resolve(gear,"mage",60).RawStats;
+        Assert.Equal(34m,after.Get("spell-power")-before.Get("spell-power"));
+        Assert.Equal(120m,after.Get("bonus-armor")-before.Get("bonus-armor"));
+        Assert.Contains("legs",ForeverEquipmentCatalog.FindEnchant(1254770).AllowedSlots);
+        Assert.Throws<ArgumentException>(()=>ForeverSharedEquipmentResolver.Resolve(
+            Gear(("head",226935,1254770,null)),"mage"));
+        Assert.Throws<ArgumentException>(()=>ForeverSharedEquipmentResolver.Resolve(
+            Gear(("hands",226930,22844,null)),"mage"));
+    }
+
+    [Fact]
     public void PermanentAndTemporaryWeaponEnchantsAreIndependentStatSources()
     {
         var gear=Gear(("main-hand",19102,22749,25122),("hands",22501,13815,null));
@@ -123,7 +141,7 @@ public sealed class Cp172EquipmentEffectIntegration
         foreach(var key in new[]{"arcane-resistance","fire-resistance","frost-resistance",
             "nature-resistance","shadow-resistance","holy-resistance"})
             Assert.Equal(5m,resist[key]);
-        Assert.Equal(169,catalog.Enchants.Count(e=>!e.IsTemporary));
+        Assert.Equal(171,catalog.Enchants.Count(e=>!e.IsTemporary));
         Assert.Equal(6,catalog.Enchants.Count(e=>e.IsTemporary));
         // Slot validation is independent of client data and must fail closed.
         Assert.Throws<ArgumentException>(() =>

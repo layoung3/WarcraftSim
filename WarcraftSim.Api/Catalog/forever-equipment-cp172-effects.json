@@ -1,8 +1,53 @@
 {
-  "catalogVersion": "forever-cp175-f2b1-70707-provisional-enchants-v3",
+  "catalogVersion": "forever-cp175-f2b1-70707-provisional-enchants-v4",
   "sourceBuild": "1.60.1.70707",
   "source": "https://www.wowhead.com/forever/",
   "enchants": [
+    {
+      "spellId": 22844,
+      "clientEnchantId": 2544,
+      "name": "Arcanum of Focus",
+      "modeled": true,
+      "isTemporary": false,
+      "allowedSlots": [
+        "head",
+        "legs"
+      ],
+      "stats": {
+        "spell-power": 8
+      },
+      "sourceBuild": "wowsims-forever-7f10bcf",
+      "verificationStatus": "provisional-reference-static",
+      "sourceUrl": "https://github.com/wowsims/forever/blob/7f10bcf381a8bcfce5163a0b66085293f05437fb/assets/database/db.json",
+      "sourceStatus": "pinned-reference",
+      "notes": [
+        "Item 18330. Uses applySpellIds and type/extraTypes. Equal healing and damage map to spell power once."
+      ]
+    },
+    {
+      "spellId": 1254770,
+      "clientEnchantId": 8492,
+      "name": "Mystic Rugged Armor Kit",
+      "modeled": true,
+      "isTemporary": false,
+      "allowedSlots": [
+        "chest",
+        "hands",
+        "legs",
+        "feet"
+      ],
+      "stats": {
+        "spell-power": 6,
+        "bonus-armor": 40
+      },
+      "sourceBuild": "wowsims-forever-7f10bcf",
+      "verificationStatus": "provisional-reference-static",
+      "sourceUrl": "https://github.com/wowsims/forever/blob/7f10bcf381a8bcfce5163a0b66085293f05437fb/assets/database/db.json",
+      "sourceStatus": "pinned-reference",
+      "notes": [
+        "Item 252487. Uses applySpellIds and type/extraTypes. Equal healing and damage map to spell power once."
+      ]
+    },
     {
       "spellId": 22749,
       "name": "Enchant Weapon - Spell Power",

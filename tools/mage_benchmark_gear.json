@@ -1,0 +1,63 @@
+{
+  "arcane": {
+    "items": [
+      {"slotKey": "head", "itemId": 226935, "enchantSpellId": 22844},
+      {"slotKey": "neck", "itemId": 22403, "enchantSpellId": 1249057},
+      {"slotKey": "shoulder", "itemId": 226936},
+      {"slotKey": "back", "itemId": 272411},
+      {"slotKey": "chest", "itemId": 14152, "enchantSpellId": 20028},
+      {"slotKey": "wrist", "itemId": 226929, "enchantSpellId": 1220624},
+      {"slotKey": "hands", "itemId": 226930, "enchantSpellId": 1213626},
+      {"slotKey": "waist", "itemId": 18405},
+      {"slotKey": "legs", "itemId": 226933, "enchantSpellId": 22844},
+      {"slotKey": "feet", "itemId": 226931, "enchantSpellId": 1254770},
+      {"slotKey": "finger1", "itemId": 272406},
+      {"slotKey": "finger2", "itemId": 12543},
+      {"slotKey": "trinket1", "itemId": 22268},
+      {"slotKey": "trinket2", "itemId": 13968},
+      {"slotKey": "main-hand", "itemId": 22383, "enchantSpellId": 22749},
+      {"slotKey": "off-hand", "itemId": 19315, "enchantSpellId": 1219579},
+      {"slotKey": "ranged", "itemId": 13938}
+    ]
+  },
+  "fire": {
+    "items": [
+      {"slotKey": "head", "itemId": 226935, "enchantSpellId": 22844},
+      {"slotKey": "neck", "itemId": 22403, "enchantSpellId": 1249057},
+      {"slotKey": "shoulder", "itemId": 226936},
+      {"slotKey": "back", "itemId": 272411},
+      {"slotKey": "chest", "itemId": 14152, "enchantSpellId": 1254770},
+      {"slotKey": "wrist", "itemId": 226929, "enchantSpellId": 1220624},
+      {"slotKey": "hands", "itemId": 226930, "enchantSpellId": 1254770},
+      {"slotKey": "waist", "itemId": 18405},
+      {"slotKey": "legs", "itemId": 226933, "enchantSpellId": 22844},
+      {"slotKey": "feet", "itemId": 226931, "enchantSpellId": 1254770},
+      {"slotKey": "finger1", "itemId": 272406},
+      {"slotKey": "finger2", "itemId": 22339},
+      {"slotKey": "trinket1", "itemId": 272438},
+      {"slotKey": "trinket2", "itemId": 13968},
+      {"slotKey": "main-hand", "itemId": 944, "enchantSpellId": 1219580},
+      {"slotKey": "ranged", "itemId": 13938}
+    ]
+  },
+  "frost": {
+    "items": [
+      {"slotKey": "head", "itemId": 226935, "enchantSpellId": 22844},
+      {"slotKey": "neck", "itemId": 22403, "enchantSpellId": 1249057},
+      {"slotKey": "shoulder", "itemId": 226936},
+      {"slotKey": "back", "itemId": 272411},
+      {"slotKey": "chest", "itemId": 14152, "enchantSpellId": 1254770},
+      {"slotKey": "wrist", "itemId": 226929, "enchantSpellId": 1220624},
+      {"slotKey": "hands", "itemId": 226930, "enchantSpellId": 25074},
+      {"slotKey": "waist", "itemId": 18405},
+      {"slotKey": "legs", "itemId": 226933, "enchantSpellId": 22844},
+      {"slotKey": "feet", "itemId": 226931, "enchantSpellId": 1254770},
+      {"slotKey": "finger1", "itemId": 272406},
+      {"slotKey": "finger2", "itemId": 22339},
+      {"slotKey": "trinket1", "itemId": 272438},
+      {"slotKey": "trinket2", "itemId": 13968},
+      {"slotKey": "main-hand", "itemId": 944, "enchantSpellId": 1219580},
+      {"slotKey": "ranged", "itemId": 19108}
+    ]
+  }
+}

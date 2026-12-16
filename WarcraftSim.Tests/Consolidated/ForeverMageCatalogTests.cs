@@ -96,7 +96,7 @@ public sealed class ForeverMageCatalogTests
             Items=[new(){ItemId=226930,SlotKey="hands",EnchantSpellId=spellId}]
         };
         Assert.Equal(20m,ForeverSharedEquipmentResolver.Resolve(gear,"mage").RawStats.Get(stat));
-        Assert.Equal(175,ForeverEquipmentCatalog.GetCatalog().Enchants.Count);
+        Assert.Equal(177,ForeverEquipmentCatalog.GetCatalog().Enchants.Count);
     }
 
     [Theory]
