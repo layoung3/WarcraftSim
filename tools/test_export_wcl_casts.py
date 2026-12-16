@@ -1,8 +1,26 @@
 import unittest
-from export_wcl_casts import export
+from unittest.mock import patch
+from export_wcl_casts import client, export
 
 
 class ExportTest(unittest.TestCase):
+    @patch.dict("os.environ", {}, clear=True)
+    @patch("sys.stdin.isatty", return_value=True)
+    @patch("getpass.getpass", side_effect=["example-id", "example-secret"])
+    @patch("export_wcl_casts.post")
+    def test_hidden_check(self, post, prompt, tty):
+        post.side_effect = [{"access_token": "example-token"},
+                            {"data": {"rateLimitData": {"limitPerHour": 100}}}]
+        self.assertIsNone(client(check=True))
+        self.assertEqual(prompt.call_count, 2)
+        self.assertEqual(post.call_args.args[:2], ("api/v2/client", "Bearer example-token"))
+
+    @patch.dict("os.environ", {}, clear=True)
+    @patch("sys.stdin.isatty", return_value=False)
+    def test_no_piped_secrets(self, tty):
+        with self.assertRaises(SystemExit):
+            client(check=True)
+
     def test_filters_and_pages(self):
         queries = []
         def query(field):
