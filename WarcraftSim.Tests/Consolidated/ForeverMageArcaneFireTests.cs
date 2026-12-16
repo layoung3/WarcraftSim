@@ -1,0 +1,83 @@
+using WarcraftSim.Api.Simulation;
+using WarcraftSim.Core.Simulation.Engine;
+
+namespace WarcraftSim.Tests.Consolidated;
+
+public sealed class ForeverMageArcaneFireTests
+{
+    // WoWSims Arcane Fire 050205203100311531-525000012001-003
+    private static MageSimRequest Hybrid()
+    {
+        var r=MageSimRequest.CreatePreset("arcane");
+        r.Talents=new() { ArcanePointsSpent=32,FirePointsSpent=16,FrostPointsSpent=3,
+            Ranks=new() {
+                ["improved-channeling"]=5,["arcane-subtlety"]=2,["arcane-concentration"]=5,
+                ["missile-barrage"]=2,["arcane-impact"]=3,["arcane-blast"]=1,
+                ["arcane-meditation"]=3,["arcane-wrath"]=1,["presence-of-mind"]=1,
+                ["arcane-mind"]=5,["arcane-instability"]=3,["arcane-power"]=1,
+                ["incineration"]=5,["accelerant"]=2,["ignite"]=5,["pyroblast"]=1,
+                ["improved-fire-blast"]=2,["heating-up"]=1,["precision"]=3
+            }};
+        r.DurationSeconds=90m;
+        r.ProjectileMode="instant";
+        r.InputLatencyMs=0;
+        r.BaseSpellHitPercent=r.SpellCritPercent=100m;
+        r.Character.BaseStats.Values["intellect"]=2000m;
+        r.TargetMaximumHealth=10_000_000m;
+        r.UseEvocation=r.UseMissileBarrage=false;
+        r.UsePresenceOfMind=true;
+        return r;
+    }
+
+    private static CombatEvent[] Starts(MageSimRequest request) =>
+        new MageSimRunner().Run(request).Run.Timeline
+            .Where(e=>e.Type==CombatEventType.AbilityCastStarted).ToArray();
+
+    [Fact]
+    public void FireBlastBuildsHeatAndPresenceIsReservedForWrath()
+    {
+        var casts=Starts(Hybrid());
+        Assert.Equal(new[]{"fire-blast","presence-of-mind","arcane-wrath"},
+            casts.Take(3).Select(e=>e.AbilityKey));
+        var secondBlast=Array.FindIndex(casts,1,e=>e.AbilityKey=="fire-blast");
+        Assert.True(secondBlast>0);
+        Assert.Equal("pyroblast",casts[secondBlast+1].AbilityKey);
+        Assert.Contains(casts,e=>e.AbilityKey=="scorch");
+        Assert.DoesNotContain(casts,e=>e.AbilityKey=="fireball");
+    }
+
+    [Fact]
+    public void TwoHeatAtTheEndDoesNotTriggerTheDeepFireFinisher()
+    {
+        var r=Hybrid();
+        r.DurationSeconds=5m;
+        var result=new MageSimRunner().Run(r);
+        Assert.Equal(2m,result.Run.CustomMetrics["mage-heating-up-charges-at-end"]);
+        Assert.Equal(0,result.HeatingUpPyroblasts);
+    }
+
+    [Fact]
+    public void SurplusManaAllowsExtraBlastsAfterFourStacks()
+    {
+        var r=Hybrid();
+        r.DurationSeconds=35m;
+        var casts=Starts(r);
+        Assert.DoesNotContain(casts,e=>e.AbilityKey=="scorch");
+        // The fixed stack lifetime starts when the first Blast completes.
+        var blasts=casts.Where(e=>e.AbilityKey=="arcane-blast").ToArray();
+        Assert.True(blasts.Count(e=>e.TimeSeconds<blasts[0].TimeSeconds+18m)>4);
+    }
+
+    [Fact]
+    public void ExplicitPriorityAndDisabledHeatingUpBypassTheHybridPolicy()
+    {
+        var r=Hybrid();
+        r.CustomPriority=["fireball"];
+        var casts=Starts(r);
+        Assert.NotEmpty(casts);
+        Assert.All(casts,e=>Assert.Equal("fireball",e.AbilityKey));
+        r.CustomPriority=[];
+        r.UseHeatingUp=false;
+        Assert.DoesNotContain(MageAdaptiveRotation.Build(r).Entries,e=>e.AbilityKey is "pyroblast" or "scorch");
+    }
+}

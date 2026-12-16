@@ -13,6 +13,11 @@ public static class MageAdaptiveRotation
         request.ProjectileMode == "distance" && request.ProjectileDistanceYards is >= 0m and <= 10m &&
         request.RotationPolicy == "adaptive" && request.CustomPriority.Count == 0;
 
+    internal static bool UsesArcaneFire(MageSimRequest r) =>
+        r.Specialization=="arcane" && r.RotationPolicy=="adaptive" && r.CustomPriority.Count==0 &&
+        r.UseHeatingUp && !r.UseFrostfireBolt && r.Talents.Rank("heating-up")>0 &&
+        r.Talents.Rank("pyroblast")>0 && r.Talents.ArcanePointsSpent>=r.Talents.FrostPointsSpent;
+
     public static RotationProfile Build(MageSimRequest r)
     {
         ArgumentNullException.ThrowIfNull(r);
@@ -34,6 +39,7 @@ public static class MageAdaptiveRotation
             "blast-wave", "ice-barrier", "ice-block"
         };
         var custom=r.CustomPriority.Count>0;
+        var arcaneFire=UsesArcaneFire(r);
         var actions=new List<string>();
         if(custom)actions.AddRange(r.CustomPriority.Select(key =>
             key?.Trim().ToLowerInvariant() ?? "").Distinct(StringComparer.Ordinal));
@@ -50,6 +56,16 @@ public static class MageAdaptiveRotation
                 if(r.UseArcaneExplosion && r.AdditionalTargets>0)actions.Add("arcane-explosion");
                 if(r.UseMissileBarrage&&r.Talents.Rank("missile-barrage")>0)
                     actions.Add("arcane-missiles");
+                if(arcaneFire)
+                {
+                    // arcaneFireFill.apl.json spends full Heating Up first
+                    // (inserted below), then Fire Blast, before mana recovery.
+                    actions.Insert(0,"fire-blast");
+                    if(r.Talents.Rank("arcane-blast")>0)actions.Add("arcane-blast");
+                    if(r.Talents.Rank("arcane-wrath")>0)actions.Add("arcane-wrath");
+                    actions.Add("scorch");
+                    break;
+                }
                 if(r.Talents.Rank("arcane-wrath")>0)actions.Add("arcane-wrath");
                 if(r.RotationPolicy=="adaptive" && r.Talents.Rank("arcane-wrath")>0)
                     actions.Add("fire-blast");
@@ -143,7 +159,7 @@ public static class MageAdaptiveRotation
                 Conditions=[new RotationConditionDefinition {ConditionType=RotationConditionTypes.SourceResourcePercent,
                     Key="mana",ComparisonOperator=RotationComparisonOperators.LessThanOrEqual,Value=threshold}] });
         }
-        recovery("evocation",r.EvocationBelowManaPercent);
+        if(!arcaneFire)recovery("evocation",r.EvocationBelowManaPercent);
         foreach(var key in actions)
         {
             var entry=new RotationEntry{Priority=priority++,AbilityKey=key};
@@ -159,6 +175,7 @@ public static class MageAdaptiveRotation
             if(key=="flamestrike")entry.Conditions.Add(new RotationConditionDefinition {
                 ConditionType=RotationConditionTypes.TargetAuraMissing,Key="flamestrike" });
             result.Entries.Add(entry);
+            if(arcaneFire && key=="fire-blast")recovery("evocation",r.EvocationBelowManaPercent);
         }
         return result;
     }

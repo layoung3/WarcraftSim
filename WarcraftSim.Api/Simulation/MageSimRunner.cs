@@ -1220,6 +1220,10 @@ public sealed class MageSimRunner
             var adaptive = _r.RotationPolicy=="adaptive" && _r.CustomPriority.Count==0;
             var barrage = _barrage && (!adaptive || _currentTime>=_barrageVisibleAt);
             var fingers = _fingers>0 && (!adaptive || _currentTime>=_fingersVisibleAt);
+            var arcaneFire=MageAdaptiveRotation.UsesArcaneFire(_r);
+            var wrathReady=arcaneFire && _actor.Abilities.TryGetValue("arcane-wrath",out var arcaneWrath) &&
+                arcaneWrath.IsReady(_currentTime);
+            var pairedWrath=_presenceOfMind && wrathReady;
             // Longer fights with low resources favor shorter Arcane Blast cycles.
             // Never raise the user-configured stack ceiling.
             var releaseAt=_r.ArcaneBlastsBeforeRelease;
@@ -1231,6 +1235,18 @@ public sealed class MageSimRunner
             foreach (var entry in _rotation.Entries)
                 entry.IsEnabled = entry.AbilityKey switch
                 {
+                    // Keep the Presence → Wrath sequence intact if a proc
+                    // becomes visible during the input delay between casts.
+                    _ when pairedWrath => entry.AbilityKey=="arcane-wrath",
+                    "pyroblast" when arcaneFire => _heatingUp==3 && _currentTime>=_threeHeatVisibleAt,
+                    "arcane-power" when arcaneFire => barrage || wrathReady,
+                    // WoWSims arcaneFireFill checks the fourth stack when
+                    // no Blast is in progress. Our decisions run between casts.
+                    "arcane-blast" when arcaneFire => !barrage &&
+                        (_arcaneStacks<4 || _arcaneExpires-_currentTime <
+                            _actor.Abilities["arcane-blast"].Definition.CastTimeSeconds ||
+                         !wrathReady && manaPercent>=20m+1.3m*remaining),
+                    "scorch" when arcaneFire => true,
                     "evocation" => _r.UseEvocation &&
                         (_r.RotationPolicy=="legacy" || remaining>9m),
                     "arcane-missiles" => _r.CustomPriority.Count>0 || barrage,
