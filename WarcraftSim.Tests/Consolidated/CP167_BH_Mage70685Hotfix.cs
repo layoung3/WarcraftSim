@@ -141,7 +141,7 @@ public sealed class Cp167BhMage70685Hotfix
         r.BaseSpellHitPercent=0m;
         r.SpellCritPercent=0m;
         r.TargetMaximumHealth=1000000m;
-        r.DurationSeconds=4m;
+        r.DurationSeconds=4.8m;
         r.CustomPriority=[spell];
         return r;
     }

@@ -953,10 +953,11 @@ public static class SimulationDefinitionValidator
                     );
                 }
 
-                if (effect.TravelTimeSeconds > 0m)
+                if (effect.TravelTimeSeconds > 0m && (!effect.SnapshotAtLaunch ||
+                    effect.EffectType != AbilityEffectTypes.DirectDamage))
                 {
                     errors.Add(
-                        $"Ability '{ability.Key}' channel-tick effect '{effect.Key}' cannot use travel time yet."
+                        $"Ability '{ability.Key}' channel-tick effect '{effect.Key}' requires a direct damage launch snapshot for travel time."
                     );
                 }
 

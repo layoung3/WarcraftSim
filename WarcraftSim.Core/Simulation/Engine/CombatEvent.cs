@@ -2,6 +2,7 @@ namespace WarcraftSim.Core.Simulation.Engine;
 
 public sealed class CombatEvent
 {
+    internal Abilities.AbilityEffectDefinition? LaunchedEffect { get; init; }
     public decimal TimeSeconds { get; set; }
     public CombatEventType Type { get; set; }
     public string? SourceActorKey { get; set; }

@@ -21,6 +21,8 @@ public sealed class MageSimRequest
     public decimal DurationSeconds { get; set; } = 120m;
     public bool CaptureTimeline { get; set; } = true;
     public string Specialization { get; set; } = "arcane";
+    public string ProjectileMode { get; set; } = "logs";
+    public decimal ProjectileDistanceYards { get; set; } = 24m;
     public bool TargetHasMana { get; set; }
     public decimal TargetMaximumHealth { get; set; } = 200000m;
     public int AdditionalTargets { get; set; } // fixed explicit AoE target set, no geometry AI

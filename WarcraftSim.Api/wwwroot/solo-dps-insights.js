@@ -95,6 +95,12 @@
    effects.map(e=>[human(e.key),e.count,e.uptime==null?'—':fmt(e.uptime)+' s',amount(e.damage),amount(e.resource),amount(e.healing)]),
    'Only effects with recorded activations appear. A dash means the engine supplied no value.');
   const spells=Object.entries(sim.run.summary.actorSummaries.mage.abilities||{}).filter(([,s])=>s.damageOccurrenceCount>0);
+  detailsTable(panel,'Projectile timing',['Ability','Travel time (ms)'],
+   spells.flatMap(([key])=>{
+    const seconds=sim.run.customMetrics?.['mage-'+key+'-travel-seconds'];
+    return seconds>0?[[human(key),fmt(seconds*1000)]]:[];
+   }),
+   'Delay from cast completion or each missile launch to impact. Travel overlaps your next action.');
   detailsTable(panel,'Damage event breakdown',['Ability','Cast starts','Events','Critical','Periodic','Channel ticks','Damage / event'],
    spells.sort((a,b)=>b[1].damageDone-a[1].damageDone).map(([key,s])=>
     [human(key),s.castStartedCount,s.damageOccurrenceCount,s.criticalDamageCount,s.periodicOccurrenceCount,s.channelTickOccurrenceCount,fmt(s.damageDone/s.damageOccurrenceCount)]),

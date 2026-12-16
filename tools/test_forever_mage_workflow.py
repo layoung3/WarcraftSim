@@ -62,10 +62,17 @@ def run(browser, origin, spec):
     page.fill("#duration", "120")
     page.click("#applyRaid")
     expect(find("#raidEnemy")).to_have_value("dragonkin")
+    expect(find("#mageFlight")).to_have_value("logs")
+    if spec == "fire":
+        page.select_option("#mageFlight", "distance")
+        page.fill("#mageRange", "18")
     expect(find("#raidTargetMana")).not_to_be_checked()
     page.check("#raidTargetMana")
     page.click("#save")
     assert page.evaluate("JSON.parse(localStorage.getItem('warcraftsim-solo-dps-v1')).encounter.targetHasMana")
+    if spec == "fire":
+        saved = page.evaluate("JSON.parse(localStorage.getItem('warcraftsim-solo-dps-v1')).encounter")
+        assert saved["projectileMode"] == "distance" and saved["projectileDistanceYards"] == 18
     page.uncheck("#raidTargetMana")
     if spec == "frost":
         page.click("#mageSettings summary")
@@ -75,7 +82,7 @@ def run(browser, origin, spec):
     expect(find("#mageInsights svg")).to_be_visible()
     find("#mageInsights select").select_option(index=0)
     assert float(find("#mageInsights svg line").get_attribute("x1")) >= 0
-    for heading, column in [("Cooldown usage", "Evocation"), ("Damage event breakdown", "Damage / event")]:
+    for heading, column in [("Projectile timing", "Travel time (ms)"), ("Cooldown usage", "Evocation"), ("Damage event breakdown", "Damage / event")]:
         section = find("#mageInsights details").filter(has_text=heading)
         section.locator("summary").click()
         expect(section.locator("table")).to_contain_text(column)
@@ -84,6 +91,9 @@ def run(browser, origin, spec):
     if spec == "frost":
         assert any(e["timeSeconds"] == -12 and e["type"] == 4 and e["abilityKey"] == "mage-armor" for e in timeline)
     assert any(e["timeSeconds"] == 0 and e["type"] == 4 and e["abilityKey"] == opener for e in timeline)
+    launch = next(e for e in timeline if e["timeSeconds"] == 0 and e["type"] == 4 and e["abilityKey"] == opener)
+    impact = next(e for e in timeline if e["type"] == 6 and e.get("abilityExecutionId") == launch["abilityExecutionId"])
+    assert impact["timeSeconds"] == {"arcane": 1.25, "fire": .75, "frost": 1.076}[spec], impact
     print(spec, find("#metrics").inner_text().splitlines()[:2])
     if spec == "arcane":
         find("#mageInsights input").fill("2")

@@ -819,43 +819,31 @@ public sealed class AbilityExecutor : ICombatEventProcessor
                     continue;
                 }
 
-                context.ScheduleEvent(
-                    new CombatEvent
-                    {
-                        TimeSeconds =
-                            context.CurrentTimeSeconds +
-                            travelTime,
-
-                        Type =
-                            CombatEventType.AbilityEffectImpact,
-
-                        SourceActorKey =
-                            source.Key,
-
-                        TargetActorKey =
-                            effectTarget.Key,
-
-                        AbilityKey =
-                            ability.Key,
-
-                        AbilityExecutionId =
-                            combatEvent.AbilityExecutionId,
-
-                        EffectKey =
-                            effect.Key,
-
-                        SchoolKey =
-                            effect.SchoolKey,
-
-                        IsInternal =
-                            true,
-
-                        Description =
-                            $"{ability.Name} effect {effect.Key} is traveling to {effectTarget.Name}."
-                    }
-                );
+                ScheduleImpact(context, source, effectTarget, ability, effect, execution.Id,
+                    travelTime, CombatEffectDeliveryType.Direct);
             }
         }
+    }
+
+    private static void ScheduleImpact(SimulationContext context, SimulationActorState source,
+        SimulationActorState target, AbilityDefinition ability, AbilityEffectDefinition effect,
+        Guid executionId, decimal delay, CombatEffectDeliveryType delivery)
+    {
+        context.ScheduleEvent(new CombatEvent
+        {
+            TimeSeconds = context.CurrentTimeSeconds + delay,
+            Type = CombatEventType.AbilityEffectImpact,
+            SourceActorKey = source.Key,
+            TargetActorKey = target.Key,
+            AbilityKey = ability.Key,
+            AbilityExecutionId = executionId,
+            EffectKey = effect.Key,
+            SchoolKey = effect.SchoolKey,
+            EffectDeliveryType = delivery,
+            LaunchedEffect = effect.SnapshotAtLaunch ? effect.AtLaunch(source.Stats) : null,
+            IsInternal = true,
+            Description = $"{ability.Name} effect {effect.Key} is traveling to {target.Name}."
+        });
     }
 
     private void StartChannel(
@@ -1048,6 +1036,12 @@ public sealed class AbilityExecutor : ICombatEventProcessor
                 var effectTarget in
                 effectTargets)
             {
+                if (effect.TravelTimeSeconds > 0m)
+                {
+                    ScheduleImpact(context, source, effectTarget, ability, effect, execution.Id,
+                        effect.TravelTimeSeconds, CombatEffectDeliveryType.ChannelTick);
+                    continue;
+                }
                 ApplyChannelTickEffect(
                     context,
                     source,
@@ -1223,7 +1217,7 @@ public sealed class AbilityExecutor : ICombatEventProcessor
             return;
         }
 
-        var effect =
+        var effect = combatEvent.LaunchedEffect ??
             abilityState.Definition.Effects
                 .FirstOrDefault(candidate =>
                     string.Equals(
@@ -1235,6 +1229,14 @@ public sealed class AbilityExecutor : ICombatEventProcessor
 
         if (effect is null)
         {
+            return;
+        }
+
+        if (combatEvent.IsChannelTick)
+        {
+            // A launched missile survives the end or cancellation of its channel.
+            ApplyChannelTickEffect(context, source, target, abilityState.Definition,
+                effect, combatEvent.AbilityExecutionId.Value);
             return;
         }
 
@@ -2121,7 +2123,7 @@ public sealed class AbilityExecutor : ICombatEventProcessor
             return;
         }
 
-        var effect =
+        var effect = combatEvent.LaunchedEffect ??
             abilityState.Definition.Effects
                 .FirstOrDefault(candidate =>
                     string.Equals(

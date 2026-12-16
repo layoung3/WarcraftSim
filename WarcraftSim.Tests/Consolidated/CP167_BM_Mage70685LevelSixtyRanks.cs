@@ -93,7 +93,7 @@ public sealed class Cp167BmMage70685LevelSixtyRankData
         r.UseEvocation=false;
         r.UseMajorManaPotion=false;
         r.CombatItems.ManaRubyCharges=0;
-        r.DurationSeconds=6m;
+        r.DurationSeconds=6.5m;
         r.CustomPriority=["arcane-missiles"];
         var run=new MageSimRunner().Run(r);
         var hits=run.Run.Timeline.Where(x=>x.Type==CombatEventType.Damage &&

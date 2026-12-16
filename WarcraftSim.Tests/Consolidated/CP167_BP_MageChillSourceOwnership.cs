@@ -20,7 +20,7 @@ public sealed class Cp167BpMageChillSourceOwnership
         r.CombatItems.ManaRubyCharges=0;
         r.CustomPriority=[spell];
         r.CaptureTimeline=true;
-        r.DurationSeconds=4m;
+        r.DurationSeconds=4.8m;
         return r;
     }
 

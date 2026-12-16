@@ -84,6 +84,8 @@ public sealed class ForeverMageAdaptivePriorityTests
     {
         var r=Setup("frost");
         r.Tuning.FingersOfFrostChancePercentPerRank=50m;
+        // Isolate the configured reaction delay from projectile flight.
+        r.ProjectileMode="instant";
         var instant=Starts(r);
         r.ProcReactionMilliseconds=250;
         var delayed=Starts(r);

@@ -14,6 +14,8 @@ public sealed class Cp175MageBarrageClearcastingOverlap
     private static MageSimRequest Setup(string spec = "arcane")
     {
         var request = MageSimRequest.CreatePreset(spec);
+        // Force both procs to be present before the next priority decision.
+        request.ProjectileMode = "instant";
         request.Seed = 132001;
         request.DurationSeconds = 120m;
         request.TargetMaximumHealth = 1_000_000m;

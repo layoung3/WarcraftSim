@@ -59,6 +59,7 @@ public static class PeriodicEffectScheduler
             context.ScheduleEvent(
                 new CombatEvent
                 {
+                    LaunchedEffect = effect.SnapshotAtLaunch ? effect : null,
                     TimeSeconds =
                         (aura.PeriodicTickOriginSeconds ?? aura.AppliedAtSeconds) +
                         offset,

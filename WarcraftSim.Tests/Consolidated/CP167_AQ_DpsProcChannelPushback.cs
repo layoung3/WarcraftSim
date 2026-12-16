@@ -8,7 +8,7 @@ namespace WarcraftSim.Tests.Consolidated;
 
 public sealed class Cp167AqDpsProcsAndChannelPushback
 {
-    private static MageSimRequest Frost(int rank,int seed,decimal duration=3.2m)
+    private static MageSimRequest Frost(int rank,int seed,decimal duration=4m)
     {
         var r=MageSimRequest.CreatePreset("frost");
         r.Talents.Ranks["fingers-of-frost"]=rank;
@@ -59,7 +59,7 @@ public sealed class Cp167AqDpsProcsAndChannelPushback
             { procSeed=seed;break; }
         }
         Assert.NotNull(procSeed);
-        var early=Frost(1,procSeed!.Value,3.2m);
+        var early=Frost(1,procSeed!.Value,4m);
         early.StartingManaPercent=8m;
         var late=Frost(1,procSeed.Value,19m);
         late.StartingManaPercent=8m;

@@ -1528,7 +1528,9 @@ function saveConfig(){return {schema:'warcraftsim.solo-dps-build',version:1,item
     .map(([key,charges])=>({key,charges:Number(charges)}))
  ],racialActive:$('racialActive').checked,encounter:{duration:$('duration').value,seed:$('seed').value,iterations:$('iterations').value,targetHealth:$('targetHealth').value,timeline:$('timeline').checked,petFamily:$('petFamily').value,demonType:$('demonType').value,companionEnabled:$('companionEnabled').checked,rotation:$('rotation').value,
  useArcanePower:!!request?.useArcanePower,usePresenceOfMind:!!request?.usePresenceOfMind,
- ...($('classKey').value==='mage'?{targetHasMana:!!request?.targetHasMana,magePriority:Object.fromEntries(
+ ...($('classKey').value==='mage'?{targetHasMana:!!request?.targetHasMana,
+  projectileMode:request.projectileMode??'logs',projectileDistanceYards:request.projectileDistanceYards??24,
+  magePriority:Object.fromEntries(
    magePriorityOptions.map(([key])=>[key,!!request?.[key]]))}:{}),
  useMajorManaPotion:false,
  majorManaPotionCharges:0,
@@ -1584,6 +1586,11 @@ async function applyConfig(data){
    request.scriptedParryEverySeconds=parry==null?null:Number(parry);
  }if(request&&data.classKey==='mage'){
   request.targetHasMana=data.encounter?.targetHasMana===true;
+  request.projectileMode=data.encounter?.projectileMode??'logs';
+  request.projectileDistanceYards=data.encounter?.projectileDistanceYards??24;
+  if(!['logs','distance','instant'].includes(request.projectileMode)||
+     !Number.isFinite(request.projectileDistanceYards)||request.projectileDistanceYards<0||request.projectileDistanceYards>60)
+   throw Error('Check the imported projectile timing and distance.');
   for(const [key] of magePriorityOptions){
    const value=data.encounter?.magePriority?.[key];
    if(value===undefined)continue;
@@ -1821,6 +1828,8 @@ body=function(){
   const result=legacyBody(),c=$('classKey').value,s=$('spec').value;
   const child=result[typedKey(c,s)];
   if(c==='mage'){
+   if(request.projectileMode==='distance' && (!$('mageRange').value || !$('mageRange').checkValidity()))
+    throw Error('Enter a distance from 0 to 60 yards.');
    child.useMageArmor=$('mageArmor').checked;
    child.prePullActions=magePrepActions();
    child.prePullSpell=$('magePrePullSpell').value||null;
@@ -2264,10 +2273,29 @@ $('applyLogDuration').addEventListener('click',()=>{
  $('duration').dispatchEvent(new Event('change',{bubbles:true}));
  $('applyRaid').click();
 });
+function renderFlightNote(){
+ const mode=$('mageFlight').value;
+ $('mageRangeRow').hidden=mode!=='distance';
+ $('mageFlightNote').textContent=mode==='instant'?'Spells hit immediately for comparison with earlier runs.':
+  mode==='distance'?'Distance applies to all targets. Speed ranges from 20 yards per second for Arcane Missiles to 38 for Ice Lance.':
+  'Uses encounter medians where available and pooled timings otherwise. Arcane Missiles uses estimated range. Hits after the fight ends deal no damage.';
+}
+$('mageFlight').addEventListener('change',()=>{
+ request.projectileMode=$('mageFlight').value;
+ renderFlightNote();buildDirty=true;
+});
+$('mageRange').addEventListener('input',()=>{
+ const input=$('mageRange');
+ if(input.value && input.checkValidity())request.projectileDistanceYards=Number(input.value);
+ buildDirty=true;
+});
 function renderRaidSettings(){
  $('mageRaid').hidden=$('classKey').value!=='mage';
  if($('mageRaid').hidden)return;
  const equipment=cfg.equipment;
+ $('mageFlight').value=request?.projectileMode??'logs';
+ $('mageRange').value=request?.projectileDistanceYards??24;
+ renderFlightNote();
  $('raidTargetMana').checked=!!request?.targetHasMana;
  $('raidEnemy').value=equipment.enemyType||'';
  $('raidBiome').value=equipment.biome||'';

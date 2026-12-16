@@ -109,6 +109,23 @@ public sealed class AbilityEffectDefinition
     public bool IncludeExpirationBoundaryTick { get; set; }
 
     public decimal TravelTimeSeconds { get; set; }
+    public bool SnapshotAtLaunch { get; set; }
+
+    // Only numeric cast state changes between casts. Shared definition
+    // collections remain read-only throughout delivery.
+    internal AbilityEffectDefinition AtLaunch(Stats.StatCollection stats)
+    {
+        var snapshot = (AbilityEffectDefinition)MemberwiseClone();
+        if (!string.IsNullOrEmpty(ScalingStatKey))
+        {
+            var power = stats.Get(ScalingStatKey) * ScalingCoefficient;
+            snapshot.MinimumValue += power;
+            snapshot.MaximumValue += power;
+            snapshot.ScalingStatKey = null;
+            snapshot.ScalingCoefficient = 0m;
+        }
+        return snapshot;
+    }
 
     public bool ApplyOnChannelTick { get; set; }
 

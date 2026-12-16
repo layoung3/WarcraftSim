@@ -11,7 +11,7 @@ public sealed class Cp167BcMageInFlightCostOwnership
     private static MageSimRequest Setup(bool power)
     {
         var r=MageSimRequest.CreatePreset("arcane");
-        r.DurationSeconds=18.5m;
+        r.DurationSeconds=19m;
         r.BaseSpellHitPercent=100m;
         r.SpellCritPercent=0m;
         r.UseEvocation=false;
@@ -44,10 +44,10 @@ public sealed class Cp167BcMageInFlightCostOwnership
         Assert.Equal(-Setup(true).Tuning.FireballMana*1.30m,cost.Amount);
         var baseHit=Assert.Single(baseline.Run.Timeline,e=>
             e.Type==CombatEventType.Damage && e.AbilityKey=="fireball" &&
-            e.TimeSeconds==17.5m && e.Amount is >0m);
+            e.TimeSeconds==18.597m && e.Amount is >0m);
         var poweredHit=Assert.Single(powered.Run.Timeline,e=>
             e.Type==CombatEventType.Damage && e.AbilityKey=="fireball" &&
-            e.TimeSeconds==17.5m && e.Amount is >0m);
+            e.TimeSeconds==18.597m && e.Amount is >0m);
         Assert.Equal(baseHit.Amount!.Value*1.30m,poweredHit.Amount);
         Assert.InRange(Math.Abs(powered.DamageDone-powered.DamageByAbility.Values.Sum()),0m,.000001m);
     }

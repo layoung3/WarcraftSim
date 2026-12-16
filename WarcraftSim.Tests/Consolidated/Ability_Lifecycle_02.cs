@@ -771,7 +771,7 @@ public sealed class ChannelingFoundationTests
             exception.Errors,
             error =>
                 error.Contains(
-                    "cannot use travel time yet",
+                    "requires a direct damage launch snapshot for travel time",
                     StringComparison.OrdinalIgnoreCase
                 )
         );

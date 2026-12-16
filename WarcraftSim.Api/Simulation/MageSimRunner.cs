@@ -130,6 +130,7 @@ public sealed class MageSimRunner
                 BuildSpells(0m),
                 BuildSpells(1m),
                 spellPower,mage.Stats);
+        MageProjectileTiming.Configure(request,spells);
         foreach(var ability in spells)
         {
             if (ability.Key=="arcane-power" && stats.Get("mage-manaflare")>0)
@@ -225,6 +226,8 @@ public sealed class MageSimRunner
         var run = engine.Run(context,started=>incoming.Start(started));
         if (timing.PrecastSeconds > 0m)
             run.CustomMetrics["mage-pre-pull-cast-seconds"] = timing.PrecastSeconds;
+        foreach (var spell in spells.Where(s=>s.Effects.Any(e=>e.TravelTimeSeconds>0m)))
+            run.CustomMetrics[$"mage-{spell.Key}-travel-seconds"]=spell.Effects[0].TravelTimeSeconds;
         equipmentEffects.WriteMetrics(run);
         manaItems.WriteMetrics(run);
         racialActive.WriteMetrics(run);
@@ -300,7 +303,7 @@ public sealed class MageSimRunner
         };
     }
 
-    // The clock begins at impact. Only the first timing snapshot changes.
+    // The clock begins at launch. Only the first timing snapshot changes.
     // A second cast of the same spell uses normal haste, GCD and cast time.
     private sealed class MageOpeningTiming(IAbilityTimingProvider inner) : IAbilityTimingProvider
     {
@@ -339,7 +342,7 @@ public sealed class MageSimRunner
                     throw new ArgumentException($"Cannot pre-cast {spell}. {result.FailureReason}");
             }
             finally { timing.Opening = false; }
-            // Let all pull-time cost, impact and proc events settle before the
+            // Let all pull-time cost and immediate events settle before the
             // first priority decision, as for other queued instant transitions.
             mage.RegisterActionStarted(context.CurrentTimeSeconds, 0.000001m, 0m);
         }
@@ -475,6 +478,8 @@ public sealed class MageSimRunner
                 return CombatRollResult.Miss();
             var crit = request.SpellCritPercent + source.Stats.Get("spell-critical-chance-percent") +
                 effect.BonusCriticalChancePercent + request.Talents.Rank("arcane-instability");
+            if (ability.ClassKey=="mage" && context.GetHealthPercentForConditions(target)<25m)
+                crit += source.Stats.Get("mage-execute-crit-percent");
             if (effect.SchoolKey == "arcane") crit += request.Talents.Rank("arcane-impact") * 2m;
             if (effect.SchoolKey == "fire") crit += request.Talents.Rank("critical-mass") * 2m;
             if (effect.SchoolKey == "fire" && deliveryType == CombatEffectDeliveryType.Direct &&

@@ -30,6 +30,8 @@ public sealed class ForeverMage71427Tests
         r.BaseSpellHitPercent=100;
         r.Talents.Ranks["arcane-meditation"]=0;
         r.Talents.Ranks["arcane-concentration"]=1;
+        r.ProjectileMode="distance";
+        r.ProjectileDistanceYards=10m;
         r.DurationSeconds=4.75m;
         var result=new MageSimRunner().Run(r);
         Assert.Equal(4,result.Run.Timeline.Count(e=>e.Type==CombatEventType.Damage && e.IsChannelTick));

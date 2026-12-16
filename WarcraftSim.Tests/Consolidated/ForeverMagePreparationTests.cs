@@ -19,7 +19,7 @@ public sealed class ForeverMagePreparationTests
         var casts = result.Run.Timeline.Where(e => e.Type == CombatEventType.AbilityCastCompleted).ToList();
         Assert.Equal(-10m, Assert.Single(casts, e => e.AbilityKey == "mage-armor").TimeSeconds);
         Assert.Equal(-5m, Assert.Single(casts, e => e.AbilityKey == "mana-shield").TimeSeconds);
-        Assert.Contains(result.Run.Timeline, e => e.AbilityKey == "fireball" && e.TimeSeconds == 0m &&
+        Assert.Contains(result.Run.Timeline, e => e.AbilityKey == "fireball" && e.TimeSeconds == 1.097m &&
             e.Type == CombatEventType.Damage);
         Assert.DoesNotContain(result.Run.Timeline, e => e.Type == CombatEventType.Damage && e.TimeSeconds < 0m);
         Assert.True(result.Run.CustomMetrics["mage-armor-arcane-resistance"] >= 15m);

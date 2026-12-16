@@ -71,6 +71,26 @@ The projectile medians and counts were unchanged with 1,500 and 2,500 ms matchin
 | Elder Minderel 3342 | 746 | 440 | 878 | 953.5 |
 | Onyxia 251084 | 1076 | 697 | 1447 | 1250 |
 
-The simulator comparison pairs cast completion (event 4) with direct damage (event 6) by execution ID, target and ability. The 120-second Mage defaults from `/api/sim/mage/defaults` run through `/api/sim/mage/run` on this pass produced 0 ms medians for every measured spell. Examples include 8 Arcane Wraths on Arcane, 11 Fireballs on Fire and 21 Frostbolts on Frost. A negative `simMinusLogMs` means the simulator resolves earlier. The simulator reports ability keys without rank IDs. The observed Fireball and Frostbolt ranks differ from their level-60 books.
+The simulator comparison pairs cast completion (event 4) with direct damage (event 6) by execution ID, target and ability. Before projectile timing was enabled, the 120-second Mage defaults from `/api/sim/mage/defaults` run through `/api/sim/mage/run` produced 0 ms medians for every measured spell. Examples include 8 Arcane Wraths on Arcane, 11 Fireballs on Fire and 21 Frostbolts on Frost. A negative `simMinusLogMs` means the simulator resolves earlier. The simulator reports ability keys without rank IDs. The observed Fireball and Frostbolt ranks differ from their level-60 books.
 
 These delays constrain when damage and hit-triggered effects can occur. They should not be added to the global cooldown or reaction time. The log intervals include event timing and positioning, and the sample mixes targets. The threefold difference in Frostbolt medians between Bandalar and Onyxia argues for testing encounter-specific delays before adopting a universal value. These measurements alone do not determine spell power coefficients.
+
+## Projectile timing in the simulator
+
+The default `logs` mode uses the table above when the encounter script is enabled and matches a profile. Other encounters use pooled medians of 731 ms for Frostbolt, 432.5 ms for Ice Lance, 1,069 ms for Pyroblast and 1,099.5 ms for Arcane Wrath. Fireball always uses its pooled 1,097 ms. Frostfire Bolt borrows Fireball's delay because they share a speed and the sample is small. Arcane Missiles estimates distance from the applicable Frostbolt median and applies that distance to each missile. Both estimates need independent validation.
+
+The `distance` mode divides `projectileDistanceYards` (default 24, allowed 0–60) by the speed in [WoWSims Forever spell data](https://github.com/wowsims/forever/blob/7f10bcf381a8bcfce5163a0b66085293f05437fb/sim/core/spelldata/spells_auto_gen.go).
+
+| Spell | Rank ID | Yards per second |
+|---|---:|---:|
+| Fireball | 25306 | 24 |
+| Pyroblast | 18809 | 24 |
+| Arcane Wrath | 1326082 | 24 |
+| Frostfire Bolt | 1237313 | 24 |
+| Frostbolt | 25304 | 28 |
+| Ice Lance | 1240047 | 38 |
+| Arcane Missiles | 25346 | 20 |
+
+Set `projectileMode` to `instant` to disable travel. Arcane Blast, Fire Blast and Scorch remain immediate in every mode. At launch, the engine preserves the effect's numeric damage values, including spell power. Hit rolls, target conditions and hit-triggered effects resolve at impact. Already launched missiles can land after channel completion. Flight adds no time to the global cooldown.
+
+With the Onyxia profile, nine simulated Arcane Wrath hits had a median delay of 1,250 ms, 2 ms above the 19-hit report above. This checks the implementation against a calibration sample. Independent logs are needed to assess predictive accuracy.
