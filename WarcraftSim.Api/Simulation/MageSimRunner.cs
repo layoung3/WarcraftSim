@@ -54,6 +54,9 @@ public sealed class MageSimRunner
             request.MajorManaPotionBelowManaPercent is < 0m or > 100m ||
             request.MajorManaPotionCharges is < 0 or > 20 || request.CombatItems is null)
             throw new ArgumentException("Mage requires a valid level-60 configuration, duration, health, hit and crit.");
+        if (request.ElementalPurgingPrePullSeconds != 0m &&
+            request.ElementalPurgingPrePullSeconds is <1m or >300m)
+            throw new ArgumentException("Use Potion of Elemental Purging 1–300 seconds before pull, or 0 to disable.");
         // Adapt explicitly enabled legacy Mage inventory into the one shared
         // scheduler. The old rotation/spellbook must never execute the potion.
         if(request.UseMajorManaPotion && request.MajorManaPotionCharges>0)
@@ -253,7 +256,21 @@ public sealed class MageSimRunner
                     throw new ArgumentException($"Finish pre-pull buffs and global cooldown by {start}s to cast {request.PrePullSpell}.");
             }
         }
+        var prePotion = request.ElementalPurgingPrePullSeconds;
+        if (prePotion > 0m)
+            mage.StartSharedCooldown("combat-potion", -prePotion, 120m);
         var run = engine.Run(context,started=>incoming.Start(started));
+        if (prePotion > 0m)
+        {
+            run.CustomMetrics["mage-elemental-purging-seconds"]=Math.Min(request.DurationSeconds,state.ElementalPurgingUntil);
+            run.CustomMetrics["mage-pre-pull-potion-lockout-seconds"]=Math.Max(0m,120m-prePotion);
+        }
+        if (state.PeakArcaneStacks > 0)
+        {
+            run.CustomMetrics["mage-arcane-peak-stacks"]=state.PeakArcaneStacks;
+            run.CustomMetrics["mage-arcane-peak-bonus-spell-power"]=state.PeakArcaneBonus;
+            run.CustomMetrics["mage-arcane-base-bonus-per-stack"]=intellect*.12m;
+        }
         run.CustomMetrics["mage-arcane-missiles-rank"]=request.ArcaneMissilesRank;
         run.CustomMetrics["mage-input-delay-ms"] = mage.InputDelaySeconds * 1000m;
         if (timing.PrecastSeconds > 0m)
@@ -590,7 +607,10 @@ public sealed class MageSimRunner
         public int ClearcastingConsumed { get; private set; }
         private decimal _intellect => Math.Max(0m,_actor.Stats.Get("intellect"))*
             (1m+_r.Talents.Rank("arcane-mind")*.02m);
-        private decimal _arcaneSpellDamage;
+        public int PeakArcaneStacks { get; private set; }
+        public decimal PeakArcaneBonus { get; private set; }
+        public decimal ElementalPurgingUntil { get; }
+        private decimal ChargePower(int stacks) => stacks * _intellect * .12m;
         public decimal EvocationManaGained { get; private set; }
         public decimal PotionManaGained { get; private set; }
         public decimal MasterOfElementsManaRestored { get; private set; }
@@ -665,6 +685,10 @@ public sealed class MageSimRunner
             MageImprovedScorchProcessor scorch)
         {
             _scorch=scorch;
+            // Spell 1252558. Equipment.EnemyType is the scenario-wide type.
+            if (r.ElementalPurgingPrePullSeconds > 0m &&
+                string.Equals(r.Character.Equipment.EnemyType?.Trim(),"elemental",StringComparison.OrdinalIgnoreCase))
+                ElementalPurgingUntil = 300m-r.ElementalPurgingPrePullSeconds;
             _closeRangeCone = MageAdaptiveRotation.UsesCloseRangeCone(r);
             _r = r; _rotation = rotation; _actor = actor;
             foreach (var a in actor.Abilities.Values)
@@ -782,7 +806,6 @@ public sealed class MageSimRunner
             if (_arcaneStacks > 0 && context.CurrentTimeSeconds >= _arcaneExpires)
             {
                 _arcaneStacks = 0;
-                _arcaneSpellDamage=0m;
                 RefreshArcaneCost();
             }
             // No global Winter expiry: each target uses its own exact
@@ -878,7 +901,16 @@ public sealed class MageSimRunner
                     {
                         // Snapshot additional spell damage when the cast starts.
                         // Do not mutate reactive Ignite, potions or item effects.
-                        decimal potionPower = 0m;
+                        var castTime = ev.AbilityExecutionId is Guid executionId
+                            ? context.GetAbilityExecution(executionId)?.Timing.CastTimeSeconds ?? 0m : 0m;
+                        var launch = context.CurrentTimeSeconds + castTime;
+                        // EV-0190: price the cast on old stacks, then add a
+                        // charge before Blast damage. Re-read current Intellect
+                        // even if it changed since the last charge was gained.
+                        var charges = ArcaneStacksAt(launch);
+                        if (ev.AbilityKey == "arcane-blast") charges = Math.Min(4, charges + 1);
+                        var bonus = ChargePower(charges);
+                        decimal potionPower = ElementalPurgingUntil > 0m && launch < ElementalPurgingUntil ? 105m : 0m;
                         foreach (var aura in _actor.ActiveAuras)
                             if (aura.ExpiresAtSeconds > context.CurrentTimeSeconds)
                                 potionPower += ForeverCombatItemCatalog.SpellblastingPower(aura.Definition.Key);
@@ -919,16 +951,6 @@ public sealed class MageSimRunner
                                     "pyroblast" => _r.Tuning.PyroblastDotPowerPerTick,
                                     _ => coef
                                 };
-                            // EV-0190 charges the old mana cost but applies the new
-                            // stack before impact. A charge can expire mid-cast.
-                            var bonus = _arcaneSpellDamage;
-                            if (ev.AbilityKey == "arcane-blast")
-                            {
-                                var castTime = ev.AbilityExecutionId is Guid executionId
-                                    ? context.GetAbilityExecution(executionId)?.Timing.CastTimeSeconds ?? 0m : 0m;
-                                var stacks = ArcaneStacksAt(context.CurrentTimeSeconds + castTime);
-                                bonus = Math.Min(4, stacks + 1) * _intellect * .12m;
-                            }
                             effect.MinimumValue = effect.MaximumValue = raw + coef * (bonus + potionPower);
                         }
                     }
@@ -987,7 +1009,8 @@ public sealed class MageSimRunner
                     {
                         if (_arcaneStacks == 0) _arcaneExpires = context.CurrentTimeSeconds + 18m;
                         _arcaneStacks = Math.Min(4, _arcaneStacks + 1);
-                        _arcaneSpellDamage = _arcaneStacks * _intellect * .12m;
+                        PeakArcaneStacks = Math.Max(PeakArcaneStacks,_arcaneStacks);
+                        PeakArcaneBonus = Math.Max(PeakArcaneBonus,ChargePower(_arcaneStacks));
                         RefreshArcaneCost();
                     }
                     // The just-completed hardcast has paid its reserved

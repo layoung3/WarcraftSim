@@ -7,7 +7,8 @@ const pullItems = new Map([
   [22790,'kreegs-stout-beatdown'], [25804,'rumsey-rum-black-label'], [22789,'gordok-green-grog'],
   [10692,'cerebral-cortex-compound'], [10693,'gizzard-gum'], [10668,'lung-juice-cocktail'],
   [21920,'elixir-of-frost-power'], [3593,'elixir-of-lesser-fortitude'], [12175,'scroll-of-protection-iv'],
-  [1250948,'greater-mageblood-elixir'], [1250920,'elixir-of-the-phalanx'], [1250981,'elixir-of-the-whale']
+  [1250948,'greater-mageblood-elixir'], [1250920,'elixir-of-the-phalanx'], [1250981,'elixir-of-the-whale'],
+  [1302303,'scroll-of-cat-familiar']
 ]);
 const recovery = new Map([
   [17531,'major-mana-potion'],[17530,'superior-mana-potion'],
@@ -26,6 +27,7 @@ function charges(key) {
 function matchConsumes(kill, base, scheduleMana=false) {
   const auras = new Set(kill.pullAuras);
   if (!auras.size) throw Error('Missing CombatantInfo pull auras. Refresh this kill before comparing.');
+  if (kill.reportedCatFamiliar) auras.add(1302303);
   const externalModifiers = structuredClone(base.externalModifiers);
   externalModifiers.consumables = [...pullItems].filter(([id])=>auras.has(id)).map(([,key])=>key);
   if (auras.has(18264)) externalModifiers.buffs.push('headmasters-charge');

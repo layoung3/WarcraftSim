@@ -15,6 +15,8 @@ function download(profile,row) {
   const build = structuredClone(profile);
   if (row.temporaryEnchantSpellId)
     build.gear.items.find(i=>i.slotKey==='main-hand').temporaryEnchantSpellId = row.temporaryEnchantSpellId;
+  if (row.enemyType) build.gear.enemyType=row.enemyType;
+  build.encounter.classSettings.elementalPurgingPrePullSeconds=row.elementalPurgingPrePullSeconds;
   build.modifiers = row.modifiers;
   build.encounter.combatItems = row.combatItems;
   Object.assign(build.encounter,{
@@ -35,6 +37,7 @@ function inspect(row,profile) {
   ].join(' · ');
   const list = keys=>keys.map(key=>key.replaceAll('-',' ')).join(', ');
   byId('support').textContent = 'Pull consumables · '+list(row.modifiers.consumables)+(row.temporaryEnchantSpellId===25121?', Wizard Oil':'')+
+    (row.elementalPurgingPrePullSeconds?', Potion of Elemental Purging at −'+row.elementalPurgingPrePullSeconds+'s':'')+
     '. Raid support · '+list([...row.modifiers.buffs,...row.modifiers.targetDebuffs])+'.';
   byId('download').onclick = ()=>download(profile,row);
   const mana = events => events.map(([time,label,gain])=>

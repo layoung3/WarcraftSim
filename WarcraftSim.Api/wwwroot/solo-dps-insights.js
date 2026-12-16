@@ -162,6 +162,15 @@
     const cell=node('div');cell.append(node('span',label),node('strong',value));metrics.append(cell);
   }
   panel.append(metrics);
+  const values=sim.run.customMetrics||{};
+  if(values['mage-arcane-peak-stacks']){
+   const per=values['mage-arcane-base-bonus-per-stack'];
+   panel.append(node('h3','Arcane Blast charges'),
+    node('p','Bonus spell power at starting Intellect · '+[1,2,3,4].map(n=>n+'× +'+fmt(n*per)).join(' · ')),
+    node('p','Peak at charge gain · '+values['mage-arcane-peak-stacks']+' stacks · +'+fmt(values['mage-arcane-peak-bonus-spell-power'])+' spell power. Charges expire 18 seconds after the first stack.','inline-note'));
+  }
+  if('mage-elemental-purging-seconds' in values)
+   panel.append(node('p','Elemental Purging · '+fmt(values['mage-elemental-purging-seconds'])+' s against elementals · potion ready at '+fmt(values['mage-pre-pull-potion-lockout-seconds'])+' s.','inline-note'));
   renderDetails(panel,sim,summary.durationSeconds||duration);
   panel.append(node('h2','Explore this build'),node('p','Uses the saved run above, including gear, talents and fight settings. Fight length scales phase and add timings proportionally. Cooldowns keep their normal lengths.','inline-note'));
   const controls=node('div','','toolbar'),label=node('label','Runs per point'),count=node('input');

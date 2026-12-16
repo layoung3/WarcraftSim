@@ -6,7 +6,7 @@ Use **Encounter → Raid benchmark** in Solo DPS or open `/mage-benchmark.html`.
 
 This is a calibration sample. It favors leaderboard leaders and reuses kills that informed rotation choices. It cannot establish out-of-sample accuracy. A useful provisional check is at least three matching players per encounter and spec with median absolute paired error ≤10%. This is a working threshold, not a confidence interval. Different players in one raid may share the same support and kill time.
 
-Each comparison uses that player's fight length with [pre-raid equipment](Forever-Mage-benchmark-gear.md) for the spec and [recorded consumables](Forever-Mage-benchmark-buffs.md) for that kill. Human level 60 stats remain provisional. The Arcane weapon uses Revelation. Frost gloves substitute +20 Frost damage for Minor Haste. The default comparison excludes [Judgement of Wisdom](Forever-Mage-Arcane-cashflow.md). Use `--wisdom` in a separate output directory to explore full maintenance.
+Each comparison uses that player's fight length with [pre-raid equipment](Forever-Mage-benchmark-gear.md) for the spec and [recorded consumables](Forever-Mage-benchmark-buffs.md) for that kill. Human level 60 stats remain provisional. The Arcane weapon uses Revelation. Frost gloves substitute +20 Frost damage for Minor Haste. The default comparison maintains [Judgement of Wisdom](Forever-Mage-Arcane-cashflow.md) on the primary boss throughout combat. Use `--no-wisdom` in a separate output directory to remove it.
 
 The [saved snapshot](../../tools/mage_benchmark_kills.json) comes from Forever Warcraft Logs on 2026-12-16. Match the encounter, kill, player name, server, class, spec, actor, fight length, partition 1, difficulty 3, 20 players in Hyjal or 10 in Barrow Deeps and a reported rank percentile of 95–100. Keep 16–17 occupied non-cosmetic slots, ≥10 shared item IDs, and mean item level within 1.5 of the reference. The six-piece Sorcerer requirement here matches these specific builds. Bulk upgrades continue to compare to the user's equipped gear. Permanent enchants, race, talents, external buffs, cooldown coordination and player skill can differ.
 
@@ -22,37 +22,35 @@ Across 142 matched player kills, the benchmark ran 14,200 simulations. There wer
 
 | Encounter | Spec | n | Log | Sim | Sim P95 | Gap | Abs. error |
 |---|---|---:|---:|---:|---:|---:|---:|
-| Ancient of Decay | Arcane | 5 | 848.7 | 699.9 | 790.4 | -16.8% | 16.8% |
-| Ancient of Decay | Fire | 4 | 858.4 | 766.0 | 869.1 | -10.0% | 10.0% |
-| Ancient of Decay | Frost | 3 | 685.1 | 548.8 | 623.0 | -21.7% | 21.7% |
-| Gharalis the Abyssal | Arcane | 4 | 837.2 | 734.6 | 838.3 | -13.0% | 13.0% |
-| Gharalis the Abyssal | Fire | 6 | 784.4 | 798.9 | 905.0 | +0.7% | 5.8% |
-| Gharalis the Abyssal | Frost | 3 | 646.8 | 530.5 | 615.2 | -16.5% | 16.5% |
-| Bandalar | Arcane | 4 | 1420.1 | 724.5 | 818.8 | -48.8% | 48.8% |
-| Bandalar | Fire | 4 | 1220.9 | 764.9 | 899.3 | -38.9% | 38.9% |
-| Bandalar | Frost | 3 | 1162.1 | 639.2 | 769.1 | -45.7% | 45.7% |
-| Kathris the Haunted | Arcane | 5 | 997.6 | 560.5 | 621.9 | -43.2% | 43.2% |
-| Kathris the Haunted | Fire | 4 | 904.0 | 768.4 | 862.7 | -14.3% | 14.3% |
-| Kathris the Haunted | Frost | 4 | 751.6 | 546.7 | 705.8 | -27.0% | 27.0% |
-| Old Gloomlurker | Arcane | 11 | 788.5 | 696.7 | 786.5 | -14.1% | 14.1% |
-| Old Gloomlurker | Fire | 10 | 734.1 | 714.6 | 828.2 | -3.8% | 8.3% |
-| Old Gloomlurker | Frost | 7 | 584.9 | 480.4 | 539.1 | -24.3% | 24.3% |
-| Anara Chillwind | Arcane | 11 | 774.2 | 713.6 | 804.8 | -12.5% | 12.5% |
-| Anara Chillwind | Fire | 4 | 760.8 | 769.0 | 879.4 | +2.1% | 7.2% |
-| Anara Chillwind | Frost | 6 | 657.9 | 647.9 | 751.4 | -4.4% | 6.1% |
-| Elder Minderel | Arcane | 8 | 705.1 | 514.2 | 574.1 | -28.1% | 28.1% |
-| Elder Minderel | Fire | 3 | 707.2 | 423.4 | 483.3 | -42.4% | 42.4% |
-| Elder Minderel | Frost | 4 | 629.3 | 419.9 | 498.6 | -28.7% | 28.7% |
-| Well of Sorrow | Arcane | 9 | 956.7 | 636.5 | 737.7 | -35.0% | 35.0% |
-| Well of Sorrow | Fire | 4 | 1047.1 | 743.9 | 854.4 | -33.1% | 33.1% |
-| Well of Sorrow | Frost | 4 | 783.7 | 617.9 | 689.3 | -23.6% | 23.6% |
-| Amethrax | Arcane | 4 | 851.7 | 635.2 | 726.3 | -25.1% | 25.1% |
-| Amethrax | Fire | 4 | 829.7 | 705.9 | 804.5 | -15.4% | 15.4% |
-| Amethrax | Frost | 4 | 650.4 | 596.0 | 680.1 | -6.7% | 6.7% |
+| Ancient of Decay | Arcane | 5 | 848.7 | 789.6 | 898.8 | -8.7% | 8.7% |
+| Ancient of Decay | Fire | 4 | 858.4 | 847.1 | 932.7 | -0.8% | 2.6% |
+| Ancient of Decay | Frost | 3 | 685.1 | 608.5 | 682.5 | -13.3% | 13.3% |
+| Gharalis the Abyssal | Arcane | 4 | 837.2 | 817.8 | 927.2 | -2.6% | 3.8% |
+| Gharalis the Abyssal | Fire | 6 | 784.4 | 880.8 | 954.6 | +9.8% | 9.8% |
+| Gharalis the Abyssal | Frost | 3 | 646.8 | 593.2 | 687.8 | -6.6% | 6.6% |
+| Bandalar | Arcane | 4 | 1420.1 | 803.5 | 935.5 | -43.1% | 43.1% |
+| Bandalar | Fire | 4 | 1220.9 | 847.9 | 977.2 | -32.2% | 32.2% |
+| Bandalar | Frost | 3 | 1162.1 | 690.6 | 822.2 | -41.4% | 41.4% |
+| Kathris the Haunted | Arcane | 5 | 997.6 | 648.3 | 769.3 | -34.8% | 34.8% |
+| Kathris the Haunted | Fire | 4 | 904.0 | 872.4 | 973.7 | -2.8% | 3.6% |
+| Kathris the Haunted | Frost | 4 | 751.6 | 623.5 | 750.4 | -15.4% | 15.4% |
+| Old Gloomlurker | Arcane | 11 | 788.5 | 781.3 | 870.8 | -2.8% | 6.8% |
+| Old Gloomlurker | Fire | 10 | 734.1 | 807.2 | 905.7 | +7.5% | 7.6% |
+| Old Gloomlurker | Frost | 7 | 584.9 | 527.6 | 596.0 | -16.9% | 16.9% |
+| Anara Chillwind | Arcane | 11 | 774.2 | 791.1 | 897.7 | -1.0% | 3.0% |
+| Anara Chillwind | Fire | 4 | 760.8 | 846.4 | 949.1 | +11.2% | 11.2% |
+| Anara Chillwind | Frost | 6 | 657.9 | 710.5 | 818.7 | +5.7% | 5.7% |
+| Elder Minderel | Arcane | 8 | 705.1 | 594.8 | 670.9 | -16.8% | 16.8% |
+| Elder Minderel | Fire | 3 | 707.2 | 494.0 | 573.0 | -30.2% | 30.2% |
+| Elder Minderel | Frost | 4 | 629.3 | 441.5 | 515.1 | -25.0% | 25.0% |
+| Well of Sorrow | Arcane | 9 | 956.7 | 716.2 | 841.2 | -26.9% | 26.9% |
+| Well of Sorrow | Fire | 4 | 1047.1 | 803.5 | 896.2 | -27.5% | 27.5% |
+| Well of Sorrow | Frost | 4 | 783.7 | 687.4 | 784.1 | -15.0% | 15.0% |
+| Amethrax | Arcane | 4 | 851.7 | 719.7 | 820.1 | -15.1% | 15.1% |
+| Amethrax | Fire | 4 | 829.7 | 807.5 | 919.5 | -3.3% | 3.3% |
+| Amethrax | Frost | 4 | 650.4 | 656.2 | 753.7 | +2.7% | 7.2% |
 
-**5 of 27 comparisons met the working check.** 27 had at least three kills. The evidence does not support signing off all three specs.
-
-Median absolute paired errors across kills are 22.1% for Arcane Fire, 12.6% for Fire and 21.8% for Frost. The lower pass count than the earlier nine reflects a changed comparison. The previous reference gave every Mage an inventory of gems and potions with automatic timing. The new run limits each inventory to recorded uses and requests them at logged times. This removes the extra resources even when the model spends mana faster than the player.
+**12 of 27 comparisons met the working check.** 27 had at least three kills. The evidence does not support signing off all three specs.
 
 ### Cast totals
 
@@ -60,41 +58,41 @@ These counts compare observed actions with one representative run per player kil
 
 | Spec | Spell | Players using spell | Logged | Simulated |
 |---|---|---:|---:|---:|
-| Arcane | arcane-blast | 61/61 | 1588 | 919 |
-| Arcane | fire-blast | 61/61 | 1288 | 970 |
-| Arcane | scorch | 22/61 | 101 | 957 |
-| Arcane | arcane-missiles | 61/61 | 668 | 386 |
-| Arcane | arcane-wrath | 61/61 | 558 | 493 |
-| Arcane | pyroblast | 61/61 | 499 | 402 |
-| Arcane | arcane-explosion | 21/61 | 513 | 227 |
-| Arcane | arcane-power | 61/61 | 75 | 81 |
-| Arcane | presence-of-mind | 60/61 | 72 | 70 |
+| Arcane | arcane-blast | 61/61 | 1588 | 1030 |
+| Arcane | fire-blast | 61/61 | 1288 | 1117 |
+| Arcane | arcane-wrath | 61/61 | 558 | 568 |
+| Arcane | scorch | 22/61 | 101 | 1019 |
+| Arcane | arcane-missiles | 61/61 | 668 | 419 |
+| Arcane | pyroblast | 61/61 | 499 | 470 |
+| Arcane | arcane-explosion | 21/61 | 513 | 271 |
+| Arcane | arcane-power | 61/61 | 75 | 82 |
+| Arcane | presence-of-mind | 60/61 | 72 | 72 |
 | Arcane | evocation | 22/61 | 22 | 61 |
-| Arcane | flamestrike | 9/61 | 31 | 36 |
+| Arcane | flamestrike | 9/61 | 31 | 41 |
 | Arcane | fireball | 16/61 | 60 | 0 |
-| Fire | scorch | 43/43 | 1524 | 1313 |
-| Fire | fire-blast | 43/43 | 1027 | 816 |
-| Fire | pyroblast | 43/43 | 558 | 437 |
-| Fire | arcane-blast | 39/43 | 302 | 284 |
-| Fire | fireball | 21/43 | 265 | 192 |
-| Fire | arcane-explosion | 13/43 | 159 | 244 |
-| Fire | arcane-missiles | 33/43 | 137 | 131 |
-| Fire | flamestrike | 7/43 | 42 | 36 |
+| Fire | scorch | 43/43 | 1524 | 1411 |
+| Fire | fire-blast | 43/43 | 1027 | 920 |
+| Fire | pyroblast | 43/43 | 558 | 516 |
+| Fire | arcane-blast | 39/43 | 302 | 304 |
+| Fire | fireball | 21/43 | 265 | 230 |
+| Fire | arcane-explosion | 13/43 | 159 | 292 |
+| Fire | arcane-missiles | 33/43 | 137 | 147 |
+| Fire | flamestrike | 7/43 | 42 | 39 |
 | Fire | evocation | 11/43 | 11 | 43 |
 | Fire | combustion | 0/43 | 0 | 53 |
 | Fire | blast-wave | 13/43 | 30 | 0 |
 | Fire | cone-of-cold | 4/43 | 8 | 0 |
-| Frost | frostbolt | 38/38 | 1845 | 1433 |
-| Frost | cone-of-cold | 32/38 | 305 | 263 |
-| Frost | ice-lance | 38/38 | 282 | 225 |
-| Frost | ice-barrier | 38/38 | 178 | 80 |
-| Frost | blizzard | 12/38 | 112 | 62 |
-| Frost | arcane-explosion | 12/38 | 92 | 51 |
+| Frost | frostbolt | 38/38 | 1845 | 1560 |
+| Frost | cone-of-cold | 32/38 | 305 | 290 |
+| Frost | ice-lance | 38/38 | 282 | 244 |
+| Frost | ice-barrier | 38/38 | 178 | 84 |
+| Frost | blizzard | 12/38 | 112 | 61 |
+| Frost | arcane-explosion | 12/38 | 92 | 69 |
 | Frost | arcane-missiles | 13/38 | 94 | 0 |
 | Frost | evocation | 12/38 | 12 | 38 |
 | Frost | cold-snap | 6/38 | 6 | 38 |
 | Frost | arcane-blast | 6/38 | 33 | 0 |
-| Frost | frost-nova | 4/38 | 7 | 23 |
+| Frost | frost-nova | 4/38 | 7 | 22 |
 | Frost | fire-blast | 15/38 | 27 | 0 |
 | Frost | ice-block | 8/38 | 8 | 0 |
 

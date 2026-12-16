@@ -6,6 +6,22 @@ This experiment uses one Orc Mage’s five kills, all 17 logged items per kill, 
 
 Each simulation column is a mean over seeds 132001–132100 at the recorded kill duration. The simulated mean has no guaranteed relationship to the high-ranked sample. Using an upper-tail log for calibration and then forcing the mean above it would bias the result.
 
+### Maintained Wisdom and reported consumables
+
+All five replays assume continuous Judgement of Wisdom on the boss, no Wisdom on adds and Scroll of Cat Familiar. Ancient of Decay also has Potion of Elemental Purging at −120 seconds. These runs use calculated character stats without overrides.
+
+| Boss | Log DPS | Mean DPS | Sim P95 | Gap |
+|---|---:|---:|---:|---:|
+| Ancient of Decay | 811.5 | 830.5 | 926.8 | +2.3% |
+| Kathris the Haunted | 971.0 | 786.0 | 898.6 | −19.1% |
+| Old Gloomlurker | 760.3 | 806.0 | 890.6 | +6.0% |
+| Anara Chillwind | 823.3 | 787.0 | 882.0 | −4.4% |
+| Elder Minderel | 655.8 | 648.8 | 730.1 | −1.1% |
+
+With the same seeds and Wisdom, Ancient averaged 767.2 without either reported consumable and 775.2 with the familiar alone. The potion covers 180 of 187.264 seconds. The close total still hides differences. The equipped model starts with 418 Intellect, 7,203 mana and 630 spell power versus 459, 7,818 and 656 in the first cast snapshot. Four charges therefore give +200.64 spell power in the model versus +220.32 at logged Intellect. Across the five fights, outside tracked cooldowns, median ordinary Arcane Missiles hits were 435.2 versus 450 logged and Fire Blast hits were 870.5 versus 916 logged (20 seeds per kill).
+
+### Earlier comparison before consumable and Wisdom defaults
+
 | Boss | Log | Before fixes | New gear and rotation | Matched stats | Matched stats + Wisdom |
 |---|---:|---:|---:|---:|---:|
 | Ancient of Decay | 811.5 | 613.9 | 687.4 | 725.8 | 816.2 |
@@ -14,7 +30,7 @@ Each simulation column is a mean over seeds 132001–132100 at the recorded kill
 | Anara Chillwind | 823.3 | 664.4 | 698.1 | 751.1 | 832.5 |
 | Elder Minderel | 655.8 | 488.4 | 563.6 | 599.9 | 685.5 |
 
-**Matched stats** is a sensitivity check only. It sets starting spell power to the first cast’s value and adds enough Intellect to reproduce its maximum mana through Arcane Mind. The ordinary equipment calculation gave 630 spell power versus 656 on four kills and 622 versus 632 on Kathris. It gave 7,005 versus 7,818 mana without Headmaster’s Charge and 7,335 versus 8,193 with it. Static and logged spell power may differ in scope. The 24-point observed spread when swapping the Jewel of the Guard Captain for Rune of the Dawn is consistent with the Jewel’s forest condition. The benchmark leaves the biome and creature type unassigned. Neither extra stats nor a DPS correction were put into the default build.
+**Matched stats** is a sensitivity check only. It sets starting spell power to the first cast’s value and adds enough Intellect to reproduce its maximum mana through Arcane Mind. The ordinary equipment calculation gave 630 spell power versus 656 on four kills and 622 versus 632 on Kathris. It gave 7,005 versus 7,818 mana without Headmaster’s Charge and 7,335 versus 8,193 with it. Static and logged spell power may differ in scope. The 24-point observed spread when swapping the Jewel of the Guard Captain for Rune of the Dawn is consistent with the Jewel’s forest condition. This earlier run left the biome and creature type unassigned. Neither extra stats nor a DPS correction were put into the default build.
 
 The last column additionally assumes continuous Judgement of Wisdom. This narrows several gaps but overshoots Old Gloomlurker. Actual uptime and other raid support remain unknown. Even that assumption leaves Kathris low. One representative equipped run used four Arcane Explosions versus 30 logged. Its area spell priority, mana availability and target windows need further work.
 

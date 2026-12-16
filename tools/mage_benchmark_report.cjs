@@ -53,6 +53,9 @@ const rows = kills.map(kill=>{
   const {temporaryEnchantSpellId} = weapon;
   assert.equal(temporaryEnchantSpellId,kill.temporaryEnchantSpellId);
   delete weapon.temporaryEnchantSpellId;
+  const enemyType = build.gear.enemyType;
+  delete build.gear.enemyType;
+  const {elementalPurgingPrePullSeconds} = run.configuration.mage;
   const flags = build.encounter.magePriority;
   delete build.encounter.magePriority;
   const combatItems = build.encounter.combatItems;
@@ -69,7 +72,7 @@ const rows = kills.map(kill=>{
   assert.ok(Object.keys(run.mix.simulated).length);
   return {spec,boss,seconds,dps,rank,shared,itemLevel,report,fight,source,flags,
     secondary:kill.secondaryShare,mean:run.result.mean,p95:run.result.p95,
-    mix:run.mix,combatItems,modifiers,temporaryEnchantSpellId,
+    enemyType,elementalPurgingPrePullSeconds,mix:run.mix,combatItems,modifiers,temporaryEnchantSpellId,
     observedMana:kill.casts.filter(c=>manaItems.has(c[1])).map(([t,id])=>[t/1000,manaItems.get(id)]),
     simulatedMana:run.recovery.map(([time,key,amount])=>[
       time,key.startsWith('equipment-')?'Robe of the Archmage':key.replaceAll('-',' '),Math.round(amount)])};

@@ -52,6 +52,9 @@ public sealed class MageSimRequest
     public bool UseIceBarrier { get; set; }
     public bool UseIceBlock { get; set; }
     /// <summary>Optional learned hardcast timed to finish when the fight starts.</summary>
+    // Seconds before pull, 0 disables item 250954. The combat potion lockout
+    // applies even when the target is not an elemental.
+    public decimal ElementalPurgingPrePullSeconds { get; set; }
     public string? PrePullSpell { get; set; }
     public List<MagePreparationAction> PrePullActions { get; set; } = [];
     public bool UseMageArmor { get; set; }

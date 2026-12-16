@@ -19,7 +19,7 @@ const output = process.argv[3];
 const iterations = 100;
 const {analyze,counts} = require('../WarcraftSim.Api/wwwroot/mage-cast-analysis.js');
 const {matchConsumes} = require('./mage_benchmark_consumes.cjs');
-const wisdom = process.argv.includes('--wisdom');
+const excludeWisdom = process.argv.includes('--no-wisdom');
 
 async function api(route, payload) {
   const response = await fetch(host + route, payload && {
@@ -87,7 +87,10 @@ async function main() {
       if (kill.temporaryEnchantSpellId)
         m.character.equipment.items.find(i=>i.slotKey==='main-hand').temporaryEnchantSpellId = kill.temporaryEnchantSpellId;
       Object.assign(m,matchConsumes(kill,support[spec],process.argv.includes('--schedule-mana')));
-      if (wisdom) m.externalModifiers.targetDebuffs.push('judgement-of-wisdom');
+      if (excludeWisdom) m.externalModifiers.targetDebuffs =
+        m.externalModifiers.targetDebuffs.filter(k=>k!=='judgement-of-wisdom');
+      if (kill.encounter===3344) m.character.equipment.enemyType='elemental';
+      m.elementalPurgingPrePullSeconds=kill.reportedElementalPurgingSeconds||0;
       m.useScorchFiller = spec==='fire' && used('scorch') && !used('fireball');
       if (soloEncounter.addWindows.length) {
         m.useArcaneExplosion = used('arcane-explosion');

@@ -5,6 +5,12 @@ See the [Mage benchmark and rotation audit](audits/Forever-Mage-benchmark.md) fo
 
 With .NET 10, run `dotnet run --project WarcraftSim.Api --no-launch-profile --urls http://localhost:5080` at the repository root. Open [Solo DPS](http://localhost:5080/solo-dps.html).
 
+## Arcane charges and elemental targets
+
+Each [Arcane charge](https://github.com/wowsims/forever/blob/7f10bcf381a8bcfce5163a0b66085293f05437fb/docs/evidence/EV-0190-arcane-blast-counts-the-arcane-charge-it-adds.md) adds 12% of effective Intellect as spell power, up to 48%. Blast pays for the previous stack count and benefits from its own new charge. The first charge starts an 18-second window. The results panel shows the bonuses at starting Intellect and the highest bonus recorded on charge gain.
+
+Select Scroll of Cat Familiar for +12 Intellect before talents. The model assumes it stacks with Arcane Intellect. For an elemental encounter, set the Potion of Elemental Purging lead time to 120 seconds for +105 spell power over the first 180 seconds and a ready potion cooldown at pull. Zero disables the potion. Shorter lead times delay the first in-combat potion. The enemy type applies to the whole encounter. See the [spell data](https://github.com/wowsims/forever/blob/7f10bcf381a8bcfce5163a0b66085293f05437fb/sim/core/spelldata/spells_auto_gen.go) for spells 1302303 and 1252558.
+
 ## Determine BiS
 
 Open **Equipment → Determine BiS** on a Mage, Hunter or Warlock. Set talents, consumes, buffs and the encounter first. The search compares against your equipped gear and current enchants. Empty slots are allowed. You can exclude known raid drops or client-only items from new proposals. Availability and class coverage are incomplete, particularly for Hunter and Warlock.

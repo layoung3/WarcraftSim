@@ -17,6 +17,12 @@ for (const [index,kill] of kills.entries()) {
   for (const field of ['spec','seconds','dps','rank','shared','itemLevel','report','fight','source'])
     assert.equal(row[field],kill[field],key);
   assert.equal(row.boss,kill.profile);
+  assert.equal(row.modifiers.targetDebuffMode,'maintained');
+  assert.ok(row.modifiers.targetDebuffs.includes('judgement-of-wisdom'));
+  assert.equal(row.enemyType==='elemental',kill.profile==='Ancient of Decay');
+  assert.equal(row.elementalPurgingPrePullSeconds,kill.reportedElementalPurgingSeconds||0);
+  assert.equal(row.modifiers.consumables.includes('scroll-of-cat-familiar'),
+    !!kill.reportedCatFamiliar || kill.pullAuras.includes(1302303));
   assert.equal(row.temporaryEnchantSpellId,kill.temporaryEnchantSpellId);
   assert.ok(row.rank>=95 && row.rank<=100 && row.dps>0 && row.mean>0 && row.p95>0);
   const build = profiles[row.spec];
