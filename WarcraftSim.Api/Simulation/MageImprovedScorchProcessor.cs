@@ -15,13 +15,13 @@ public sealed class MageImprovedScorchProcessor : ICombatEventProcessor
     private readonly SimulationActorState _mage;
     private readonly AuraManager _auras;
     private readonly int _rank;
-    private readonly Dictionary<string, (int Stacks,decimal ExpiresAt)> _targets =
+    private readonly Dictionary<string, AuraInstance> _targets =
         new(StringComparer.OrdinalIgnoreCase);
 
     public int Applications { get; private set; }
     public int Expirations { get; private set; }
     public int GetStacks(string targetKey, decimal now) =>
-        _targets.TryGetValue(targetKey, out var s) && s.ExpiresAt > now ? s.Stacks : 0;
+        _targets.TryGetValue(targetKey, out var s) && s.IsActiveAt(now) ? s.Stacks : 0;
 
     public MageImprovedScorchProcessor(SimulationActorState mage, AuraManager auras,int rank)
     {
@@ -45,10 +45,9 @@ public sealed class MageImprovedScorchProcessor : ICombatEventProcessor
         if(ev.Type==CombatEventType.AuraRemoved && ev.EffectKey=="improved-scorch-stack" &&
            ev.TargetActorKey is { } removedKey)
         {
-            // Replaced/expired aura events may coexist with a refresh on this
-            // timestamp; only retire state if it truly has no active lifetime.
-            if(GetStacks(removedKey,context.CurrentTimeSeconds)==0 &&
-               _targets.Remove(removedKey)) Expirations++;
+            // A queued removal can refer to an earlier application.
+            if(_targets.TryGetValue(removedKey,out var current) &&
+               current.InstanceId==ev.AuraInstanceId && _targets.Remove(removedKey)) Expirations++;
             return;
         }
         if (!MageProcEligibility.IsLandedDamage(ev, _mage) || ev.AbilityKey != "scorch" ||
@@ -60,11 +59,13 @@ public sealed class MageImprovedScorchProcessor : ICombatEventProcessor
         var chance=_rank switch {1=>33m,2=>67m,3=>100m,_=>0m};
         if((decimal)context.Random.NextDouble()*100m>=chance)return;
 
-        var next=Math.Min(5,GetStacks(key,context.CurrentTimeSeconds)+1);
-        _targets[key]=(next,context.CurrentTimeSeconds+30m);
-        _auras.ApplyAura(context,enemy,new AuraDefinition {
+        // Both damage and manual stack predicates must read the same source-owned aura.
+        // A hit exactly at expiry starts fresh even if removal is still queued.
+        var active=GetStacks(key,context.CurrentTimeSeconds)>0;
+        _targets[key]=_auras.ApplyAura(context,enemy,new AuraDefinition {
             Key="mage-improved-scorch-vulnerability",Name="Improved Scorch",
-            DurationSeconds=30m
+            DurationSeconds=30m,MaxStacks=5,
+            StackingMode=active?AuraStackingMode.Stack:AuraStackingMode.Replace
         },_mage.Key,"improved-scorch","improved-scorch-stack");
         Applications++;
     }
