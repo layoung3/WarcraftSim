@@ -8,6 +8,7 @@ public sealed class ForeverMage71427Tests
 {
     [Theory]
     [InlineData("arcane-blast",429)]
+    [InlineData("arcane-missiles",286)]
     [InlineData("arcane-wrath",1000)]
     [InlineData("fireball",1000)]
     [InlineData("pyroblast",1000)]
@@ -20,6 +21,32 @@ public sealed class ForeverMage71427Tests
         decimal Impact(decimal power) => ForeverMageDpsSpellbook.Create(talents,new(),power)
             .Single(a=>a.Key==key).Effects.First().MinimumValue;
         Assert.Equal(additionalDamage, Impact(1000m)-Impact(0m));
+    }
+
+    [Theory]
+    [InlineData(7,595,174.6)]
+    [InlineData(8,655,209)]
+    public void MissilesUseTrainedOrTomeDamageAndCostWithoutChangingSavedTuning(int rank,int mana,double damage)
+    {
+        var r=MageSimRequest.CreatePreset("fire");
+        r.ArcaneMissilesRank=rank;
+        r.CustomPriority=["arcane-missiles"];
+        r.SpellCritPercent=0;
+        r.BaseSpellHitPercent=100;
+        r.UseEvocation=false;
+        r.DurationSeconds=5.1m;
+        r.ProjectileMode="instant";
+        var run=new MageSimRunner().Run(r);
+        var hits=run.Run.Timeline.Where(e=>e.Type==CombatEventType.Damage &&
+            e.AbilityKey=="arcane-missiles" && e.IsChannelTick).ToArray();
+        Assert.Equal(5,hits.Length);
+        Assert.All(hits,e=>Assert.Equal((decimal)damage+.286m*run.SpellPower,e.Amount));
+        Assert.Contains(run.Run.Timeline,e=>e.Type==CombatEventType.ResourceChanged &&
+            e.AbilityKey=="arcane-missiles" && e.Amount==-mana);
+        Assert.Equal(655m,r.Tuning.ArcaneMissilesMana);
+        Assert.Equal(209m,r.Tuning.ArcaneMissilesTick);
+        r.ArcaneMissilesRank=6;
+        Assert.Throws<ArgumentException>(()=>new MageSimRunner().Run(r));
     }
 
     [Fact]

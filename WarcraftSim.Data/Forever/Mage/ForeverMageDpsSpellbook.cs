@@ -8,6 +8,9 @@ namespace WarcraftSim.Data.Forever.Mage;
 /// tuning assumptions. CP132's specialization processor handles stateful procs.</summary>
 public static class ForeverMageDpsSpellbook
 {
+    // Triggered missiles 10274 (trained rank 7) and 25346 (book rank 8).
+    public const decimal ArcaneMissilesPowerPerTick = .286m;
+
     // EV-0253, including Mage observations at 36 and 136 Spirit.
     public static decimal SpiritManaPerSecond(decimal spirit) =>
         Math.Clamp(spirit,0m,50m)/4m + Math.Max(0m,spirit-50m)/8m;
@@ -133,7 +136,7 @@ public static class ForeverMageDpsSpellbook
         foreach (var cost in frostBlast.ResourceCosts.Where(c => c.ResourceKey == "mana"))
             cost.Amount *= frostCostMultiplier;
         var missilesEffect = hit("arcane-missiles-tick", "arcane",
-            (tuning.ArcaneMissilesTick + arcaneSp * .19m) * arcane);
+            (tuning.ArcaneMissilesTick + arcaneSp * ArcaneMissilesPowerPerTick) * arcane);
         missilesEffect.ApplyOnChannelTick = true;
         var missiles = spell("arcane-missiles", "Arcane Missiles", tuning.ArcaneMissilesMana, 0m,
             missilesEffect);

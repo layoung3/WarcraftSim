@@ -432,6 +432,7 @@ async function applyMagePreset(choice){
   Object.assign(request,choice.flags,{talents:selected,rotationPolicy:'adaptive',customPriority:[],priorityConditions:[]});
   $('rotation').value='adaptive';
   $('mageArmor').checked=true;
+  $('mageMissilesRank').value=String(choice.flags.arcaneMissilesRank);
   $('magePrePullSpell').value=choice.flags.prePullSpell;
   priorityRows=[];drawPriorityRows();syncPriorityText();
   buildDirty=true;renderTalents();renderPriorityConditions();
@@ -1868,6 +1869,7 @@ body=function(){
    if(!$('mageLatency').checkValidity())throw Error('Enter an input delay from 0 to 1,000 ms.');
    child.inputLatencyMs=request.inputLatencyMs??0;
    child.combatItems.majorManaPotionBelowManaPercent=request.majorManaPotionBelowManaPercent;
+   child.arcaneMissilesRank=Number($('mageMissilesRank').value);
    child.useMageArmor=$('mageArmor').checked;
    child.prePullActions=magePrepActions();
    child.prePullSpell=$('magePrePullSpell').value||null;
@@ -2069,6 +2071,7 @@ saveConfig=function(){
   rotationMode:request.rotationMode,customRotation:clone(request.customRotation||[])
  };
  else if(!isRestrictedCaster())built.encounter.classSettings={
+  ...($('classKey').value==='mage'?{mageMissilesRank:Number($('mageMissilesRank').value)}:{}),
   mageArmor:$('mageArmor').checked,
   magePrePullActions:$('classKey').value==='mage'?magePrepActions():[],
   magePrePullSpell:$('magePrePullSpell').value||null,
@@ -2084,6 +2087,9 @@ saveConfig=function(){
 };
 const legacyApplyConfig=applyConfig;
 applyConfig=async function(data){
+ const missilesRank=data?.encounter?.classSettings?.mageMissilesRank;
+ if(data?.classKey==='mage'&&missilesRank!==undefined&&![7,8].includes(missilesRank))
+  throw Error('Choose Arcane Missiles rank 7 or 8.');
  await legacyApplyConfig(data);
  if(data.classKey==='warrior'){
   const w=data.encounter?.warrior||{};
@@ -2109,6 +2115,7 @@ applyConfig=async function(data){
   }));drawPriorityRows();syncPriorityText();
  }else{
   const c=data.encounter?.classSettings||{};
+  if(data.classKey==='mage')$('mageMissilesRank').value=String(missilesRank??8);
   $('mageArmor').checked=!!c.mageArmor;
   restoreMagePrep(c.magePrePullActions);
   $('magePrePullSpell').value=c.magePrePullSpell||'';
@@ -2236,6 +2243,7 @@ loadPreset=async function(token=generation){
  $('targetHealthRow').hidden=false;
  await originalLoadNonWarrior(token);
  if(token!==generation||!request)return;
+ $('mageMissilesRank').value=String(request.arcaneMissilesRank??8);
  $('mageArmor').checked=!!request.useMageArmor;
  restoreMagePrep(request.prePullActions);
  $('magePrePullSpell').value=request.prePullSpell||'';
@@ -2255,7 +2263,7 @@ loadPreset=async function(token=generation){
 };
 for(const id of ['warriorStance','warriorRage','warriorDance','warriorIncoming','warriorBerserkerRage','warriorArmor',
  'warriorTank','warriorManualShield','warriorWeaponMode','warriorWeaponMin','warriorWeaponMax','warriorWeaponSpeed','warriorBlockChance','warriorBlockValue',
- ...magePrepSpells.map(key=>'prep-'+key),'mageArmor','magePrePullSpell','warlockLifeTap','warlockSacrifice','warlockTemporary','warlockRitual','hunterAspect','hunterSpecial','hunterDelay']){
+ ...magePrepSpells.map(key=>'prep-'+key),'mageArmor','mageMissilesRank','magePrePullSpell','warlockLifeTap','warlockSacrifice','warlockTemporary','warlockRitual','hunterAspect','hunterSpecial','hunterDelay']){
  $(id).addEventListener('change',()=>{buildDirty=true;queueStatRefresh();});
 }
 $('warriorProtectionExample').addEventListener('click',()=>{

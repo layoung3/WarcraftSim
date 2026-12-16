@@ -242,7 +242,7 @@
       <p class="inline-note">The manual Protection example explicitly enables tank mode and incoming boss attacks, assumes a one-handed 80-120 weapon at 2.0 seconds and a shield with 5% block chance / 60 block value, and uses Defensive Stance. It does not equip an item or allocate talents. Learn Shield Slam in Talents to use it.</p>
       <button id="warriorProtectionExample" type="button" class="subtle">Use these manual Protection assumptions</button>
       </details>
-      <details class="settings-group" id="mageSettings" hidden><summary>Mage opening &amp; armor</summary>
+      <details class="settings-group" id="mageSettings" hidden><summary>Mage opening, armor &amp; spells</summary>
        <p class="inline-note">Enter negative seconds from −60 to just before the pull. Leave unused buffs blank. Allow time for the global cooldown and the opening cast. For example, try Mage Armor at −12 and Mana Shield at −9.</p>
        <div class="settings-grid">
        <label>Mage Armor (s)<input id="prep-mage-armor" type="number" min="-60" max="-0.01" step="any" placeholder="Off"></label>
@@ -251,6 +251,10 @@
        <label>Arcane Power (talent, s)<input id="prep-arcane-power" type="number" min="-60" max="-0.01" step="any" placeholder="Off"></label>
        <label>Combustion (talent, s)<input id="prep-combustion" type="number" min="-60" max="-0.01" step="any" placeholder="Off"></label>
        </div>
+       <label>Arcane Missiles<select id="mageMissilesRank">
+        <option value="7">Rank 7 · Trainer · 595 mana</option>
+        <option value="8" selected>Rank 8 · Tome · 655 mana</option>
+       </select></label>
        <label>Pre-pull spell<select id="magePrePullSpell">
         <option value="">None</option><option value="fireball">Fireball</option>
         <option value="frostbolt">Frostbolt</option><option value="frostfire-bolt">Frostfire Bolt</option>

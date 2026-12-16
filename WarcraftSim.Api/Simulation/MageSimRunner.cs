@@ -61,6 +61,15 @@ public sealed class MageSimRunner
         request.CombatItems.Validate("mage");
         request.Talents.Validate(request.Specialization);
         ValidateTuning(request.Tuning);
+        if(request.ArcaneMissilesRank is not (7 or 8))
+            throw new ArgumentException("Arcane Missiles requires trained rank 7 or tome rank 8.");
+        // The per-run copy keeps the caller's rank 8 tuning intact. Both
+        // spell construction and post-proc cost restoration read these values.
+        if(request.ArcaneMissilesRank==7)
+        {
+            request.Tuning.ArcaneMissilesMana=595m; // 10212
+            request.Tuning.ArcaneMissilesTick=171m+4m*.9m; // 10274 at level 60
+        }
         var stats = ForeverCharacterSimulationRuntimeCalculatorFactory.CreateStandard(_ => request.MageMaximumHealth)
             .Calculate(ForeverRacialPassives.ApplyToProfile(
                 ForeverEquipmentStatBridge.ResolveProfile(
@@ -235,6 +244,7 @@ public sealed class MageSimRunner
             }
         }
         var run = engine.Run(context,started=>incoming.Start(started));
+        run.CustomMetrics["mage-arcane-missiles-rank"]=request.ArcaneMissilesRank;
         run.CustomMetrics["mage-input-delay-ms"] = mage.InputDelaySeconds * 1000m;
         if (timing.PrecastSeconds > 0m)
             run.CustomMetrics["mage-pre-pull-cast-seconds"] = timing.PrecastSeconds;
@@ -877,7 +887,8 @@ public sealed class MageSimRunner
                             decimal coef=ev.AbilityKey switch
                             {
                                 "arcane-blast" => .429m, "arcane-wrath" => 1m,
-                                "arcane-missiles" => .19m, "fireball" => 1m,
+                                "arcane-missiles" => ForeverMageDpsSpellbook.ArcaneMissilesPowerPerTick,
+                                "fireball" => 1m,
                                 "frostbolt" => .814m, "frost-blast" => _r.Tuning.FrostBlastSpellPowerCoefficient,
                                 "fire-blast" => .429m, "scorch" => .429m, "pyroblast" => 1m,
                                 "blast-wave" => .129m,

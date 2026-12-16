@@ -62,6 +62,8 @@ public sealed class MageSimRequest
     public bool UseMissileBarrage { get; set; } = true;
     public bool UseFingersOfFrost { get; set; } = true;
     public bool UseWintersChill { get; set; } = true;
+    // Existing exports assume the rank 8 tome. Rank 7 selects the trained spell.
+    public int ArcaneMissilesRank { get; set; } = 8;
     public int ArcaneBlastsBeforeRelease { get; set; } = 3; // Historical. 70425 stacks expire after fixed 15s rather than on another spell.
     // A custom priority supersedes the talent-aware default, except configured recovery actions.
     public string RotationPolicy { get; set; } = "adaptive"; // adaptive | legacy

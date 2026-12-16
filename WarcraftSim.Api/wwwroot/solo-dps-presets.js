@@ -26,6 +26,7 @@ const ForeverMagePresets=(()=>{
   const [arcanePointsSpent,firePointsSpent,frostPointsSpent]=totals;
   const talents={arcanePointsSpent,firePointsSpent,frostPointsSpent,ranks};
   const flags={
+   arcaneMissilesRank:name==='Arcane Fire'?7:8,
    prePullSpell:{arcane:'arcane-wrath',fire:'pyroblast',frost:'frostbolt'}[spec],
    useArcanePower:!!ranks['arcane-power'],usePresenceOfMind:!!ranks['presence-of-mind'],
    useScorch:!!ranks['improved-scorch'],useCombustion:!!ranks.combustion,

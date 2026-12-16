@@ -26,6 +26,8 @@ async function verifyApplication(){
  assert.equal(elements.magePrePullSpell.value,'arcane-wrath');
  assert.equal(elements.rotation.value,'adaptive');
  assert.equal(elements.mageArmor.checked,true);
+ assert.equal(elements.mageMissilesRank.value,'7');
+ assert.equal(c.request.arcaneMissilesRank,7);
  const before=JSON.stringify(c.request);
  failures.set('/api/forever/talents/mage/arcane/validate','Rejected setup');
  await assert.rejects(c.applyMagePreset(choices[0]),/Rejected setup/);
