@@ -75,7 +75,7 @@ public sealed class ForeverBalanceDruidTuning
     // Forever rank 4: 115 Mana, 505 armor reduction, 40 sec.
     public decimal FaerieFireMana {get;set;}=115m;
     public decimal FaerieFireArmorReduction {get;set;}=505m;
-    public decimal ThornsBaseDamage {get;set;}=45m;
+    public decimal ThornsBaseDamage {get;set;}=18m;
     public decimal ThornsSpellPowerCoefficient {get;set;}=.06m;
     public decimal ManaRegenPerSecond {get;set;}=7m;
     private const decimal DefaultEclipseReduction=0.1666666666666666666666666667m;

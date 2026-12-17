@@ -125,7 +125,7 @@ public sealed class Cp175BalanceMoonglowTests
     }
     [Theory][InlineData(0)][InlineData(1)][InlineData(2)][InlineData(3)]
     public void ActualOmenProcessorRestoresEveryCachedPriceInNoReprocWindow(int mg) {
-        foreach(var ability in Costs.Keys) {
+        foreach(var ability in Costs.Keys.Where(k=>k!="faerie-fire")) {
             var r=Request("insect-swarm",mg);r.UseOmenOfClarity=true;r.OmenProcChancePercent=100m;
             var actor=new SimulationActorState{Key="druid"};
             foreach(var spell in ForeverBalanceDruidSpellbook.Create(r.Talents,r.Tuning,0m))actor.AddAbility(spell);
@@ -137,9 +137,11 @@ public sealed class Cp175BalanceMoonglowTests
                 null,new object[]{r,BalanceAdaptiveRotation.Build(r),actor,0m,false},null)!;
             state.Process(context,new CombatEvent{Type=CombatEventType.Damage,SourceActorKey="druid",AbilityKey="wrath",ResultKey="hit"});
             Assert.Equal(Wrath[5][mg],actor.Abilities["wrath"].Definition.ResourceCosts[0].Amount);
-            Assert.All(Costs.Keys,key=>Assert.Equal(0m,actor.Abilities[key].Definition.ResourceCosts[0].Amount));
+            Assert.All(Costs.Keys,key=>Assert.Equal(key=="faerie-fire"?115m:0m,actor.Abilities[key].Definition.ResourceCosts[0].Amount));
+            state.Process(context,new CombatEvent{Type=CombatEventType.AbilityCastStarted,SourceActorKey="druid",AbilityKey="faerie-fire"});
+            state.Process(context,new CombatEvent{Type=CombatEventType.AbilityCastCompleted,SourceActorKey="druid",AbilityKey="faerie-fire"});
             state.Process(context,new CombatEvent{Type=CombatEventType.AbilityCastStarted,SourceActorKey="druid",AbilityKey="wrath"});
-            Assert.All(Costs.Keys,key=>Assert.Equal(0m,actor.Abilities[key].Definition.ResourceCosts[0].Amount));
+            Assert.All(Costs.Keys,key=>Assert.Equal(key=="faerie-fire"?115m:0m,actor.Abilities[key].Definition.ResourceCosts[0].Amount));
             state.Process(context,new CombatEvent{Type=CombatEventType.AbilityCastStarted,SourceActorKey="druid",AbilityKey=ability});
             Assert.Equal(0m,actor.Abilities[ability].Definition.ResourceCosts[0].Amount);
             state.Process(context,new CombatEvent{Type=CombatEventType.AbilityCastCompleted,SourceActorKey="druid",AbilityKey=ability});

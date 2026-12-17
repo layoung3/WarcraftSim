@@ -163,7 +163,7 @@ internal static class ForeverCasterSoloSupport
         foreach(var talent in profile.Talents.Selections)NormalizeManaRegen(talent.Stats);
         foreach(var buff in profile.Buffs.Selections)NormalizeManaRegen(buff.Stats);
         if(profile.ClassKey=="priest")
-            notes?.Add("Shadow applies selected static modifiers once before deriving resources and spell power. Catalog gear and target debuffs are unavailable.");
+            notes?.Add("Shadow applies selected static modifiers once before deriving resources and spell power. Reviewed static gear is supported. Target debuffs are unavailable.");
         else notes?.Add("Prepared static catalog stats, enchants and selected self modifiers apply once before spell construction. Historical catalog class lists do not establish restriction evidence; legacy items remain pending unless consistent pinned restriction evidence accompanies their record. The small reviewed published-client subset is explicitly provisional. Unsupported set bonuses remain inert. Dynamic equipment effects and selected target debuffs are rejected. Damage is unmitigated; armor/resistance budgets do not certify mitigation, and Spirit-based regeneration remains manually tuned. Shared cast haste applies at hardcast start. Balance also snapshots haste at Hurricane start. Existing casts and class GCDs retain their timing.");
         return profile;
     }
@@ -179,9 +179,9 @@ internal static class ForeverCasterSoloSupport
         ForeverPaladinEquipmentCatalog.ValidateReviewedExecutionScope(item,classKey);
         if(item.ClassRestrictionEvidence?.IsConsistentWith(item)!=true)
             throw new ArgumentException($"Item {item.Id} has unknown/pending or inconsistent class-restriction evidence; historical class lists alone do not authorize prepared caster gear.");
-        if(item.SourceStatus is not ("forever-client-verified-tooltip" or
+        if(item.SourceStatus is not ("historical-forever-client-catalog" or "forever-client-verified-tooltip" or
                "forever-client-db2-reviewed" or "reviewed-published-forever-tooltip" or "reviewed-published-forever-client-record") ||
-           item.VerificationStatus is not ("client-tooltip" or "client-db2-reviewed" or "published-client-tooltip" or "published-client-record") ||
+           item.VerificationStatus is not ("historical-client-record" or "client-tooltip" or "client-db2-reviewed" or "published-client-tooltip" or "published-client-record") ||
            !IsSourced(item.SourceUrl,item.SourceBuild) ||
            item.AllowedClasses is null || item.AllowedClasses.Count==0 ||
            !item.AllowedClasses.Contains(classKey,StringComparer.OrdinalIgnoreCase))

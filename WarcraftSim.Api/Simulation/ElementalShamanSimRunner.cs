@@ -91,7 +91,7 @@ public sealed class ElementalShamanSimRunner
             ModelingNotes=[
                 ..ForeverCasterSoloSupport.BaselineModelingNotes(baseline,"shaman"),
                 ..preparationNotes,
-                "CP137: Forever Oct 16 (build 70425) calibration: Lightning Bolt R10 196/220, Chain Lightning R4 123/315, Flame Shock R6 166+176/12 sec; Lava Burst R4 numbers remain provisional.",
+                "Shared Shaman 70888 defaults before talents and overrides. Lightning Bolt R10 353/220, Chain Lightning R4 510/495, Earth Shock 531, Flame Shock R6 292 + 80 per tick/410. Overload 10/20/30%. Rank 7 and Lava Burst remain provisional.",
                 "Elemental Focus clearcasting, Tidal Focus hit, Mindfulness five-second-rule regen, Thundering Strikes crit, Elemental Mastery timing and Searing Totem now modeled.",
                 "Historical-provisional Trial by Fire adds 10% Fire Nova damage and reduces its cooldown by 2 seconds per rank, separately from Call of Flame. Nova still requires an owned active Fire totem; the talent's Magma Totem duration effect remains unavailable because this runner has no Magma Totem. Mindfulness retains exactly 0/17/33/50% of Spirit regeneration within the existing continuous five-second-rule model; MP5 is independent. These source-backed values are not current-client certification.",
                 "CP137.1: Ancestral Knowledge increases Intellect and Mana by rank; Shamanistic Focus reduces Flame Shock Mana cost by 45%.",

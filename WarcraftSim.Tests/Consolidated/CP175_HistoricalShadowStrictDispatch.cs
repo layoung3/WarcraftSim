@@ -29,9 +29,9 @@ public sealed class Cp175HistoricalShadowStrictDispatchTests
     }
 
     [Fact]
-    public void SixteenKeysHaveHistoricalMetadataWithoutPromisingDisciplineActions()
+    public void ThreeTreesExposeHistoricalMetadataAndMarkAllocationOnlyActions()
     {
-        Assert.Equal(16,ForeverHistoricalCasterTalentCatalog.ForClass("priest").Count);
+        Assert.Equal(48,ForeverHistoricalCasterTalentCatalog.ForClass("priest").Count);
         Assert.True(ForeverHistoricalCasterTalentCatalog.Supports("priest","shadow"));
         Assert.False(ForeverHistoricalCasterTalentCatalog.Supports("priest","holy"));
         var pain=ForeverHistoricalCasterTalentCatalog.Find("priest","improved-shadow-word-pain")!;
@@ -42,9 +42,9 @@ public sealed class Cp175HistoricalShadowStrictDispatchTests
         using var json=JsonDocument.Parse(JsonSerializer.Serialize(catalog.Value,Json));
         var penance=json.RootElement.GetProperty("talents").EnumerateArray()
             .Single(x=>x.GetProperty("key").GetString()=="penance");
-        Assert.Equal("unreachable-in-restricted-shadow-allocation",
+        Assert.Equal("allocation-only",
             penance.GetProperty("simulationStatus").GetString());
-        Assert.Contains("not advertised",penance.GetProperty("knownLimitations").GetString());
+        Assert.Contains("Allocation-only",penance.GetProperty("knownLimitations").GetString());
         var partial=ForeverItemizedPresetCatalog.Load("priest","shadow");
         Assert.Equal(36,partial.TotalRankedPoints);
         Assert.Equal(15,partial.UnspentPoints);

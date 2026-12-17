@@ -10,9 +10,9 @@ namespace WarcraftSim.Tests.Consolidated;
 
 public sealed class Cp175BalanceThornsMoonfuryTests
 {
-    // Literal local-tuning oracles, not certification of upstream base18/provider behavior.
-    private static readonly decimal[] NoPower = [45m,45.9m,46.8m,47.7m,48.6m,49.5m];
-    private static readonly decimal[] Powered = [57.6m,58.752m,59.904m,61.056m,62.208m,63.36m];
+    // Spell 9910 with zero and 210 provider spell power.
+    private static readonly decimal[] NoPower = [18m,18.36m,18.72m,19.08m,19.44m,19.8m];
+    private static readonly decimal[] Powered = [30.6m,31.212m,31.824m,32.436m,33.048m,33.66m];
     private static BalanceDruidSimRequest Request(int rank=5,decimal power=0m,bool prepared=false,int naturalist=0) {
         var r=new BalanceDruidSimRequest {
             DurationSeconds=18m,TargetMaximumHealth=1000000000m,MaximumHealth=10000m,
@@ -63,8 +63,8 @@ public sealed class Cp175BalanceThornsMoonfuryTests
     }
     [Theory][InlineData(false)][InlineData(true)]
     public void NaturalistCompositionCustomCoefficientAndZeroBaseUseEntirePowerTerm(bool prepared) {
-        var r=Request(5,0m,prepared,5);Assert.All(Hits(Run(r)),e=>Assert.Equal(51.975m,e.RawAmount));
-        r=Request(5,210m,prepared,5);Assert.All(Hits(Run(r)),e=>Assert.Equal(66.528m,e.RawAmount));
+        var r=Request(5,0m,prepared,5);Assert.All(Hits(Run(r)),e=>Assert.Equal(20.79m,e.RawAmount));
+        r=Request(5,210m,prepared,5);Assert.All(Hits(Run(r)),e=>Assert.Equal(35.343m,e.RawAmount));
         r=Request(5,10m,prepared);r.Tuning.ThornsBaseDamage=12m;r.Tuning.ThornsSpellPowerCoefficient=.2m;
         Assert.All(Hits(Run(r)),e=>Assert.Equal(15.4m,e.RawAmount));
         r.Talents.Ranks["naturalist"]=5;Assert.All(Hits(Run(r)),e=>Assert.Equal(16.17m,e.RawAmount));
@@ -74,18 +74,18 @@ public sealed class Cp175BalanceThornsMoonfuryTests
     [Theory][InlineData(false)][InlineData(true)]
     public void AbsenceZeroOriginalComparerAndDecimalSerializationRemainPreserved(bool insensitive) {
         var r=Request(0);r.Talents.Ranks=new(r.Talents.Ranks,insensitive?StringComparer.OrdinalIgnoreCase:StringComparer.Ordinal);
-        var zero=Run(r);Assert.Equal("45.00",JsonSerializer.Serialize(Hits(zero)[0].RawAmount));
+        var zero=Run(r);Assert.Equal("18.00",JsonSerializer.Serialize(Hits(zero)[0].RawAmount));
         r.Talents.Ranks.Remove("moonfury");var absent=Run(r);
         Assert.Equal(JsonSerializer.Serialize(Hits(zero)),JsonSerializer.Serialize(Hits(absent)));
         r.Talents.Ranks["MOONFURY"]=5;var before=JsonSerializer.Serialize(r);
-        Assert.All(Hits(Run(r)),e=>Assert.Equal(insensitive?49.5m:45m,e.RawAmount));
+        Assert.All(Hits(Run(r)),e=>Assert.Equal(insensitive?19.8m:18m,e.RawAmount));
         Assert.Equal(before,JsonSerializer.Serialize(r));Assert.Same(insensitive?StringComparer.OrdinalIgnoreCase:StringComparer.Ordinal,r.Talents.Ranks.Comparer);
     }
     [Theory][InlineData(false)][InlineData(true)]
     public async Task PreparedPreviewAndRepeatedConcurrentReuseStayIsolated(bool prepared) {
         var r=Request(5,210m,prepared,5);var before=JsonSerializer.Serialize(r);
         var preview=BalanceDruidSimRunner.Preview(r);var expected=Run(r);
-        Assert.Equal(210m,preview.SpellPower);Assert.All(Hits(expected),e=>Assert.Equal(66.528m,e.RawAmount));
+        Assert.Equal(210m,preview.SpellPower);Assert.All(Hits(expected),e=>Assert.Equal(35.343m,e.RawAmount));
         var results=await Task.WhenAll(Enumerable.Range(0,4).Select(_=>Task.Run(()=>Run(r))));
         Assert.All(results,a=>{Assert.Equal(expected.DamageDone,a.DamageDone);Assert.Equal(Schedule(expected),Schedule(a));Assert.Equal(expected.EndingMana,a.EndingMana);});
         Assert.Equal(before,JsonSerializer.Serialize(r));
@@ -93,18 +93,18 @@ public sealed class Cp175BalanceThornsMoonfuryTests
         Assert.Equal(JsonSerializer.Serialize(preview.EffectiveStats),JsonSerializer.Serialize(after.EffectiveStats));Assert.Equal(preview.ModelingNotes,after.ModelingNotes);
         Assert.Equal(preview.Rotation.Entries.Select(e=>e.AbilityKey),after.Rotation.Entries.Select(e=>e.AbilityKey));
         preview.EffectiveStats.Set("spell-power",99999m);Assert.Equal(210m,BalanceDruidSimRunner.Preview(r).SpellPower);
-        Assert.Equal(before,JsonSerializer.Serialize(r));Assert.All(Hits(Run(r)),e=>Assert.Equal(66.528m,e.RawAmount));
+        Assert.Equal(before,JsonSerializer.Serialize(r));Assert.All(Hits(Run(r)),e=>Assert.Equal(35.343m,e.RawAmount));
     }
     [Theory][InlineData(0)][InlineData(5)]
     public void ForcedCritAndVengeanceDoNotCritOrAmplifyThorns(int vengeance) {
         var r=Request();r.SpellCritPercent=100m;r.Talents.Ranks["vengeance"]=vengeance;
-        var result=Run(r);Assert.All(Hits(result),e=>{Assert.False(e.IsCritical);Assert.Equal(49.5m,e.RawAmount);});
+        var result=Run(r);Assert.All(Hits(result),e=>{Assert.False(e.IsCritical);Assert.Equal(19.8m,e.RawAmount);});
         Assert.Equal(0,result.NaturesGraceProcs);Assert.Equal(0,result.OmenProcs);
     }
     [Fact]
     public void ClippedDamageThreatAndLivingEnemyGateRetainCurrentDeathContract() {
         var r=Request(naturalist:5);r.TargetMaximumHealth=20m;r.Talents.Ranks["subtlety"]=3;
-        var result=Run(r);var hit=Assert.Single(Hits(result));Assert.Equal(51.975m,hit.RawAmount);Assert.Equal(20m,hit.Amount);
+        var result=Run(r);var hit=Assert.Single(Hits(result));Assert.Equal(20.79m,hit.RawAmount);Assert.Equal(20m,hit.Amount);
         Assert.Equal(14m,Assert.Single(result.Run.Timeline,e=>e.Type==CombatEventType.ThreatChanged).Amount);
         Assert.Equal(20m,result.DamageDone);Assert.Equal(1m,result.Run.CustomMetrics["balance-thorns-hits"]);
         Assert.DoesNotContain(result.Run.Timeline,e=>e.Type==CombatEventType.ActorDied&&e.TargetActorKey=="target");
@@ -139,7 +139,7 @@ public sealed class Cp175BalanceThornsMoonfuryTests
         var ok=Assert.IsType<OkObjectResult>(await new ForeverLevel60SimulationController().Simulate(q,default));
         using var json=JsonDocument.Parse(JsonSerializer.Serialize(ok.Value,new JsonSerializerOptions(JsonSerializerDefaults.Web)));
         var hits=json.RootElement.GetProperty("sim").GetProperty("run").GetProperty("timeline").EnumerateArray().Where(e=>e.GetProperty("type").GetInt32()==6&&e.GetProperty("abilityKey").GetString()=="thorns").ToArray();
-        Assert.Equal(6,hits.Length);Assert.All(hits,e=>Assert.Equal(51.975m,e.GetProperty("rawAmount").GetDecimal()));
+        Assert.Equal(6,hits.Length);Assert.All(hits,e=>Assert.Equal(20.79m,e.GetProperty("rawAmount").GetDecimal()));
     }
     [Theory][InlineData("mismatch")][InlineData("overrank")][InlineData("lower-tier")][InlineData("wrong-total")]
     public async Task StrictAdmissionRejectionsRemainUnchanged(string mode) {

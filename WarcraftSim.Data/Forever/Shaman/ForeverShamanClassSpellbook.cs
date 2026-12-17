@@ -11,21 +11,7 @@ namespace WarcraftSim.Data.Forever.Shaman;
 /// </summary>
 public static class ForeverShamanClassSpellbook
 {
-    public static ForeverElementalShamanTuning ReviewedElementalTuning() => new()
-    {
-        // Current 70888 client mirror, consistent with official November2:
-        // https://theforeverera.com/en/spells/shaman/ (reviewed2026-11-12).
-        LightningBoltDamage = 353m, //334–372
-        ChainLightningDamage = 510m, //482–538
-        ChainLightningMana = 495m,
-        EarthShockDamage = 531m, //517–545
-        FlameShockDirectDamage = 292m,
-        FlameShockTickDamage = 80m,
-        FlameShockMana = 410m,
-        LightningOverloadChancePercentRank1 = 10m,
-        LightningOverloadChancePercentRank2 = 20m,
-        LightningOverloadChancePercentRank3 = 30m
-    };
+    public static ForeverElementalShamanTuning ReviewedElementalTuning() => new();
 
     public static ForeverRestorationShamanTuning ReviewedRestorationTuning() => new()
     {
@@ -71,8 +57,6 @@ public static class ForeverShamanClassSpellbook
         var fire = 1m + .05m * rank("call-of-flame");
         var purification = 1m + .02m * rank("purification");
         var healingWay = rank("healing-way") switch {1=>1.08m,2=>1.17m,3=>1.25m,_=>1m};
-        var chain = book["chain-lightning"];
-        chain.CastTimeSeconds = 2.5m - (rank("elemental-alacrity") switch {1=>.17m,2=>.33m,3=>.5m,_=>0m});
         // Current70888 rank4:492–520,430Mana. The .386 coefficient is
         // source-backed historical provisional, independent of current base.
         book.Add("frost-shock",new AbilityDefinition

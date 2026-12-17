@@ -19,23 +19,18 @@ public sealed class Cp175BalancePrecombatPreview
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void SeededCanonicalMechanicsRemainUnchanged(bool prepared)
+    public void SeededBalanceTotalsIncludeCorrectedMoonfireAndOmen(bool prepared)
     {
-        // Replay the original CP175 profile with its historical Moonfire values.
-        var input=Request(prepared);
-        input.Tuning.MoonfireDirectDamage=135m;input.Tuning.MoonfireTickDamage=15m;
-        var r=new BalanceDruidSimRunner().Run(input);
+        var r=new BalanceDruidSimRunner().Run(Request(prepared));
         var evidence=JsonSerializer.Serialize(new {r.DamageDone,r.EndingMana,r.MaximumMana,
             r.MaximumHealth,r.SpellPower,r.EclipseChargesGenerated,r.EclipseEmpoweredStarfires,
             r.OmenProcs,r.OmenConsumed,r.NaturesGraceProcs,r.MajorManaPotionUses,
             r.DamageByAbility,r.Run.ProcessedEventCount});
-        // Historical Moonglow composition changes resource-driven schedules.
-        // Expectations come from the frozen old runtime with explicit WrathMana = 80:
-        // 80 * .75 * .5 equals corrected 120 * (1 - .25 - .5). Complete envelopes
-        // and timeline-enabled twins were compared, including all proc/report fields.
+        // Seeded 90s snapshots with the corrected Moonfire and Omen defaults.
+        // Individual coefficients and proc boundaries have separate deterministic tests.
         var expected=prepared
-            ? """{"DamageDone":8572.940750000,"EndingMana":49.500000000000000000000000000,"MaximumMana":2909,"MaximumHealth":2173,"SpellPower":35,"EclipseChargesGenerated":12,"EclipseEmpoweredStarfires":8,"OmenProcs":3,"OmenConsumed":3,"NaturesGraceProcs":0,"MajorManaPotionUses":0,"DamageByAbility":{"moonfire":1494.307650000,"insect-swarm":1434.53310000,"wrath":2440.90000,"starfire":3203.200},"ProcessedEventCount":470}"""
-            : """{"DamageDone":19898.287750000,"EndingMana":588.70200623644100000000000000,"MaximumMana":4526,"MaximumHealth":3400,"SpellPower":210,"EclipseChargesGenerated":20,"EclipseEmpoweredStarfires":20,"OmenProcs":3,"OmenConsumed":3,"NaturesGraceProcs":0,"MajorManaPotionUses":1,"DamageByAbility":{"moonfire":3183.745950000,"insect-swarm":3113.37180000,"wrath":2549.47000,"starfire":11051.700},"ProcessedEventCount":556}""";
+            ? """{"DamageDone":11162.284925000,"EndingMana":10.50000000000000000000000003,"MaximumMana":2909,"MaximumHealth":2173,"SpellPower":35,"EclipseChargesGenerated":12,"EclipseEmpoweredStarfires":8,"OmenProcs":4,"OmenConsumed":4,"NaturesGraceProcs":0,"MajorManaPotionUses":0,"DamageByAbility":{"moonfire":3746.114625000,"insect-swarm":1772.07030000,"wrath":2440.90000,"starfire":3203.200},"ProcessedEventCount":550}"""
+            : """{"DamageDone":21579.398500000,"EndingMana":701.70200623644100000000000000,"MaximumMana":4526,"MaximumHealth":3400,"SpellPower":210,"EclipseChargesGenerated":20,"EclipseEmpoweredStarfires":20,"OmenProcs":4,"OmenConsumed":4,"NaturesGraceProcs":0,"MajorManaPotionUses":1,"DamageByAbility":{"moonfire":4790.728800000,"insect-swarm":3187.49970000,"wrath":2549.47000,"starfire":11051.700},"ProcessedEventCount":554}""";
         Assert.Equal(expected,evidence);
     }
 

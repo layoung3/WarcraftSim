@@ -113,7 +113,7 @@ public sealed class Cp175PreparedCasterStaticCatalog
     {
         foreach(var classKey in new[]{"druid","shaman"})
             foreach(var item in ForeverEquipmentCatalog.GetCatalog().Items.Where(x=>
-                x.Id is not (18434 or 18452 or 19829 or 19830 or 12782 or 21395 or 21269)))
+                x.Id is not (18263 or 18405 or 20539 or 18434 or 18452 or 19829 or 19830 or 12782 or 21395 or 21269)))
             {
                 Assert.Null(item.ClassRestrictionEvidence);
                 Assert.Contains("unknown/pending",Assert.Throws<ArgumentException>(()=>

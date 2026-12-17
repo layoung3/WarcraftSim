@@ -246,8 +246,9 @@ public sealed class ForeverSoloTalentController : ControllerBase
                 shamanTrialByFire?"partial-fire-nova-only":
                 shamanMindfulness?"historical-continuous-regeneration":cls=="druid" && specialization=="feral"?
                 (key is "feral-swiftness" or "furor"?"inactive-in-fixed-cat":"fixed-cat-partial"):historicalCaster?.ClassKey=="rogue"?
-                (specialization=="combat" && key is "lightning-reflexes" or "puncturing-wounds" or "endurance"?"inactive-in-fixed-sword-combat":"partial"):historicalCaster?.ClassKey=="priest" && historicalCaster.Tree=="discipline"?
-                "unreachable-in-restricted-shadow-allocation":mageCoverage?.SimulationStatus??warlockCoverage?.SimulationStatus??
+                (specialization=="combat" && key is "lightning-reflexes" or "puncturing-wounds" or "endurance"?"inactive-in-fixed-sword-combat":"partial"):historicalCaster?.ClassKey=="priest" && historicalCaster.Tree!="shadow"?
+                (key is "twin-disciplines" or "silent-resolve" or "mental-strength" or "meditation" or "mental-agility" or
+                    "inner-focus" or "power-infusion" or "spiritual-guidance"?"shadow-dps":"allocation-only"):mageCoverage?.SimulationStatus??warlockCoverage?.SimulationStatus??
                 hunterCoverage?.SimulationStatus,
             implementationStatus=shamanDevastation?"owned-direct-spell-critical-to-melee-critical-aura":
                 shamanTrialByFire?"fire-nova-damage-and-cooldown":
@@ -275,7 +276,7 @@ public sealed class ForeverSoloTalentController : ControllerBase
                 "Historical provisional: exact rank 17/33/50% of Spirit regeneration continues inside the existing continuous five-second-rule model. MP5 is unaffected. This corrects partial-rank values without certifying current-server regeneration timing or adding healing workflows.":cls=="druid" && specialization=="feral"?
                 ForeverHistoricalCasterTalentCatalog.FeralLimitation(key):historicalCaster?.ClassKey=="rogue"?
                 string.Join(" ",ForeverHistoricalCasterTalentCatalog.RogueNotes(specialization??"assassination")):historicalCaster?.ClassKey=="priest"?
-                "Historical validation metadata only. No admitted earlier-row Discipline fillers; cross-tree cooldown allocations remain unreachable. Penance is not advertised as an executable Shadow action.":mageCoverage?.RemainingLimitations??warlockCoverage?.Limitations??
+                "Discipline and Holy ranks count toward tree gates. Allocation-only talents do not grant additional actions in the fixed Shadow rotation.":mageCoverage?.RemainingLimitations??warlockCoverage?.Limitations??
                 hunterCoverage?.Limitations,
             gapCategories=warlockCoverage?.Gaps??hunterCoverage?.Gaps,
             enginePrerequisiteKey=historicalCaster?.PrerequisiteKey ?? (known?dependency.Parent:null),

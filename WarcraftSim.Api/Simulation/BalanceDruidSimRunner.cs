@@ -34,9 +34,9 @@ public sealed class BalanceDruidSimRunner
         var priority=new PriorityRotationExecutor(rotation,"druid","target",executor,true);
         var hurricane=new BalanceHurricaneCleaveProcessor("druid",executor,
             request.HurricaneSecondaryTargetLimit);
-        var thornsDamage=t.ThornsBaseDamage + sp*t.ThornsSpellPowerCoefficient;
+        var thornsDamage=t.ThornsBaseDamage + (sp+actor.Stats.Get("nature-power"))*t.ThornsSpellPowerCoefficient;
         // Balance-only historical Naturalist and Nature-school Moonfury scaling.
-        // Base/power conventions remain provisional; shared Feral is unchanged.
+        // Historical spell 9910 uses 18 + 6% of provider Nature spell power.
         // Restoration currently has no Thorns wiring.
         if(request.Talents.Rank("naturalist")!=0)
             thornsDamage*=1m+request.Talents.Rank("naturalist")*.01m;
@@ -95,7 +95,7 @@ public sealed class BalanceDruidSimRunner
                 ..preparationNotes,
                 "CP138: Forever level-60 rank defaults: Wrath R8 91/120, Starfire R7 381/340, Moonfire R10 139.5 + four ticks of 60 for 375 Mana, Insect Swarm R5 186/160.",
                 "Improved Wrath and Moonglow reduce spell costs; Improved Starfire reduces cast time. Nature's Reach gives 2% hit/rank.",
-                "Nature's Grace increases casting speed by 10% and reduces the GCD by 10% for 3s after direct crit. Baseline Omen procs are approximated with a configurable chance and 10s cooldown; Wrath cannot consume them.",
+                "Nature's Grace increases casting speed by 10% and reduces the GCD by 10% for 3s after direct crit. Omen uses a configurable landed spell estimate (20% default), 10s cooldown and one refreshable 15s charge. Wrath and Faerie Fire cannot consume it.",
                 "Eclipse grants two charges on completed Wrath, capped at four, for 15s. Each empowered Starfire consumes one charge.",
                 "Default priority maintains DoTs only when enough time remains and considers Eclipse, free-cast procs, expected throughput, Mana and encounter length. CustomPriority overrides it.",
                 baseline is null
@@ -192,6 +192,10 @@ public sealed class BalanceDruidSimRunner
         private decimal _graceExpires;
         private decimal _nextOmenEligible;
         private bool _omen;
+        private decimal _omenExpires;
+        private bool CanSpendOmen(string key) =>
+            key is "starfire" or "moonfire" or "insect-swarm" or "hurricane" &&
+            _baseCosts.GetValueOrDefault(key)>0m;
         private string? _freeCast;
         public int ChargesGenerated{get;private set;}
         public int EmpoweredStarfires{get;private set;}
@@ -294,7 +298,7 @@ public sealed class BalanceDruidSimRunner
         private void DiscountOmen()
         {
             foreach(var (key,cost) in _baseCosts)
-                if(key!="wrath"&&actor.Abilities.TryGetValue(key,out var ability)&&
+                if(CanSpendOmen(key)&&actor.Abilities.TryGetValue(key,out var ability)&&
                     ability.Definition.ResourceCosts.Count>0)
                     ability.Definition.ResourceCosts[0].Amount=0m;
         }
@@ -308,6 +312,11 @@ public sealed class BalanceDruidSimRunner
         public void Process(SimulationContext ctx,CombatEvent ev)
         {
             EffectiveCharges(ctx);
+            if(_omen && ctx.CurrentTimeSeconds>=_omenExpires)
+            {
+                _omen=false;
+                RestoreCosts();
+            }
             if(ev.SourceActorKey=="druid")
             {
                 if(ev.Type==CombatEventType.AbilityCastStarted)
@@ -316,8 +325,7 @@ public sealed class BalanceDruidSimRunner
                     {
                         _charges--;EmpoweredStarfires++;
                     }
-                    if(_omen&&ev.AbilityKey is not null&&ev.AbilityKey!="wrath"&&
-                        _baseCosts.ContainsKey(ev.AbilityKey))
+                    if(_omen&&ev.AbilityKey is not null&&CanSpendOmen(ev.AbilityKey))
                     {
                         _omen=false;_freeCast=ev.AbilityKey;OmenConsumed++;
                     }
@@ -342,14 +350,22 @@ public sealed class BalanceDruidSimRunner
                     {
                         _graceExpires=ctx.CurrentTimeSeconds+3m;NaturesGraceProcs++;
                     }
-                    if(r.UseOmenOfClarity&&!_omen&&ctx.CurrentTimeSeconds>=_nextOmenEligible&&
-                        (ev.AbilityKey is "wrath" or "starfire" or "moonfire")&&
-                        (decimal)ctx.Random.NextDouble()*100m<r.OmenProcChancePercent*
-                        (r.Talents.Rank("moonkin-form")>0?2m:1m))
-                    {
-                        _omen=true;OmenProcs++;_nextOmenEligible=ctx.CurrentTimeSeconds+10m;
-                        DiscountOmen();
-                    }
+                }
+                // Pure debuffs land once on application. Do not roll again for
+                // periodic damage, channel ticks, or Moonfire's attached aura.
+                var eligibleHit=ev.Type==CombatEventType.Damage && !ev.IsPeriodic && !ev.IsChannelTick &&
+                    ev.ResultKey is "hit" or "critical" && ev.AbilityKey is "wrath" or "starfire" or "moonfire";
+                var eligibleAura=ev.Type==CombatEventType.AuraApplied &&
+                    ev.AbilityKey is "insect-swarm" or "faerie-fire";
+                if(r.UseOmenOfClarity && (eligibleHit || eligibleAura) &&
+                    ctx.CurrentTimeSeconds>=_nextOmenEligible &&
+                    (decimal)ctx.Random.NextDouble()*100m<r.OmenProcChancePercent)
+                {
+                    _omen=true;
+                    _omenExpires=ctx.CurrentTimeSeconds+15m;
+                    OmenProcs++;
+                    _nextOmenEligible=ctx.CurrentTimeSeconds+10m;
+                    DiscountOmen();
                 }
             }
             if(ev.Type==CombatEventType.RotationDecision||ev.Type is

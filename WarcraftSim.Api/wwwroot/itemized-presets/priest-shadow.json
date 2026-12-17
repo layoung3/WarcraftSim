@@ -10,7 +10,7 @@
     "sources": [
       "https://github.com/gunba/wow-forever-sim/blob/1cc5ae1e9abdbf941b7326d2d90421822dce31ba/ui/core/talents/trees/priest.json"
     ],
-    "statement": "Exact existing runtime 36 named Shadow ranks, 0/0/36 with 15 unspent. Partial historical starting allocation, not a complete build or current-client certification. Discipline and Penance remain unavailable."
+    "statement": "Exact existing runtime 36 named Shadow ranks, 0/0/36 with 15 unspent. Partial historical starting allocation, not a complete build or current-client certification. Discipline and Holy ranks may be added. Penance counts toward allocation only."
   },
   "ranks": {
     "shadow-focus": 5,

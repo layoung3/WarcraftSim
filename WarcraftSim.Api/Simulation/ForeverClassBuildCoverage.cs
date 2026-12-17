@@ -44,11 +44,11 @@ public static class ForeverClassBuildCoverage
         gearAndEnchants=cls switch {
             "mage" or "warlock" or "hunter"=>"existing reviewed catalog, static and supported dynamic effects",
             "warrior"=>"existing gear/support bridge and supported dynamic effects",
-            "shaman"=>"published Augur belt/bracers and supported static enchants; other catalog restrictions and weapon proficiency pending",
+            "shaman"=>"reviewed cloth, published Augur belt/bracers and supported static enchants; other catalog restrictions and weapon proficiency pending",
             "rogue"=>"published leather wrists and supported static enchants; other catalog restrictions and weapon proficiency pending",
             "paladin"=>"Shared stat/equipment/enchant pipeline; narrowly reviewed weapon/shield witnesses; unknown item restrictions or proficiency remain pending",
-            "druid"=>"prepared Balance runner supports published dragonhide wrists/enchants; available in Solo DPS, fixed-Cat catalog integration missing",
-            "priest"=>"unified gear integration missing",_=>"engine and integration missing"},
+            "druid"=>"prepared Balance runner supports reviewed cloth and published dragonhide wrists/enchants; available in Solo DPS, fixed-Cat catalog integration missing",
+            "priest"=>"shared static cloth and enchants in Solo DPS",_=>"engine and integration missing"},
         modifiers=cls switch {
             "mage" or "warlock" or "hunter" or "warrior"=>"existing supported self/target paths",
             "shaman" or "rogue" or "paladin"=>"shared static self modifiers and live Faerie Fire; other target debuffs remain gated",
@@ -63,7 +63,7 @@ public static class ForeverClassBuildCoverage
             .Where(x=>x.ImplementationStatus!="implemented").SelectMany(x=>x.MissingEffects.Select(m=>x.Name+": "+m)).ToArray():
             new[]{"Retained per-tree audits contain partial/unimplemented effects; reconcile current source before closing each confirmed code gap"},
         missingIntegration=cls switch {
-            "priest"=>new[]{"Discipline/Holy cross-tree access in shared DPS; catalog gear and target debuffs"},
+            "priest"=>new[]{"Other active spells, dynamic gear and target debuffs"},
             "druid"=>new[]{"Complete Balance/Feral/Restoration cross-tree access; fixed-Cat AP consumers and shared inputs"},
             "paladin"=>new[]{"Racial combat effects; full raid healing, tank assignments and PvP workflows remain separate"},
             "shaman" or "rogue"=>new[]{"Other target debuffs and racial actives; full healer/tank workflows remain separate scope"},
@@ -80,7 +80,7 @@ public static class ForeverClassBuildCoverage
         "hunter"=>tree switch {"beast-mastery"=>"BeastMasteryHunterSimRunner","survival"=>"SurvivalHunterSimRunner",_=>"MarksmanshipHunterSimRunner"},
         "warrior"=>"ForeverWarriorSimRunner with stance/weapon/protection processors",
         "druid"=>tree switch {"balance"=>"BalanceDruidSimRunner","feral"=>"FeralDruidSimRunner",_=>"RestorationDruidSimRunner (separate healing workflow)"},
-        "priest"=>tree=="shadow"?"ShadowPriestSimRunner":"Existing Priest healing/cooldown integration; separate from the Shadow adapter",
+        "priest"=>tree=="shadow"?"ShadowPriestSimRunner":"ShadowPriestSimRunner for selected DPS effects, separate Priest healing workflow",
         _=>"No executable class engine"};
 
     private static string TreeIntegration(string cls,string tree)=>cls switch {
@@ -89,7 +89,7 @@ public static class ForeverClassBuildCoverage
         "druid" when tree=="restoration"=>"Missing shared DPS allocation and cross-form/healing-tree integration",
         "druid"=>"Restricted existing unified workflow; all-tree action/stat integration incomplete",
         "priest" when tree=="shadow"=>"Restricted existing unified Shadow workflow",
-        "priest"=>"Missing shared DPS allocation and off-tree active-action integration",
+        "priest"=>"Shared Shadow allocations with selected passives and cooldowns",
         _=>"Missing shared execution adapter; follows Shaman/Rogue contract"};
 
     private static string[] TreeBacklog(string cls,string tree)=>cls switch {
@@ -100,7 +100,7 @@ public static class ForeverClassBuildCoverage
         "druid" when tree=="restoration"=>["Connect Restoration stat/resource/healing/defensive effects to legal shared Balance/Feral allocations"],
         "druid" when tree=="feral"=>["Complete Cat AP consumers and shared equipment; reconcile Bear/form-transition prerequisites and off-tree effects"],
         "druid"=>["Move beyond restricted Balance allocations; connect all applicable Restoration/Feral effects and shared UI inputs"],
-        "priest" when tree=="shadow"=>["Extend strict shared allocation beyond retained Shadow keys and connect catalog gear and target debuffs"],
+        "priest" when tree=="shadow"=>["Extend Shadow actions, dynamic gear and target debuffs"],
         "priest"=>[$"Reuse existing {tree} healing/defensive code and connect applicable cross-tree costs, cooldowns and actions to shared DPS"],
         _=>[$"Reconcile every current {tree} node with the retained effect audit; distinguish missing mechanics, adapter gaps and missing scenario evidence"]};
 }

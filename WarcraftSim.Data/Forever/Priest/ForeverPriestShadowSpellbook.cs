@@ -102,6 +102,26 @@ public static class ForeverPriestShadowSpellbook
             vamp.CooldownSeconds = 30m;
             spells.Add(vamp);
         }
+        var twin=talents.Rank("twin-disciplines");
+        if(twin>0)
+            foreach(var ability in new[]{swp,devouring,swd,flay})
+                foreach(var effect in ability.Effects.Where(e=>e.SchoolKey=="shadow" &&
+                    e.TargetType==AbilityTargetTypes.Enemy))
+                {
+                    effect.MinimumValue*=1m+.01m*twin;
+                    effect.MaximumValue*=1m+.01m*twin;
+                }
+        var agility=talents.Rank("mental-agility") switch {1=>.03m,2=>.07m,3=>.10m,_=>0m};
+        if(agility>0m)
+        {
+            // Instant costs share an additive reduction. Death is excluded by its mask.
+            var remaining=1m-(shadowform?.5m:0m)-agility;
+            swp.ResourceCosts[0].Amount=tuning.ShadowWordPainMana*remaining;
+            devouring.ResourceCosts[0].Amount=tuning.DevouringPlagueMana*
+                Math.Max(0m,remaining-.25m*talents.Rank("devouring-contagion"));
+            if(spells.Find(s=>s.Key=="vampiric-embrace") is {} embrace)
+                embrace.ResourceCosts[0].Amount=tuning.VampiricEmbraceMana*remaining;
+        }
         return spells;
     }
 }

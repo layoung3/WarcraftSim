@@ -958,6 +958,9 @@ public sealed class ForeverEquipmentCatalogTests
              item.VerificationStatus=="published-client-tooltip") ||
             (item.SourceUrl.StartsWith("https://metammo.com/wow-forever/items/",StringComparison.Ordinal) &&
              item.VerificationStatus=="published-client-tooltip" && item.SourceBuild=="1.60.1.70707") ||
+            (item.Id is 18263 or 18405 or 20539 && item.SourceBuild=="1.60.1.69893" &&
+             item.VerificationStatus=="historical-client-record" &&
+             item.SourceUrl=="https://github.com/gunba/wow-forever-sim/blob/1cc5ae1e9abdbf941b7326d2d90421822dce31ba/assets/db_inputs/forever_gear_catalog.json") ||
             (item.SourceUrl.StartsWith("https://foreverchanges.pro/item/",StringComparison.Ordinal) &&
              item.VerificationStatus=="published-client-tooltip" && item.SourceBuild=="1.60.1.70707"),
             $"Unknown item provenance provider for {item.Id}: {item.SourceUrl}"));

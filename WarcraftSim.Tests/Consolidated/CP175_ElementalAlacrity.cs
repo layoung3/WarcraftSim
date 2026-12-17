@@ -10,11 +10,11 @@ namespace WarcraftSim.Tests.Consolidated;
 public sealed class Cp175ElementalAlacrityTests
 {
     private static readonly decimal[] BoltTimes=[2.50m,2.33m,2.17m,2m];
-    private static readonly decimal[] ChainTimes=[2m,1.83m,1.67m,1.5m];
+    private static readonly decimal[] ChainTimes=[2.50m,2.33m,2.17m,2m];
     private static readonly string[] Keys=["lightning-bolt","lightning-bolt-rank7","chain-lightning","lava-burst"];
     private static decimal Time(string key,int rank)=>key=="chain-lightning"?ChainTimes[rank]:BoltTimes[rank];
-    private static decimal Damage(string key)=>key switch {"lightning-bolt"=>196m,"lightning-bolt-rank7"=>147m,"chain-lightning"=>123m,_=>220m};
-    private static decimal Cost(string key)=>key switch {"lightning-bolt"=>198m,"lightning-bolt-rank7"=>121.5m,"chain-lightning"=>283.5m,_=>238.5m};
+    private static decimal Damage(string key)=>key switch {"lightning-bolt"=>353m,"lightning-bolt-rank7"=>147m,"chain-lightning"=>510m,_=>220m};
+    private static decimal Cost(string key)=>key switch {"lightning-bolt"=>198m,"lightning-bolt-rank7"=>121.5m,"chain-lightning"=>445.5m,_=>238.5m};
     private static ElementalShamanSimRequest Request(int rank,string key="lightning-bolt",bool prepared=false,bool mastery=false) {
         var r=new ElementalShamanSimRequest {
             DurationSeconds=25m,CaptureTimeline=true,TargetMaximumHealth=1000000000m,

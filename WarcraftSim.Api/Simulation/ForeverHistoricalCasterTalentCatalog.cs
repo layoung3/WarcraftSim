@@ -158,9 +158,6 @@ public static class ForeverHistoricalCasterTalentCatalog
         // Shadow Magic => shadow; Improved Shadow Word: Pain => improved-shadow-word-pain.
         // Discipline nodes are validation metadata only: this restricted subset has
         // no early Discipline fillers and does not imply a Shadow Penance action.
-        new("priest","inner-focus","discipline",1,3,2,null,0),
-        new("priest","power-infusion","discipline",1,7,2,"penance",1),
-        new("priest","penance","discipline",1,5,2,null,0),
         new("priest","shadow-focus","shadow",5,1,1,null,0),
         new("priest","spirit-tap","shadow",5,1,3,null,0),
         new("priest","improved-shadow-word-pain","shadow",2,2,3,null,0),
@@ -196,7 +193,11 @@ public static class ForeverHistoricalCasterTalentCatalog
             ("priest","shadow")=>ForeverPriestShadowTalentBuild.SupportedTalentMetadata,
             _=>Array.Empty<(string Key,string Tree,int MaxRank)>()
         };
-        return Entries.Where(x=>x.ClassKey==cls && (cls!="rogue" || x.Tree==spec) && modeled.Any(m=>
+        var entries=Entries.AsEnumerable();
+        if(cls=="priest" && spec=="shadow")
+            entries=entries.Concat(ForeverPriestShadowTalentBuild.OffTree.Select(n=>
+                new Entry(cls,n.Key,n.Tree,n.MaxRank,n.Row,n.Column,n.Parent,n.ParentRank)));
+        return entries.Where(x=>x.ClassKey==cls && (cls!="rogue" || x.Tree==spec) && modeled.Any(m=>
             m.Key==x.Key && m.Tree==x.Tree && (m.MaxRank==x.MaxRank ||
                 // The sole explicit historical compatibility exception. Never
                 // relax global equality or change the legacy 0–5 runtime cap.

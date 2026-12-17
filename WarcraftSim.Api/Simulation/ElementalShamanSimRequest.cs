@@ -62,7 +62,7 @@ public sealed class ElementalShamanSimRequest
     public decimal MajorManaPotionBelowManaPercent {get;set;}=50m;
     public CombatUseItemsOptions CombatItems {get;set;}=new();
     public ForeverElementalShamanTalents Talents {get;set;}=ElementalPreRaidProfileCatalog.Talents("raid-sustain");
-    public ForeverElementalShamanTuning Tuning {get;set;}=new();
+    public ForeverElementalShamanTuning Tuning {get;set;}=ForeverShamanClassSpellbook.ReviewedElementalTuning();
     public CharacterProfile Character {get;set;}=ElementalPreRaidProfileCatalog.Character("throughput");
 }
 public sealed class ElementalShamanSimResponse

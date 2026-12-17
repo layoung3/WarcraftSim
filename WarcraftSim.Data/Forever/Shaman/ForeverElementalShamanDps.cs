@@ -70,27 +70,29 @@ public sealed class ForeverElementalShamanTalents
     }
 }
 
-/// <summary>Explicit assumptions for level-60 spell ranks until Forever combat logs confirm values.</summary>
+/// <summary>Shared 70888 Shaman rank defaults from the November 2 client mirror.
+/// https://theforeverera.com/en/spells/shaman/ reviewed 2026-11-12.
+/// Unverified downranking and Lava Burst values remain explicit overrides.</summary>
 public sealed class ForeverElementalShamanTuning
 {
-    public decimal LightningBoltDamage { get; set; } = 196m; // beta-client Rank 10 midpoint (185-207)
+    public decimal LightningBoltDamage { get; set; } = 353m;
     public decimal LightningBoltMana { get; set; } = 220m;
     public decimal Rank7LightningBoltDamage {get;set;}=147m;
     public decimal Rank7LightningBoltMana {get;set;}=135m;
     public decimal Rank7SpellPowerRetention {get;set;}=.75m; // provisional low-rank penalty
-    public decimal ChainLightningDamage { get; set; } = 123m; // beta Rank 4 midpoint
-    public decimal ChainLightningMana { get; set; } = 315m; // 16 Oct 70425 hotfix
-    public decimal EarthShockDamage { get; set; } = 301m; // 70532 rank 7: 293-309.
+    public decimal ChainLightningDamage { get; set; } = 510m;
+    public decimal ChainLightningMana { get; set; } = 495m;
+    public decimal EarthShockDamage { get; set; } = 531m;
     public decimal EarthShockMana { get; set; } = 450m;
-    public decimal FlameShockDirectDamage { get; set; } = 166m;
-    public decimal FlameShockTickDamage { get; set; } = 44m;
-    public decimal FlameShockMana { get; set; } = 400m;
+    public decimal FlameShockDirectDamage { get; set; } = 292m;
+    public decimal FlameShockTickDamage { get; set; } = 80m;
+    public decimal FlameShockMana { get; set; } = 410m;
     public decimal LavaBurstDamage { get; set; } = 220m; // provisional Lv60 new rank; verify when indexed
     public decimal LavaBurstMana { get; set; } = 265m; // provisional new rank-4 cost
     public decimal ManaRegenPerSecond { get; set; } = 6m;
-    public decimal LightningOverloadChancePercentRank1 { get; set; } = 3m;
-    public decimal LightningOverloadChancePercentRank2 { get; set; } = 7m;
-    public decimal LightningOverloadChancePercentRank3 { get; set; } = 10m;
+    public decimal LightningOverloadChancePercentRank1 { get; set; } = 10m;
+    public decimal LightningOverloadChancePercentRank2 { get; set; } = 20m;
+    public decimal LightningOverloadChancePercentRank3 { get; set; } = 30m;
     public decimal LavaBurstFlameShockBonusPercent { get; set; } = 20m;
 }
 
@@ -127,7 +129,7 @@ public static class ForeverElementalShamanSpellbook
         chainEffect.MaxTargets=3;
         chainEffect.DirectDamageJumpMultiplier=.7m;
         var chain = spell("chain-lightning", "Chain Lightning",v.ChainLightningMana*convection,
-            Math.Max(1m,2m-alacrityReduction),6m,chainEffect);
+            Math.Max(1m,2.5m-alacrityReduction),6m,chainEffect);
         var rank7=spell("lightning-bolt-rank7","Lightning Bolt Rank 7",v.Rank7LightningBoltMana*convection,
             Math.Max(1m,2.5m-alacrityReduction),0m,
             impact("rank7-impact","nature",(v.Rank7LightningBoltDamage+spellPower*.714m*v.Rank7SpellPowerRetention)*nature));

@@ -75,7 +75,7 @@ public sealed class Cp175BalanceNaturalistTests
     public void ZeroRankKeepsExistingDecimalSerialization() {
         Assert.Equal("110.0000",JsonSerializer.Serialize(DamageEffects(Talents(0,5))[0].MinimumValue));
         var r=Request("faerie-fire",0);r.UseThorns=true;r.IncomingBossHitDamage=10m;
-        Assert.Equal("45.00",JsonSerializer.Serialize(Run(r).Run.Timeline.First(e=>e.AbilityKey=="thorns"&&e.Type==CombatEventType.Damage).RawAmount));
+        Assert.Equal("18.00",JsonSerializer.Serialize(Run(r).Run.Timeline.First(e=>e.AbilityKey=="thorns"&&e.Type==CombatEventType.Damage).RawAmount));
     }
     [Theory][InlineData(false)][InlineData(true)]
     public void AbsenceZeroAndOriginalRankComparerArePreserved(bool ignoreCase) {
@@ -124,25 +124,25 @@ public sealed class Cp175BalanceNaturalistTests
         }
         Assert.Contains(result.Run.Timeline,e=>e.ResultKey=="miss");
     }
-    [Theory][InlineData(0,45)][InlineData(1,45.45)][InlineData(2,45.9)][InlineData(3,46.35)][InlineData(4,46.8)][InlineData(5,47.25)]
+    [Theory][InlineData(0,18)][InlineData(1,18.18)][InlineData(2,18.36)][InlineData(3,18.54)][InlineData(4,18.72)][InlineData(5,18.9)]
     public void BalanceThornsUsesNaturalistWithoutChangingSharedProcessor(int rank,double expected) {
         var r=Request("faerie-fire",rank);r.UseThorns=true;r.IncomingBossHitDamage=10m;
         var result=Run(r);var hits=result.Run.Timeline.Where(e=>e.AbilityKey=="thorns"&&e.Type==CombatEventType.Damage).ToArray();
         Assert.NotEmpty(hits);Assert.All(hits,e=>Assert.Equal((decimal)expected,e.RawAmount));
         Assert.Equal((decimal)hits.Length,result.Run.CustomMetrics["balance-thorns-hits"]);
         r.Character.BaseStats.Set("spell-power",210m);
-        Assert.Equal(57.6m*RankDamage[rank]/100m,Run(r).Run.Timeline.First(e=>e.AbilityKey=="thorns"&&e.Type==CombatEventType.Damage).RawAmount);
+        Assert.Equal(30.6m*RankDamage[rank]/100m,Run(r).Run.Timeline.First(e=>e.AbilityKey=="thorns"&&e.Type==CombatEventType.Damage).RawAmount);
     }
     [Fact]
     public void ThornsThreatUsesDealtDamageAndExistingSubtletyWhileZeroAndInactivePathsStayOff() {
         var r=Request("faerie-fire");r.UseThorns=true;r.IncomingBossHitDamage=10m;r.Talents.Ranks["subtlety"]=3;
-        r.TargetMaximumHealth=20m;var result=Run(r);
+        r.TargetMaximumHealth=10m;var result=Run(r);
         var hit=Assert.Single(result.Run.Timeline,e=>e.AbilityKey=="thorns"&&e.Type==CombatEventType.Damage);
-        Assert.Equal(47.25m,hit.RawAmount);Assert.Equal(20m,hit.Amount);
-        Assert.Equal(14m,Assert.Single(result.Run.Timeline,e=>e.Type==CombatEventType.ThreatChanged).Amount);
+        Assert.Equal(18.9m,hit.RawAmount);Assert.Equal(10m,hit.Amount);
+        Assert.Equal(7m,Assert.Single(result.Run.Timeline,e=>e.Type==CombatEventType.ThreatChanged).Amount);
         // Shared Thorns currently does not emit ActorDied; do not change that contract.
         // A single clamped hit and no later reflection prove the living-target gate.
-        Assert.Equal(20m,result.DamageDone);Assert.Equal(1m,result.Run.CustomMetrics["balance-thorns-hits"]);
+        Assert.Equal(10m,result.DamageDone);Assert.Equal(1m,result.Run.CustomMetrics["balance-thorns-hits"]);
         r.TargetMaximumHealth=100000m;r.UseThorns=false;Assert.Equal(0m,Run(r).DamageDone);
         r.UseThorns=true;r.IncomingBossHitDamage=0m;Assert.Equal(0m,Run(r).DamageDone);
         r.IncomingBossHitDamage=10m;r.Tuning.ThornsBaseDamage=0m;Assert.Equal(0m,Run(r).DamageDone);

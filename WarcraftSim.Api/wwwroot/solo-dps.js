@@ -10,7 +10,7 @@ const pretty=value=>JSON.stringify(value,null,2);
 const option=(value,label)=>new Option(label,value);
 const specMap={rogue:['assassination','combat'],priest:['shadow'],druid:['balance','feral'],shaman:['elemental','enhancement'],mage:['arcane','fire','frost'],warlock:['affliction','demonology','destruction'],hunter:['marksmanship','survival','beast-mastery'],warrior:['arms','fury','protection']};
 const typedKey=(c,s)=>c==='priest'?'shadow':c==='druid'?s:c==='shaman'?s:c==='hunter'?({marksmanship:'marksmanship',survival:'survival','beast-mastery':'beastMastery'}[s]):c;
-const preparedArmor=()=>['elemental','balance'].includes($('spec').value);
+const preparedArmor=()=>['elemental','balance','shadow'].includes($('spec').value);
 const singleRunOnly=()=>isRestrictedCaster() && !['elemental','balance','shadow'].includes($('spec').value);
 const isRestrictedCaster=()=>['shaman','druid','priest','rogue'].includes($('classKey').value);
 const isFeral=()=>$('classKey').value==='druid'&&$('spec').value==='feral';
@@ -54,6 +54,8 @@ function body(){
  r.useReviewedLevel60Baseline=!validMode();r.useProvisionalLevel60Baseline=validMode();
  if(!['shaman','druid','priest','rogue'].includes(c))r.useRacialActive=$('racialActive').checked;if(c!=='priest'&&c!=='rogue'&&!enhancement)r.externalModifiers=mods();
  if(c==='priest'){
+  r.useInnerFocus=!!r.talents?.ranks?.['inner-focus'];
+  r.usePowerInfusion=!!r.talents?.ranks?.['power-infusion'];
   const effects=mods();
   if(effects.buffs.length||effects.consumables.length)r.externalModifiers=effects;
   else delete r.externalModifiers;
@@ -664,7 +666,7 @@ async function loadCatalog(){
  const current=()=>loadId===catalogLoadId&&c===$('classKey').value&&race===$('race').value;
  if(isRestrictedCaster()){
   const data=await api('/api/forever/character/modifiers');if(!current())return;
-  if(c==='druid'||c==='shaman'){
+  if(c==='druid'||c==='shaman'||c==='priest'){
    const gear=await api('/api/forever/equipment/prepared-caster?'+new URLSearchParams({classKey:c,race}));
    if(!current())return;
    catalog=gear.items;catalogAll=gear.items;enchants=gear.enchants;modifiers=data.modifiers;
@@ -703,7 +705,7 @@ const slotSymbols={'head':'◉','neck':'◇','shoulder':'◆','back':'▧','ches
 function renderGear(){
  queueStatRefresh();
  const root=$('gearRows');root.replaceChildren();
- if(['shaman','druid'].includes($('classKey').value))$('catalogCoverage').textContent=preparedArmor()
+ if(['shaman','druid','priest'].includes($('classKey').value))$('catalogCoverage').textContent=preparedArmor()
   ? catalog.length+' reviewed armor items for this race. Static enchants only. Other slots are pending eligibility evidence.'
   : restrictedCasterName()+' equipment is pending eligibility evidence.';
  for(const slot of slots){
@@ -2723,7 +2725,7 @@ function validateRestrictedCasterImport(data){
  }else if(enc.shadowTargetInitialHealth!==undefined||enc.shadowPriestHealth!==undefined)throw Error('Shadow health fields are unavailable for this class.');
  if(data.racialActive)throw Error(label+' racial actives are unavailable.');
  if(data.gear.items.length){
-  if(!['elemental','balance'].includes(data.specialization)||
+  if(!['elemental','balance','shadow'].includes(data.specialization)||
      data.gear.items.some(item=>!item||!['wrist','waist'].includes(item.slotKey)||!Number.isInteger(item.itemId)||
       ('enchantSpellId' in item&&(!Number.isInteger(item.enchantSpellId)||item.enchantSpellId<=0))||
       Object.keys(item).some(k=>!['slotKey','itemId','enchantSpellId'].includes(k))))

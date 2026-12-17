@@ -43,8 +43,8 @@ public sealed class BalanceDruidSimRequest
     public string RotationPolicy {get;set;}="adaptive";
     public List<string> CustomPriority {get;set;}=[];
     public bool UseOmenOfClarity {get;set;}=true;
-    // 6% is a clearly marked placeholder until Forever proc-rate validation.
-    public decimal OmenProcChancePercent {get;set;}=6m;
+    // Historical spell estimate from sim/druid/omen_of_clarity.go, including Moonkin.
+    public decimal OmenProcChancePercent {get;set;}=20m;
     // Historical default. Prepared callers selecting no potion must set both inventories to zero.
     public int MajorManaPotionCharges {get;set;}=1;
     public decimal MajorManaPotionBelowManaPercent {get;set;}=50m;

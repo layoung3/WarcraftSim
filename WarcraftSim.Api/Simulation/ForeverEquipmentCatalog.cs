@@ -289,6 +289,9 @@ public static class ForeverEquipmentCatalog
         document.Items.AddRange(published.Items);
         document.Sets.AddRange(published.Sets);
         document.CatalogVersion=published.CatalogVersion;
+        var cloth=ForeverStaticCloth.Items();
+        ValidateAdditiveIdentifiers(document,new(){Items=cloth});
+        document.Items.AddRange(cloth);
         var paladin=ForeverPaladinEquipmentCatalog.CreateCatalog();
         ValidateAdditiveIdentifiers(document,new(){Items=paladin.Items});
         document.Items.AddRange(paladin.Items);
@@ -417,6 +420,8 @@ public sealed class ForeverEquipmentClassRestrictionEvidence
     {
         // A second narrow review route admits exact positive class-bit records.
         // It does not relax the original ItemSparse or four-record manifest.
+        if(SourceKind==ForeverStaticCloth.Kind)
+            return ForeverStaticCloth.Matches(item,this);
         if(SourceKind==ForeverPaladinEquipmentCatalog.EvidenceKind)
             return ForeverPaladinEquipmentCatalog.MatchesReviewedItem(item,this);
         if(ItemId!=item.Id || SourceKind is not ("client-item-sparse" or ForeverPublishedEquipmentCatalog.EvidenceKind) || Status!="restricted" ||

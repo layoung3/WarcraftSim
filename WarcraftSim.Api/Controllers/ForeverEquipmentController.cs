@@ -25,7 +25,7 @@ public sealed class ForeverEquipmentController : ControllerBase
             bySlot=items.SelectMany(x=>x.AllowedSlots.Distinct(StringComparer.OrdinalIgnoreCase))
                 .GroupBy(x=>x,StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(x=>x.Key,x=>x.Count(),StringComparer.OrdinalIgnoreCase),
-            byClass=new[]{"warrior","mage","warlock","hunter"}.ToDictionary(
+            byClass=ForeverClassBuildCatalog.Classes.ToDictionary(
                 x=>x,x=>items.Count(i=>i.AllowedClasses.Count==0 ||
                     i.AllowedClasses.Contains(x,StringComparer.OrdinalIgnoreCase))),
             sourceStatuses=items.GroupBy(x=>string.IsNullOrWhiteSpace(x.VerificationStatus)?
@@ -51,14 +51,15 @@ public sealed class ForeverEquipmentController : ControllerBase
     [HttpGet("prepared-caster")]
     public IActionResult PreparedCaster([FromQuery] string classKey,[FromQuery] string race)
     {
-        if (classKey is not ("shaman" or "druid") || string.IsNullOrWhiteSpace(race))
-            return BadRequest(new {error="Select a Shaman or Druid race."});
+        if (classKey is not ("shaman" or "druid" or "priest") || string.IsNullOrWhiteSpace(race))
+            return BadRequest(new {error="Select a Shaman, Priest or Druid race."});
         var catalog=ForeverEquipmentCatalog.GetCatalog();
         var items=new List<ForeverEquipmentItem>();
         var enchants=new Dictionary<int,ForeverEquipmentEnchant>();
-        foreach(var id in classKey=="shaman" ? new[]{19829,19830} : new[]{18434})
+        foreach(var item in catalog.Items.Where(i=>i.ClassRestrictionEvidence is not null &&
+            i.ItemClass=="armor" && i.AllowedClasses.Contains(classKey) && i.AllowedSlots.Count==1))
         {
-            var item=ForeverEquipmentCatalog.FindItem(id);
+            var id=item.Id;
             var slot=item.AllowedSlots.Single();
             bool Eligible(int? enchantId)
             {

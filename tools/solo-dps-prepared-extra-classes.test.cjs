@@ -413,8 +413,8 @@ async function historicalShadowDispatch() {
   assert.equal(catalogResponse.status, 200);
   const catalog = await catalogResponse.json();
   const penance = catalog.talents.find(row => row.key === "penance");
-  assert.equal(penance.simulationStatus, "unreachable-in-restricted-shadow-allocation");
-  assert.match(penance.knownLimitations, /not advertised/);
+  assert.equal(penance.simulationStatus, "allocation-only");
+  assert.match(penance.knownLimitations, /Allocation-only/);
   const validation = await run(route, "shadow-strict-existing-36-allocation", typed.talents, 200, validationPath);
   assert.equal(validation.pointsSpent, 36);
   const input = {classKey:"priest", specialization:"shadow", itemizedTalentMode:true,
@@ -482,7 +482,7 @@ async function historicalShadowDispatch() {
   coverage.push({route, strictTypedDispatch:true, historicalOnly:true, points:36,
     treePoints:{discipline:0, holy:0, shadow:36}, gameplayReplay:true,
     identityAndBaselineChecked:true, canonicalAndFullMapGates:true,
-    unreachableDisciplineRejected:true, penanceActionNotClaimed:true});
+    unitemizedDisciplineRejected:true, penanceActionNotClaimed:true});
 }
 async function historicalRogueDispatch() {
   const dispatchPath = "/api/forever/character/simulate-level60";
