@@ -112,7 +112,7 @@ public sealed class Cp149DruidConnectedMechanicsTests
             a => a.Key=="hurricane");
         Assert.Equal(0m,hurricane.CooldownSeconds);
         Assert.Equal(10m,hurricane.ChannelDurationSeconds);
-        Assert.Equal(2m,hurricane.ChannelTickIntervalSeconds);
+        Assert.Equal(1m,hurricane.ChannelTickIntervalSeconds);
         Assert.True(hurricane.Effects[0].ApplyOnChannelTick);
         var req = new BalanceDruidSimRequest { CaptureTimeline=true,
             DurationSeconds=28m,BaseSpellHitPercent=100m,CustomPriority=["hurricane"] };

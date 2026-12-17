@@ -9,15 +9,14 @@ namespace WarcraftSim.Tests.Consolidated;
 
 public sealed class Cp175BalanceMoonglowTests
 {
-    // Independent literal historical-source oracles. Hurricane850 is explicit local
-    // provisional tuning, not certification of the upstream Hurricane base cost.
+    // Independent literal historical-source oracles. Hurricane rank 3 costs 1495 before Moonglow.
     private static readonly decimal[][] Wrath = [
         [120m,110.4m,99.6m,90m],[108m,98.4m,87.6m,78m],
         [96m,86.4m,75.6m,66m],[84m,74.4m,63.6m,54m],
         [72m,62.4m,51.6m,42m],[60m,50.4m,39.6m,30m]];
     private static readonly Dictionary<string,decimal[]> Costs = new() {
         ["starfire"]=[340m,312.8m,282.2m,255m], ["moonfire"]=[375m,345m,311.25m,281.25m],
-        ["insect-swarm"]=[160m,147.2m,132.8m,120m], ["hurricane"]=[850m,782m,705.5m,637.5m],
+        ["insect-swarm"]=[160m,147.2m,132.8m,120m], ["hurricane"]=[1495m,1375.4m,1240.85m,1121.25m],
         ["faerie-fire"]=[115m,115m,115m,115m] };
     private static string[] Abilities => ["wrath",..Costs.Keys];
     private static BalanceDruidSimRequest Request(string ability="wrath",int mg=3,int iw=5) {
@@ -70,7 +69,7 @@ public sealed class Cp175BalanceMoonglowTests
             var result=Run(r);Assert.NotEmpty(Debits(result,ability));Assert.All(Debits(result,ability),e=>Assert.Equal(-expected,e.Amount));Reconcile(result,2000m);
         }
     }
-    [Theory][InlineData("wrath",1.5)][InlineData("starfire",3.5)][InlineData("moonfire",1)][InlineData("insect-swarm",1)][InlineData("hurricane",1)]
+    [Theory][InlineData("wrath",1.5)][InlineData("starfire",3.5)][InlineData("moonfire",1)][InlineData("insect-swarm",1)][InlineData("hurricane",0)]
     public void ExistingDebitTimingMissesAndUnfinishedCastsArePreserved(string ability,double at) {
         var r=Request(ability);r.DurationSeconds=4m;var result=Run(r);
         Assert.Equal((decimal)at,Debits(result,ability).First().TimeSeconds);

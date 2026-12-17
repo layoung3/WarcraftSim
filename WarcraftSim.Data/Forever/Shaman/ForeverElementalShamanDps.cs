@@ -124,7 +124,8 @@ public static class ForeverElementalShamanSpellbook
             Math.Max(1m,2.5m-alacrityReduction),0m,
             impact("lightning-bolt-impact", "nature", (v.LightningBoltDamage+spellPower*.714m)*nature));
         var chainEffect=impact("chain-lightning-impact","nature",(v.ChainLightningDamage+spellPower*.571m)*nature);
-        chainEffect.MaxTargets=3; // Engine multi-target; per-jump 30% decay not yet represented.
+        chainEffect.MaxTargets=3;
+        chainEffect.DirectDamageJumpMultiplier=.7m;
         var chain = spell("chain-lightning", "Chain Lightning",v.ChainLightningMana*convection,
             Math.Max(1m,2m-alacrityReduction),6m,chainEffect);
         var rank7=spell("lightning-bolt-rank7","Lightning Bolt Rank 7",v.Rank7LightningBoltMana*convection,
@@ -188,7 +189,9 @@ public static class ForeverElementalShamanSpellbook
         var extraBolt = spell("lightning-overload-bolt", "Lightning Overload: Lightning Bolt",0m,0m,0m,
             impact("overload-bolt-impact","nature",(v.LightningBoltDamage+spellPower*.714m)*nature*.5m));
         var extraChain = spell("lightning-overload-chain", "Lightning Overload: Chain Lightning",0m,0m,0m,
-            impact("overload-chain-impact","nature",(v.ChainLightningDamage+spellPower*.714m)*nature*.5m));
+            impact("overload-chain-impact","nature",(v.ChainLightningDamage+spellPower*.571m)*nature*.5m));
+        extraChain.Effects[0].MaxTargets=chainEffect.MaxTargets;
+        extraChain.Effects[0].DirectDamageJumpMultiplier=chainEffect.DirectDamageJumpMultiplier;
         // Self-targeted party totem approximation (solo actor only). 10 Mana/2 sec,
         // 300-second duration, 100 Mana placement cost; no phantom MP5 multiplier.
         var manaSpring = spell("mana-spring-totem", "Mana Spring Totem", 100m, 0m, 0m,

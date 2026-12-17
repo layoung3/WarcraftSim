@@ -122,12 +122,16 @@ public sealed class ShamanClassWideCombatProcessor : ICombatEventProcessor, IAbi
         var proc=_actor.Abilities[procKey].Definition;
         var primary=context.GetActor(ev.TargetActorKey ?? "");
         if(primary is null)return;
+        var effect=proc.Effects.Single();
+        var multiplier=1m;
         var targets=procKey=="lightning-overload-chain"
-            ? context.Actors.Values.Where(x=>x.IsAlive&&x.TeamKey!=_actor.TeamKey)
-                .OrderBy(x=>x.Key==primary.Key?0:1).ThenBy(x=>x.Key,StringComparer.Ordinal).Take(3)
-            : new[]{primary}.AsEnumerable();
+            ? EffectTargetResolver.Resolve(context,_actor,primary,effect)
+            : new[]{primary};
         foreach(var target in targets)
-            _executor.ExecuteBackgroundDirectDamage(context,_actor,target,procKey,proc.Name,proc.Effects.Single());
+        {
+            _executor.ExecuteBackgroundDirectDamage(context,_actor,target,procKey,proc.Name,effect,multiplier);
+            multiplier*=effect.DirectDamageJumpMultiplier;
+        }
         LightningOverloadProcs++;
     }
 

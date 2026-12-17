@@ -45,7 +45,7 @@ public sealed class BalanceDruidSimRunner
         var thorns=new FeralThornsProcessor("druid",request.UseThorns,thornsDamage);
         var absorbs=new AbsorbManager();
         var regen=new FiveSecondManaRegenerationProcessor("druid",t.ManaRegenPerSecond,
-            Math.Max(0m,actor.Stats.Get("mp5")),request.Talents.Rank("reflection")*.5m/3m);
+            Math.Max(0m,actor.Stats.Get("mp5")),request.Talents.Rank("reflection") switch {1=>.17m,2=>.33m,3=>.50m,_=>0m});
         var engine=new SimulationEngine([executor,aura,absorbs,
             new ScriptedEncounterDamageProcessor(new ForeverCasterSoloSupport.Unmitigated(),absorbs,
                 modifyRawDamage: (context, defender, ev, raw) =>
@@ -95,13 +95,13 @@ public sealed class BalanceDruidSimRunner
                 ..preparationNotes,
                 "CP138: Forever level-60 rank defaults: Wrath R8 91/120, Starfire R7 381/340, Moonfire R10 135+60/375, Insect Swarm R5 186/160.",
                 "Improved Wrath and Moonglow reduce spell costs; Improved Starfire reduces cast time. Nature's Reach gives 2% hit/rank.",
-                "Nature's Grace applies 10% faster spells/GCD for 3s after direct crit. Baseline Omen procs are approximated with a configurable chance and 10s cooldown; Wrath cannot consume them.",
+                "Nature's Grace increases casting speed by 10% and reduces the GCD by 10% for 3s after direct crit. Baseline Omen procs are approximated with a configurable chance and 10s cooldown; Wrath cannot consume them.",
                 "Eclipse grants two charges on completed Wrath, capped at four, for 15s. Each empowered Starfire consumes one charge.",
                 "Default priority maintains DoTs only when enough time remains and considers Eclipse, free-cast procs, expected throughput, Mana and encounter length. CustomPriority overrides it.",
                 baseline is null
                     ? "Profiles represent provisional gear/enchants and assumed aggregate budgets. Trinket use, raid buffs, boss debuffs, moving targets and timed adds are not yet resolved by this solo runner."
                     : "Prepared catalog gear, static enchants and selected self buffs carry source labels above. Dynamic trinket effects, selected target debuffs, moving targets and timed adds remain unsupported.",
-                "Hurricane is a ten-second channeled Nature spell with no cooldown (verified); its level-60 damage and Mana are provisional.",
+                "Historical Hurricane rank 3 defaults to 1495 Mana and ten ticks of 132 + 3% spell power. Prepared cast haste shortens the channel while preserving ten ticks.",
                 "Periodic hit/crit resolution is still based on the generic engine. The Omen proc rate and rank-60 spell-power scaling remain provisional.",
                 "CP152: Faerie Fire applies a target-owned 40s armor debuff, with rank 4 armor/mana verified; Balance deals no physical damage without external melee attackers.",
                 "CP152: Hurricane hits configured additional enemies with independent spell rolls; raid geometry is not modeled. Optional Thorns + scripted incoming attacks are off by default."
@@ -174,7 +174,7 @@ public sealed class BalanceDruidSimRunner
             prepared.Baseline is null ? null : ForeverLevel60Baseline.Summary(prepared.Baseline),
             prepared.Baseline?.VerificationStatus??"explicit-user-profile-not-client-verified",
             [..ForeverCasterSoloSupport.BaselineModelingNotes(prepared.Baseline,"druid"),..prepared.Notes,
-                "Display-only exact precombat snapshot. Hit and critical chance include manual, derived and passive talent inputs, excluding ability-specific bonuses and combat procs. Rotation entries are initial priority only: BalanceState reorders adaptive priorities during combat using Eclipse, procs, Mana and remaining time. Hardcast haste excludes dynamic Nature's Grace and Eclipse, GCDs, channels and periodic ticks. Historical model parity is not current-client certification."],
+                "Display-only exact precombat snapshot. Hit and critical chance include manual, derived and passive talent inputs, excluding ability-specific bonuses and combat procs. Rotation entries are initial priority only: BalanceState reorders adaptive priorities during combat using Eclipse, procs, Mana and remaining time. Hardcast haste excludes dynamic Nature's Grace and Eclipse, GCDs and periodic ticks. Hurricane snapshots prepared cast haste separately. Historical model parity is not current-client certification."],
             prepared.Rotation,prepared.Baseline is null ? 0m : Math.Max(0m,
                 prepared.Actor.Stats.Get("haste-percent")+prepared.Actor.Stats.Get("cast-haste-percent")));
     }
@@ -203,20 +203,33 @@ public sealed class BalanceDruidSimRunner
             AbilityDefinition ability)
         {
             // Prepared catalog items retain their own timing, including instant
-            // off-GCD recovery. Eclipse and Nature's Grace affect class spells,
-            // not item casts, GCDs or channels. Preserve the legacy preview path.
+            // off-GCD recovery. Snapshot class haste and GCD modifiers separately.
             if(preparedCombatItems && CombatItemKeys.Contains(ability.Key))
                 return AbilityTimingSnapshot.FromAbility(ability);
+            var grace=r.Talents.Rank("natures-grace")>0&&context.CurrentTimeSeconds<_graceExpires;
+            var speed=grace ? 1.1m : 1m;
+            var gcd=ability.GlobalCooldownSeconds*(grace ? .9m : 1m);
+            if(ability.Key=="hurricane")
+            {
+                // Snapshot at channel start. Derive duration from the same rounded
+                // interval so fractional haste cannot lose the tenth tick.
+                var haste=preparedCombatItems ? Math.Max(0m,source.Stats.Get("haste-percent")+
+                    source.Stats.Get("cast-haste-percent")) : 0m;
+                var interval=ability.ChannelTickIntervalSeconds/((1m+haste/100m)*speed);
+                return new AbilityTimingSnapshot {
+                    CastTimeSeconds=0m, GlobalCooldownSeconds=Math.Max(1m,gcd),
+                    ChannelDurationSeconds=10m*interval, ChannelTickIntervalSeconds=interval
+                };
+            }
             var stacks=EffectiveCharges(context);
             var reduction=ability.Key=="starfire"&&r.UseEclipse&&r.Talents.Rank("eclipse")>0&&stacks>0
-                ?r.Tuning.EclipseCastReductionPerRank*r.Talents.Rank("eclipse"):0m;
-            var grace=(r.Talents.Rank("natures-grace")>0&&context.CurrentTimeSeconds<_graceExpires) ? 0.9m : 1m;
+                ?r.Tuning.EclipseReduction(r.Talents.Rank("eclipse")):0m;
             return new AbilityTimingSnapshot
             {
                 CastTimeSeconds=preparedCombatItems && ability.CastTimeSeconds<=0m ? 0m :
-                    Math.Max(0m,Math.Max(1m,ability.CastTimeSeconds-reduction)*grace),
+                    Math.Max(0m,Math.Max(1m,ability.CastTimeSeconds-reduction)/speed),
                 GlobalCooldownSeconds=preparedCombatItems && ability.GlobalCooldownSeconds<=0m ? 0m :
-                    Math.Max(1m,ability.GlobalCooldownSeconds*grace),
+                    Math.Max(1m,gcd),
                 ChannelDurationSeconds=ability.ChannelDurationSeconds,
                 ChannelTickIntervalSeconds=ability.ChannelTickIntervalSeconds
             };
@@ -256,7 +269,7 @@ public sealed class BalanceDruidSimRunner
             var starfireDamage=(r.Tuning.StarfireDamage+spellPower);
             var wrathTime=Math.Max(1.5m,2m-r.Talents.Rank("improved-wrath")*.1m);
             var starfireTime=Math.Max(1.5m,3.5m-r.Talents.Rank("improved-starfire")*.1m-
-                (stacks>0?r.Tuning.EclipseCastReductionPerRank*r.Talents.Rank("eclipse"):0m));
+                (stacks>0?r.Tuning.EclipseReduction(r.Talents.Rank("eclipse")):0m));
             // If the ability is not throughput-positive, use Wrath to save Mana;
             // still use a free Omen Starfire even if the difference is small.
             return _omen||starfireDamage/starfireTime>=wrathDamage/wrathTime*1.01m;

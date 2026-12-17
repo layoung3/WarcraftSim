@@ -363,7 +363,7 @@ public sealed class Cp175BalanceElementalPreparation
         var starts=result.Run.Timeline.Where(e=>e.Type==CombatEventType.AbilityCastStarted&&e.AbilityKey=="wrath").ToArray();
         var completes=result.Run.Timeline.Where(e=>e.Type==CombatEventType.AbilityCastCompleted&&e.AbilityKey=="wrath").ToArray();
         Assert.Equal(0m,starts[0].TimeSeconds);Assert.Equal(2.000001m,starts[1].TimeSeconds);
-        Assert.Equal(starts[1].TimeSeconds+1.8m,completes[1].TimeSeconds);
+        Assert.Equal(starts[1].TimeSeconds+2m/1.1m,completes[1].TimeSeconds);
     }
 
     [Theory]

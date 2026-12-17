@@ -96,7 +96,7 @@ public sealed class ElementalShamanSimRunner
                 "Historical-provisional Trial by Fire adds 10% Fire Nova damage and reduces its cooldown by 2 seconds per rank, separately from Call of Flame. Nova still requires an owned active Fire totem; the talent's Magma Totem duration effect remains unavailable because this runner has no Magma Totem. Mindfulness retains exactly 0/17/33/50% of Spirit regeneration within the existing continuous five-second-rule model; MP5 is independent. These source-backed values are not current-client certification.",
                 "CP137.1: Ancestral Knowledge increases Intellect and Mana by rank; Shamanistic Focus reduces Flame Shock Mana cost by 45%.",
                 "Adaptive priority derives from talent availability and encounter length; customPriority overrides it, and legacy preserves CP135 behavior.",
-                "Lightning Overload produces separate half-damage casts. 2-3 target Chain Lightning uses the generic multi-target engine but 30% jump decay is not yet modeled.",
+                "Lightning Overload rolls once per landed lightning cast. Chain Lightning and its half-damage duplicate each lose 30% per jump.",
                 "DoT ticks are currently allowed to crit without independent miss rolls; application-level hit and per-target spell tables need a general engine pass.",
                 baseline is null
                     ? "Gear stats require verification for individual item slots, trinket use effects, enchants, racials and raid buffs. Profile sheet budgets are planning assumptions, not measured Forever gear."
@@ -224,7 +224,11 @@ public sealed class ElementalShamanSimRunner
                 StringComparer.OrdinalIgnoreCase);
         private readonly decimal _lavaBase=actor.Abilities.TryGetValue("lava-burst",out var lava)
             ? lava.Definition.Effects[0].DamageMultiplier:1m;
+        private readonly HashSet<Guid> _overloadRolls=[];
+        private static bool FocusSpell(string? key)=>key is "lightning-bolt" or "lightning-bolt-rank7" or
+            "chain-lightning" or "lava-burst" or "flame-shock" or "earth-shock" or "fire-nova";
         private bool _clearcast;
+        private decimal _focusExpires;
         private string? _discountedCast;
         private bool _mastery;
         public int LightningOverloadProcs{get;private set;}
@@ -235,6 +239,11 @@ public sealed class ElementalShamanSimRunner
 
         public void Process(SimulationContext ctx,CombatEvent ev)
         {
+            if (_clearcast && ctx.CurrentTimeSeconds>=_focusExpires)
+            {
+                _clearcast=false;
+                RestoreCosts();
+            }
             if (!string.Equals(ev.SourceActorKey,"shaman",StringComparison.OrdinalIgnoreCase)) return;
             if (ev.Type==CombatEventType.AuraApplied && ev.AbilityKey=="elemental-mastery")
                 SetMastery(true);
@@ -251,9 +260,7 @@ public sealed class ElementalShamanSimRunner
                         1m+request.Tuning.LavaBurstFlameShockBonusPercent/100m:1m);
                     if (hasFlame) BuffedLavaBursts++;
                 }
-                if (_clearcast && ev.AbilityKey is not null && _baseCosts.ContainsKey(ev.AbilityKey) &&
-                    ev.AbilityKey is not ("mana-spring-totem" or "searing-totem" or "elemental-mastery"
-                        or "lightning-overload-bolt" or "lightning-overload-chain"))
+                if (_clearcast && FocusSpell(ev.AbilityKey))
                 {
                     _clearcast=false;
                     _discountedCast=ev.AbilityKey;
@@ -266,19 +273,24 @@ public sealed class ElementalShamanSimRunner
                 _discountedCast=null;
                 RestoreCosts();
             }
-            if (ev.Type!=CombatEventType.Damage || ev.ResultKey is not ("hit" or "critical") ||
-                ev.IsPeriodic || ev.IsChannelTick || ev.AbilityKey is null) return;
-            // Only one proc roll per landed direct damage effect; triggered overloads never retrigger.
-            if (request.Talents.Rank("elemental-focus")>0 && !_clearcast &&
-                ev.AbilityKey is ("lightning-bolt" or "lightning-bolt-rank7" or "chain-lightning" or "lava-burst" or "flame-shock" or "earth-shock") &&
+            // One roll per completed damage cast, including a miss. Passive copies
+            // and multiple impact events never grant or consume another charge.
+            if (ev.Type==CombatEventType.AbilityCastCompleted && FocusSpell(ev.AbilityKey) &&
+                request.Talents.Rank("elemental-focus")>0 &&
+                ev.AbilityExecutionId is Guid focusId &&
+                ctx.GetAbilityExecution(focusId) is {CastCompletionProcessed:true,IsCancelled:false} &&
                 (decimal)ctx.Random.NextDouble()*100m<10m)
             {
                 _clearcast=true;
+                _focusExpires=ctx.CurrentTimeSeconds+15m;
                 ClearcastingProcs++;
                 DiscountCosts();
             }
+            if (ev.Type!=CombatEventType.Damage || ev.ResultKey is not ("hit" or "critical") ||
+                ev.IsPeriodic || ev.IsChannelTick || ev.AbilityKey is null) return;
             if (!request.UseLightningOverload || request.Talents.Rank("lightning-overload")==0 ||
-                ev.AbilityKey is not ("lightning-bolt" or "chain-lightning")) return;
+                ev.AbilityKey is not ("lightning-bolt" or "chain-lightning") ||
+                ev.AbilityExecutionId is not Guid castId || !_overloadRolls.Add(castId)) return;
             var chance=request.Talents.Rank("lightning-overload") switch
             {
                 1=>request.Tuning.LightningOverloadChancePercentRank1,
@@ -293,7 +305,7 @@ public sealed class ElementalShamanSimRunner
         {
             foreach (var key in _baseCosts.Keys)
                 if (actor.Abilities.TryGetValue(key,out var ability) && ability.Definition.ResourceCosts.Count>0 &&
-                    key is not ("mana-spring-totem" or "searing-totem" or "elemental-mastery"))
+                    FocusSpell(key))
                     ability.Definition.ResourceCosts[0].Amount=0m;
         }
         private void RestoreCosts()

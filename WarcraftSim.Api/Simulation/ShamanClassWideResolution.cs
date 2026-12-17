@@ -61,13 +61,6 @@ internal sealed class ShamanClassWideMitigation(ForeverEnhancementShamanTalents 
             if((ShamanClassWideCombatProcessor.IsLightning(ability.Key)||ability.Key=="earth-shock")&&
                 target.ActiveAuras.Any(x=>x.Definition.Key=="shaman-stormstrike-nature"&&
                     x.SourceActorKey==source.Key&&x.IsActiveAt(context.CurrentTimeSeconds)))amount*=1.2m;
-            if(ability.Key is "chain-lightning" or "lightning-overload-chain")
-            {
-                var targets=context.Actors.Values.Where(x=>x.TeamKey!=source.TeamKey)
-                    .OrderBy(x=>x.Key=="target"?0:1).ThenBy(x=>x.Key,StringComparer.Ordinal).ToArray();
-                var jump=Array.FindIndex(targets,x=>x.Key==target.Key);
-                amount*=jump==0?1m:jump==1?.7m:.49m;
-            }
         }
         else if(target.Key=="shaman"&&effect.SchoolKey is "fire" or "frost" or "nature")
             amount*=1m-ForeverShamanClassTalents.WardingFraction(talents.Rank("elemental-warding"));

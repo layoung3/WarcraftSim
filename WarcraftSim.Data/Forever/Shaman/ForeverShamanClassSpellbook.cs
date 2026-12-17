@@ -177,8 +177,6 @@ public static class ForeverShamanClassSpellbook
         var spring=book["mana-spring-totem"].Effects.Single();
         spring.MinimumValue*=1m+.05m*rank("restorative-totems");
         spring.MaximumValue=spring.MinimumValue;
-        // Overload follows the real Chain Lightning target cap and coefficient.
-        book["lightning-overload-chain"].Effects.Single().MaxTargets=3;
         foreach(var key in new[]{"lightning-overload-bolt","lightning-overload-chain"})
             book[key].IsPassive=true;
         return book.Values.ToArray();

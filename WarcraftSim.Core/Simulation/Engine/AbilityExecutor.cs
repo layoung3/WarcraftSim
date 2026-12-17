@@ -801,6 +801,7 @@ public sealed class AbilityExecutor : ICombatEventProcessor
                     []
                 );
 
+            var jumpMultiplier = 1m;
             foreach (
                 var effectTarget in
                 effectTargets)
@@ -813,8 +814,10 @@ public sealed class AbilityExecutor : ICombatEventProcessor
                         effectTarget,
                         ability,
                         effect,
-                        combatEvent.AbilityExecutionId.Value
+                        combatEvent.AbilityExecutionId.Value,
+                        jumpMultiplier
                     );
+                    jumpMultiplier *= effect.DirectDamageJumpMultiplier;
 
                     continue;
                 }
@@ -1254,7 +1257,8 @@ public sealed class AbilityExecutor : ICombatEventProcessor
         SimulationActorState target,
         AbilityDefinition ability,
         AbilityEffectDefinition effect,
-        Guid abilityExecutionId)
+        Guid abilityExecutionId,
+        decimal jumpMultiplier = 1m)
     {
         if (!IsDependencySatisfied(
                 context,
@@ -1276,7 +1280,8 @@ public sealed class AbilityExecutor : ICombatEventProcessor
                     effect,
                     abilityExecutionId,
                     deliveryType:
-                        CombatEffectDeliveryType.Direct
+                        CombatEffectDeliveryType.Direct,
+                    damageValueMultiplier: jumpMultiplier
                 );
                 break;
 

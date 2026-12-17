@@ -69,7 +69,7 @@ public sealed class Cp175BalanceNaturalistTests
         Assert.Equal(192.3075m,Assert.Single(powered,e=>e.Key=="moonfire-impact").MinimumValue);
         Assert.Equal(48.8565m,Assert.Single(powered,e=>e.Key=="moonfire-tick").MinimumValue);
         Assert.Equal(74.1279m,Assert.Single(powered,e=>e.Key=="insect-swarm-tick").MinimumValue);
-        Assert.Equal(210.5565m,Assert.Single(powered,e=>e.Key=="hurricane-tick").MinimumValue);
+        Assert.Equal(159.7365m,Assert.Single(powered,e=>e.Key=="hurricane-tick").MinimumValue);
     }
     [Fact]
     public void ZeroRankKeepsExistingDecimalSerialization() {
@@ -89,7 +89,7 @@ public sealed class Cp175BalanceNaturalistTests
     }
     [Theory]
     [InlineData("wrath",120,2)][InlineData("starfire",340,3.5)]
-    [InlineData("moonfire",375,1)][InlineData("insect-swarm",160,1)][InlineData("hurricane",850,0)]
+    [InlineData("moonfire",375,1)][InlineData("insect-swarm",160,1)][InlineData("hurricane",1495,0)]
     public void ActualDamageManaDebitTimingAndThreatFollowCorrectedEffects(string ability,int cost,double firstCast) {
         var r=Request(ability);r.AdditionalTargets=ability=="hurricane"?2:0;
         var actual=Run(r);var zero=Request(ability,0);zero.AdditionalTargets=r.AdditionalTargets;var control=Run(zero);
@@ -118,7 +118,10 @@ public sealed class Cp175BalanceNaturalistTests
         var r=Request(ability);r.BaseSpellHitPercent=0m;r.AdditionalTargets=2;
         var result=Run(r);Assert.Equal(0m,result.DamageDone);
         Assert.DoesNotContain(result.Run.Timeline,e=>e.Type==CombatEventType.ThreatChanged);
-        Assert.DoesNotContain(result.Run.Timeline,e=>e.AbilityKey=="hurricane-secondary");
+        if(ability=="hurricane") {
+            Assert.Contains(result.Run.Timeline,e=>e.AbilityKey=="hurricane-secondary" && e.ResultKey=="miss");
+            Assert.Equal(0m,result.Run.CustomMetrics["balance-hurricane-secondary-hits"]);
+        }
         Assert.Contains(result.Run.Timeline,e=>e.ResultKey=="miss");
     }
     [Theory][InlineData(0,45)][InlineData(1,45.45)][InlineData(2,45.9)][InlineData(3,46.35)][InlineData(4,46.8)][InlineData(5,47.25)]

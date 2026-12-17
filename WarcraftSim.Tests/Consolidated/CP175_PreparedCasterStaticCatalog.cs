@@ -296,17 +296,17 @@ public sealed class Cp175PreparedCasterStaticCatalog
     }
 
     [Fact]
-    public void PreparedHurricaneStartsInstantlyAndStaticHasteDoesNotChangeChannelCadence()
+    public void PreparedHurricaneStartsInstantlyAndStaticHastePreservesTenTicks()
     {
-        var f=new Fixture(false);f.D.StartingManaPercent=100m;f.D.DurationSeconds=11m;
+        var f=new Fixture(false);f.D.StartingManaPercent=100m;f.D.DurationSeconds=5.1m;
         f.D.CustomPriority=["hurricane"];f.D.AdditionalTargets=1;
         f.Profile.Equipment.Items=[new() {SlotKey="main-hand",ItemKey="authored-channel-budget",
             Stats=new() {Values=new() {["spell-power"]=91m,["intellect"]=25m,["spell-critical-chance-percent"]=1m}}}];
         f.Profile.Buffs.Selections=[new() {BuffKey="haste",Stats=new() {Values=new() {["cast-haste-percent"]=100m}}}];
         var result=f.Run();
         var ticks=result.Run.Timeline.Where(x=>x.Type==CombatEventType.Damage&&x.AbilityKey=="hurricane"&&x.TargetActorKey=="target").ToArray();
-        Assert.Equal(new[]{2m,4m,6m,8m,10m},ticks.Select(x=>x.TimeSeconds).ToArray());
-        Assert.Equal(5m,result.Run.CustomMetrics["balance-hurricane-secondary-hits"]);
+        Assert.Equal(Enumerable.Range(1,10).Select(i=>i*.5m),ticks.Select(x=>x.TimeSeconds).ToArray());
+        Assert.Equal(10m,result.Run.CustomMetrics["balance-hurricane-secondary-hits"]);
     }
 
     [Theory]
@@ -370,7 +370,7 @@ public sealed class Cp175PreparedCasterStaticCatalog
         var starStart=r.Run.Timeline.First(x=>x.Type==CombatEventType.AbilityCastStarted&&x.AbilityKey=="starfire");
         var starEnd=r.Run.Timeline.First(x=>x.Type==CombatEventType.AbilityCastCompleted&&x.AbilityKey=="starfire");
         Assert.Equal(1m,wrath.TimeSeconds);Assert.Equal(1.5m,starStart.TimeSeconds);
-        Assert.Equal(1.35m,starEnd.TimeSeconds-starStart.TimeSeconds);
+        Assert.Equal(starStart.TimeSeconds+3m/1.1m/2m,starEnd.TimeSeconds);
         Assert.True(r.EclipseEmpoweredStarfires>0);Assert.True(r.NaturesGraceProcs>0);
     }
 

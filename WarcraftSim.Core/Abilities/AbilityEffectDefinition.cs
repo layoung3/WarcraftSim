@@ -112,6 +112,9 @@ public sealed class AbilityEffectDefinition
 
     public bool ApplyOnChannelTick { get; set; }
 
+    // Applied cumulatively in resolved target order for instant direct impacts.
+    public decimal DirectDamageJumpMultiplier { get; set; } = 1m;
+
     public int MaxTargets { get; set; } = 1;
 
     public string? AuraKey { get; set; }

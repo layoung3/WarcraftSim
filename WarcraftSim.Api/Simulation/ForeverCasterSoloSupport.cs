@@ -166,7 +166,7 @@ internal static class ForeverCasterSoloSupport
         }
         foreach(var talent in profile.Talents.Selections)NormalizeManaRegen(talent.Stats);
         foreach(var buff in profile.Buffs.Selections)NormalizeManaRegen(buff.Stats);
-        notes?.Add("Prepared static catalog stats, enchants and selected self modifiers apply once before spell construction. Historical catalog class lists do not establish restriction evidence; legacy items remain pending unless consistent pinned restriction evidence accompanies their record. The small reviewed published-client subset is explicitly provisional. Unsupported set bonuses remain inert. Dynamic equipment effects and selected target debuffs are rejected. Damage is unmitigated; armor/resistance budgets do not certify mitigation, and Spirit-based regeneration remains manually tuned. Shared cast haste affects newly started hardcasts only, not class GCD rules, channels or in-flight casts.");
+        notes?.Add("Prepared static catalog stats, enchants and selected self modifiers apply once before spell construction. Historical catalog class lists do not establish restriction evidence; legacy items remain pending unless consistent pinned restriction evidence accompanies their record. The small reviewed published-client subset is explicitly provisional. Unsupported set bonuses remain inert. Dynamic equipment effects and selected target debuffs are rejected. Damage is unmitigated; armor/resistance budgets do not certify mitigation, and Spirit-based regeneration remains manually tuned. Shared cast haste applies at hardcast start. Balance also snapshots haste at Hurricane start. Existing casts and class GCDs retain their timing.");
         return profile;
     }
 

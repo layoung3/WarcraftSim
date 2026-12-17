@@ -636,6 +636,14 @@ public static class SimulationDefinitionValidator
                 );
             }
 
+            if (effect.DirectDamageJumpMultiplier != 1m &&
+                (effect.DirectDamageJumpMultiplier is < 0m or > 1m ||
+                 effect.EffectType != AbilityEffectTypes.DirectDamage ||
+                 effect.ApplyOnChannelTick || effect.TravelTimeSeconds > 0m))
+            {
+                errors.Add($"Ability '{ability.Key}' effect '{effect.Key}' requires direct, non-traveling damage and a jump multiplier between zero and one.");
+            }
+
             if (effect.DamageMultiplier < 0m)
             {
                 errors.Add(
