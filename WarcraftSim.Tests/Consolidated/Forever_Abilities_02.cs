@@ -390,9 +390,10 @@ public sealed class ForeverHeroicStrikeTests
         Assert.Equal(15m, cost.Amount);
         Assert.False(cost.IsPercentOfMaximum);
 
-        // Refund behavior remains server-side/unverified and must be opted in
-        // separately once confirmed rather than inherited from Classic.
-        Assert.Empty(heroicStrike.ResourceRefunds);
+        var refund = Assert.Single(heroicStrike.ResourceRefunds);
+        Assert.Equal("rage", refund.ResourceKey);
+        Assert.Equal(80m, refund.RefundPercent);
+        Assert.Equal(new[] { "miss", "dodge", "parry" }, refund.ResultKeys);
     }
 
     [Fact]

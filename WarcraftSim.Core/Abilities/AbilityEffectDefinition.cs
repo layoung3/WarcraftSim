@@ -91,6 +91,8 @@ public sealed class AbilityEffectDefinition
     // applying the target's vulnerabilities a second time on each tick.
     public bool SnapshotIncludesTargetVulnerabilities { get; set; }
 
+    public bool IgnoreSourcePhysicalDamageBonus { get; set; }
+
     // Optional scaling from an additional resource amount consumed by the
     // same ability execution (for example Execute damage per extra Rage).
     public string? ConsumedResourceScalingKey { get; set; }

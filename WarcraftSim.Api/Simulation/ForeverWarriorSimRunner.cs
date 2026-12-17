@@ -148,14 +148,16 @@ public sealed class ForeverWarriorSimRunner
                 configured.MaintenancePolicies.Count > 0
                     ? "MAINTENANCE: Shouts/debuffs spend Rage/GCD; Sunder changes armor, Battle Shout changes AP, and maintained Thunder Clap slows subsequent boss swings by 20%. Thunder's direct damage, Demo's AP-to-damage conversion, hit checks, and party-wide aura propagation remain unsupported."
                     : "SUPPORT ALPHA: Unassigned selected buffs/debuffs are pre-applied at full uptime; select a maintenance assignment to model their cast costs.",
-                request.EnableStanceDancing
+                request.UseRaidRotation
+                    ? "RAID STANCES: Improved Tactical Mastery retains 5 extra Rage per rank above 10. Automatic swaps avoid wasting Rage."
+                    : request.EnableStanceDancing
                     ? $"STANCE DANCING: Optional Fury Overpower and Arms Battle-only actions use stance swaps (DPS mode). Stances have a separate {request.StanceSwitchGlobalCooldownSeconds:0.##}s cooldown and 10 + 3/rank Rage retention. Tank preview instead starts Defensive."
                     : "STANCE DANCING: DPS Arms uses Berserker and Battle-only dances; tank preview starts Defensive; Fury's optional Overpower dance is disabled.",
                 "MAJOR COOLDOWN GCD: Death Wish and Recklessness use a 1.5s GCD. Blood Fury and Berserking are currently modeled as off-GCD.",
                 "MAJOR COOLDOWNS: Explicit schedules and final-window holds are supported. Temporary haste and incoming-damage/Fear-related side effects are still partially modeled.",
                 "WEAPONMASTER (PARTIAL): Axe/Polearm crit and dual-wield Mace/Staff armor ignore follow explicit weapon-hand melee effects; matching Axe/Polearm sheet crit and single Mace/Staff armor behavior are retained. Sidebar aggregate crit does not include mixed-hand conditional crit. Handless effects such as Bloodthirst remain unresolved. Sword extra-attacks remain hand-specific and use normalized weapon Rage generation. Coefficients remain provisional.",
                 "ARMS STANCE POLICY: DPS Arms prefers Berserker and dances to Battle for eligible priority skills; the tank preview stays Defensive. Berserker's +10% damage taken now applies when enemy attacks are enabled.",
-                "FLURRY: Melee crits grant three faster swings (5% per rank); active MH/OH timers are proportionally rescheduled. Flurry and Berserking haste combine additively in this beta preview.",
+                request.UseRaidRotation ? "FLURRY: Three accelerated swings after a critical melee hit, 10% per rank." : "FLURRY: Melee crits grant three faster swings (5% per rank); active MH/OH timers are proportionally rescheduled. Flurry and Berserking haste combine additively in this beta preview.",
                 request.AdditionalTargets.Count > 0 ? "MULTI-TARGET: Scripted boss adds are separate live actors, with their own armor and avoidance. Adds spawn/despawn by time; damage to adds counts toward total encounter DPS. Whirlwind uses its existing four-target effect and Cleave uses existing nearby-target links. Adds do not yet use a health-based death model." : "SINGLE-TARGET: No scripted adds configured.",
                 "SWEEPING STRIKES: Five 20s charges, 30s cooldown and 30 Rage cost, Battle-only. Landed melee strikes echo resolved damage onto one nearby enemy. Initial model does not roll secondary armor/hit separately, and excludes Whirlwind to avoid uncertain proc chaining.",
                 configured.EnableBossAutoAttacks
@@ -180,12 +182,13 @@ public sealed class ForeverWarriorSimRunner
                         : "ALPHA: Manual character-sheet stats and weapon values; enable Catalog mode to select item IDs.",
                 "Glancing damage multiplier is an explicit, unverified calibration input.",
                 "Armor reduction uses explicit provisional rational-formula constants, not a confirmed Forever curve.",
-                "Rend's total Attack Power coefficient defaults to zero until verified; it can be supplied explicitly.",
+                request.UseRaidRotation ? "Rend uses 2% attack power per tick unless overridden." : "Rend's total Attack Power coefficient defaults to zero until verified; it can be supplied explicitly.",
                 request.BehindTarget
                     ? "Rear positioning disables target parry and block but retains dodge. No movement or frontal mechanics are simulated."
                     : "Frontal attacks allow parry/block. Optional boss parry haste can advance the enemy's next swing.",
                 request.RotationMode == "custom"
                     ? "CUSTOM priority: ordered rules are user-configured and not optimized by the simulator."
+                    : request.UseRaidRotation ? "RAID priority uses learned attacks, stance requirements and the configured execute window."
                     : "AUTOMATIC priority is an introductory build-aware baseline, not yet an optimized rotation.",
                 ..WarriorRotationRules.GetSkippedCooldownDependencies(configured).Select(
                     rule => $"SKIPPED CUSTOM PRIORITY: {rule}; retained in saved setup for other builds."),
@@ -193,7 +196,7 @@ public sealed class ForeverWarriorSimRunner
                     rule => $"UNAVAILABLE CUSTOM ACTION: {rule}; retained in saved setup for other builds."),
                 "UNBRIDLED WRATH: Modeled only from successful swing-timer attacks (MH/OH autos and queued Heroic Strike/Cleave), not instant specials such as Whirlwind. Forever-specific proc mask remains subject to beta validation.",
                 "The target health percent is scripted by time for this single-character sim. Default execute is the final configured seconds; custom milestones replace that schedule.",
-                "Deep Wounds currently uses the configurable 2-second tick cadence assumption.",
+                request.UseRaidRotation ? "Deep Wounds rolls remaining damage into a 3-second tick cycle." : "Deep Wounds currently uses the configurable 2-second tick cadence assumption.",
                 $"Opening auto attack: {(request.ImmediateOpeningSwing ? request.OpeningAutoAttackSeconds.ToString("0.00") + "s" : "full weapon-speed delay (legacy)")}.",
                 "TALENT-GATED ACTIONS: Unlearned talent abilities are not created, and custom rules referencing them are skipped; the default preset only adds learned actions.",
                 ..ForeverWarriorTalentCatalog.UnmodeledSelections(configured),
@@ -322,6 +325,9 @@ public sealed class ForeverWarriorSimRunner
     public static void Validate(WarriorSimRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
+        if (request.UseRaidRotation && (request.Level != 60 || request.TalentMode != "tree" ||
+            request.Preset is not ("arms" or "fury") || request.TankMode))
+            throw new ArgumentException("Raid priorities require a level 60 Arms or Fury DPS talent tree.");
         ForeverWarriorTalentCatalog.Validate(request);
         if (request.MaximumRageForOverpowerDance is < 0m or > 100m ||
             request.StanceSwitchGlobalCooldownSeconds is < 0m or > 2m)
@@ -487,6 +493,20 @@ public sealed class ForeverWarriorSimRunner
         if (result.TalentMode != "tree") return result;
         static int R(WarriorSimRequest request, string id) =>
             ForeverWarriorTalentCatalog.Rank(request, id);
+        if (result.UseRaidRotation)
+        {
+            if (result.RendTotalAttackPowerCoefficient == 0m) result.RendTotalAttackPowerCoefficient = .14m;
+            if (result.RotationMode == "automatic")
+            {
+                result.MajorCooldowns = [..source.MajorCooldowns];
+                if (R(result, "death-wish") > 0 && !result.MajorCooldowns.Any(p => p.AbilityKey == "death-wish"))
+                    result.MajorCooldowns.Add(new WarriorMajorCooldownPolicy
+                    {
+                        AbilityKey = "death-wish", HoldLastUse = true,
+                        FinalWindowSeconds = Math.Min(30m, result.DurationSeconds)
+                    });
+            }
+        }
         result.DeepWoundsRank = R(result, "deep-wounds");
         result.ImpaleRank = R(result, "impale");
         result.ImprovedRendRank = R(result, "improved-rend");
@@ -706,9 +726,9 @@ public sealed class ForeverWarriorSimRunner
             combatRolls = new PriestHealingRollResolver(combatRolls,
                 priestIntegration.HealingCritPercent);
         var executor = new AbilityExecutor(auraManager, combatRolls,
-            weaponmaster,
+            WarriorRaidTalentProcessor.Mitigation(request, weaponmaster, TargetKey),
             absorbManager: absorbs,
-            abilityTimingProvider: new ForeverAbilityTimingProvider());
+            abilityTimingProvider: request.UseRaidRotation ? new RaidTiming() : new ForeverAbilityTimingProvider());
         var autoProcessor = new AutoAttackProcessor(executor, new ForeverAutoAttackTimingProvider());
         var mainHand = CreateMainHandAuto(request);
         AutoAttackDefinition? offHand = request.DualWield ? CreateOffHandAuto(request) : null;
@@ -759,13 +779,15 @@ public sealed class ForeverWarriorSimRunner
             selectByThreat: priestIntegration is not null,
             absorbs: priestIntegration is null ? null : absorbs,
             deathWishActive: at => runtimeProcessor.IsMaintainedAt("death-wish",at));
-        var retainedRage = 10m + (request.TalentMode == "tree"
-            ? ForeverWarriorTalentCatalog.Rank(request, "improved-tactical-mastery") * 3m : 0m);
+        var retainedRage = ForeverWarriorStanceFactory.RetainedRage(
+            ForeverWarriorTalentCatalog.Rank(request, "improved-tactical-mastery"), 10m, request.UseRaidRotation);
         var furyDance = !arms && request.EnableStanceDancing &&
             (request.RotationMode != "custom" || request.CustomRotation.Any(rule =>
                 rule.Enabled && string.Equals(rule.Action, "overpower", StringComparison.OrdinalIgnoreCase)));
-        ICombatEventProcessor[] danceProcessors = !request.TankMode && arms && request.Level >= 30
-            ? [new WarriorArmsStancePriorityProcessor(executor, rotation, retainedRage)]
+        ICombatEventProcessor[] danceProcessors = !request.TankMode && request.Level >= 30 &&
+            (arms || (request.UseRaidRotation && request.EnableStanceDancing))
+            ? [new WarriorArmsStancePriorityProcessor(executor, rotation, retainedRage,
+                request.UseRaidRotation ? request.MaximumRageForOverpowerDance : null)]
             : !request.TankMode && furyDance
                 ? [new WarriorStanceDanceProcessor(executor,
                     request.MaximumRageForOverpowerDance, retainedRage)]
@@ -783,7 +805,7 @@ public sealed class ForeverWarriorSimRunner
         var engine = new SimulationEngine(
         [
             auraManager, sharedDebuffs, absorbs, executor, autoProcessor, equipmentEffects,
-            weaponTalents,
+            weaponTalents, new WarriorRaidTalentProcessor(),
             ..(windfuryTotem is null ? Array.Empty<ICombatEventProcessor>() : new ICombatEventProcessor[] { windfuryTotem }),
             new WarriorAddLifecycleProcessor(),
             new SoloDpsAddLifecycleProcessor(request.SoloEncounter,WarriorKey),
@@ -825,7 +847,8 @@ public sealed class ForeverWarriorSimRunner
                 configuredRageTalentRank: request.TalentMode == "tree"
                     ? ForeverWarriorTalentCatalog.Rank(request, "unbridled-wrath") : 0,
                 improvedBerserkerRageRank: request.TalentMode == "tree"
-                    ? ForeverWarriorTalentCatalog.Rank(request, "improved-berserker-rage") : 0),
+                    ? ForeverWarriorTalentCatalog.Rank(request, "improved-berserker-rage") : 0,
+                useRaidRotation: request.UseRaidRotation),
             rotationProcessor,
             ..healerProcessors
         ]);
@@ -863,15 +886,7 @@ public sealed class ForeverWarriorSimRunner
             if (request.TalentMode == "tree" &&
                 ForeverWarriorTalentCatalog.Rank(request, "anger-management") > 0)
             {
-                for (var tick = 3m; tick < request.DurationSeconds; tick += 3m)
-                    started.ScheduleEvent(new CombatEvent
-                    {
-                        TimeSeconds = tick, Type = CombatEventType.RotationDecision,
-                        SourceActorKey = WarriorKey, TargetActorKey = TargetKey,
-                        EffectKey = WarriorRageTalentProcessor.AngerManagementEffectKey,
-                        IsInternal = true,
-                        Description = "Anger Management: gain 1 Rage."
-                    });
+                WarriorRageTalentProcessor.ScheduleAngerManagement(started, request.DurationSeconds, request.UseRaidRotation);
             }
             if (request.EnableBossAutoAttacks) bossProcessor.ScheduleFirst(started);
             runtimeProcessor.ScheduleInitialDecisions(started);
@@ -1005,7 +1020,7 @@ public sealed class ForeverWarriorSimRunner
                 ForeverDeepWoundsFactory.Create(request.DeepWoundsRank,
                     request.MainHandMinimumDamage, request.MainHandMaximumDamage,
                     request.DualWield ? request.OffHandMinimumDamage : null,
-                    request.DualWield ? request.OffHandMaximumDamage : null));
+                    request.DualWield ? request.OffHandMaximumDamage : null, raidRotation: request.UseRaidRotation));
         }
         foreach (var ability in WarriorRuntimeActionProcessor.CreateAbilities(request))
             warrior.AddAbility(ability);
@@ -1047,11 +1062,11 @@ public sealed class ForeverWarriorSimRunner
             warrior.AddAbility(ForeverWarriorStanceFactory.Create(
                 ForeverWarriorAuraKeys.BattleStance, tacticalRank,
                 baseRetainedRage: 10m,
-                globalCooldownSeconds: request.StanceSwitchGlobalCooldownSeconds));
+                globalCooldownSeconds: request.StanceSwitchGlobalCooldownSeconds, useRaidRotation: request.UseRaidRotation));
             warrior.AddAbility(ForeverWarriorStanceFactory.Create(
                 ForeverWarriorAuraKeys.BerserkerStance, tacticalRank,
                 baseRetainedRage: 10m,
-                globalCooldownSeconds: request.StanceSwitchGlobalCooldownSeconds));
+                globalCooldownSeconds: request.StanceSwitchGlobalCooldownSeconds, useRaidRotation: request.UseRaidRotation));
         }
         if (arms || request.EnableStanceDancing)
         {
@@ -1062,7 +1077,7 @@ public sealed class ForeverWarriorSimRunner
                 impaleRank: request.ImpaleRank, deepWoundsRank: request.DeepWoundsRank);
             warrior.AddAbility(overpower);
             warrior.AddReactiveOpportunityDefinition(
-                ForeverOverpowerFactory.CreateOpportunity(request.BloodthrillRank));
+                ForeverOverpowerFactory.CreateOpportunity(request.BloodthrillRank, request.UseRaidRotation));
         }
         // Stance dancing unlocks Overpower for Fury; it must never replace the
         // Fury ability set with the Arms ability set.
@@ -1086,7 +1101,10 @@ public sealed class ForeverWarriorSimRunner
             if (request.UseRend)
             {
                 var rend = ForeverRendFactory.CreateForLevel(request.Level,
-                    request.RendTotalAttackPowerCoefficient, request.ImprovedRendRank);
+                    request.RendTotalAttackPowerCoefficient, request.ImprovedRendRank,
+                    request.UseRaidRotation ? MainHandSkillKey : null);
+                // The application roll cannot crit. Each landed tick can, with Impale.
+                if (request.UseRaidRotation) rend.Effects[0].BonusCriticalDamagePercent = 10m * request.ImpaleRank;
                 warrior.AddAbility(rend);
             }
         }
@@ -1151,6 +1169,21 @@ public sealed class ForeverWarriorSimRunner
         ForeverWarriorArmsTalentConfigurator.ApplyImpale(
             whirlwind, request.ImpaleRank, request.DeepWoundsRank);
         warrior.AddAbility(whirlwind);
+        WarriorRaidTalentProcessor.Configure(request, warrior, whirlwind, Level60BaseHealth);
+        if (request.UseRaidRotation)
+        {
+            if (warrior.Abilities.TryGetValue("bloodthirst", out var thirst))
+                thirst.Definition.Effects[0].WeaponHandKey = WeaponHandKeys.MainHand;
+            if (warrior.Abilities.TryGetValue("spearing-strike", out var spear))
+                ForeverWarriorArmsTalentConfigurator.ApplyImpale(spear.Definition, request.ImpaleRank, request.DeepWoundsRank);
+            if (AutoBerserkerRage(request))
+                warrior.AddAbility(new AbilityDefinition
+                {
+                    Key = "berserker-rage", Name = "Berserker Rage", RequiredLevel = 32,
+                    GlobalCooldownSeconds = 1.5m, CooldownSeconds = 30m,
+                    RequiredSourceAuraKeys = [ForeverWarriorAuraKeys.BerserkerStance]
+                });
+        }
         if (request.TalentMode == "tree" &&
             ForeverWarriorTalentCatalog.Rank(request, "sweeping-strikes") > 0)
             warrior.AddAbility(new AbilityDefinition
@@ -1176,6 +1209,12 @@ public sealed class ForeverWarriorSimRunner
                 slam.CooldownSeconds = Math.Max(0m, slam.CooldownSeconds - 3m);
                 slam.DelayedAutoAttackWeaponHandKeys.Clear();
             }
+            if (request.UseRaidRotation)
+            {
+                slam.CooldownSeconds = 15m - 2.5m * improvedSlam;
+                slam.CooldownOnCastCompletion = true;
+                ForeverWarriorArmsTalentConfigurator.ApplyImpale(slam, request.ImpaleRank, request.DeepWoundsRank);
+            }
             warrior.AddAbility(slam);
         }
         if (request.UseCleave)
@@ -1183,7 +1222,8 @@ public sealed class ForeverWarriorSimRunner
                 request.Level, request.MainHandMinimumDamage,
                 request.MainHandMaximumDamage, request.MainHandSpeedSeconds,
                 MainHandSkillKey, rageCostReduction: request.TalentMode == "tree" &&
-                    ForeverWarriorTalentCatalog.Rank(request, "raging-blows") > 0 ? 3m : 0m));
+                    ForeverWarriorTalentCatalog.Rank(request, "raging-blows") > 0 ? 3m : 0m,
+                impaleRank: request.ImpaleRank, deepWoundsRank: request.DeepWoundsRank));
         if (request.UseExecute)
         {
             var execute = ForeverExecuteFactory.CreateForLevel(request.Level, MainHandSkillKey,
@@ -1200,7 +1240,8 @@ public sealed class ForeverWarriorSimRunner
                 request.MainHandMaximumDamage, request.MainHandSpeedSeconds,
                 MainHandSkillKey,
                 rageCostReduction: request.TalentMode == "tree"
-                    ? ForeverWarriorTalentCatalog.Rank(request, "improved-heroic-strike") : 0m));
+                    ? ForeverWarriorTalentCatalog.Rank(request, "improved-heroic-strike") : 0m,
+                impaleRank: request.ImpaleRank, deepWoundsRank: request.DeepWoundsRank));
         if (request.TalentMode == "tree")
         {
             var costReduction = ForeverWarriorTalentCatalog.Rank(request, "focused-rage");
@@ -1224,6 +1265,18 @@ public sealed class ForeverWarriorSimRunner
             }
         }
         return warrior;
+    }
+
+    // Flurry speeds up weapon swings. It does not shorten Slam's cast,
+    // which is fixed by Improved Slam, or its post-cast cooldown.
+    private sealed class RaidTiming : IAbilityTimingProvider
+    {
+        private readonly ForeverAbilityTimingProvider _standard = new();
+
+        public AbilityTimingSnapshot Resolve(SimulationContext context, SimulationActorState source,
+            AbilityDefinition ability) => ability.Key == ForeverSlamFactory.AbilityKey
+                ? AbilityTimingSnapshot.FromAbility(ability)
+                : _standard.Resolve(context, source, ability);
     }
 
     private static decimal NormalizedSpeed(WarriorSimRequest request) =>
@@ -1253,10 +1306,9 @@ public sealed class ForeverWarriorSimRunner
         var definition = ForeverWarriorAutoAttackFactory.CreateDualWieldOffHand(
             OffHandAutoKey, "Off-hand auto attack",
             request.OffHandMinimumDamage, request.OffHandMaximumDamage,
-            request.OffHandSpeedSeconds, OffHandSkillKey);
-        // Oct 8 Forever beta: Dual Wield Specialization no longer grants
-        // bonus off-hand Rage generation. Off-hand damage and hit effects are
-        // modeled independently from the base swing's Rage resource stream.
+            request.OffHandSpeedSeconds, OffHandSkillKey,
+            dualWieldSpecializationRank: request.UseRaidRotation
+                ? ForeverWarriorTalentCatalog.Rank(request, "dual-wield-specialization") : 0);
         return definition;
     }
 
@@ -1314,6 +1366,11 @@ public sealed class ForeverWarriorSimRunner
         return result;
     }
 
+    private static bool AutoBerserkerRage(WarriorSimRequest request) =>
+        request.UseRaidRotation && request.RotationMode == "automatic" &&
+        ForeverWarriorTalentCatalog.Rank(request, "improved-berserker-rage") > 0 &&
+        !request.MajorCooldowns.Any(p => p.AbilityKey == "berserker-rage");
+
     internal static RotationProfile BuildRotation(WarriorSimRequest request, bool arms)
     {
         if (request.RotationMode == "custom")
@@ -1328,6 +1385,8 @@ public sealed class ForeverWarriorSimRunner
             SimulationType = SimulationType.Dps
         };
         var priority = 0;
+        if (WarriorRaidTalentProcessor.HasRecklessSwings(request))
+            rotation.Entries.Add(WarriorRaidTalentProcessor.RecklessSwingsEntry(request, ++priority, Level60BaseHealth));
         if (request.UseBloodrage)
             rotation.Entries.Add(AutomaticBloodrage(request, ++priority));
         if (request.TalentMode == "tree" && request.AdditionalTargets.Count > 0 &&
@@ -1341,11 +1400,24 @@ public sealed class ForeverWarriorSimRunner
                     ComparisonOperator = RotationComparisonOperators.GreaterThanOrEqual, Value = 2m
                 }]
             });
-        if (arms)
+        if (AutoBerserkerRage(request))
+            rotation.Entries.Add(new RotationEntry
+            {
+                Priority = ++priority, AbilityKey = "berserker-rage",
+                Conditions = [new RotationConditionDefinition
+                {
+                    ConditionType = RotationConditionTypes.SourceResourceCurrent, Key = "rage",
+                    ComparisonOperator = RotationComparisonOperators.LessThanOrEqual, Value = 20m
+                }]
+            });
+        if (arms || (request.UseRaidRotation && request.EnableStanceDancing))
             rotation.Entries.Add(new RotationEntry
             {
                 Priority = ++priority, AbilityKey = ForeverOverpowerFactory.AbilityKey
             });
+        bool HasSpear() => ForeverWarriorTalentCatalog.Rank(request, "spearing-strike") > 0;
+        void AddAttack(string key) => rotation.Entries.Add(new RotationEntry { Priority = ++priority, AbilityKey = key });
+        if (request.UseRaidRotation && !arms && HasSpear()) AddAttack("spearing-strike");
         if (request.UseExecute)
             rotation.Entries.Add(new RotationEntry
             {
@@ -1360,6 +1432,7 @@ public sealed class ForeverWarriorSimRunner
                     }
                 ]
             });
+        if (request.UseRaidRotation && !arms) AddAttack("whirlwind");
         if (request.TalentMode != "tree" || (arms
             ? ForeverWarriorTalentCatalog.Rank(request, "mortal-strike") > 0
             : ForeverWarriorTalentCatalog.Rank(request, "bloodthirst") > 0))
@@ -1378,18 +1451,11 @@ public sealed class ForeverWarriorSimRunner
             rotation.Entries.Add(new RotationEntry {
                 Priority=++priority,AbilityKey=ForeverBloodthirstFactory.AbilityKey
             });
-        if (!arms)
-            rotation.Entries.Add(new RotationEntry
-            {
-                Priority = ++priority, AbilityKey = ForeverWhirlwindFactory.AbilityKey
-            });
-        if (request.TalentMode == "tree" &&
-            ForeverWarriorTalentCatalog.Rank(request, "spearing-strike") > 0)
-            rotation.Entries.Add(new RotationEntry
-            {
-                Priority = ++priority,
-                AbilityKey = ForeverSpearingStrikeFactory.AbilityKey
-            });
+        if (!request.UseRaidRotation)
+        {
+            if (!arms) AddAttack("whirlwind");
+            if (HasSpear()) AddAttack("spearing-strike");
+        }
         if (arms && request.UseRend)
             rotation.Entries.Add(new RotationEntry
             {
@@ -1410,6 +1476,13 @@ public sealed class ForeverWarriorSimRunner
                     }
                 ]
             });
+        if (request.UseRaidRotation)
+        {
+            rotation.Name = arms ? "Arms raid" : "Fury raid";
+            if (arms && HasSpear()) AddAttack("spearing-strike");
+            if (arms) AddAttack("whirlwind");
+            if (request.UseSlam) AddAttack("slam");
+        }
         if (request.UseCleave)
             rotation.Entries.Add(new RotationEntry
             {

@@ -110,8 +110,11 @@ public static class ForeverWarriorAutoAttackFactory
         decimal minimumWeaponDamage,
         decimal maximumWeaponDamage,
         decimal weaponSpeedSeconds,
-        string attackSkillStatKey)
+        string attackSkillStatKey,
+        int dualWieldSpecializationRank = 0)
     {
+        if (dualWieldSpecializationRank is < 0 or > 5)
+            throw new ArgumentOutOfRangeException(nameof(dualWieldSpecializationRank));
         var definition =
             ForeverAutoAttackFactory.CreatePlayerDualWieldOffHand(
                 key,
@@ -122,10 +125,13 @@ public static class ForeverWarriorAutoAttackFactory
                 attackSkillStatKey
             );
 
+        // 23584 effect 2 modifies the off-hand grant independently of
+        // effect 1's damage bonus. A critical swing doubles the entire grant.
+        var multiplier = 1m + .10m * dualWieldSpecializationRank;
         AddNormalizedRage(
             definition,
-            OffHandRagePerSecond,
-            OffHandCriticalBonusRagePerSecond
+            OffHandRagePerSecond * multiplier,
+            OffHandCriticalBonusRagePerSecond * multiplier
         );
 
         return definition;

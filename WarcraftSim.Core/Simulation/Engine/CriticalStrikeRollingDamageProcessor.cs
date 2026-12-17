@@ -86,10 +86,21 @@ public sealed class CriticalStrikeRollingDamageProcessor : ICombatEventProcessor
                 Tags = effect.Tags.ToList()
             };
 
+            // ApplyAura mutates the old instance. Save the previous tick phase
+            // first so repeated crits between ticks cannot postpone the bleed.
+            decimal? tickOrigin = null;
+            if (proc.PreserveTickPhase && previous is not null)
+            {
+                var origin = previous.PeriodicTickOriginSeconds ?? previous.AppliedAtSeconds;
+                tickOrigin = context.CurrentTimeSeconds - (context.CurrentTimeSeconds - origin) % interval;
+            }
+
             var aura = _auraManager.ApplyAura(
                 context, target, auraDefinition, source.Key,
                 proc.PeriodicAbility.Key, effect.Key, scheduleExpiration: false);
 
+            aura.PeriodicTickOriginSeconds = tickOrigin;
+            if (tickOrigin.HasValue) aura.ExpiresAtSeconds = tickOrigin.Value + duration;
             aura.RollingDamageRemaining = carried + added;
             aura.RollingTicksRemaining = tickCount;
 

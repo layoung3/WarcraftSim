@@ -8,8 +8,7 @@ namespace WarcraftSim.Data.Forever.Abilities.Warrior;
 /// <summary>
 /// Creates Forever Execute from client-visible rank data. The client confirms
 /// the 20% target-health gate, fixed base Rage cost, and damage gained per
-/// additional Rage consumed. Stance requirements and miss refunds remain
-/// separate mechanics and are not guessed here.
+/// additional Rage consumed. Only a landed hit spends the additional Rage.
 /// </summary>
 public static class ForeverExecuteFactory
 {
@@ -82,7 +81,8 @@ public static class ForeverExecuteFactory
             [
                 new AbilityAdditionalResourceConsumption
                 {
-                    ResourceKey = RageResourceKey
+                    ResourceKey = RageResourceKey,
+                    OnLandedEffectKey = effect.Key
                 }
             ],
             Effects = [effect]

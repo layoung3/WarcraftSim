@@ -1,0 +1,32 @@
+siml 1
+spec dps_warrior
+talents "30303213102-050530035122100231"
+settings:
+  race human
+  distance_from_target 0
+  default_stance berserker
+  starting_rage 0
+  reaction_time 0ms
+gear:
+  main_hand  `{"id":15237}`
+  off_hand   `{"id":15240}`
+  bonus_stats(stats(attack_power=800, hit_rating=100, crit_rating=140, health=6941))
+sim: iterations 500
+encounter:
+  duration 180
+  execute_proportion_20 0.2
+  targets(id=31146, name="Raid Target", level=63, stats(health=10000000, armor=3500))
+priority:
+  cast reckless_swings
+  cast bloodrage if current_rage <= 30
+  cast berserker_rage if current_rage <= 20
+  cast death_wish if current_time >= 150s
+  cast heroic_strike_25286_tag1 if current_rage >= 50
+  cast battle_stance if aura(berserker_stance).is_active and current_rage <= 25 and current_rage >= 5 and aura(overpower).is_active and spell(overpower).is_ready and gcd_is_ready
+  cast overpower if aura(battle_stance).is_active
+  cast battle_stance if aura(berserker_stance).is_active and current_rage <= 25 and spell(spearing_strike).is_ready and gcd_is_ready
+  cast spearing_strike if aura(battle_stance).is_active
+  cast berserker_stance if aura(battle_stance).is_active and current_rage <= 25
+  cast execute if is_execute_phase(e20)
+  cast whirlwind
+  cast bloodthirst

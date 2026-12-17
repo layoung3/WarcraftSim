@@ -22,7 +22,10 @@ public sealed class WarriorSimulationController : ControllerBase
         Version = ForeverWarriorTalentCatalog.Version,
         Level = 60,
         PointBudget = 51,
-        Talents = ForeverWarriorTalentCatalog.Talents
+        Talents = ForeverWarriorTalentCatalog.Talents,
+        RaidVersion = ForeverWarriorRaidTalents.Version,
+        RaidTalents = ForeverWarriorRaidTalents.Talents,
+        RaidPresets = ForeverWarriorRaidTalents.Presets
     });
 
     [HttpGet("race-catalog")]

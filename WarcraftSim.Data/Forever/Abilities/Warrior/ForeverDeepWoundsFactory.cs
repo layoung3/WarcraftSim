@@ -10,7 +10,7 @@ namespace WarcraftSim.Data.Forever.Abilities.Warrior;
 /// Forever beta Deep Wounds. October 8 developer notes confirm that its bleed
 /// is rolling and does not scale with AP. Client rank text specifies 20/40/60%
 /// of the triggering weapon's average *base* damage over 12 seconds.
-/// A 2-second tick cadence is configurable and remains a beta assumption.
+/// Raid presets use spell 412609’s three-second ticks. Older profiles retain their original timer.
 /// </summary>
 public static class ForeverDeepWoundsFactory
 {
@@ -24,8 +24,9 @@ public static class ForeverDeepWoundsFactory
         decimal mainHandMaximumBaseDamage,
         decimal? offHandMinimumBaseDamage = null,
         decimal? offHandMaximumBaseDamage = null,
-        decimal tickIntervalSeconds = 2m)
+        decimal tickIntervalSeconds = 2m, bool raidRotation = false)
     {
+        if (raidRotation) tickIntervalSeconds = 3m;
         if (talentRank < 1 || talentRank > 3)
         {
             throw new ArgumentOutOfRangeException(nameof(talentRank),
@@ -69,6 +70,7 @@ public static class ForeverDeepWoundsFactory
             MitigationType = DamageMitigationTypes.None,
             CanMiss = false,
             CanCrit = false,
+            IgnoreSourcePhysicalDamageBonus = raidRotation,
             DurationSeconds = 12m,
             TickIntervalSeconds = tickIntervalSeconds,
             IncludeExpirationBoundaryTick = true,
@@ -78,6 +80,7 @@ public static class ForeverDeepWoundsFactory
         var definition = new CriticalStrikeRollingDamageDefinition
         {
             Key = ProcKey,
+            PreserveTickPhase = raidRotation,
             DamageFractionOfWeaponAverage = talentRank * 0.20m,
             PeriodicEffectKey = effect.Key,
             PeriodicAbility = new AbilityDefinition

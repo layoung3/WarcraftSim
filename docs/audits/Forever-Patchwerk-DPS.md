@@ -4,7 +4,7 @@ Each profile pairs WarcraftSim with WoWSims Forever v1.0.80 for 500 fights per e
 
 | Audit | Profiles | Range of mixed priority DPS gaps |
 | --- | --- | ---: |
-| [Warrior](Forever-Patchwerk-Warrior.md) | Arms, two-hand and dual-wield Fury | −0.18% to +1.01% |
+| [Warrior](Forever-Patchwerk-Warrior.md) | Arms, two-hand and dual-wield Fury, full builds with and without support | −0.67% to +0.97% |
 | [Rogue](Forever-Patchwerk-Rogue.md) | Assassination, Combat, Subtlety | −0.27% to +0.23% |
 | [Hunter](Forever-Patchwerk-Hunter.md) | Beast Mastery, Marksmanship, ranged Survival | +0.01% to +0.41% |
 | [Feral and Enhancement](Forever-Patchwerk-FeralEnhancement.md) | Cat, Enhancement | −0.13% to +0.51% |
@@ -12,7 +12,7 @@ Each profile pairs WarcraftSim with WoWSims Forever v1.0.80 for 500 fights per e
 | [Warlock](Forever-Patchwerk-Warlock.md) | Affliction, Demonology, Destruction | −0.71% to +0.53% |
 | Shadow and Retribution | See below | −1.03% to +0.09% |
 
-The controls isolate common actions. Some use partial talent allocations, fixed combat probabilities or reduced priorities. In particular, Warrior still needs full builds with stance changes, Heroic Strike queues and Execute. Damage agreement alone cannot prove the same cast order, proc use or performance in raids.
+The controls isolate common actions. Some use partial talent allocations, fixed combat probabilities or reduced priorities. The Warrior follow-up uses full 51-point builds with stance changes, Heroic Strike queues and Execute. Damage agreement alone cannot prove the same cast order, proc use or performance in raids.
 
 ## Shadow and Retribution
 

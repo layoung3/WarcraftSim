@@ -9,7 +9,7 @@ public sealed record WarriorTalentDefinition(string Id, string Name, string Tree
     // Only one allocated Deep Wounds rank is required for Impale in 70707.
     // Other prereqs retain the source-reported fully-ranked/one-rank requirement.
     public int? RequiredPrerequisiteRank { get; init; }
-    public string SourceBuild => Id is "mortal-strike" or "spearing-strike" or "enrage" or "iron-will" or "two-handed-weapon-specialization"
+    public string SourceBuild { get; init; } = Id is "mortal-strike" or "spearing-strike" or "enrage" or "iron-will" or "two-handed-weapon-specialization"
         ? "1.60.1.71427" : "1.60.1.70707";
     public string DataConfidence => "provisional";
     public string ImplementationStatus => SimulationStatus switch
@@ -82,6 +82,12 @@ public static class ForeverWarriorTalentCatalog
     private static readonly Dictionary<string, WarriorTalentDefinition> ById =
         Talents.ToDictionary(x => x.Id, StringComparer.OrdinalIgnoreCase);
 
+    private static readonly Lazy<Dictionary<string, WarriorTalentDefinition>> RaidById = new(() =>
+        ForeverWarriorRaidTalents.Talents.ToDictionary(x => x.Id, StringComparer.Ordinal));
+
+    private static IReadOnlyList<WarriorTalentDefinition> Definitions(WarriorSimRequest request) =>
+        request.UseRaidRotation ? ForeverWarriorRaidTalents.Talents : Talents;
+
     public static int Rank(WarriorSimRequest request, string id) =>
         request.TalentMode == "tree" && request.TalentRanks.TryGetValue(id, out var value) ? value : 0;
 
@@ -90,32 +96,34 @@ public static class ForeverWarriorTalentCatalog
         if (request.TalentMode == "legacy") return;
         if (request.TalentMode != "tree" || request.TalentRanks is null)
             throw new ArgumentException("Talent mode must be legacy or tree, and ranks must be provided.");
+        var byId = request.UseRaidRotation ? RaidById.Value : ById;
+        var talents = Definitions(request);
         var totals = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
         { ["arms"] = 0, ["fury"] = 0, ["protection"] = 0 };
         foreach (var (id, rank) in request.TalentRanks)
         {
-            if (!ById.TryGetValue(id, out var talent) || rank < 0 || rank > talent.MaxRank)
+            if (!byId.TryGetValue(id, out var talent) || rank < 0 || rank > talent.MaxRank)
                 throw new ArgumentException($"Unknown or invalid Warrior talent: {id} ({rank}).");
             totals[talent.Tree] += rank;
         }
         if (totals.Values.Sum() > Math.Max(0, request.Level - 9))
             throw new ArgumentException("Too many talent points for your level.");
-        foreach (var talent in Talents)
+        foreach (var talent in talents)
         {
             var rank = Rank(request, talent.Id);
             if (rank == 0) continue;
-            var earlier = Talents.Where(x => x.Tree == talent.Tree && x.Row < talent.Row)
+            var earlier = talents.Where(x => x.Tree == talent.Tree && x.Row < talent.Row)
                 .Sum(x => Rank(request, x.Id));
             if (earlier < (talent.Row - 1) * 5)
                 throw new ArgumentException($"Talent {talent.Name} requires {(talent.Row - 1) * 5} points in earlier {talent.Tree} tiers.");
             if (talent.PrerequisiteId is not null &&
-                Rank(request, talent.PrerequisiteId) < (talent.RequiredPrerequisiteRank ?? ById[talent.PrerequisiteId].MaxRank))
-                throw new ArgumentException($"Talent {talent.Name} requires {(talent.RequiredPrerequisiteRank ?? ById[talent.PrerequisiteId].MaxRank)} rank(s) in {ById[talent.PrerequisiteId].Name}.");
+                Rank(request, talent.PrerequisiteId) < (talent.RequiredPrerequisiteRank ?? byId[talent.PrerequisiteId].MaxRank))
+                throw new ArgumentException($"Talent {talent.Name} requires {(talent.RequiredPrerequisiteRank ?? byId[talent.PrerequisiteId].MaxRank)} rank(s) in {byId[talent.PrerequisiteId].Name}.");
         }
     }
 
     public static List<string> UnmodeledSelections(WarriorSimRequest request) =>
-        request.TalentMode != "tree" ? [] : Talents
+        request.TalentMode != "tree" ? [] : Definitions(request)
             .Where(x => Rank(request, x.Id) > 0 && x.SimulationStatus != "modeled")
             .Select(x => x.SimulationStatus == "partial"
                 ? $"TALENT PARTIALLY SIMULATED: {x.Name} ({Rank(request, x.Id)}/{x.MaxRank})"

@@ -29,7 +29,7 @@ public static class ForeverRendFactory
     ];
 
     public static AbilityDefinition CreateForLevel(int characterLevel,
-        decimal totalAttackPowerCoefficient = 0m, int improvedRendRank = 0)
+        decimal totalAttackPowerCoefficient = 0m, int improvedRendRank = 0, string? attackSkillStatKey = null)
     {
         if (characterLevel < 4)
             throw new ArgumentOutOfRangeException(nameof(characterLevel),
@@ -71,11 +71,16 @@ public static class ForeverRendFactory
                     Key = "bleed",
                     EffectType = AbilityEffectTypes.PeriodicDamage,
                     TargetType = AbilityTargetTypes.Enemy,
-                    ResolutionType = CombatResolutionTypes.AlwaysHits,
+                    ResolutionType = attackSkillStatKey is null
+                        ? CombatResolutionTypes.AlwaysHits : ForeverCombatResolutionTypes.PlayerMeleeSpecial,
+                    AttackSkillStatKey = attackSkillStatKey,
+                    WeaponHandKey = attackSkillStatKey is null ? null : WeaponHandKeys.MainHand,
+                    CanBeDodged = attackSkillStatKey is not null,
+                    CanBeParried = attackSkillStatKey is not null,
                     MitigationType = DamageMitigationTypes.None,
                     SchoolKey = "physical",
-                    CanMiss = false,
-                    CanCrit = false,
+                    CanMiss = attackSkillStatKey is not null,
+                    CanCrit = attackSkillStatKey is not null,
                     MinimumValue = rank.TotalBaseDamage / tickCount,
                     MaximumValue = rank.TotalBaseDamage / tickCount,
                     ScalingStatKey = ForeverCombatStatKeys.AttackPower,

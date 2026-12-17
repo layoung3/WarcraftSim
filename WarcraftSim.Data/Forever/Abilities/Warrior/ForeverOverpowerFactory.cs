@@ -92,19 +92,22 @@ public static class ForeverOverpowerFactory
         return ability;
     }
 
-    public static ReactiveAbilityOpportunityDefinition CreateOpportunity(int bloodthrillTalentRank = 0)
+    public static ReactiveAbilityOpportunityDefinition CreateOpportunity(int bloodthrillTalentRank = 0, bool raidRotation = false)
     {
-        if (bloodthrillTalentRank is < 0 or > 5)
+        if (bloodthrillTalentRank < 0 || bloodthrillTalentRank > (raidRotation ? 2 : 5))
             throw new ArgumentOutOfRangeException(nameof(bloodthrillTalentRank));
         var definition = new ReactiveAbilityOpportunityDefinition
         {
             OpportunityKey = OpportunityKey,
             AbilityKey = AbilityKey,
             DodgeWindowSeconds = DodgeWindowSeconds,
-            ProcWindowSeconds = BloodthrillWindowSeconds,
-            ProcChancePercent = bloodthrillTalentRank * 4m,
+            ProcWindowSeconds = raidRotation ? 5m : BloodthrillWindowSeconds,
+            ProcChancePercent = bloodthrillTalentRank * (raidRotation ? 10m : 4m),
             RequiredTargetAuraKey = ForeverRendFactory.AuraKey
         };
+        if (raidRotation)
+            definition.ProcAbilityKeys.UnionWith(["main-hand-auto", "heroic-strike", "cleave",
+                "weaponmaster-sword-extra", "windfury-totem-extra"]);
         definition.EligibleResolutionTypes.Add(ForeverCombatResolutionTypes.PlayerMeleeAuto);
         definition.EligibleResolutionTypes.Add(ForeverCombatResolutionTypes.PlayerDualWieldMeleeAuto);
         definition.EligibleResolutionTypes.Add(ForeverCombatResolutionTypes.PlayerMeleeSpecial);

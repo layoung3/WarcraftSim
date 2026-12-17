@@ -19,6 +19,8 @@ public sealed class WarriorSimRequest
     public string Race { get; set; } = "human";
 
     // "automatic": starter priority derived from selected build, or "custom": explicit action list.
+    /// <summary>Use the current Forever talent tree and single-target raid priorities.</summary>
+    public bool UseRaidRotation { get; set; }
     public string RotationMode { get; set; } = "automatic";
     public List<WarriorRotationRule> CustomRotation { get; set; } = [];
 

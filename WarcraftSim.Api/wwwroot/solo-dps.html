@@ -122,6 +122,12 @@
     </section>
     <section class="view" id="view-talents" role="tabpanel" aria-labelledby="tab-talents" hidden>
       <div class="section-heading"><div><span class="eyebrow">BUILD CONFIGURATION</span><h1>Talents</h1><p>Combat-connected talents from the backend catalog. Unmodeled fillers are tracked as tree points.</p></div><div class="toolbar"><button id="resetTalents" class="subtle" type="button">Restore preset</button><button id="clearTalents" class="subtle" type="button">Reset</button></div></div>
+      <div class="settings-group" id="warriorPresetPanel" hidden>
+        <div class="toolbar"><label>WoWSims Forever build<select id="warriorPresetChoice"></select></label>
+          <button type="button" id="applyWarriorPreset">Apply talents and raid rotation</button></div>
+        <p class="inline-note">Replaces your talent ranks and custom priority. Starts in Berserker Stance, enables stance changes and reserves the final 20% for Execute. Equipped gear and consumes stay in place. Choose Arms or Fury in the specialization menu to see its builds.</p>
+        <p class="inline-note" id="warriorPresetStatus" role="status"></p>
+      </div>
       <div class="settings-group" id="magePresetPanel" hidden>
         <div class="toolbar"><label>WoWSims Forever talents<select id="magePresetChoice"></select></label>
         <button type="button" id="applyMagePreset">Apply talents and adaptive rotation</button></div>

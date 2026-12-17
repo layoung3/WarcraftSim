@@ -16,6 +16,8 @@ public sealed class WarriorWeaponTalentProcessor : ICombatEventProcessor
     private readonly int _flurryRank, _weaponmasterRank, _goreRank;
     private readonly AutoAttackDefinition? _mainHand, _offHand;
     private int _flurryCharges, _goreCharges;
+    private decimal _flurryExpiresAt;
+    private decimal? _lastCleaveRoll, _lastWhirlwindGrant;
 
     public WarriorWeaponTalentProcessor(WarriorSimRequest request,
         AutoAttackProcessor autoAttacks, AbilityExecutor executor,
@@ -37,12 +39,18 @@ public sealed class WarriorWeaponTalentProcessor : ICombatEventProcessor
         var actor = context.GetActor("warrior");
         if (actor is null || !actor.IsAlive) return;
 
+        if (_request.UseRaidRotation && _flurryCharges > 0 && context.CurrentTimeSeconds >= _flurryExpiresAt)
+        {
+            _flurryCharges = 0;
+            UpdateFlurry(context, actor);
+        }
+
         if (_goreRank > 0 && ev.Type==CombatEventType.AbilityEffectImpact &&
             ev.AbilityKey=="enrage" && ev.EffectKey=="enrage-proc")
             _goreCharges = 3;
 
         if (ev.Type == CombatEventType.AbilityCastCompleted && _goreRank > 0 &&
-            (ev.AbilityKey is "bloodrage" or "bloodthirst" or "death-wish" or "berserker-rage"))
+            (ev.AbilityKey is "bloodrage" or "bloodthirst" or "death-wish" or "berserker-rage" or WarriorRaidTalentProcessor.RecklessSwings))
             _goreCharges = 3;
 
         if (ev.Type == CombatEventType.AutoAttackSwing && _flurryCharges > 0 &&
@@ -61,6 +69,15 @@ public sealed class WarriorWeaponTalentProcessor : ICombatEventProcessor
 
         if (_flurryRank > 0 && ev.IsCritical)
         {
+            if (_request.UseRaidRotation)
+            {
+                _flurryExpiresAt = context.CurrentTimeSeconds + 15m;
+                context.ScheduleEvent(new CombatEvent
+                {
+                    Type = CombatEventType.AuraExpiration, TimeSeconds = _flurryExpiresAt,
+                    SourceActorKey = actor.Key, AbilityKey = "flurry", IsInternal = true
+                });
+            }
             _flurryCharges = 3;
             UpdateFlurry(context, actor);
         }
@@ -85,10 +102,21 @@ public sealed class WarriorWeaponTalentProcessor : ICombatEventProcessor
         if (_weaponmasterRank == 0 ||
             ev.AbilityKey is SwordExtraAttackKey or "shield-bash" or "shield-slam")
             return;
-        var weapon = ev.WeaponHandKey == "off-hand" ? _offHand : _mainHand;
+        if (_request.UseRaidRotation && ev.AbilityKey == "cleave")
+        {
+            if (_lastCleaveRoll == ev.TimeSeconds) return;
+            _lastCleaveRoll = ev.TimeSeconds;
+        }
+        // An off-hand sword can trigger a bonus main-hand swing.
+        var weapon = !_request.UseRaidRotation && ev.WeaponHandKey == "off-hand" ? _offHand : _mainHand;
         var weaponType = ev.WeaponHandKey == "off-hand" ? _request.OffHandWeaponType : _request.MainHandWeaponType;
         if (weapon is null || !string.Equals(weaponType, "sword", StringComparison.OrdinalIgnoreCase) ||
             context.Random.NextDouble() >= 0.01d * _weaponmasterRank) return;
+        if (_request.UseRaidRotation && ev.AbilityKey == "whirlwind")
+        {
+            if (_lastWhirlwindGrant == ev.TimeSeconds) return;
+            _lastWhirlwindGrant = ev.TimeSeconds;
+        }
         var target = ev.TargetActorKey is null ? null : context.GetActor(ev.TargetActorKey);
         if (target is null || !target.IsAlive) return;
         // A real extra melee roll, rather than a damage multiplier. This can
@@ -121,11 +149,14 @@ public sealed class WarriorWeaponTalentProcessor : ICombatEventProcessor
     private void UpdateFlurry(SimulationContext context, SimulationActorState actor)
     {
         var oldFlurry = actor.Stats.Get(FlurryHasteStat);
-        var nextFlurry = _flurryCharges > 0 ? _flurryRank * 5m : 0m;
+        var nextFlurry = _flurryCharges > 0 ? _flurryRank * (_request.UseRaidRotation ? 10m : 5m) : 0m;
         if (oldFlurry == nextFlurry) return;
         var oldHaste = actor.Stats.Get(ForeverCombatStatKeys.HastePercent);
         actor.Stats.Set(FlurryHasteStat, nextFlurry);
-        actor.Stats.Set(ForeverCombatStatKeys.HastePercent, oldHaste - oldFlurry + nextFlurry);
+        var haste = _request.UseRaidRotation
+            ? (100m + oldHaste) / (100m + oldFlurry) * (100m + nextFlurry) - 100m
+            : oldHaste - oldFlurry + nextFlurry;
+        actor.Stats.Set(ForeverCombatStatKeys.HastePercent, haste);
         _autoAttacks.RescheduleForHasteChange(context, actor.Key,
             oldHaste, actor.Stats.Get(ForeverCombatStatKeys.HastePercent));
     }

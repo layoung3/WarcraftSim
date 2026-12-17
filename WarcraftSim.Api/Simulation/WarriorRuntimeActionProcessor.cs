@@ -381,8 +381,9 @@ public sealed class WarriorRuntimeActionProcessor : ICombatEventProcessor
         actor.Stats.Set(ForeverCombatStatKeys.AttackCriticalChancePercent,
             _baseCrit + _equipmentCrit + (berserker ? 3m : 0m) + (Active("recklessness") ? 100m : 0m));
         var oldHaste = actor.Stats.Get(ForeverCombatStatKeys.HastePercent);
-        var newHaste = _baseHaste + _equipmentHaste + (Active("berserking") ? 10m : 0m) +
-            actor.Stats.Get(WarriorWeaponTalentProcessor.FlurryHasteStat);
+        var haste = _baseHaste + _equipmentHaste + (Active("berserking") ? 10m : 0m);
+        var flurry = actor.Stats.Get(WarriorWeaponTalentProcessor.FlurryHasteStat);
+        var newHaste = haste + flurry + (_request.UseRaidRotation ? haste * flurry / 100m : 0m);
         actor.Stats.Set(ForeverCombatStatKeys.HastePercent, newHaste);
         _autoAttacks?.RescheduleForHasteChange(context, actor.Key, oldHaste, newHaste);
         actor.Stats.Set("physical-damage-bonus-percent",

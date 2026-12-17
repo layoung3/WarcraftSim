@@ -15,7 +15,7 @@ public sealed class WarriorWeaponmasterCombatModifiers :
     ICombatRollContextAdjustmentProvider, IDamageMitigationResolver
 {
     private readonly int _rank;
-    private readonly bool _dualWield, _mixedCritWeapons;
+    private readonly bool _dualWield, _mixedCritWeapons, _raidRotation;
     private readonly string _mainHandType, _offHandType;
     private readonly CombatRulesetDefinition _ruleset;
     private readonly IDamageMitigationResolver _fallback;
@@ -25,6 +25,7 @@ public sealed class WarriorWeaponmasterCombatModifiers :
     {
         _rank = ForeverWarriorTalentCatalog.Rank(request, "weaponmaster");
         _dualWield = request.DualWield;
+        _raidRotation = request.UseRaidRotation;
         _mainHandType = request.MainHandWeaponType;
         _offHandType = request.OffHandWeaponType;
         _mixedCritWeapons = _dualWield &&
@@ -61,8 +62,7 @@ public sealed class WarriorWeaponmasterCombatModifiers :
     {
         var rule = _ruleset.GetMitigationRule(effect.MitigationType);
         if (rawAmount <= 0m || _rank <= 0 || !_dualWield ||
-            !IsWeaponStrike(source, ability, effect) ||
-            WeaponType(effect) is not ("mace" or "staff") ||
+            !IgnoresArmor(source, ability, effect) ||
             effect.MitigationType != DamageMitigationTypes.Armor ||
             rule?.FormulaType != DamageMitigationFormulaTypes.RationalLevelScaled ||
             string.IsNullOrWhiteSpace(rule.DefenseStatKey))
@@ -88,6 +88,13 @@ public sealed class WarriorWeaponmasterCombatModifiers :
             DefenseValue = armor
         };
     }
+
+    // The raid mace/staff aura applies once to every attack, even with
+    // a qualifying weapon in each hand. Single weapons use runner armor.
+    private bool IgnoresArmor(SimulationActorState source, AbilityDefinition ability,
+        AbilityEffectDefinition effect) => _raidRotation
+            ? source.Key == "warrior" && (_mainHandType is "mace" or "staff" || _offHandType is "mace" or "staff")
+            : IsWeaponStrike(source, ability, effect) && WeaponType(effect) is "mace" or "staff";
 
     private string WeaponType(AbilityEffectDefinition effect) =>
         effect.WeaponHandKey == WeaponHandKeys.MainHand ? _mainHandType : _offHandType;

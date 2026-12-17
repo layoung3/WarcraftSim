@@ -11,6 +11,7 @@ public sealed class ReactiveAbilityOpportunityDefinition
     public decimal DodgeWindowSeconds { get; init; }
     public decimal ProcWindowSeconds { get; init; }
     public decimal ProcChancePercent { get; init; }
+    public HashSet<string> ProcAbilityKeys { get; } = new(StringComparer.OrdinalIgnoreCase);
     public string? RequiredTargetAuraKey { get; init; }
     public HashSet<string> EligibleResolutionTypes { get; } =
         new(StringComparer.OrdinalIgnoreCase);

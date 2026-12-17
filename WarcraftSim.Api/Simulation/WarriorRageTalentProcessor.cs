@@ -1,29 +1,43 @@
 using WarcraftSim.Core.Simulation.Engine;
-using WarcraftSim.Core.Abilities;
 
 namespace WarcraftSim.Api.Simulation;
 
-/// <summary>Forever Warrior Rage talent hooks for the timed DPS alpha.
-/// Always uses the simulation's seeded RNG; never creates a new Random.
-/// Only swing-timer attacks are eligible for Unbridled Wrath: auto-attacks
-/// and queued next-swing replacements (Heroic Strike / Cleave). Direct
-/// instant specials such as Whirlwind must not trigger this proc. Forever's
-/// exact proc mask has not yet been independently combat-verified.
-/// </summary>
+/// <summary>Rage gains and refunds for Warrior DPS. Extra white strikes
+/// count as swings for Unbridled Wrath under the current raid rules.</summary>
 public sealed class WarriorRageTalentProcessor : ICombatEventProcessor
 {
     public const string AngerManagementEffectKey = "anger-management-tick";
     private readonly int _unbridledWrathRank;
     private readonly int _improvedBerserkerRageRank;
 
-    public WarriorRageTalentProcessor(int configuredRageTalentRank, int improvedBerserkerRageRank=0)
+    private readonly bool _useRaidRotation;
+
+    public WarriorRageTalentProcessor(int configuredRageTalentRank, int improvedBerserkerRageRank = 0,
+        bool useRaidRotation = false)
     {
         if (configuredRageTalentRank is < 0 or > 5)
             throw new ArgumentOutOfRangeException(nameof(configuredRageTalentRank));
         _unbridledWrathRank = configuredRageTalentRank;
+        _useRaidRotation = useRaidRotation;
         if (improvedBerserkerRageRank is < 0 or > 2)
             throw new ArgumentOutOfRangeException(nameof(improvedBerserkerRageRank));
         _improvedBerserkerRageRank = improvedBerserkerRageRank;
+    }
+
+    // Spell 12296 effect 1 grants 15 tenths per five seconds. The legacy
+    // tooltip reads its two dummy effects (1 every 3 seconds) instead.
+    public static void ScheduleAngerManagement(SimulationContext context, decimal durationSeconds,
+        bool useRaidRotation)
+    {
+        var period = useRaidRotation ? 5m : 3m;
+        for (var tick = period; tick < durationSeconds; tick += period)
+            context.ScheduleEvent(new CombatEvent
+            {
+                TimeSeconds = tick, Type = CombatEventType.RotationDecision,
+                SourceActorKey = "warrior", TargetActorKey = "target",
+                EffectKey = AngerManagementEffectKey, IsInternal = true,
+                Description = "Anger Management"
+            });
     }
 
     public void Process(SimulationContext context, CombatEvent combatEvent)
@@ -33,7 +47,7 @@ public sealed class WarriorRageTalentProcessor : ICombatEventProcessor
             combatEvent.IsInternal &&
             combatEvent.EffectKey == AngerManagementEffectKey)
         {
-            GainRage(context, "warrior", "anger-management", 1m);
+            GainRage(context, "warrior", "anger-management", _useRaidRotation ? 1.5m : 1m);
             return;
         }
         if (_improvedBerserkerRageRank > 0 &&
@@ -45,14 +59,14 @@ public sealed class WarriorRageTalentProcessor : ICombatEventProcessor
         }
         // These single-hit strikes return 80% of the talent-adjusted
         // payment when avoided. Whirlwind has no per-target refund.
-        if (combatEvent.Type == CombatEventType.Damage && combatEvent.EffectKey == "damage" &&
-            combatEvent.AbilityKey is "mortal-strike" or "bloodthirst" &&
+        if (combatEvent.Type == CombatEventType.Damage && !combatEvent.IsPeriodic &&
+            combatEvent.AbilityKey is { } ability && CanRefund(ability, combatEvent.EffectKey) &&
             combatEvent.ResultKey is "miss" or "dodge" or "parry" &&
             context.GetActor("warrior") is { } warrior &&
-            warrior.Abilities.TryGetValue(combatEvent.AbilityKey, out var strike))
+            warrior.Abilities.TryGetValue(ability, out var strike))
         {
             var paid = strike.Definition.ResourceCosts.Where(c => c.ResourceKey == "rage").Sum(c => c.Amount);
-            GainRage(context, "warrior", combatEvent.AbilityKey + "-refund", paid * .8m);
+            GainRage(context, "warrior", ability + "-refund", paid * .8m);
             return;
         }
         if (_unbridledWrathRank == 0 ||
@@ -66,11 +80,19 @@ public sealed class WarriorRageTalentProcessor : ICombatEventProcessor
             GainRage(context, "warrior", "unbridled-wrath", 1m);
     }
 
-    private static bool IsSwingTimerAttack(string? abilityKey) => abilityKey is not null &&
+    private bool CanRefund(string ability, string? effect) => (ability, effect) switch
+    {
+        ("mortal-strike" or "bloodthirst", "damage") => true,
+        ("slam" or "overpower", "damage") or ("rend", "bleed") => _useRaidRotation,
+        _ => false
+    };
+
+    private bool IsSwingTimerAttack(string? abilityKey) => abilityKey is not null &&
         (abilityKey.Equals("main-hand-auto", StringComparison.OrdinalIgnoreCase) ||
          abilityKey.Equals("off-hand-auto", StringComparison.OrdinalIgnoreCase) ||
          abilityKey.Equals("heroic-strike", StringComparison.OrdinalIgnoreCase) ||
-         abilityKey.Equals("cleave", StringComparison.OrdinalIgnoreCase));
+         abilityKey.Equals("cleave", StringComparison.OrdinalIgnoreCase) ||
+         _useRaidRotation && abilityKey is "windfury-totem-extra" or WarriorWeaponTalentProcessor.SwordExtraAttackKey);
 
     private static void GainRage(SimulationContext context, string sourceKey,
         string abilityKey, decimal requestedAmount)

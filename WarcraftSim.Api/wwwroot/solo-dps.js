@@ -444,6 +444,7 @@ async function applyMagePreset(choice){
  }catch(error){showError(error);}
 }
 function renderTalents(){
+ renderWarriorPresets();
  if(typeof ForeverMagePresets!=='undefined')
   ForeverMagePresets.render(request && $('classKey').value==='mage' ? $('spec').value : null, applyMagePreset);
  queueStatRefresh();
@@ -562,7 +563,7 @@ function renderTalents(){
  for(const tree of treeNames){
    const section=document.createElement('section');section.className='talent-tree';
    const h=document.createElement('h2');h.textContent=human(tree);section.append(h);
-   const field=mapping[tree];if(field in talents){
+   const field=mapping[tree];if(field in talents||$('classKey').value==='warrior'){
     const actual=talentCatalog.filter(t=>t.tree===tree).reduce((sum,t)=>sum+Number(ranks[t.key]||0),0);
     const legacy=Math.max(0,Number(talents[field]||0)-actual);
     const total=document.createElement('div');total.className='tree-points';total.dataset.tree=tree;
@@ -1621,6 +1622,10 @@ async function applyConfig(data){
  cfg.effects.targetDebuffMode ||= 'maintained';
  if(['shaman','druid','priest'].includes(data.classKey))for(const key of [...cfg.effects.buffs,...cfg.effects.consumables]){const m=modifiers.find(x=>x.key===key);if(!m||m.modeled===false||!Object.keys(m.stats||{}).length)throw Error('Unsupported prepared caster static modifier: '+key);}
  if(data.itemizedMode!==true)throw Error('Legacy aggregate-point builds are not accepted in the level-60 builder. Load an itemized preset and export the ranked build.');
+ if(data.classKey==='warrior'&&data.encounter?.warrior?.useRaidRotation){
+  if(!warriorRaidTalents.length)throw Error('Warrior raid talent catalog unavailable.');
+  request.useRaidRotation=true;talentCatalog=warriorRaidTalents;
+ }
  if(request&&data.talents){
   request.talents=clone(data.talents);
   itemizedMode=true;
@@ -1998,6 +2003,7 @@ body=function(){
  r.captureRepresentativeTimeline=$('timeline').checked;
  r.durationSeconds=Number($('duration').value);r.seed=Number($('seed').value);
  r.startingStance=$('warriorStance').value;r.startingRage=Number($('warriorRage').value);
+ if(r.useRaidRotation)r.executePhaseDurationSeconds=r.durationSeconds/5;
  r.enableStanceDancing=$('warriorDance').checked;
  r.enableBossAutoAttacks=$('warriorIncoming').checked;
  r.targetArmor=Number($('warriorArmor').value);
@@ -2020,6 +2026,50 @@ body=function(){
  return {classKey:'warrior',specialization:r.preset,warrior:r,equipment:clone(cfg.equipment)};
 };
 const legacyLoadPreset=loadPreset;
+let warriorRaidTalents=[],warriorRaidPresets=[];
+function renderWarriorPresets(){
+ const panel=$('warriorPresetPanel'),choice=$('warriorPresetChoice');
+ const choices=request&&$('classKey').value==='warrior'
+  ?warriorRaidPresets.filter(build=>build.preset===$('spec').value):[];
+ panel.hidden=!choices.length;
+ if(panel.hidden)return;
+ const ranks=request.talents?.ranks||{};
+ const matched=request.useRaidRotation&&choices.find(build=>warriorRaidTalents.every(t=>
+  (build.talentRanks[t.key]||0)===(ranks[t.key]||0)));
+ const selected=choice.value;
+ choice.replaceChildren(...choices.map(build=>option(build.id,build.name)));
+ if(matched)choice.value=matched.id;
+ else if(choices.some(build=>build.id===selected))choice.value=selected;
+ $('warriorPresetStatus').textContent=matched
+  ? matched.name+' talents active. '+(matched.dualWield?'Equip two one-handed weapons.':'Equip a two-handed weapon.')
+  : request.useRaidRotation?'Custom allocation on the raid tree.':'Original tree active. Apply a build to switch to the current raid tree.';
+}
+async function applyWarriorPreset(){
+ try{
+  requirePreparedBuild();
+  const choice=warriorRaidPresets.find(x=>x.id===$('warriorPresetChoice').value);
+  if(loadedClass!=='warrior'||!choice||choice.preset!==loadedSpec)throw Error('Choose an Arms or Fury build for the current specialization.');
+  if(renderTalents.pending?.request===request)throw Error('Wait for the current talent edit to validate.');
+  const owner=request,token=generation,previous=JSON.stringify(request.talents);
+  await post('/api/forever/shared/warrior/validate',choice);
+  if(owner!==request||token!==generation||previous!==JSON.stringify(request.talents)||$('warriorPresetChoice').value!==choice.id)return;
+  requirePreparedBuild();
+  const {id,name,talentString,...setup}=choice;
+  Object.assign(request,clone(setup),{
+   talents:{ranks:clone(choice.talentRanks)},customRotation:[],customPriority:[],priorityConditions:[],
+   tankMode:false,shieldEquipped:false
+  });
+  talentCatalog=warriorRaidTalents;
+  $('warriorStance').value=choice.startingStance;
+  $('warriorDance').checked=choice.enableStanceDancing;
+  $('warriorTank').checked=false;$('warriorManualShield').checked=false;
+  $('warriorWeaponMode').value=choice.dualWield?'dual-wield':'two-hand';
+  priorityRows=[];drawPriorityRows();syncPriorityText();
+  buildDirty=true;renderTalents();renderPriorityConditions();
+  const message=name+' applied with automatic raid priority. Gear and consumables retained.';
+  $('priorityStatus').textContent=message;note(message);
+ }catch(error){showError(error);}
+}
 loadPreset=async function(token=generation){
  if($('classKey').value!=='warrior')return legacyLoadPreset(token);
  if(token!==generation)return;
@@ -2032,6 +2082,7 @@ loadPreset=async function(token=generation){
   itemizedMode=true;
   const talentData=await api('/api/forever/shared/warrior/talents');
   if(token!==generation||loadId!==presetLoadId)return;talentCatalog=talentData.talents;
+  warriorRaidTalents=talentData.raidTalents||[];warriorRaidPresets=talentData.raidPresets||[];
   $('seed').value=request.seed;$('duration').value=request.durationSeconds;
   $('timeline').checked=true;$('provisional').checked=true;
   $('petFamilyRow').hidden=true;$('demonRow').hidden=true;$('companionRow').hidden=true;
@@ -2155,6 +2206,12 @@ saveConfig=function(){
  const built=legacySave();
  if($('classKey').value==='warrior')built.encounter.warrior={
   ...readWarriorAssumptions(),
+  ...(request.useRaidRotation?{
+   useRaidRotation:true,stanceSwitchGlobalCooldownSeconds:request.stanceSwitchGlobalCooldownSeconds,
+   maximumRageForOverpowerDance:request.maximumRageForOverpowerDance,
+   heroicStrikeMinimumRage:request.heroicStrikeMinimumRage,useRend:request.useRend,useSlam:request.useSlam,
+   useBloodrage:request.useBloodrage,useHeroicStrike:request.useHeroicStrike,useExecute:request.useExecute
+  }:{}),
   startingStance:$('warriorStance').value,startingRage:Number($('warriorRage').value),
   targetArmor:Number($('warriorArmor').value),
   enableStanceDancing:$('warriorDance').checked,
@@ -2190,6 +2247,21 @@ saveConfig=function(){
 const legacyApplyConfig=applyConfig;
 applyConfig=async function(data){
  const purging=data?.encounter?.classSettings?.elementalPurgingPrePullSeconds;
+ if(data?.classKey==='warrior'){
+  const w=data.encounter?.warrior||{};
+  if(w.useRaidRotation!==undefined&&typeof w.useRaidRotation!=='boolean')
+   throw Error('Imported Warrior useRaidRotation must be a boolean.');
+  if(w.useRaidRotation){
+   if(!data.talents?.ranks||typeof data.talents.ranks!=='object'||Array.isArray(data.talents.ranks))
+    throw Error('A Warrior raid build requires itemized talent ranks.');
+   for(const key of ['useRend','useSlam','useBloodrage','useHeroicStrike','useExecute','enableStanceDancing'])
+    if(typeof w[key]!=='boolean')throw Error('Invalid Warrior raid setting '+key+'.');
+   for(const [key,max] of [['maximumRageForOverpowerDance',100],['heroicStrikeMinimumRage',100],['stanceSwitchGlobalCooldownSeconds',2]])
+    if(!Number.isFinite(w[key])||w[key]<0||w[key]>max)throw Error('Invalid Warrior raid setting '+key+'.');
+   await post('/api/forever/shared/warrior/validate',{level:60,preset:data.specialization,talentMode:'tree',
+    useRaidRotation:true,tankMode:w.tankMode,talentRanks:data.talents.ranks});
+  }
+ }
  if(['mage','warlock'].includes(data?.classKey)&&purging!==undefined)validateElementalPurging(purging);
  const missilesRank=data?.encounter?.classSettings?.mageMissilesRank;
  if(data?.classKey==='mage'&&missilesRank!==undefined&&![7,8].includes(missilesRank))
@@ -2202,7 +2274,8 @@ applyConfig=async function(data){
   for(const key of ['mainHandMinimumDamage','mainHandMaximumDamage','mainHandSpeedSeconds','playerBlockPercent','playerBlockValue'])
    if(w[key]!==undefined&&(typeof w[key]!=='number'||!Number.isFinite(w[key])))
     throw Error('Imported manual weapon and block assumptions must be finite numbers.');
-  for(const [key,value] of Object.entries(w))if(key in request)request[key]=clone(value);
+  for(const [key,value] of Object.entries(w))
+   if(Object.hasOwn(request,key)&&!['talents','talentRanks','talentMode','preset','level'].includes(key))request[key]=clone(value);
   for(const key of ['tankMode','shieldEquipped','isTwoHanded','dualWield'])
    if(w[key]!==undefined&&typeof w[key]!=='boolean')throw Error('Imported Warrior '+key+' must be a boolean.');
   restoreWarriorAssumptions();
@@ -2217,6 +2290,8 @@ applyConfig=async function(data){
    key:x.action,enabled:x.enabled,
    minimumRage:x.minimumRage,targetHealthAtOrBelowPercent:x.targetHealthAtOrBelowPercent
   }));drawPriorityRows();syncPriorityText();
+  if(request.useRaidRotation&&request.rotationMode==='automatic')
+   $('priorityStatus').textContent='Automatic Warrior raid priority.';
  }else{
   const c=data.encounter?.classSettings||{};
   if(data.classKey==='mage')$('mageMissilesRank').value=String(missilesRank??8);
@@ -2351,7 +2426,7 @@ function restoreMagePrep(actions=[]){
 loadPreset=async function(token=generation){
  if($('classKey').value==='warrior')return originalLoadNonWarrior(token);
  $('racialActive').disabled=false;
- $('warriorSettings').hidden=true;
+ $('warriorSettings').hidden=true;$('warriorPresetPanel').hidden=true;
  $('mageSettings').hidden=$('classKey').value!=='mage';
  $('warlockSettings').hidden=$('classKey').value!=='warlock';
  $('hunterSettings').hidden=$('classKey').value!=='hunter';
@@ -2387,6 +2462,7 @@ for(const id of ['warriorStance','warriorRage','warriorDance','warriorIncoming',
  ...magePrepSpells.map(key=>'prep-'+key),'mageArmor','mageMissilesRank','magePrePullSpell','elementalPurgingPrePullSeconds','warlockLifeTap','warlockShards','warlockPurging',...SoloDpsAssumptions.warlockFlags.map(k=>'wl-'+k),'warlockSacrifice','warlockTemporary','warlockRitual','hunterAspect','hunterSpecial','hunterDelay']){
  $(id).addEventListener('change',()=>{buildDirty=true;queueStatRefresh();});
 }
+$('applyWarriorPreset').addEventListener('click',applyWarriorPreset);
 $('warriorProtectionExample').addEventListener('click',()=>{
  if(cfg.equipment.items.some(x=>['main-hand','off-hand'].includes(x.slotKey))){
   note('Unequip the main-hand and off-hand items before selecting manual Protection assumptions. Catalog equipment will not be overwritten.');return;
@@ -3439,7 +3515,7 @@ function setRestrictedPanels(){
 const beforeElementalImport=applyConfig;
 applyConfig=async function(data){
  validateRestrictedCasterImport(data);
- if(isFeral()||data.classKey==='druid'&&data.specialization==='feral'||isCombatRogue()||data.classKey==='rogue'&&data.specialization==='combat'){
+ if(data.classKey==='warrior'||isFeral()||data.classKey==='druid'&&data.specialization==='feral'||isCombatRogue()||data.classKey==='rogue'&&data.specialization==='combat'){
   const draft=importDraftBeforeLock||(request&&loadedClass?captureBuildDraft():null);
   try{return data.classKey==='druid'&&data.specialization==='feral'?await applyFeralConfig(data):await beforeElementalImport(data);}
   catch(error){if(draft)await restoreBuildDraft(draft);throw error;}
@@ -3554,7 +3630,7 @@ function announcePreparedPreset(){
  const c=$('classKey').value,s=$('spec').value;
  if(isFeral()){note('Partial historical-provisional Feral 0/31/5: 36 allocated, 15 unspent. Enter manual pre-talent Cat AP in Encounter and explicitly select Historical baseline.');return;}
  if(c==='warrior'){
-  note(s==='protection'?'Protection needs explicit setup in Encounter: enable tank mode, incoming boss attacks and the labelled manual shield / one-handed weapon assumptions. Allocate talents, including Shield Slam, in Talents.':'Warrior loaded with a legal unallocated tree. Allocate talents or import a proven mixed-tree build.');
+  note(s==='protection'?'Protection needs explicit setup in Encounter: enable tank mode, incoming boss attacks and the labelled manual shield / one-handed weapon assumptions. Allocate talents, including Shield Slam, in Talents.':'Warrior loaded with an empty tree. Open Talents for a 51-point raid build or allocate your own ranks.');
   return;
  }
  const points=Object.values(request.talents?.ranks||{}).reduce((sum,rank)=>sum+Number(rank),0);
@@ -3632,7 +3708,7 @@ const beforePreparedImport=applyConfig;
 applyConfig=async function(data){
  if(buildPreparationPending||buildImportInFlight)throw Error('Wait for the current build to finish loading before importing.');
  validateImportedModifierDuplicates(data);
- importDraftBeforeLock=(isFeral()||data?.classKey==='druid'&&data?.specialization==='feral'||isCombatRogue()||data?.classKey==='rogue'&&data?.specialization==='combat')&&request&&loadedClass?captureBuildDraft():null;
+ importDraftBeforeLock=(data?.classKey==='warrior'||isFeral()||data?.classKey==='druid'&&data?.specialization==='feral'||isCombatRogue()||data?.classKey==='rogue'&&data?.specialization==='combat')&&request&&loadedClass?captureBuildDraft():null;
  buildImportInFlight=true;setBuildPreparing(false);
  try{return await beforePreparedImport(data);}
  finally{importDraftBeforeLock=null;buildImportInFlight=false;setBuildPreparing(false);if(isCombatRogue()? !combatPreviewMatches():!isFeral()||!feralPreviewMatches())queueStatRefresh();}

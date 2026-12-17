@@ -7,9 +7,8 @@ namespace WarcraftSim.Data.Forever.Abilities.Warrior;
 
 /// <summary>
 /// Creates the client-verified portion of Heroic Strike as a one-shot
-/// main-hand swing replacement. Exact server-side bonus threat and
-/// miss/dodge/parry refund behavior remain intentionally unconfigured until
-/// verified for Forever.
+/// main-hand swing replacement. WoWSims Forever refunds 80% of the
+/// actual swing cost when the primary attack is avoided.
 /// </summary>
 public static class ForeverHeroicStrikeFactory
 {
@@ -25,7 +24,9 @@ public static class ForeverHeroicStrikeFactory
         decimal maximumWeaponDamage,
         decimal weaponSpeedSeconds,
         string attackSkillStatKey,
-        decimal rageCostReduction = 0m)
+        decimal rageCostReduction = 0m,
+        int impaleRank = 0,
+        int deepWoundsRank = 0)
     {
         if (weaponSpeedSeconds <= 0m)
         {
@@ -117,6 +118,8 @@ public static class ForeverHeroicStrikeFactory
             attackSkillStatKey
         );
 
+        ForeverWarriorArmsTalentConfigurator.ApplyImpaleToStrike(effect, impaleRank, deepWoundsRank);
+
         var rageCost =
             Math.Max(
                 0m,
@@ -144,6 +147,16 @@ public static class ForeverHeroicStrikeFactory
 
                     Amount =
                         rageCost
+                }
+            ],
+
+            ResourceRefunds =
+            [
+                new NextSwingResourceRefundDefinition
+                {
+                    ResourceKey = RageResourceKey,
+                    RefundPercent = 80m,
+                    ResultKeys = ["miss", "dodge", "parry"]
                 }
             ],
 

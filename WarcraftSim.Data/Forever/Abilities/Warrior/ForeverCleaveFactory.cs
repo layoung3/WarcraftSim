@@ -23,7 +23,9 @@ public static class ForeverCleaveFactory
         decimal maximumWeaponDamage,
         decimal weaponSpeedSeconds,
         string attackSkillStatKey,
-        decimal rageCostReduction = 0m)
+        decimal rageCostReduction = 0m,
+        int impaleRank = 0,
+        int deepWoundsRank = 0)
     {
         if (weaponSpeedSeconds <= 0m)
         {
@@ -87,6 +89,8 @@ public static class ForeverCleaveFactory
             ForeverMeleeAttackProfiles.PlayerSpecial,
             attackSkillStatKey
         );
+
+        ForeverWarriorArmsTalentConfigurator.ApplyImpaleToStrike(effect, impaleRank, deepWoundsRank);
 
         var rageCost =
             Math.Max(

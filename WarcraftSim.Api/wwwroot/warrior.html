@@ -101,14 +101,21 @@
         </div>
         </div>
         <div id="tabTalents" class="setup-tab-panel hidden" role="tabpanel" aria-labelledby="tabButtonTalents">
+          <div class="subhead">WoWSims raid builds</div>
+          <p class="muted">Load a 51-point build and its automatic DPS priority. This replaces your talents and sets stance changes, Rage thresholds and the final 20% execute window. Equipped items and support selections stay in place.</p>
+          <div class="actions" id="raidBuilds"></div>
+          <p class="note" id="raidBuildStatus" role="status"></p>
           <div class="fields">
             <div class="field hidden"><label for="talentMode">Talent configuration</label><select id="talentMode"><option value="tree">Full tree calculator</option><option value="legacy" hidden>Legacy individual ranks (imported only)</option></select></div>
             <div class="field"><label>Talent points remaining</label><div class="talent-counter" id="talentRemaining">51 / 51</div></div>
           </div>
           <p class="muted">Allocate points by clicking talents (+); right-click, Shift-click, or use − to remove. Each tier requires five points in earlier tiers. Green denotes modeled effects, amber partial effects, and copper planner-only talents. Selected talent effects may also depend on equipment and encounter context. Hover for detailed status.</p>
-          <div class="actions"><button type="button" class="btn" id="clearTalents">Reset talents</button></div>
+          <div class="actions">
+            <button type="button" class="btn" id="clearTalents">Reset talents</button>
+            <button type="button" class="btn hidden" id="restoreStarter">Reset to original tree and priority</button>
+          </div>
           <div id="talentTrees" class="talent-trees" aria-label="Warrior talent tree calculator"></div>
-          <p class="note">The layout reflects current October 2026 Forever beta talent ranks/tiering. Talents that require target AI, additional mobs, reactive procs or defensive combat may not yet affect a single-target DPS run. The exact level-60 beta numbers remain subject to change.</p>
+          <p class="note">Talents that require target AI, additional mobs, reactive procs or defensive combat may not yet affect a single-target DPS run. The exact level-60 beta numbers remain subject to change.</p>
         </div>
         <div id="tabSupport" class="setup-tab-panel hidden" role="tabpanel" aria-labelledby="tabButtonSupport">
           <p class="note support-intro">Unassigned support selections represent external full-uptime raid effects. Assign Warrior upkeep below to cast and maintain support yourself, spending Rage and GCDs. Do not assign Sunder alongside an external Expose Armor assumption.</p>
@@ -211,9 +218,11 @@
           <p class="muted">Example abilities are illustrative test values, not verified WoW Forever boss spells. All damage is raw before armor. Damage over time can be manually dispelled by future player AI; DoT ticks already stop if the underlying aura is removed.</p>
         </details>
         <div class="subhead">Stance dancing & Rage retention</div>
-        <p class="muted">Optional: switch to Battle Stance for an actual Overpower opportunity, then return to Berserker Stance. The switch has a separate stance cooldown (not the normal ability GCD) and caps your retained Rage (10 baseline plus 3 per Improved Tactical Mastery rank). It never swaps simply because an enemy might dodge.</p>
+        <p class="muted">Stance changes have their own cooldown. You keep up to 10 Rage plus 5 per Improved Tactical Mastery rank in raid builds, or 3 per rank in the original tree.</p>
         <div class="fields">
-          <label class="check"><input id="enableStanceDancing" type="checkbox" /> Enable Fury Overpower stance dancing</label>
+          <div class="field"><label for="startingStance">Starting stance</label>
+            <select id="startingStance"><option value="automatic">Automatic</option><option value="battle">Battle</option><option value="berserker">Berserker</option><option value="defensive">Defensive</option></select></div>
+          <label class="check"><input id="enableStanceDancing" type="checkbox" /> Enable stance dancing</label>
           <div class="field"><label for="maximumRageForOverpowerDance">Maximum Rage before a dance</label><input id="maximumRageForOverpowerDance" type="number" min="0" max="100" step="1" value="20" /></div>
           <div class="field"><label for="stanceSwitchGlobalCooldownSeconds">Shared stance cooldown (seconds)</label><input id="stanceSwitchGlobalCooldownSeconds" type="number" min="0" max="2" step="0.1" value="1.5" /></div>
         </div>
@@ -322,13 +331,39 @@
   for(const button of document.querySelectorAll('.setup-tab'))button.addEventListener('click',()=>showSetupTab(button.dataset.tab));
   // CP112: client-side talent allocator mirrors the server constraints. Never
   // trust the client alone: the API validates every allocation before simming.
-  let talentDefs=[];
+  let talentDefs=[], originalTalents=[], raidTalents=[], raidPresets=[];
+  let useRaidRotation=false;
+  function selectTalentTree(raid){
+    useRaidRotation=raid;
+    talentDefs=raid?raidTalents:originalTalents;
+    field('restoreStarter').classList.toggle('hidden',!raid);
+    field('rotationMode').options[0].textContent=raid?'Automatic raid priority':'Automatic starter priority';
+  }
+  function applyRaidBuild(build){
+    selectTalentTree(true);
+    allocatedTalents={...build.talentRanks};
+    for(const key of ['preset','talentMode','rotationMode','startingStance','heroicStrikeMinimumRage',
+      'stanceSwitchGlobalCooldownSeconds','maximumRageForOverpowerDance'])field(key).value=build[key];
+    for(const key of ['enableStanceDancing','useSlam','useRend','useExecute','useBloodrage',
+      'useHeroicStrike','isTwoHanded','dualWield'])field(key).checked=build[key];
+    field('tankMode').checked=false;
+    field('executePhaseDurationSeconds').value=Number(field('durationSeconds').value)/5;
+    syncWeapon();syncRotation();renderTalents();
+  }
+  field('restoreStarter').addEventListener('click',()=>{
+    selectTalentTree(false);
+    allocatedTalents={};
+    field('rotationMode').value='automatic';
+    field('startingStance').value='automatic';
+    syncRotation();renderTalents();
+  });
   let raceProfiles=[];
   let allocatedTalents={};
   const talentTotal = () => Object.values(allocatedTalents).reduce((n,v)=>n+v,0);
   const talentRank = id => allocatedTalents[id]||0;
   const talentDefinition = id => talentDefs.find(x=>x.id===id);
   function validTalentAllocation(ranks){
+    if(Object.entries(ranks).some(([id,rank])=>!talentDefinition(id)||!Number.isInteger(rank)))return false;
     if(Object.values(ranks).reduce((n,v)=>n+v,0)>51)return false;
     return talentDefs.every(t=>{
       const rank=ranks[t.id]||0;
@@ -337,7 +372,7 @@
       const earlier=talentDefs.filter(x=>x.tree===t.tree&&x.row<t.row).reduce((n,x)=>n+(ranks[x.id]||0),0);
       if(earlier<(t.row-1)*5)return false;
       const prerequisite=t.prerequisiteId?talentDefinition(t.prerequisiteId):null;
-      return !prerequisite||ranks[prerequisite.id]===prerequisite.maxRank;
+      return !prerequisite||(ranks[prerequisite.id]||0)>=(t.requiredPrerequisiteRank??prerequisite.maxRank);
     });
   }
   function changeTalent(id,delta){
@@ -350,6 +385,11 @@
   }
   function renderTalents(){
     const parent=field('talentTrees');parent.replaceChildren();
+    const match=useRaidRotation&&raidPresets.find(build=>talentDefs.every(t=>talentRank(t.id)===(build.talentRanks[t.id]||0)));
+    field('raidBuildStatus').textContent=match
+      ? match.name+' talents. '+(match.dualWield?'Equip two one-handed weapons.':'Equip a two-handed weapon and leave the off hand empty.')
+      : useRaidRotation?'Custom raid talents':'Original talent tree';
+
     field('talentRemaining').textContent=(51-talentTotal())+' / 51';
     for(const tree of ['arms','fury','protection']){
       const wrapper=document.createElement('section');wrapper.className='talent-tree';
@@ -379,7 +419,15 @@
   }
   async function loadTalentCatalog(){
     try{const r=await fetch('/api/sim/warrior/talent-catalog');if(!r.ok)throw new Error('Talent catalog unavailable');
-      const data=await r.json();talentDefs=data.talents||[];renderTalents();
+      const data=await r.json();
+      originalTalents=data.talents||[];raidTalents=data.raidTalents||[];raidPresets=data.raidPresets||[];
+      for(const build of raidPresets){
+        const button=document.createElement('button');
+        button.type='button';button.className='btn';button.textContent=build.name;
+        button.addEventListener('click',()=>applyRaidBuild(build));
+        field('raidBuilds').append(button);
+      }
+      selectTalentTree(false);renderTalents();
     }catch(error){field('talentRemaining').textContent='Talent catalog unavailable';}}
   async function loadRaceProfiles(){
     try{const r=await fetch('/api/sim/warrior/race-catalog');if(!r.ok)throw new Error('Race catalog unavailable');
@@ -649,8 +697,10 @@
   const combatItemFields=['mightyRagePotionCharges','mightyRageBelowRage','engineeringSkill','denseDynamiteCharges','goblinSapperCharges','firstExplosiveUseSeconds'];
   function readCombatItems(){const v={};for(const key of combatItemFields){const n=Number(field(key).value);if(!Number.isFinite(n)||n<0)throw new Error('Invalid combat item setting: '+key);v[key]=n;}return v;}
   function setCombatItems(v){for(const key of combatItemFields)field(key).value=(v&&Number.isFinite(Number(v[key])))?Number(v[key]):({mightyRageBelowRage:35}[key]??0);}
-  function readSetup(){field('startingRage').value=field('startingRageEncounter').value;const data={preset:field('preset').value,level:60,tankStatMode:field('tankStatMode').value,rotationMode:field('rotationMode').value,customRotation:readPriorities(),equipmentMode:field('equipmentMode').value,gear:field('equipmentMode').value==='manual'?[]:readGear(),raidBuffIds:readEffects('raid-buff'),consumableIds:readEffects('consumable'),combatItems:readCombatItems(),bossDebuffIds:readEffects('boss-debuff'),...readRuntimePolicies(),sunderArmorStacks:Number(field('sunderArmorStacks').value),talentMode:field('talentMode').value,talentRanks:{...allocatedTalents},statSourceMode:field('statSourceMode').value,race:field('race').value,targetCreatureType:field('targetCreatureType').value};for(const name of numeric){const value=Number(field(name).value);if(!Number.isFinite(value))throw new Error('Invalid number: '+name);data[name]=value;}for(const name of booleans)data[name]=field(name).checked;data.targetHealthMilestones=readMilestones();data.additionalTargets=readAdditionalTargets();try{data.bossAbilities=JSON.parse(field('bossAbilitiesJson').value||'[]');}catch(e){throw new Error('Boss abilities JSON: '+e.message);}if(!Array.isArray(data.bossAbilities))throw new Error('Boss abilities must be a JSON array.');try{data.encounterPhases=JSON.parse(field('encounterPhasesJson').value||'[]');}catch(e){throw new Error('Encounter phases JSON: '+e.message);}if(!Array.isArray(data.encounterPhases))throw new Error('Encounter phases must be a JSON array.');return data;}
+  function readSetup(){field('startingRage').value=field('startingRageEncounter').value;const data={preset:field('preset').value,useRaidRotation,startingStance:field('startingStance').value,level:60,tankStatMode:field('tankStatMode').value,rotationMode:field('rotationMode').value,customRotation:readPriorities(),equipmentMode:field('equipmentMode').value,gear:field('equipmentMode').value==='manual'?[]:readGear(),raidBuffIds:readEffects('raid-buff'),consumableIds:readEffects('consumable'),combatItems:readCombatItems(),bossDebuffIds:readEffects('boss-debuff'),...readRuntimePolicies(),sunderArmorStacks:Number(field('sunderArmorStacks').value),talentMode:field('talentMode').value,talentRanks:{...allocatedTalents},statSourceMode:field('statSourceMode').value,race:field('race').value,targetCreatureType:field('targetCreatureType').value};for(const name of numeric){const value=Number(field(name).value);if(!Number.isFinite(value))throw new Error('Invalid number: '+name);data[name]=value;}for(const name of booleans)data[name]=field(name).checked;data.targetHealthMilestones=readMilestones();data.additionalTargets=readAdditionalTargets();try{data.bossAbilities=JSON.parse(field('bossAbilitiesJson').value||'[]');}catch(e){throw new Error('Boss abilities JSON: '+e.message);}if(!Array.isArray(data.bossAbilities))throw new Error('Boss abilities must be a JSON array.');try{data.encounterPhases=JSON.parse(field('encounterPhasesJson').value||'[]');}catch(e){throw new Error('Encounter phases JSON: '+e.message);}if(!Array.isArray(data.encounterPhases))throw new Error('Encounter phases must be a JSON array.');return data;}
   function setSetup(data){if(!data||typeof data!=='object')throw new Error('The imported JSON must be a setup object.');if(['arms','fury','protection'].includes(data.preset))field('preset').value=data.preset;if(data.talentMode==='tree'||data.talentMode==='legacy')field('talentMode').value=data.talentMode;else field('talentMode').value='legacy';
+    selectTalentTree(data.useRaidRotation===true);
+    field('startingStance').value=['battle','berserker','defensive'].includes(data.startingStance)?data.startingStance:'automatic';
     allocatedTalents=data.talentRanks&&typeof data.talentRanks==='object'?{...data.talentRanks}:{};
     if(!validTalentAllocation(allocatedTalents))throw new Error('Imported talents do not satisfy tier or prerequisite rules.');
     renderTalents();
@@ -674,7 +724,7 @@
   field('exportResult').addEventListener('click',()=>{if(lastResult)download({configuration:lastSetup,result:lastResult},'warrior-sim-results.json')});
   field('saveBaseline').addEventListener('click',()=>{if(!lastResult)return;localStorage.setItem(baselineKey,JSON.stringify({configuration:lastSetup,meanDps:lastResult.meanDps}));drawBaseline()});
   field('clearBaseline').addEventListener('click',()=>{localStorage.removeItem(baselineKey);drawBaseline()});
-  function drawBaseline(){const area=field('baselineCompare');if(!lastResult)return;try{const b=JSON.parse(localStorage.getItem(baselineKey)||'null');if(!b){area.textContent='No comparison baseline saved yet.';return;}const scenario=['preset','iterations','durationSeconds','openingAutoAttackSeconds','executePhaseDurationSeconds','seed','targetLevel','targetArmor','targetDodgePercent','targetParryPercent','targetBlockPercent','behindTarget','immediateOpeningSwing','provisionalGlancingDamageMultiplier','provisionalArmorBaseConstant','provisionalArmorPerAttackerLevelConstant','rendTotalAttackPowerCoefficient','rotationMode','talentMode','statSourceMode','race','targetCreatureType','enableBossAutoAttacks','tankMode','bossParryHaste','playerParryHaste','shieldEquipped','enableWindfuryTotem','tankDamageWindowSeconds','tankDamageWarningPercent','bossFirstSwingSeconds','bossSwingSpeedSeconds','bossSwingMinimumDamage','bossSwingMaximumDamage','bossMeleeCritPercent','bossMeleeCrushPercent','playerDodgePercent','playerParryPercent','playerBlockPercent','playerBlockValue','incomingRageExpectedCreatureHealth','incomingRageExpectedArmorReductionPercent','tankDamageWindowSeconds','tankDamageWarningPercent'];const differences=scenario.filter(key=>b.configuration?.[key]!==lastSetup?.[key]);if(JSON.stringify(b.configuration?.targetHealthMilestones)!==JSON.stringify(lastSetup?.targetHealthMilestones))differences.push('targetHealthMilestones');if(JSON.stringify(b.configuration?.additionalTargets||[])!==JSON.stringify(lastSetup?.additionalTargets||[]))differences.push('additionalTargets');if(JSON.stringify(b.configuration?.bossAbilities||[])!==JSON.stringify(lastSetup?.bossAbilities||[]))differences.push('bossAbilities');if(JSON.stringify(b.configuration?.encounterPhases||[])!==JSON.stringify(lastSetup?.encounterPhases||[]))differences.push('encounterPhases');if(b.configuration?.tankStatMode!==lastSetup?.tankStatMode)differences.push('tankStatMode');for(const key of ['maintenancePolicies','majorCooldowns'])if(JSON.stringify(b.configuration?.[key])!==JSON.stringify(lastSetup?.[key]))differences.push(key);if(JSON.stringify(b.configuration?.customRotation)!==JSON.stringify(lastSetup?.customRotation)&&lastSetup?.rotationMode==='custom')differences.push('customRotation');if(JSON.stringify(b.configuration?.combatItems||{})!==JSON.stringify(lastSetup?.combatItems||{}))differences.push('combatItems');
+  function drawBaseline(){const area=field('baselineCompare');if(!lastResult)return;try{const b=JSON.parse(localStorage.getItem(baselineKey)||'null');if(!b){area.textContent='No comparison baseline saved yet.';return;}const scenario=['preset','useRaidRotation','startingStance','iterations','durationSeconds','openingAutoAttackSeconds','executePhaseDurationSeconds','seed','targetLevel','targetArmor','targetDodgePercent','targetParryPercent','targetBlockPercent','behindTarget','immediateOpeningSwing','provisionalGlancingDamageMultiplier','provisionalArmorBaseConstant','provisionalArmorPerAttackerLevelConstant','rendTotalAttackPowerCoefficient','rotationMode','talentMode','statSourceMode','race','targetCreatureType','enableBossAutoAttacks','tankMode','bossParryHaste','playerParryHaste','shieldEquipped','enableWindfuryTotem','tankDamageWindowSeconds','tankDamageWarningPercent','bossFirstSwingSeconds','bossSwingSpeedSeconds','bossSwingMinimumDamage','bossSwingMaximumDamage','bossMeleeCritPercent','bossMeleeCrushPercent','playerDodgePercent','playerParryPercent','playerBlockPercent','playerBlockValue','incomingRageExpectedCreatureHealth','incomingRageExpectedArmorReductionPercent','tankDamageWindowSeconds','tankDamageWarningPercent'];const differences=scenario.filter(key=>b.configuration?.[key]!==lastSetup?.[key]);if(JSON.stringify(b.configuration?.targetHealthMilestones)!==JSON.stringify(lastSetup?.targetHealthMilestones))differences.push('targetHealthMilestones');if(JSON.stringify(b.configuration?.additionalTargets||[])!==JSON.stringify(lastSetup?.additionalTargets||[]))differences.push('additionalTargets');if(JSON.stringify(b.configuration?.bossAbilities||[])!==JSON.stringify(lastSetup?.bossAbilities||[]))differences.push('bossAbilities');if(JSON.stringify(b.configuration?.encounterPhases||[])!==JSON.stringify(lastSetup?.encounterPhases||[]))differences.push('encounterPhases');if(b.configuration?.tankStatMode!==lastSetup?.tankStatMode)differences.push('tankStatMode');for(const key of ['maintenancePolicies','majorCooldowns'])if(JSON.stringify(b.configuration?.[key])!==JSON.stringify(lastSetup?.[key]))differences.push(key);if(JSON.stringify(b.configuration?.customRotation)!==JSON.stringify(lastSetup?.customRotation)&&lastSetup?.rotationMode==='custom')differences.push('customRotation');if(JSON.stringify(b.configuration?.combatItems||{})!==JSON.stringify(lastSetup?.combatItems||{}))differences.push('combatItems');
     if(JSON.stringify(b.configuration?.talentRanks||{})!==JSON.stringify(lastSetup?.talentRanks||{}))differences.push('talentRanks');
     for(const name of ['raidBuffIds','consumableIds','bossDebuffIds'])if(JSON.stringify(b.configuration?.[name]||[])!==JSON.stringify(lastSetup?.[name]||[]))differences.push(name);
     if(b.configuration?.sunderArmorStacks!==lastSetup?.sunderArmorStacks)differences.push('sunderArmorStacks');const delta=lastResult.meanDps-b.meanDps;const pct=b.meanDps===0?0:100*delta/b.meanDps;area.textContent='Saved baseline '+format(b.meanDps)+' DPS → Current '+format(lastResult.meanDps)+' DPS ('+(delta>=0?'+':'')+format(delta)+'; '+(pct>=0?'+':'')+format(pct)+'%).'+(differences.length?' Warning: scenario settings differ ('+differences.join(', ')+'); this is not a controlled gear-only comparison.':' Scenario settings match.');}catch(e){area.textContent='The saved baseline could not be read.'}}

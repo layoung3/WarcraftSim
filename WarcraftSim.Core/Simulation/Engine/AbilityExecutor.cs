@@ -1933,6 +1933,7 @@ public sealed class AbilityExecutor : ICombatEventProcessor
                     AbilityKey=ability.Key,AbilityExecutionId=abilityExecutionId,
                     EffectKey=effect.Key,SchoolKey=effect.SchoolKey,
                     ResolutionType=effect.ResolutionType,
+                    WeaponHandKey=effect.WeaponHandKey,
                     MitigationType=effect.MitigationType,
                     ResultKey=applicationRoll.ResultKey,
                     RawAmount=0m,MitigatedAmount=0m,
@@ -2328,6 +2329,11 @@ public sealed class AbilityExecutor : ICombatEventProcessor
             return roll;
         }
 
+        if (abilityExecutionId.HasValue && deliveryType == CombatEffectDeliveryType.Direct &&
+            ability.AdditionalResourceConsumptions.Count > 0 &&
+            context.GetAbilityExecution(abilityExecutionId.Value) is { } landedExecution)
+            ConsumeAdditionalResources(context, source, ability, landedExecution, effect.Key);
+
         var baseAmount =
             snapshottedBaseDamage ??
             RollEffectValue(
@@ -2398,8 +2404,9 @@ public sealed class AbilityExecutor : ICombatEventProcessor
 
         // Shared temporary physical-damage modifier (Death Wish, future class cooldowns).
         // Applied once for both active attacks and the background auto-attack path.
-        if (string.Equals(effect.SchoolKey, "physical", StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(effect.MitigationType, DamageMitigationTypes.Armor, StringComparison.OrdinalIgnoreCase))
+        if (!effect.IgnoreSourcePhysicalDamageBonus &&
+            (string.Equals(effect.SchoolKey, "physical", StringComparison.OrdinalIgnoreCase) ||
+             string.Equals(effect.MitigationType, DamageMitigationTypes.Armor, StringComparison.OrdinalIgnoreCase)))
             configuredDamageMultiplier *= Math.Max(0m,
                 1m + source.Stats.Get("physical-damage-bonus-percent") / 100m);
 
@@ -2999,10 +3006,15 @@ public sealed class AbilityExecutor : ICombatEventProcessor
         SimulationContext context,
         SimulationActorState source,
         AbilityDefinition ability,
-        AbilityExecutionState execution)
+        AbilityExecutionState execution,
+        string? landedEffectKey = null)
     {
         foreach (var consumption in ability.AdditionalResourceConsumptions)
         {
+            if (!string.Equals(consumption.OnLandedEffectKey, landedEffectKey, StringComparison.OrdinalIgnoreCase) ||
+                (landedEffectKey is not null && execution.AdditionalResourcesConsumed.ContainsKey(consumption.ResourceKey)))
+                continue;
+
             if (!source.Resources.TryGetValue(
                     consumption.ResourceKey,
                     out var resource))
@@ -3046,6 +3058,7 @@ public sealed class AbilityExecutor : ICombatEventProcessor
                     AbilityExecutionId = execution.Id,
                     ResourceKey = resource.ResourceKey,
                     Amount = -amount,
+                    ResourceTotalAfter = resource.Current,
                     Description =
                         $"{source.Name} spent an additional {amount:0.##} {resource.ResourceKey} on {ability.Name}."
                 }

@@ -17,6 +17,8 @@ public sealed class CriticalStrikeRollingDamageDefinition
 
     public string PeriodicEffectKey { get; set; } = "damage";
 
+    public bool PreserveTickPhase { get; set; }
+
     public decimal DamageFractionOfWeaponAverage { get; set; }
 
     public Dictionary<string, decimal> AverageBaseWeaponDamageByHand { get; } =

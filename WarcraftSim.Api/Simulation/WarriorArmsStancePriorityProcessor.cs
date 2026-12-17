@@ -18,15 +18,17 @@ public sealed class WarriorArmsStancePriorityProcessor : ICombatEventProcessor
     private readonly AbilityExecutor _executor;
     private readonly RotationProfile _rotation;
     private readonly decimal _retainedRage;
+    private readonly decimal? _raidOverpowerLimit;
     private const string StanceWakeupKey = "warrior-arms-stance-ready";
     private readonly HashSet<decimal> _scheduledWakeups = [];
 
     public WarriorArmsStancePriorityProcessor(AbilityExecutor executor,
-        RotationProfile rotation, decimal retainedRage)
+        RotationProfile rotation, decimal retainedRage, decimal? raidOverpowerLimit = null)
     {
         _executor = executor;
         _rotation = rotation;
         _retainedRage = retainedRage;
+        _raidOverpowerLimit = raidOverpowerLimit;
     }
 
     public void Process(SimulationContext context, CombatEvent ev)
@@ -61,6 +63,20 @@ public sealed class WarriorArmsStancePriorityProcessor : ICombatEventProcessor
                 ForeverWarriorAuraKeys.BattleStance, battle ? null : _retainedRage) &&
             !EligibleForStance(context, actor, target, nextEligible,
                 ForeverWarriorAuraKeys.BerserkerStance, null);
+
+        if (_raidOverpowerLimit is decimal overpowerLimit)
+        {
+            // Keep rage for the next spender. Enter Battle only for an
+            // immediately usable attack, and return between global cooldowns.
+            if (Rage(actor) > _retainedRage) return;
+            if (berserker && wantsBattle && actor.IsInputReady(now) &&
+                actor.GlobalCooldownReadyAtSeconds <= now &&
+                (nextEligible!.AbilityKey != "overpower" || Rage(actor) <= overpowerLimit))
+                ChangeStance(context, actor, "enter-battle-stance");
+            else if (battle && (!wantsBattle || actor.GlobalCooldownReadyAtSeconds > now))
+                ChangeStance(context, actor, "enter-berserker-stance");
+            return;
+        }
 
         if (battle)
         {

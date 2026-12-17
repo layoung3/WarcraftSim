@@ -34,21 +34,28 @@ public sealed class ForeverWarriorBuilderController : ControllerBase
     [HttpGet("talents")]
     public IActionResult Talents() => Ok(new {
         classKey="warrior",level=60,maxPoints=51,
-        talents=ForeverWarriorTalentCatalog.Talents.Select(x=>new {
+        talents=DescribeTalents(ForeverWarriorTalentCatalog.Talents, ForeverWarriorTalentCatalog.Version),
+        raidTalents=DescribeTalents(ForeverWarriorRaidTalents.Talents, ForeverWarriorRaidTalents.Version),
+        raidPresets=ForeverWarriorRaidTalents.Presets
+    });
+
+    private static object[] DescribeTalents(IReadOnlyList<WarriorTalentDefinition> talents, string version) =>
+        talents.Select(x=>new {
             key=x.Id,name=x.Name,tree=x.Tree,maxRank=x.MaxRank,
             row=x.Row,column=x.Column,requiredEarlierPoints=(x.Row-1)*5,
             enginePrerequisiteKey=x.PrerequisiteId,
             enginePrerequisiteRank=x.PrerequisiteId is null ? 0 :
                 x.RequiredPrerequisiteRank ??
-                ForeverWarriorTalentCatalog.Talents.Single(t=>t.Id==x.PrerequisiteId).MaxRank,
+                talents.Single(t=>t.Id==x.PrerequisiteId).MaxRank,
             modeled=x.SimulationStatus!="not-modeled",
             simulationStatus=x.SimulationStatus,implementationStatus=x.ImplementationStatus,
             dataConfidence=x.DataConfidence,sourceBuild=x.SourceBuild,
-            sourceUrl="https://wowfdb.com/talents/warrior/",
-            visualSourceStatus=ForeverWarriorTalentCatalog.Version,
+            sourceUrl=version==ForeverWarriorRaidTalents.Version
+                ? "https://github.com/wowsims/forever/blob/7f10bcf/ui/sim/talents/trees/warrior.json"
+                : "https://wowfdb.com/talents/warrior/",
+            visualSourceStatus=version,
             historicalRankDescriptions=new[]{x.Description}
-        }).ToArray()
-    });
+        }).ToArray();
     [HttpPost("validate")]
     public IActionResult Validate([FromBody]WarriorSimRequest? request)
     {
@@ -57,6 +64,8 @@ public sealed class ForeverWarriorBuilderController : ControllerBase
             if(request is null)throw new ArgumentException("Warrior request is missing.");
             if(request.Level!=60 || request.Preset is not ("arms" or "fury" or "protection"))
                 throw new ArgumentException("Warrior builder only supports level 60 and a known starting preset.");
+            if(request.UseRaidRotation && (request.Preset=="protection" || request.TankMode))
+                throw new ArgumentException("Raid builds require Arms or Fury in DPS mode.");
             if(request.TalentMode!="tree")
                 throw new ArgumentException("Warrior builder needs rank-derived tree mode.");
             ForeverWarriorTalentCatalog.Validate(request);

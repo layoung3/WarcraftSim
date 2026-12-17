@@ -45,6 +45,8 @@ public sealed class ReactiveAbilityOpportunityProcessor : ICombatEventProcessor
             }
 
             if (definition.ProcChancePercent <= 0m ||
+                (definition.ProcAbilityKeys.Count > 0 &&
+                 !definition.ProcAbilityKeys.Contains(combatEvent.AbilityKey ?? "")) ||
                 !string.Equals(combatEvent.WeaponHandKey, WeaponHandKeys.MainHand,
                     StringComparison.OrdinalIgnoreCase) ||
                 !IsLanded(combatEvent.ResultKey) ||
