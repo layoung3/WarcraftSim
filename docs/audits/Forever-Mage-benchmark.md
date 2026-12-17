@@ -117,7 +117,7 @@ Damage event times bound when the raid attacked each target. They cannot establi
 | Boss | Script and limits |
 |---|---|
 | Ancient of Decay | One damage target in all six sample raids. |
-| Old Gloomlurker | Boss plus one intermittent add from 40 s every 42 s for 16 s, at most eight. No fog penalty. |
+| Old Gloomlurker | Boss plus one intermittent add from 40 s every 42 s for 16 s, at most eight. All adds remain outside cleave range. No fog penalty. |
 | Gharalis the Abyssal | One active primary through swaps. Unstable Possession 1287664 appeared at 94.05–105.49 s in six raids. Direct-hit gaps across the return were 0.754, 0.349, 0.235, 0.133, 0.356 and 2.078 s. Use a 0.35 s damage block ending at 54% of duration, then +20% through 87.5%. Periodic damage may continue in logs. |
 | Bandalar | Seven staggered arrivals at offsets 0, 2, 4, 5, 7, 9 and 10 s from 26 s, recurring every 62 s. Estimate 18 s uptime, maximum four waves. |
 | Kathris the Haunted | 5, 8 and 10 adds at 22.4%, 49.3% and 79.8% of duration for 14, 15 and 13 seconds. Only adds are in Mage area range. Arcane prioritizes Arcane Explosion, Fire and Frost use their normal rotations. Flamestrike ground coverage is estimated at 25%. See the [wave comparison](Forever-Mage-impact-audit.md). |

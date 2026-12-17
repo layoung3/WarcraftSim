@@ -131,7 +131,7 @@ public static class ForeverEquipmentCatalog
             if (selection.EnchantSpellId is int enchantId)
             {
                 var enchant = FindEnchant(enchantId);
-                if (!enchant.Modeled || enchant.IsTemporary || enchant.SpellId==MageRevelation.EnchantId)
+                if (!enchant.Modeled || enchant.IsTemporary || enchant.SpellId==CasterRevelation.EnchantId)
                     throw new ArgumentException($"{enchant.Name} is not executable as a permanent enchant; temporary enhancements require their separate shared selection.");
                 if (!enchant.AllowedSlots.Contains(selection.Slot, StringComparer.OrdinalIgnoreCase))
                     throw new ArgumentException($"{enchant.Name} cannot enchant '{selection.Slot}'.");
@@ -330,7 +330,7 @@ public static class ForeverEquipmentCatalog
                 enchant.DataConfidence = "provisional";
                 enchant.SourceStatus = "published-profession-tooltip";
                 enchant.VerificationStatus = "published-profession-tooltip";
-                enchant.ImplementationStatus = enchant.SpellId==MageRevelation.EnchantId
+                enchant.ImplementationStatus = enchant.SpellId==CasterRevelation.EnchantId
                     ? "partially-implemented" : enchant.Modeled ? "static" : "not-modeled";
                 document.Enchants.Add(enchant);
             }

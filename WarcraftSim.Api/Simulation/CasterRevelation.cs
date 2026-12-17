@@ -4,13 +4,13 @@ using WarcraftSim.Core.Simulation.Engine;
 
 namespace WarcraftSim.Api.Simulation;
 
-// EV-0149 and the WoWSims Forever 8217 enchant entry. The fixed 8% roll is
+// EV-0149 and the WoWSims Forever 8217 enchant entry. The class-average roll is
 // provisional. The server's crit-dependent curve is unknown.
-internal sealed class MageRevelation(SimulationActorState mage, AuraManager auras, bool equipped)
+internal sealed class CasterRevelation(SimulationActorState owner, AuraManager auras, bool equipped)
     : ICombatEventProcessor
 {
     public const int EnchantId = 1248805;
-    private const string Aura = "mage-revelation";
+    private string Aura => owner.Key + "-revelation";
     private readonly HashSet<Guid> _chargedCasts = [];
     private readonly HashSet<(Guid,decimal)> _chargedTicks = [];
     private readonly HashSet<(Guid,decimal)> _rolls = [];
@@ -30,32 +30,41 @@ internal sealed class MageRevelation(SimulationActorState mage, AuraManager aura
     // all its targets, so a projectile in flight cannot claim a later proc.
     public void Process(SimulationContext context, CombatEvent ev)
     {
-        if (!equipped || ev.SourceActorKey != mage.Key || ev.AbilityExecutionId is not Guid id ||
-            ev.AbilityKey is not { } key || !mage.Abilities.TryGetValue(key,out var state) ||
-            state.Definition.ClassKey != "mage") return;
+        if (!equipped || ev.SourceActorKey != owner.Key || ev.AbilityExecutionId is not Guid id ||
+            ev.AbilityKey is not { } key || !owner.Abilities.TryGetValue(key,out var state) ||
+            state.Definition.ClassKey != owner.Key) return;
         if (ev.Type == CombatEventType.Damage)
         {
             if (ev.IsPeriodic || ev.Amount is not > 0m ||
                 !_rolls.Add((id,context.CurrentTimeSeconds)) || ev.ResultKey != "hit") return;
             Rolls++;
-            if (context.Random.NextDouble() >= .08) return;
+            // Rank 7 Bolt is learned at 38, giving half the level-60 chance.
+            var chance = owner.Key switch { "shaman" => .073, "druid" => .079, _ => .08 };
+            if (key is "lightning-bolt-rank7" or "lightning-overload-bolt-rank7") chance *= .5;
+            if (context.Random.NextDouble() >= chance) return;
             Procs++;
-            auras.ApplyAura(context,mage,new AuraDefinition {
+            auras.ApplyAura(context,owner,new AuraDefinition {
                 Key=Aura, Name="Revelation", DurationSeconds=15m
-            },mage.Key,key,Aura);
+            },owner.Key,key,Aura);
             return;
         }
 
+        // Buff masks 1323400 and 1323418 exclude Moonfire and Flame Shock.
+        // Their direct hits can grant a charge without spending one.
+        if (owner.Key == "druid" && key is not ("starfire" or "wrath" or "hurricane")) return;
+        if (owner.Key == "shaman" && key is not ("lightning-bolt" or "lightning-bolt-rank7" or
+            "chain-lightning" or "lightning-overload-bolt" or "lightning-overload-bolt-rank7" or
+            "lightning-overload-chain" or "earth-shock" or "fire-nova" or "lava-burst")) return;
         var tick = ev.Type == CombatEventType.AbilityChannelTick;
         if ((!tick && ev.Type != CombatEventType.AbilityCastCompleted) ||
             context.GetAbilityExecution(id) is not { IsCancelled:false } execution ||
             (tick && !execution.IsChanneling) ||
-            !mage.ActiveAuras.Any(a=>a.Definition.Key==Aura && a.IsActiveAt(context.CurrentTimeSeconds)) ||
+            !owner.ActiveAuras.Any(a=>a.Definition.Key==Aura && a.IsActiveAt(context.CurrentTimeSeconds)) ||
             !state.Definition.Effects.Any(e=>e.EffectType==AbilityEffectTypes.DirectDamage &&
                 e.CanCrit && e.ApplyOnChannelTick==tick)) return;
         if (tick) _chargedTicks.Add((id,context.CurrentTimeSeconds));
         else _chargedCasts.Add(id);
         Spent++;
-        auras.RemoveAuras(context,mage,Aura,mage.Key,"Revelation spent on "+key);
+        auras.RemoveAuras(context,owner,Aura,owner.Key,"Revelation spent on "+key);
     }
 }

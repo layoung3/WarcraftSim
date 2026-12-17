@@ -62,6 +62,23 @@ public sealed class ForeverCasterAddWindowsTests
     }
 
     [Fact]
+    public void IsolatedTimedAddsLeaveSingleTargetChainAndDamageUnchanged()
+    {
+        var runner = new ElementalShamanSimRunner();
+        var request = new ElementalShamanSimRequest {
+            DurationSeconds = 60, UseFireNova = false, BaseSpellHitPercent = 100,
+            UseChainLightning = true, UseLightningOverload = true,
+            Tuning = new() { ChainLightningMana = 0, LightningBoltMana = 0 }
+        };
+        var control = runner.Run(request);
+        request.AddWindows = [Add(1, 7, 59, 1), Add(2, 8, 59, 2), Add(3, 38, 51, 3)];
+        var timed = runner.Run(request);
+        Assert.Contains(timed.Run.Timeline, e => e.Type == CombatEventType.Damage && e.AbilityKey == "chain-lightning");
+        Assert.DoesNotContain(timed.Run.Timeline, e => e.Type == CombatEventType.Damage && e.TargetActorKey != "target");
+        Assert.Equal(control.DamageDone, timed.DamageDone);
+    }
+
+    [Fact]
     public void DuplicateIdentitiesAndOutOfFightWindowsAreRejected()
     {
         Assert.Throws<ArgumentException>(() => new ElementalShamanSimRunner().Run(new() {

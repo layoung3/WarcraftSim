@@ -126,7 +126,7 @@ internal static class ForeverCasterSoloSupport
                 {
                     if(id is not int spellId)continue;
                     var enchant=ForeverEquipmentCatalog.FindEnchant(spellId);
-                    if(!enchant.Modeled || enchant.Stats.Count==0 ||
+                    if(!enchant.Modeled || (enchant.Stats.Count==0 && spellId!=CasterRevelation.EnchantId) ||
                        !IsSourced(enchant.SourceUrl,enchant.SourceBuild) ||
                        string.IsNullOrWhiteSpace(enchant.SourceStatus) ||
                        enchant.SourceStatus.Contains("classic",StringComparison.OrdinalIgnoreCase) ||
@@ -139,7 +139,7 @@ internal static class ForeverCasterSoloSupport
             // Reuse the existing slot/level/faction/unique/armor/hand/enchant checks.
             // Only the normalized loadout contributes; its intermediate derived
             // equipment-only snapshot is never added to this character's stats.
-            var resolved=ForeverEquipmentStatBridge.ResolveProfile(profile);
+            var resolved=ForeverEquipmentStatBridge.ResolveProfile(profile, casterRevelation:true);
             CasterSimulationRequestSnapshot.PreserveStatComparers(profile,resolved,includeEquipment:false);
             profile=resolved;
             foreach(var entry in profile.Equipment.Items)
@@ -271,7 +271,7 @@ internal static class ForeverCasterSoloSupport
         if(value is < 0m or > 100m)throw new ArgumentException($"{name} must be between 0 and 100.");
     }
 
-    public sealed class SpellRolls(decimal hit,decimal crit,decimal criticalMultiplier) : ICombatRollResolver
+    public sealed class SpellRolls(decimal hit,decimal crit,decimal criticalMultiplier, CasterRevelation revelation) : ICombatRollResolver
     {
         public CombatRollResult Resolve(SimulationContext context,SimulationActorState src,
             SimulationActorState dst,AbilityDefinition ability,AbilityEffectDefinition effect)=>
@@ -282,8 +282,9 @@ internal static class ForeverCasterSoloSupport
         {
             if(effect.CanMiss && (decimal)context.Random.NextDouble()*100m>=
                 Math.Min(100m,hit+src.Stats.Get("spell-hit-percent")))return CombatRollResult.Miss();
-            if(effect.CanCrit && (decimal)context.Random.NextDouble()*100m<
-                Math.Min(100m,crit+effect.BonusCriticalChancePercent))
+            if(effect.CanCrit && (revelation.GuaranteesCrit(context, delivery, effect) ||
+                (decimal)context.Random.NextDouble()*100m<
+                Math.Min(100m,crit+effect.BonusCriticalChancePercent)))
                 return CombatRollResult.Critical(criticalMultiplier);
             return CombatRollResult.Hit();
         }

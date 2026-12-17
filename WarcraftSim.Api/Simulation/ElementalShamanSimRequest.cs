@@ -57,6 +57,7 @@ public sealed class ElementalShamanSimRequest
     public bool UseFireNova {get;set;}
     public bool UseElementalMastery {get;set;}=true;
     public bool AllowDownranking {get;set;}=false;
+    internal bool HasCleaveTargets => AddWindows.Count == 0 ? TargetCount > 1 : AddWindows.Any(a => a.Pack == 0);
     public int TargetCount {get;set;}=1;
     // Nonempty list overrides default priority; entries are validated against known abilities.
     public List<string> CustomPriority {get;set;}=[];

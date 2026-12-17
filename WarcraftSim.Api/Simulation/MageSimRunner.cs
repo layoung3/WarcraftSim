@@ -185,8 +185,8 @@ public sealed class MageSimRunner
             request.Talents.Rank("frostbite"),request.Talents.Rank("improved-blizzard"));
         var absorbs = new AbsorbManager();
         var timing = new MageOpeningTiming(new ForeverEquipmentCastHasteTimingProvider(state));
-        var revelation = new MageRevelation(mage,auraManager,request.Character.Equipment.Items
-            .Any(item=>item.EnchantSpellId==MageRevelation.EnchantId));
+        var revelation = new CasterRevelation(mage,auraManager,request.Character.Equipment.Items
+            .Any(item=>item.EnchantSpellId==CasterRevelation.EnchantId));
         var executor = new AbilityExecutor(auraManager, new MageRollResolver(request, state,scorchVulnerability,revelation),
             new MageNoMitigation(),absorbManager:absorbs,abilityTimingProvider: timing);
         var manaShield=new MageManaShieldAbsorption(mage,absorbs,request.Talents.Rank("arcane-shielding"));
@@ -470,7 +470,7 @@ public sealed class MageSimRunner
     }
 
     private sealed class MageRollResolver(MageSimRequest request,
-        MageSpecializationProcessor state, MageImprovedScorchProcessor scorch, MageRevelation revelation) : ICombatRollResolver
+        MageSpecializationProcessor state, MageImprovedScorchProcessor scorch, CasterRevelation revelation) : ICombatRollResolver
     {
         public CombatRollResult Resolve(SimulationContext context, SimulationActorState source,
             SimulationActorState target, AbilityDefinition ability, AbilityEffectDefinition effect) =>

@@ -38,6 +38,7 @@ const crystal=raids.create("Elder Minderel",195).damageWindows;
 assert.equal(JSON.stringify(crystal.map(w=>[w.start,w.end])),JSON.stringify([[106.1,116.1],[147.5,157.5],[192.5,195]]));
 assert.equal(raids.create("Elder Minderel",90).damageWindows.length,0);
 const spans=(boss,seconds)=>JSON.stringify(raids.create(boss,seconds).addWindows.map(w=>[w.spawnTimeSeconds,w.despawnTimeSeconds]));
+assert.deepEqual(Array.from(raids.create('Old Gloomlurker',1200).addWindows,a=>a.cleaveGroup),[1,2,3,4,5,6,7,8]);
 assert.equal(spans('Old Gloomlurker',90),'[[40,56],[82,90]]');
 assert.equal(spans('Well of Sorrow',72),'[[32,47],[32,47],[32,47]]');
 assert.equal(spans('Well of Sorrow',120),'[[32,47],[32,47],[32,47],[72,87],[72,87],[72,87],[112,120],[112,120],[112,120]]');

@@ -24,9 +24,11 @@ public sealed class ElementalShamanSimRunner
             TargetDebuffs = request.MaintainCurseOfElements ? ["curse-of-elements"] : [],
             TargetDebuffMode = "maintained"
         }, actor.Level, aura);
+        var revelation = new CasterRevelation(actor, aura, request.Character.Equipment.Items
+            .Any(item => item.EnchantSpellId == CasterRevelation.EnchantId));
         var roll=new ForeverCasterSoloSupport.SpellRolls(
             prepared.SpellHitPercent,prepared.SpellCritPercent,
-            1.5m+request.Talents.Rank("elemental-fury")*.1m);
+            1.5m+request.Talents.Rank("elemental-fury")*.1m, revelation);
         var executor=new AbilityExecutor(aura,new LightningRolls(new CasterSpellPiercing(roll, request.DamageWindows)),new ForeverCasterSoloSupport.Unmitigated(),
             abilityTimingProvider:baseline is null ? null :
                 new ForeverEquipmentCastHasteTimingProvider(BaseAbilityTimingProvider.Instance));
@@ -61,7 +63,7 @@ public sealed class ElementalShamanSimRunner
                 ("lightning-overload-bolt" or "lightning-overload-bolt-rank7" or "lightning-overload-chain")));
         var engine=new SimulationEngine([
             new SoloDpsAddLifecycleProcessor(new() { Enabled = request.AddWindows.Count > 0, AddWindows = request.AddWindows }, "shaman"),
-            executor,aura,raidDebuffs,totemSlots,fireTotem,shield,
+            revelation,executor,aura,raidDebuffs,totemSlots,fireTotem,shield,
             new ScriptedEncounterDamageProcessor(new ForeverCasterSoloSupport.Unmitigated(),
                 modifyRawDamage:(context,defender,ev,raw)=>
                     defender.Key==actor.Key && ev.SchoolKey=="physical" &&
@@ -80,6 +82,8 @@ public sealed class ElementalShamanSimRunner
                         EncounterEventKey="elemental-shield-test"
                     });
         });
+        run.CustomMetrics["revelation-procs"] = revelation.Procs;
+        run.CustomMetrics["revelation-spent"] = revelation.Spent;
         run.CustomMetrics["shaman-focus-rolls"]=state.FocusRolls;
         run.CustomMetrics["shaman-lightning-shield-triggers"]=shield.Triggers;
         run.CustomMetrics["shaman-fire-totem-placements"]=fireTotem.Placements;
@@ -276,7 +280,7 @@ public sealed class ElementalShamanSimRunner
     private sealed class ElementalState(ElementalShamanSimRequest request,
         SimulationActorState actor, AbilityExecutor executor, RotationProfile rotation) : ICombatEventProcessor
     {
-        private readonly RotationEntry? _singleChain=request.TargetCount==1 && request.AddWindows.Count==0 && request.RotationPolicy=="adaptive"
+        private readonly RotationEntry? _singleChain=!request.HasCleaveTargets && request.RotationPolicy=="adaptive"
             && request.CustomPriority.Count==0 ? rotation.Entries.Find(e=>e.AbilityKey=="chain-lightning") : null;
         private readonly Dictionary<string,decimal> _baseCosts=actor.Abilities
             .Where(p=>p.Value.Definition.ResourceCosts.Count>0)

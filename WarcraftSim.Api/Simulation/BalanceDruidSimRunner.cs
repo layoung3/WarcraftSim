@@ -27,9 +27,11 @@ public sealed class BalanceDruidSimRunner
             TargetDebuffs=request.MaintainCurseOfElements ? ["curse-of-elements"] : [],
             TargetDebuffMode="maintained"
         },actor.Level,aura);
+        var revelation = new CasterRevelation(actor, aura, request.Character.Equipment.Items
+            .Any(item => item.EnchantSpellId == CasterRevelation.EnchantId));
         var roll=new ForeverCasterSoloSupport.SpellRolls(
             prepared.SpellHitPercent,prepared.SpellCritPercent,
-            1.5m+request.Talents.Rank("vengeance")*.1m);
+            1.5m+request.Talents.Rank("vengeance")*.1m, revelation);
         var executor=new AbilityExecutor(aura,new CasterSpellPiercing(roll, request.DamageWindows),new ForeverCasterSoloSupport.Unmitigated(),
             abilityTimingProvider:baseline is null ? state : new ForeverEquipmentCastHasteTimingProvider(state));
         var potion=baseline is null ? new CasterManaPotionProcessor(actor,executor,
@@ -58,7 +60,7 @@ public sealed class BalanceDruidSimRunner
             Math.Max(0m,actor.Stats.Get("mp5")),request.Talents.CastingRegenFraction());
         var engine=new SimulationEngine([
             new SoloDpsAddLifecycleProcessor(new() { Enabled = request.AddWindows.Count > 0, AddWindows = request.AddWindows }, "druid"),
-            executor,aura,absorbs,raidDebuffs,
+            revelation,executor,aura,absorbs,raidDebuffs,
             new ScriptedEncounterDamageProcessor(new ForeverCasterSoloSupport.Unmitigated(),absorbs,
                 modifyRawDamage: (context, defender, ev, raw) =>
                     ev.SchoolKey == "physical" && defender.ActiveAuras.Any(a =>
@@ -84,6 +86,8 @@ public sealed class BalanceDruidSimRunner
                         MitigationType=DamageMitigationTypes.None,RawAmount=request.IncomingBossHitDamage
                     });
         });
+        run.CustomMetrics["revelation-procs"] = revelation.Procs;
+        run.CustomMetrics["revelation-spent"] = revelation.Spent;
         run.CustomMetrics["balance-hurricane-secondary-hits"]=hurricane.SecondaryHits;
         run.CustomMetrics["balance-thorns-hits"]=thorns.Hits;
         var report=run.Summary.ActorSummaries["druid"];

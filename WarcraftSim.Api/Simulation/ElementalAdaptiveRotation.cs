@@ -103,7 +103,7 @@ public static class ElementalAdaptiveRotation
             if (key=="flame-shock")
                 entry.Conditions.Add(new RotationConditionDefinition
                 {ConditionType=RotationConditionTypes.TargetAuraMissing,Key=key});
-            if (key=="chain-lightning" && (request.TargetCount>1 || request.AddWindows.Count>0) ||
+            if (key=="chain-lightning" && request.HasCleaveTargets ||
                 key=="fire-nova" && request.AddWindows.Count>0 && request.CustomPriority.Count==0)
                 entry.Conditions.Add(new RotationConditionDefinition
                 {ConditionType=RotationConditionTypes.ActiveEnemyCount,Value=2m});

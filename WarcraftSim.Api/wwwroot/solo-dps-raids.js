@@ -16,7 +16,7 @@ const ForeverRaids=(()=>{
   [hyjal,"Ancient of Decay","Marked for Detonation (1258041). No movement penalty assumed."],
   [hyjal,"Time-Lost Battalion","Vaelorian, Basaltus and Astraea rotate twice. Short overlaps and Prismatic Aegis gaps estimated from Colomage’s 357.953 s kill. Soldiers omitted.", "battalion"],
   [hyjal,"Sylvestris Dusksong","Stormwraith shares health (1272446). Elune’s Grace reduces boss damage taken by 99%.","pair",1272794],
-  [hyjal,"Old Gloomlurker","Renewing Fog (1289927). Assumes successful kiting out of healing range. One add every 42s from 40s for 16s, up to eight.","fog"],
+  [hyjal,"Old Gloomlurker","Renewing Fog (1289927). Assumes successful kiting out of healing range. One add every 42s from 40s for 16s, up to eight. Each stays outside cleave range.","fog"],
   [hyjal,"Gharalis the Abyssal","A 0.35s target swap just before Unstable Possession, then +20% damage until the estimated second swap. One active damage target.",null,1287664],
   [hyjal,"Kathris the Haunted","Aura of Fear (1294620). Waves of 5, 8 and 10 adds outside boss AoE range. No control loss assumed.","haunted"],
   [hyjal,"Elder Minderel","Crystallize increases Fire damage taken by 25%. Estimated from 8 kills, first window at 106.1s (observed 97–253s). Two early adds plus four adds per wave every 60s from 66s, up to seven waves.","elders",1293889],
@@ -107,6 +107,7 @@ const ForeverRaids=(()=>{
     break;
    case 'fog':
     for(let start=40;start<duration&&addWindows.length<8;start+=42)timed(1,start,start+16);
+    addWindows.forEach((add,i)=>{add.cleaveGroup=i+1;});
     break;
    case 'well':
     for(let start=32;start<duration&&addWindows.length<30;start+=40)timed(3,start,start+15);

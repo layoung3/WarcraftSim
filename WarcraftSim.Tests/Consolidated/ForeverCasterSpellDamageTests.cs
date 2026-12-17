@@ -50,6 +50,32 @@ public sealed class ForeverCasterSpellDamageTests
     }
 
     [Fact]
+    public void RevelationForcesCritOnEligibleLaunchAndCannotBeSpentByMoonfire()
+    {
+        var shaman = new ElementalShamanSimRequest {
+            DurationSeconds = 300, TargetMaximumHealth = 10000000, BaseSpellHitPercent = 100,
+            CustomPriority = ["lightning-bolt"], SpellCritPercent = 0, UseLightningOverload = false,
+            Tuning = new() { LightningBoltMana = 0 }
+        };
+        shaman.Talents.Ranks.Clear();
+        shaman.Character.BaseStats.Set("intellect", 0);
+        shaman.Character.Equipment.Items = [new() { SlotKey = "main-hand", ItemId = 18048, ItemKey = "18048", EnchantSpellId = 1248805 }];
+        var run = new ElementalShamanSimRunner().Run(shaman).Run;
+        Assert.True(run.CustomMetrics["revelation-spent"] > 0);
+        Assert.Equal(run.CustomMetrics["revelation-spent"],
+            (decimal)run.Timeline.Count(e => e.Type == CombatEventType.Damage && e.IsCritical));
+
+        var druid = new BalanceDruidSimRequest {
+            DurationSeconds = 600, TargetMaximumHealth = 10000000, BaseSpellHitPercent = 100,
+            CustomPriority = ["moonfire"], SpellCritPercent = 0, Tuning = new() { MoonfireMana = 0 }
+        };
+        druid.Character.Equipment.Items = [new() { SlotKey = "main-hand", ItemId = 2243, ItemKey = "2243", EnchantSpellId = 1248805 }];
+        var result = new BalanceDruidSimRunner().Run(druid).Run;
+        Assert.True(result.CustomMetrics["revelation-procs"] > 0);
+        Assert.Equal(0m, result.CustomMetrics["revelation-spent"]);
+    }
+
+    [Fact]
     public void PossessionScalesOnlyBossTicksInsideWindowAndPauseDefersChannel()
     {
         var request = new BalanceDruidSimRequest {

@@ -37,7 +37,7 @@ def encounter(kill, body):
             execute = 256.4
         for i, (start, end) in enumerate(spans, 1):
             key = f"target-{i}"
-            script["addWindows"].append(dict(targetKey=key, spawnTimeSeconds=start, despawnTimeSeconds=end))
+            script["addWindows"].append(dict(targetKey=key, spawnTimeSeconds=start, despawnTimeSeconds=end, cleaveGroup=i))
             if demo or i in (2, 3):
                 body["afflictionAdditionalTargetPriority"][key] = ["corruption", "bane-of-agony"]
                 body["destructionAdditionalTargetPriority"][key] = ["immolate"]

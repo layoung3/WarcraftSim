@@ -21,7 +21,11 @@ public static class ForeverSharedEquipmentResolver
     ];
 
     public static ForeverResolvedEquipment Resolve(
-        CharacterEquipmentLoadout loadout,string classKey,int level=60,string? race=null)
+        CharacterEquipmentLoadout loadout,string classKey,int level=60,string? race=null) =>
+        Resolve(loadout, classKey, level, race, false);
+
+    internal static ForeverResolvedEquipment Resolve(CharacterEquipmentLoadout loadout,
+        string classKey, int level, string? race, bool casterRevelation)
     {
         ArgumentNullException.ThrowIfNull(loadout);
         ArgumentNullException.ThrowIfNull(loadout.Items);
@@ -118,8 +122,8 @@ public static class ForeverSharedEquipmentResolver
             if(selection.EnchantSpellId is int enchantId)
             {
                 var enchant=ForeverEquipmentCatalog.FindEnchant(enchantId);
-                if(enchantId==MageRevelation.EnchantId && classKey!="mage")
-                    throw new ArgumentException("Revelation is currently implemented only for Mages.");
+                if(enchantId==CasterRevelation.EnchantId && classKey!="mage" && !casterRevelation)
+                    throw new ArgumentException("Revelation requires a supported caster simulation.");
                 if(!enchant.Modeled || enchant.IsTemporary ||
                    !enchant.AllowedSlots.Contains(slot,StringComparer.OrdinalIgnoreCase))
                     throw new ArgumentException($"Enchant {enchantId} is not executable on '{slot}'.");

@@ -69,7 +69,7 @@ public static class BestInSlotSearch
             foreach (var e in enchants.Where(e => e.IsTemporary == temporary && e.AllowedSlots.Contains(slot)))
             {
                 if (Score(e.Stats) <= 0 && (!hunter || e.WeaponDamageBonus <= 0) &&
-                    !(classKey=="mage" && e.SpellId==MageRevelation.EnchantId)) continue;
+                    !(classKey=="mage" && e.SpellId==CasterRevelation.EnchantId)) continue;
                 try { ForeverEquipmentCatalog.ValidateEnchantTarget(item, e, slot); }
                 catch (ArgumentException) { continue; }
                 options.Add(e.SpellId);

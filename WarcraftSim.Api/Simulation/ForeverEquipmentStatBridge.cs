@@ -11,7 +11,9 @@ namespace WarcraftSim.Api.Simulation;
 /// </summary>
 public static class ForeverEquipmentStatBridge
 {
-    public static CharacterProfile ResolveProfile(CharacterProfile source)
+    public static CharacterProfile ResolveProfile(CharacterProfile source) => ResolveProfile(source, false);
+
+    internal static CharacterProfile ResolveProfile(CharacterProfile source, bool casterRevelation)
     {
         ArgumentNullException.ThrowIfNull(source);
         if(source.Equipment is null)
@@ -20,7 +22,7 @@ public static class ForeverEquipmentStatBridge
             throw new ArgumentException("Character equipment items cannot be null.");
         if(source.Equipment.Items.Count==0)return source;
         var normalized=ForeverSharedEquipmentResolver.Resolve(
-            source.Equipment,source.ClassKey,source.Level,source.Race);
+            source.Equipment,source.ClassKey,source.Level,source.Race,casterRevelation);
         var profile=JsonSerializer.Deserialize<CharacterProfile>(
             JsonSerializer.Serialize(source)) ??
             throw new InvalidOperationException("Character profile copy failed.");
