@@ -19,7 +19,7 @@ public sealed class ElementalTalentAccuracyCP1371Tests
         var focusShock=hybridSpellbook.Single(x=>x.Key=="flame-shock").ResourceCosts.Single().Amount;
         var normalShock=deepSpellbook.Single(x=>x.Key=="flame-shock").ResourceCosts.Single().Amount;
         Assert.Equal(normalShock*.55m,focusShock);
-        Assert.Equal(198m,focusShock); // 400 base * 0.90 Convection * 0.55 Focus
+        Assert.Equal(202.95m,focusShock); // 410 base * 0.90 Convection * 0.55 Focus
         Assert.Equal(deepSpellbook.Single(x=>x.Key=="lightning-bolt").ResourceCosts.Single().Amount,
             hybridSpellbook.Single(x=>x.Key=="lightning-bolt").ResourceCosts.Single().Amount);
     }

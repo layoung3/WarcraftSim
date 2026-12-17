@@ -34,12 +34,12 @@ public sealed class ElementalOptimizationCP137Tests
     }
 
     [Fact]
-    public void DefaultsUseOctober16ClientSpellManaCosts()
+    public void DefaultsUseShared70888ClientSpellManaCosts()
     {
         var t=new ForeverElementalShamanTuning();
         Assert.Equal(220m,t.LightningBoltMana);
-        Assert.Equal(315m,t.ChainLightningMana);
-        Assert.Equal(196m,t.LightningBoltDamage);
+        Assert.Equal(495m,t.ChainLightningMana);
+        Assert.Equal(353m,t.LightningBoltDamage);
     }
 
     [Fact]
