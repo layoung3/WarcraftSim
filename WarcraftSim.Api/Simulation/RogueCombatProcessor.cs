@@ -441,15 +441,23 @@ public sealed class RogueCombatProcessor : ICombatEventProcessor, IAbilityResour
                 _request.Tuning.ImprovedGarroteDamagePerRank;
         if (_request.UseClassWideTalents && abilityKey=="garrote" && target.ActiveAuras.Any(a=>
             a.Definition.Key=="hemorrhage-rupture" && a.SourceActorKey==_actor.Key && a.IsActiveAt(context.CurrentTimeSeconds)))
-            conditional*=1.15m;
-        if (abilityKey == "eviscerate") return conditional * Math.Max(1, ComboPointsFor(target.Key));
+            conditional*=1.40m;
+        if (abilityKey == "eviscerate")
+        {
+            var points = Math.Max(1, ComboPointsFor(target.Key));
+            if (!_request.UseClassWideTalents) return conditional * points;
+            // Replace the spellbook's one-point base at impact without
+            // multiplying its fixed roll by the number of combo points.
+            return conditional * ForeverRogueSpellbook.EviscerateBase(_request.Tuning, _actor.Stats.Get("attack-power"), points)
+                / ForeverRogueSpellbook.EviscerateBase(_request.Tuning, 0, 1);
+        }
         if (abilityKey == "rupture")
         {
             var buff = target.ActiveAuras.Any(a => a.Definition.Key == "hemorrhage-rupture" &&
                 string.Equals(a.SourceActorKey, _actor.Key, StringComparison.OrdinalIgnoreCase) &&
                 a.IsActiveAt(context.CurrentTimeSeconds));
             var multiplier = conditional * Math.Max(1, _ruptureSnapshotPointsByTarget.GetValueOrDefault(target.Key)) *
-                (buff ? 1.15m : 1m);
+                (buff ? (_request.UseClassWideTalents ? 1.40m : 1.15m) : 1m);
             // Historical 10/20/30% Rupture damage, once after the existing CP
             // and live owned mark factors; stacking is a provisional convention.
             var serrated = _request.Talents.Rank("serrated-blades");
@@ -480,7 +488,11 @@ public sealed class RogueCombatProcessor : ICombatEventProcessor, IAbilityResour
         var ending = context.Options.DurationSeconds - context.CurrentTimeSeconds <= 6m;
         var bleedBuild = _request.Talents.Rank("blood-splatter") > 0 || _request.Talents.Rank("hemorrhage") > 0;
         var useRupture = !ending && bleedBuild && _request.Talents.Rank("flawless-execution") == 0;
+        // Hemorrhage can cost less than Eviscerate. Pool when the higher
+        // priority finisher is ready instead of repeatedly wasting points.
+        var poolForEviscerate = false;
         foreach (var entry in _rotation.Entries)
+        {
             entry.IsEnabled = entry.AbilityKey switch
             {
                 "slice-and-dice" => (automatic ? cp >= 1 && !ending : cp >= 2) && !HasAura(context, "slice-and-dice"),
@@ -491,6 +503,7 @@ public sealed class RogueCombatProcessor : ICombatEventProcessor, IAbilityResour
                 "eviscerate" => automatic
                     ? cp >= (ending || _actor.Abilities.ContainsKey("mutilate") ? 3 : _actor.Abilities.ContainsKey("backstab") ? 4 : 5)
                     : cp >= 4,
+                "hemorrhage" => !poolForEviscerate,
                 "death-mark" => cp >= 4 && (!automatic || !ending),
                 "shank" => (!automatic || _request.Talents.Rank("boot-knife") == 0 || cp <= 3)
                     && _actor.Resources["energy"].Current <= _actor.Resources["energy"].Maximum -
@@ -508,6 +521,9 @@ public sealed class RogueCombatProcessor : ICombatEventProcessor, IAbilityResour
                 "blade-flurry" => !HasAura(context, "blade-flurry"),
                 _ => true
             };
+            if (_request.UseClassWideTalents && entry.AbilityKey == "eviscerate" && entry.IsEnabled)
+                poolForEviscerate = true;
+        }
         _thousandCuts?.Synchronize(context);
         if (!_request.UseClassWideTalents && _actor.Abilities.TryGetValue("eviscerate", out var eviscerate))
             eviscerate.Definition.ResourceCosts[0].Amount =

@@ -17,16 +17,11 @@ public static class ForeverWarriorAutoAttackFactory
     public const decimal TwoHandedMainHandRagePerSecond = 4.50m;
     public const decimal OffHandRagePerSecond = 1.73m;
 
-    // Current logs show that the "100% additional Rage" from a basic-attack
-    // critical is another normalized base share. For a one-hander this is the
-    // full 3.46x-speed share. For a two-hander it is still 3.46x-speed, rather
-    // than doubling the separate 4.50x-speed two-handed swing amount.
-    public const decimal OneHandedCriticalBonusRagePerSecond = 3.46m;
-    public const decimal TwoHandedCriticalBonusRagePerSecond = 3.46m;
-
-    // Off-hand critical normalization has not yet been independently logged.
-    // Keep the doubled half-rate as an isolated provisional value.
-    public const decimal OffHandCriticalBonusRagePerSecond = 1.73m;
+    // EV-0053 (October 9–14) supersedes the earlier partial two-hand
+    // critical bonus. Each hand doubles its entire normalized swing grant.
+    public const decimal OneHandedCriticalBonusRagePerSecond = OneHandedMainHandRagePerSecond;
+    public const decimal TwoHandedCriticalBonusRagePerSecond = TwoHandedMainHandRagePerSecond;
+    public const decimal OffHandCriticalBonusRagePerSecond = OffHandRagePerSecond;
 
     public static AutoAttackDefinition CreateOneHandedMainHand(
         string key,

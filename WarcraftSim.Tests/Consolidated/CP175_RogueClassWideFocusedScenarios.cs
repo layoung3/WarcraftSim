@@ -172,10 +172,13 @@ public sealed partial class Cp175RogueClassWideExecution
         Assert.DoesNotContain("ClassWide",System.Text.Json.JsonSerializer.Serialize(legacy));
         Assert.Equal("fixed-configured-priority-no-custom-rotation",legacy.RotationPreviewScope);
     }
-    [Fact]
-    public void RealSharedEquipmentBuffUpdatesLiveWeaponAndPoisonDamageThenReversesExactly()
+    [Theory]
+    [InlineData("dagger", 17)]
+    [InlineData("sword", 24)]
+    public void RealSharedEquipmentBuffUpdatesLiveWeaponAndPoisonDamageThenReversesExactly(string weapon, int normalizedTenths)
     {
         var r=Request();r.UseInstantPoison=true;r.MainHandPoison="instant";r.Tuning.InstantPoisonChancePercent=100;
+        r.MainHandWeaponType = weapon;
         var h=new Harness(r,4);
         var effect=new ForeverExecutableEquipmentEffect { Key="synthetic-ap-lifetime",ItemId=999999,
             Kind="on-use",Trigger="manual",Modeled=true,AutoUse=true,DurationSeconds=2,CooldownSeconds=100,
@@ -184,7 +187,9 @@ public sealed partial class Cp175RogueClassWideExecution
         var equipment=new ForeverEquipmentEffectProcessor(new(),"rogue","target",h.Auras,h.Executor,42,
             explicitBindings:[new("trinket1",effect)],classKey:"rogue",onStatDelta:(ctx,actor,delta)=>apply.Invoke(null,[ctx,actor,delta]));
         h.Extra.Add(equipment);h.At(0,()=>h.Cast("sinister-strike"));h.At(3,()=>h.Cast("sinister-strike"));h.Run();
-        Assert.Equal(183.714285714m,Math.Round(h.Damage("sinister-strike")[0].Amount!.Value,9));
+        // Sinister Strike normalizes the 110 live AP from Strength and melee AP.
+        var expected = 100m + 68m + 110m * (normalizedTenths / 10m) / 14m;
+        Assert.Equal(expected, h.Damage("sinister-strike")[0].Amount!.Value, 9);
         Assert.Equal(168m,h.Damage("sinister-strike")[1].Amount);
         Assert.Equal(91.1m,h.Damage("instant-poison")[0].Amount);Assert.Equal(90m,h.Damage("instant-poison")[1].Amount);
         Assert.Equal(0,h.Actor.Stats.Get("attack-power"));Assert.Equal(0,h.Actor.Stats.Get("melee-attack-power"));

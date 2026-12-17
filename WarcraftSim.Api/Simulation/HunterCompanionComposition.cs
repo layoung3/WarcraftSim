@@ -16,6 +16,20 @@ namespace WarcraftSim.Api.Simulation;
 /// </summary>
 public static class HunterCompanionComposition
 {
+    // EV-0280. Happy pets gain 25% on all attacks. Hunter Pet Scaling
+    // 415429 reduces auto swings only, independently of the family bonus.
+    internal static decimal PetDamageFactor(string abilityKey) =>
+        abilityKey == "pet-melee" ? 1.25m * .83m : 1.25m;
+
+    internal static CombatRollResult PetSwingResult(SimulationContext context, int levelDifference)
+    {
+        // Level 60 pets attacking a raid boss at 300 skill. Apply only to
+        // white swings that survived avoidance and guaranteed crits.
+        if (levelDifference == 3 && context.Random.NextDouble() < .40)
+            return CombatRollResult.Glancing(.55m + .20m * (decimal)context.Random.NextDouble());
+        return CombatRollResult.Hit();
+    }
+
     public static SimulationActorState Create(SimulationContext context,
         SimulationActorState hunter,ForeverHunterPetFamily family,
         ForeverBeastMasteryHunterTuning tuning,int enduranceRank=0,int disciplineRank=0)
@@ -162,7 +176,7 @@ public static class HunterCompanionComposition
         if(effect.CanBeDodged && (decimal)context.Random.NextDouble()*100m<
             Math.Max(0m,tuning.PetAvoidancePercent-expertiseDodge))
             return CombatRollResult.Dodge();
-        if(effect.CanBeParried && (decimal)context.Random.NextDouble()*100m<
+        if(!tuning.PetAttacksFromBehind && effect.CanBeParried && (decimal)context.Random.NextDouble()*100m<
             Math.Max(0m,tuning.PetAvoidancePercent-expertiseParry))
             return CombatRollResult.Parry();
         var crit=Math.Max(owner?.Stats.Get("ranged-critical-chance-percent") ??
@@ -173,7 +187,8 @@ public static class HunterCompanionComposition
             (owner?.Stats.Get("hunter-pet-intimidation-armed") is >0m ? 100m : 0m);
         if(effect.CanCrit && (decimal)context.Random.NextDouble()*100m<Math.Clamp(crit,0m,100m))
             return CombatRollResult.Critical(2m);
-        return CombatRollResult.Hit();
+        return effect.Key == "pet-melee-impact"
+            ? PetSwingResult(context, target.Level - pet.Level) : CombatRollResult.Hit();
     }
 }
 

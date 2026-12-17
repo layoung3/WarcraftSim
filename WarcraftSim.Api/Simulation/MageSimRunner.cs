@@ -188,7 +188,12 @@ public sealed class MageSimRunner
         var revelation = new CasterRevelation(mage,auraManager,request.Character.Equipment.Items
             .Any(item=>item.EnchantSpellId==CasterRevelation.EnchantId));
         var executor = new AbilityExecutor(auraManager, new MageRollResolver(request, state,scorchVulnerability,revelation),
-            new MageNoMitigation(),absorbManager:absorbs,abilityTimingProvider: timing);
+            new MageNoMitigation(),absorbManager:absorbs,abilityTimingProvider: timing,
+            // A same-timestamp decision must see the preceding cast's mana
+            // payment, restored costs and charge generation.
+            completionOrderedAbilityKeys: new HashSet<string> {
+                "arcane-blast", "arcane-wrath", "frostbolt", "fireball", "scorch", "pyroblast", "frostfire-bolt"
+            });
         var manaShield=new MageManaShieldAbsorption(mage,absorbs,request.Talents.Rank("arcane-shielding"));
         var incoming = new ScriptedCasterIncomingDamageProcessor(mage,boss,absorbs,
             request.IncomingDamageAtSeconds,request.IncomingDamageAmount,
@@ -456,7 +461,6 @@ public sealed class MageSimRunner
             var frost = ev.SchoolKey == "frost" || ev.AbilityKey == "frostfire-bolt";
             var modifier = frost ? 1m - .10m * request.Talents.Rank("frost-channeling") : 1m;
             // Provisional 70707: Arcane Subtlety -15% threat per rank for Arcane spells.
-            // All-school resistance reduction requires a verified resist resolver.
             if(ev.SchoolKey=="arcane") modifier*=1m-.15m*request.Talents.Rank("arcane-subtlety");
             // Burning Soul reduces Fire threat by 10/20/30%.
             if(ev.SchoolKey=="fire" || ev.AbilityKey=="frostfire-bolt")
@@ -549,6 +553,19 @@ public sealed class MageSimRunner
                 2m*request.Talents.Rank("precision"));
             if (effect.CanMiss && (decimal)context.Random.NextDouble() * 100m >= hitChance)
                 return CombatRollResult.Miss();
+            // Arcane Subtlety (11210) supplies all-school piercing. EV-0142
+            // keeps full resistance rolls on Pyroblast and Frostfire ticks.
+            if (ability.ClassKey == "mage" && source.TeamKey != target.TeamKey &&
+                ability.Key != "mage-ignite" &&
+                (deliveryType != CombatEffectDeliveryType.Periodic ||
+                 ability.Key is "pyroblast" or "frostfire-bolt"))
+            {
+                var piercing = request.Talents.Rank("arcane-subtlety") switch
+                {
+                    1 => 8m, 2 => 15m, _ => 0m
+                };
+                fireVulnerability *= CasterSpellPiercing.RollMultiplier(context, source, piercing);
+            }
             var crit = request.SpellCritPercent + source.Stats.Get("spell-critical-chance-percent") +
                 effect.BonusCriticalChancePercent + request.Talents.Rank("arcane-instability");
             if (ability.ClassKey=="mage" && context.GetHealthPercentForConditions(target)<25m)
@@ -924,7 +941,14 @@ public sealed class MageSimRunner
                         // charge before Blast damage. Re-read current Intellect
                         // even if it changed since the last charge was gained.
                         var charges = ArcaneStacksAt(launch);
-                        if (ev.AbilityKey == "arcane-blast") charges = Math.Min(4, charges + 1);
+                        if (ev.AbilityKey == "arcane-blast")
+                        {
+                            // Affordability used the start price. Payment at
+                            // completion sees expirations before the new stack.
+                            if (charges != _arcaneStacks && castAbility.Definition.ResourceCosts.Count > 0)
+                                castAbility.Definition.ResourceCosts[0].Amount = ArcaneBlastCost(charges);
+                            charges = Math.Min(4, charges + 1);
+                        }
                         var bonus = ChargePower(charges);
                         decimal potionPower = ElementalPurgingUntil > 0m && launch < ElementalPurgingUntil ? 105m : 0m;
                         foreach (var aura in _actor.ActiveAuras)
@@ -1023,7 +1047,18 @@ public sealed class MageSimRunner
                     if (ev.AbilityKey == "arcane-missiles") _barrageCastPending = false;
                     if (ev.AbilityKey == "arcane-blast")
                     {
-                        if (_arcaneStacks == 0) _arcaneExpires = context.CurrentTimeSeconds + 18m;
+                        if (_arcaneStacks == 0)
+                        {
+                            _arcaneExpires = context.CurrentTimeSeconds + 18m;
+                            // An idle Mage can afford an uncharged Blast before
+                            // the forecast for a fully charged Blast comes due.
+                            if (_arcaneExpires < context.Options.DurationSeconds)
+                                context.ScheduleEvent(new CombatEvent
+                                {
+                                    TimeSeconds = _arcaneExpires, Type = CombatEventType.RotationDecision,
+                                    SourceActorKey = _actor.Key, EffectKey = "arcane-charge-expiry", IsInternal = true
+                                });
+                        }
                         _arcaneStacks = Math.Min(4, _arcaneStacks + 1);
                         PeakArcaneStacks = Math.Max(PeakArcaneStacks,_arcaneStacks);
                         PeakArcaneBonus = Math.Max(PeakArcaneBonus,ChargePower(_arcaneStacks));
@@ -1122,7 +1157,7 @@ public sealed class MageSimRunner
                         ev.Amount is >0m && ev.TargetActorKey is not null &&
                         context.GetActor(ev.TargetActorKey) is { TeamKey:"enemy" } &&
                         ((!ev.IsPeriodic && !ev.IsChannelTick &&
-                            ev.AbilityKey is ("frostbolt" or "frost-blast" or "frostfire-bolt")) ||
+                            ev.AbilityKey is ("frostbolt" or "frost-blast" or "frostfire-bolt" or "cone-of-cold")) ||
                          (ev.AbilityKey=="blizzard" && ev.IsChannelTick &&
                             _r.Talents.Rank("improved-blizzard")>0));
                     if (chillApplied)
@@ -1287,11 +1322,12 @@ public sealed class MageSimRunner
         {
             if (IsSpellCastInProgress("arcane-blast") ||
                 !_actor.Abilities.TryGetValue("arcane-blast", out var s) || s.Definition.ResourceCosts.Count==0) return;
-            s.Definition.ResourceCosts[0].Amount = _clearcasting ? 0m :
-                _r.Tuning.ArcaneBlastMana *
-                (1m + _arcaneStacks * _r.Tuning.ArcaneBlastExtraManaPerStackPercent / 100m)*
-                (_arcanePower ? 1.30m : 1m);
+            s.Definition.ResourceCosts[0].Amount = ArcaneBlastCost(_arcaneStacks);
         }
+        private decimal ArcaneBlastCost(int charges) => _clearcasting ? 0m :
+            _r.Tuning.ArcaneBlastMana *
+            (1m + charges * _r.Tuning.ArcaneBlastExtraManaPerStackPercent / 100m) *
+            (_arcanePower ? 1.30m : 1m);
         private void RefreshMissilesCost()
         {
             if (IsSpellCastInProgress("arcane-missiles") ||

@@ -205,6 +205,7 @@ public sealed class MarksmanshipHunterSimRunner
         var marksmanship = new HunterReactiveProcessor("hunter", hunter, t, talents,
             request.PetTalents.Rank("deadly-aspects"),aura);
         var aspects = new HunterAspectProcessor(hunter, aura);
+        HunterProjectileTiming.Configure(hunter, request.ProjectileDistanceYards);
         var executor = new AbilityExecutor(aura, new HunterRolls(t, talents, marksmanship, petTuning,request.PetTalents,request.SurvivalTalents),
             new HunterArmor(t.TargetArmor, marksmanship, talents, family,request.PetTalents,
                 request.TargetIsTracked,request.SurvivalTalents.Rank("improved-tracking")));
@@ -324,7 +325,7 @@ public sealed class MarksmanshipHunterSimRunner
                 },hunter.Key,"hunter-melee-stance","controlled-melee-engagement");
             if(!auto.Start(started,"hunter","target",
                 request.UseMeleeAuto?meleeAuto:autoShot,
-                request.UseMeleeAuto?0m:.5m))
+                request.UseMeleeAuto ? 0m : HunterProjectileTiming.FirstAutoImpact(request.ProjectileDistanceYards)))
                 throw new InvalidOperationException("Hunter auto attack did not start.");
             parry.Start(started);
             petRuntime?.Start(started,executor);
@@ -556,7 +557,7 @@ public sealed class MarksmanshipHunterSimRunner
             if(source.Key=="hunter" && tracked && improvedTrackingRank>0)
                 rawAmount*=1m+.01m*improvedTrackingRank;
             if(source.Key=="hunter-pet" && petFamily is not null)
-                rawAmount*=(1m+petFamily.DamageModifier)*
+                rawAmount*=HunterCompanionComposition.PetDamageFactor(ability.Key)*(1m+petFamily.DamageModifier)*
                     (1m+.03m*petTalents.Rank("unleashed-fury"));
             if(source.Key=="hunter-pet" &&
                source.ActiveAuras.Any(a=>a.Definition.Key=="bestial-wrath" &&

@@ -11,10 +11,18 @@ public sealed class ForeverMageTrinketTests
             ItemId=id,SlotKey=$"trinket{index+1}"
         }).ToList() };
 
-    private static MageSimResponse Sim(CharacterEquipmentLoadout gear,int seed=42)
+    private static MageSimResponse Sim(CharacterEquipmentLoadout gear,int seed=42, bool isolateSpellPower=false)
     {
         var request=MageSimRequest.CreatePreset("fire");
         request.Character.Equipment=gear;
+        if (isolateSpellPower)
+        {
+            // Penetration changes the RNG sequence. Compare identical casts
+            // without crit-dependent procs, mana starvation or cooldowns.
+            request.Talents = new();
+            request.CustomPriority = ["scorch"];
+            request.Character.BaseStats.Set("mp5", 1000);
+        }
         request.Seed=seed;
         request.CaptureTimeline=true;
         request.DurationSeconds=75;
@@ -47,8 +55,8 @@ public sealed class ForeverMageTrinketTests
     [InlineData(21473,"obsidian-insight")]
     public void SharedTrinketLockoutDelaysDamageBuff(int id,string key)
     {
-        var sim=Sim(Gear(13968,id));
-        Assert.True(sim.DamageDone>Sim(Gear(13968)).DamageDone);
+        var sim=Sim(Gear(13968,id), isolateSpellPower:true);
+        Assert.True(sim.DamageDone>Sim(Gear(13968), isolateSpellPower:true).DamageDone);
         Assert.Equal(20,sim.Run.CustomMetrics["equipment-eye-of-the-beast@trinket1-uptime-seconds"]);
         Assert.Equal(30,sim.Run.CustomMetrics[$"equipment-{key}@trinket2-uptime-seconds"]);
         var applied=Assert.Single(sim.Run.Timeline,e=>e.EffectKey==key+"@trinket2" &&

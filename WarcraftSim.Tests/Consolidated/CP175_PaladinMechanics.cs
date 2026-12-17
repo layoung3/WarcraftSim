@@ -25,6 +25,23 @@ public sealed partial class Cp175PaladinMechanics
         DurationSeconds=16m,CustomPriority=["holy-strike"],Seed=31175
     };
 
+    [Fact]
+    public void BossGlancesUseTheWhiteTableAndManualOverridesRemainDeterministic()
+    {
+        var request = Request();
+        request.DurationSeconds = 180m;
+        request.UseAutoAttacks = true;
+        var manual = Events(Run(request), "main-hand-auto");
+        Assert.NotEmpty(manual);
+        Assert.All(manual, swing => Assert.Equal("hit", swing.ResultKey));
+        request.UseManualCombatAssumptions = false;
+        var automatic = Run(request);
+        var swings = Events(automatic, "main-hand-auto");
+        Assert.Contains(swings, swing => swing.ResultKey == CombatResultTypes.Glancing);
+        Assert.All(swings.Where(e => e.Amount > 0), swing => Assert.Equal("physical", swing.SchoolKey));
+        Assert.DoesNotContain(Events(automatic, "holy-strike"), e => e.ResultKey == CombatResultTypes.Glancing);
+    }
+
     private static ForeverPaladinTalents Allocation(params (string Key,int Rank)[] selected)
     {
         var explicitKeys=selected.Select(x=>x.Key).ToHashSet(StringComparer.Ordinal);

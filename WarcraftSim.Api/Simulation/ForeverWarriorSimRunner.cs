@@ -21,6 +21,7 @@ namespace WarcraftSim.Api.Simulation;
 /// </summary>
 public sealed class ForeverWarriorSimRunner
 {
+    private const decimal Level60BaseHealth = 1689m;
     private const string WarriorKey = "warrior";
     private const string TargetKey = "target";
     private const string MainHandAutoKey = "main-hand-auto";
@@ -62,7 +63,7 @@ public sealed class ForeverWarriorSimRunner
             // Classic-derived 60 Warrior HP model; recalculated after gear and buffs.
             // Keep base 1,689 HP + Stamina (first 20 grant 1 HP each).
             var stamina = effectiveStats.Get("stamina");
-            configured.MaximumHealth = 1689m + Math.Min(20m, stamina) +
+            configured.MaximumHealth = Level60BaseHealth + Math.Min(20m, stamina) +
                 Math.Max(0m, stamina - 20m) * 10m;
         }
         configured.MaximumHealth += effectiveStats.Get("health");
@@ -250,7 +251,7 @@ public sealed class ForeverWarriorSimRunner
         if (configured.StatSourceMode == "race-base")
         {
             var stamina = effectiveStats.Get("stamina");
-            configured.MaximumHealth = 1689m + Math.Min(20m, stamina) +
+            configured.MaximumHealth = Level60BaseHealth + Math.Min(20m, stamina) +
                 Math.Max(0m, stamina - 20m) * 10m;
         }
         configured.MaximumHealth += effectiveStats.Get("health");
@@ -854,8 +855,10 @@ public sealed class ForeverWarriorSimRunner
             if (!autoProcessor.Start(started, WarriorKey, TargetKey, mainHand,
                     request.ImmediateOpeningSwing ? request.OpeningAutoAttackSeconds : null))
                 throw new InvalidOperationException("Could not start the main-hand attack stream.");
+            // WoWSims Forever resetOffHandSwing starts the off hand halfway
+            // through its weapon cycle. Keep legacy full-delay pulls unchanged.
             if (offHand is not null && !autoProcessor.Start(started, WarriorKey, TargetKey, offHand,
-                    request.ImmediateOpeningSwing ? request.OpeningAutoAttackSeconds : null))
+                    request.ImmediateOpeningSwing ? request.OpeningAutoAttackSeconds + request.OffHandSpeedSeconds / 2m : null))
                 throw new InvalidOperationException("Could not start the off-hand attack stream.");
             if (request.TalentMode == "tree" &&
                 ForeverWarriorTalentCatalog.Rank(request, "anger-management") > 0)
@@ -1028,8 +1031,9 @@ public sealed class ForeverWarriorSimRunner
                 AbilityKey = "revenge", DodgeWindowSeconds = 5m
             });
         }
+        // Bloodrage uses class base health, before stamina or equipment.
         if (request.UseBloodrage)
-            warrior.AddAbility(ForeverBloodrageFactory.Create(request.MaximumHealth,
+            warrior.AddAbility(ForeverBloodrageFactory.Create(Level60BaseHealth,
                 rageGenerationMultiplier: request.TalentMode == "tree"
                     ? 1m + 0.25m * ForeverWarriorTalentCatalog.Rank(request, "improved-bloodrage") : 1m));
         // Arms uses Battle-only attacks (Rend, Overpower, Spearing Strike)
@@ -1256,6 +1260,31 @@ public sealed class ForeverWarriorSimRunner
         return definition;
     }
 
+    private static RotationEntry AutomaticBloodrage(WarriorSimRequest request, int priority)
+    {
+        // Base-health costs can exceed the remaining health of a wounded
+        // Warrior or the entire health pool of a manual test character.
+        var healthCost = Level60BaseHealth * ForeverBloodrageFactory.HealthCostPercentOfBaseHealth / 100m;
+        return new RotationEntry
+        {
+            Priority = priority, AbilityKey = ForeverBloodrageFactory.AbilityKey,
+            Conditions =
+            [
+                new RotationConditionDefinition
+                {
+                    ConditionType = RotationConditionTypes.SourceResourceCurrent, Key = "rage",
+                    ComparisonOperator = RotationComparisonOperators.LessThanOrEqual, Value = 30m
+                },
+                new RotationConditionDefinition
+                {
+                    ConditionType = RotationConditionTypes.SourceHealthPercent,
+                    ComparisonOperator = RotationComparisonOperators.GreaterThan,
+                    Value = request.MaximumHealth <= healthCost ? 100m : healthCost * 100m / request.MaximumHealth
+                }
+            ]
+        };
+    }
+
     private static RotationProfile BuildProtectionRotation(WarriorSimRequest request)
     {
         var result = new RotationProfile
@@ -1270,15 +1299,7 @@ public sealed class ForeverWarriorSimRunner
             result.Entries.Add(new RotationEntry { Priority = ++p, AbilityKey = "shield-slam" });
         result.Entries.Add(new RotationEntry { Priority = ++p, AbilityKey = "revenge" });
         if (request.UseBloodrage)
-            result.Entries.Add(new RotationEntry
-            {
-                Priority = ++p, AbilityKey = "bloodrage",
-                Conditions = [new RotationConditionDefinition
-                {
-                    ConditionType = RotationConditionTypes.SourceResourceCurrent, Key = "rage",
-                    ComparisonOperator = RotationComparisonOperators.LessThanOrEqual, Value = 30m
-                }]
-            });
+            result.Entries.Add(AutomaticBloodrage(request, ++p));
         if (request.UseHeroicStrike)
             result.Entries.Add(new RotationEntry
             {
@@ -1308,19 +1329,7 @@ public sealed class ForeverWarriorSimRunner
         };
         var priority = 0;
         if (request.UseBloodrage)
-            rotation.Entries.Add(new RotationEntry
-            {
-                Priority = ++priority, AbilityKey = ForeverBloodrageFactory.AbilityKey,
-                Conditions =
-                [
-                    new RotationConditionDefinition
-                    {
-                        ConditionType = RotationConditionTypes.SourceResourceCurrent,
-                        Key = "rage", ComparisonOperator = RotationComparisonOperators.LessThanOrEqual,
-                        Value = 30m
-                    }
-                ]
-            });
+            rotation.Entries.Add(AutomaticBloodrage(request, ++priority));
         if (request.TalentMode == "tree" && request.AdditionalTargets.Count > 0 &&
             ForeverWarriorTalentCatalog.Rank(request, "sweeping-strikes") > 0)
             rotation.Entries.Add(new RotationEntry

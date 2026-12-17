@@ -114,7 +114,7 @@ public sealed class Cp157MarksmanshipAndRosterSmokeTests
         var starts = result.Run.Timeline.Where(e => e.Type == CombatEventType.AbilityCastStarted &&
             (e.AbilityKey is "aimed-shot" or "multi-shot")).OrderBy(e => e.TimeSeconds).ToArray();
         for (var i = 1; i < starts.Length; i++)
-            Assert.True(starts[i].TimeSeconds - starts[i - 1].TimeSeconds >= 6m);
+            Assert.True(starts[i].TimeSeconds >= starts[i - 1].TimeSeconds + 6m);
     }
 
     [Fact]

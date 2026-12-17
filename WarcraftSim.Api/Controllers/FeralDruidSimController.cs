@@ -10,7 +10,10 @@ public sealed class FeralDruidSimController : ControllerBase
 {
     [HttpGet("defaults")]
     public ActionResult<FeralDruidSimRequest> Defaults([FromQuery] string role = "cat") =>
-        Ok(new FeralDruidSimRequest { Role = role });
+        Ok(new FeralDruidSimRequest {
+            Role = role, Tuning = role == "cat"
+                ? WarcraftSim.Data.Forever.Druid.ForeverFeralDruidTuning.CurrentCat() : new()
+        });
 
     [HttpPost("run")]
     public async Task<ActionResult<FeralDruidSimResponse>> Run(

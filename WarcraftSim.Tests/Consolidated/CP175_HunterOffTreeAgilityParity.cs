@@ -112,7 +112,7 @@ public sealed class Cp175HunterOffTreeAgilityParity
             talentedOwner.Amount!.Value-baseOwner.Amount!.Value);
         var basePet=FirstDamage(removed,"hunter-pet","pet-melee");
         var talentedPet=FirstDamage(ranked,"hunter-pet","pet-melee");
-        Assert.Equal(66m*.10m*2m/14m*2m,
+        Assert.Equal(66m*.10m*2m/14m*2m*1.25m*.83m,
             talentedPet.Amount!.Value-basePet.Amount!.Value,24);
         Assert.Equal(ranked.Timeline.Select(x=>(x.TimeSeconds,x.Type,x.AbilityKey,x.Amount,x.IsCritical)),
             replay.Timeline.Select(x=>(x.TimeSeconds,x.Type,x.AbilityKey,x.Amount,x.IsCritical)));

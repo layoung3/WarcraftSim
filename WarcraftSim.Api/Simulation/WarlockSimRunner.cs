@@ -298,7 +298,10 @@ public sealed class WarlockSimRunner
         var absorbs=new AbsorbManager();
         var executor = new AbilityExecutor(auras, rolls,
             new RulesetDamageMitigationResolver(physicalRules),
-            absorbManager:absorbs,abilityTimingProvider: new ForeverEquipmentCastHasteTimingProvider(nightfall));
+            absorbManager:absorbs,abilityTimingProvider: new ForeverEquipmentCastHasteTimingProvider(nightfall),
+            // Wait for the new aura before a simultaneous decision tests
+            // Immolate's missing-aura condition, including after a miss.
+            completionOrderedAbilityKeys: new HashSet<string> { "immolate" });
         var incoming=new ScriptedCasterIncomingDamageProcessor(warlock,boss,absorbs,
             request.IncomingDamageAtSeconds,request.IncomingDamageAmount,
             request.IncomingDamageSchool,redirectDamage:(ctx,rawIncoming) => {
@@ -368,7 +371,8 @@ public sealed class WarlockSimRunner
             spiritRate, Math.Max(0m, stats.Get("mp5")), 0m,
             HarvestCastingFraction, HarvestMultiplier,
             () => request.Tuning.ManaRegenerationPerSecond.HasValue ? 0m :
-                ForeverWarlockDpsSpellbook.SpiritManaPerSecond(warlock.Stats.Get("spirit")) - spiritRate);
+                ForeverWarlockDpsSpellbook.SpiritManaPerSecond(warlock.Stats.Get("spirit")) - spiritRate)
+            { SuppressDuringPaidChannels = true };
         var soulHarvest=new WarlockSoulHarvestProcessor(
             auras,request.Talents.Rank("soul-harvest"),request.TargetYieldsSoulShard);
         var auto = new AutoAttackProcessor(executor);
@@ -620,6 +624,11 @@ public sealed class WarlockSimRunner
             request.Talents.Rank("suppression") + source.Stats.Get("spell-hit-percent") +
             source.Stats.Get("spell-hit-chance-percent"));
 
+    // Command (20575) affects a permanent demon, including its Brand triggers.
+    internal static decimal PermanentDemonMultiplier(WarlockSimRequest request) =>
+        (1m + .02m * request.Talents.Rank("unholy-power")) *
+        (string.Equals(request.Character.Race, "orc", StringComparison.OrdinalIgnoreCase) ? 1.05m : 1m);
+
     private sealed class WarlockRollResolver(WarlockSimRequest request,Func<bool> petActive,
         Func<string?> sacrificedFamily,Func<string> activeDemonType,
         RulesetCombatRollResolver physicalRolls) : ICombatRollResolver
@@ -660,7 +669,7 @@ public sealed class WarlockSimRunner
                 var owner=context.GetActor("warlock");
                 var inheritedMeleeBonus=owner is null ? 0m :
                     ForeverCompanionHitInheritance.WarlockMeleeBonus(
-                        ForeverCompanionHitInheritance.OwnerSpellHitBonus(owner));
+                        ForeverCompanionHitInheritance.OwnerSpellHitBonus(owner) + request.Talents.Rank("suppression"));
                 var inherited=request.PetMeleeHitPercent is { } forced
                     ? forced-ForeverCompanionHitInheritance.CreatureMeleeBaseHit(
                         source.Level,target.Level)
@@ -687,7 +696,7 @@ public sealed class WarlockSimRunner
                 // it Infernal/Doomguard melee incorrectly inherited Unholy.
                 if(attackingFamily is ("imp" or "voidwalker" or "succubus" or
                                        "incubus" or "felhunter"))
-                    meleeBonus*=1m+.02m*request.Talents.Rank("unholy-power");
+                    meleeBonus *= PermanentDemonMultiplier(request);
                 if(HasCurseOfElements(target,context.CurrentTimeSeconds,effect.SchoolKey)) meleeBonus*=1.10m;
                 return new CombatRollResult{
                     Landed=true,IsCritical=melee.IsCritical,ResultKey=melee.ResultKey,
@@ -698,7 +707,7 @@ public sealed class WarlockSimRunner
             var demonSpell=pet && effect.ResolutionType==CombatResolutionTypes.Spell;
             var ownerActor=pet?context.GetActor("warlock"):null;
             var spellBonus=ownerActor is null?0m:
-                ForeverCompanionHitInheritance.OwnerSpellHitBonus(ownerActor);
+                ForeverCompanionHitInheritance.OwnerSpellHitBonus(ownerActor) + request.Talents.Rank("suppression");
             var petHit=pet
                 ? demonSpell
                     ? request.DemonTuning.DemonSpellHitPercent ??
@@ -760,7 +769,7 @@ public sealed class WarlockSimRunner
                 request.ReplacementDemonType : request.PetType;
             if(pet && sourceFamily is ("imp" or "voidwalker" or "succubus" or
                                       "incubus" or "felhunter"))
-                bonus*=1m+.02m*request.Talents.Rank("unholy-power");
+                bonus *= PermanentDemonMultiplier(request);
             var sacrificed=sacrificedFamily();
             if(!pet && (sacrificed=="imp" && effect.SchoolKey=="shadow" ||
                 sacrificed is "succubus" or "incubus" && effect.SchoolKey=="fire"))

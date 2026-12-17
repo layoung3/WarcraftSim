@@ -207,6 +207,7 @@ public sealed class FeralDruidSimRunner
             MaximumHealth = p.Derived.Health, MaximumMana = p.Derived.Mana,
             InitialShiftManaCost = p.FormState.ShiftManaCost,
             ManaAfterInitialShift = p.Derived.Mana - p.FormState.ShiftManaCost,
+            StartingEnergy = p.Cat && p.EffectiveTuning.UseCurrentCatRanks ? 100m : 0m,
             StartingRage = p.Cat ? 0m : 20m,
             Abilities = p.Abilities, ConfiguredRotation = p.Rotation
         };
@@ -230,7 +231,7 @@ public sealed class FeralDruidSimRunner
             TeamKey = "raid", Level = ActorLevel, MaximumHealth = derived.Health };
         druid.InitializeHealth(derived.Health);
         druid.AddResource(new ResourceState("mana", derived.Mana, derived.Mana));
-        druid.AddResource(new ResourceState("energy", 100m, cat ? 0m : 0m));
+        druid.AddResource(new ResourceState("energy", 100m, cat && effectiveTuning.UseCurrentCatRanks ? 100m : 0m));
         druid.AddResource(new ResourceState("rage", 100m, cat ? 0m : 20m));
         if(request.EnableBossAttacks)
             ForeverDruidDamageTakenRageFactory.Configure(druid,
@@ -250,7 +251,7 @@ public sealed class FeralDruidSimRunner
         var rotation = prepared.Rotation;
         var auras = new AuraManager();
         FeralDruidCombatProcessor? mechanics = null;
-        var rolls = new FeralRolls(request, () => mechanics);
+        var rolls = new FeralRolls(request, effectiveTuning, () => mechanics);
         var executor = new AbilityExecutor(auras, rolls,
             new FeralArmorMitigation(request.TargetArmor, effectiveTuning));
         var auto = new AutoAttackProcessor(executor);
@@ -262,8 +263,8 @@ public sealed class FeralDruidSimRunner
                 TargetType = AbilityTargetTypes.Enemy, SchoolKey = "physical",
                 ResolutionType = CombatResolutionTypes.Melee, WeaponHandKey = WeaponHandKeys.MainHand,
                 CanMiss = true, CanCrit = true,
-                MinimumValue = ForeverDruidFormState.WeaponDamage(request.Tuning.WeaponDps, activeForm),
-                MaximumValue = ForeverDruidFormState.WeaponDamage(request.Tuning.WeaponDps, activeForm)
+                MinimumValue = effectiveTuning.PawDamage(activeForm),
+                MaximumValue = effectiveTuning.PawDamage(activeForm)
             }
         };
         var attacks = AttackForForm(form);
@@ -303,8 +304,7 @@ public sealed class FeralDruidSimRunner
                 // reference for a given key. Mutate it only after stopping the
                 // previous swing, then start a fresh instance with new timing.
                 attacks.SwingIntervalSeconds = ForeverDruidFormState.SwingSeconds(destination);
-                var formWeaponDamage = ForeverDruidFormState.WeaponDamage(
-                    request.Tuning.WeaponDps, destination);
+                var formWeaponDamage = effectiveTuning.PawDamage(destination);
                 attacks.DamageEffect.MinimumValue = formWeaponDamage;
                 attacks.DamageEffect.MaximumValue = formWeaponDamage;
                 if (!auto.Start(started, druid.Key, "target", attacks))
@@ -400,7 +400,7 @@ public sealed class FeralDruidSimRunner
                     Key = "druid-prowl", Name = "Prowl", DurationSeconds = 3600m
                 }, druid.Key, "prowl", "opening-stealth");
             if (!(request.StartInProwl && cat) &&
-                !auto.Start(started, "druid", "target", attacks))
+                !auto.Start(started, "druid", "target", attacks, cat && effectiveTuning.UseCurrentCatRanks ? .01m : null))
                 throw new InvalidOperationException("Feral auto attack stream failed to start.");
             if (request.EnableBossAttacks)
                 for (var at = request.BossSwingSeconds; at < request.DurationSeconds;
@@ -482,7 +482,7 @@ public sealed class FeralDruidSimRunner
                 StringComparer.OrdinalIgnoreCase), Run = run
         };
     }
-    private sealed class FeralRolls(FeralDruidSimRequest request,
+    private sealed class FeralRolls(FeralDruidSimRequest request, ForeverFeralDruidTuning tuning,
         Func<FeralDruidCombatProcessor?> mechanics) : ICombatRollResolver
     {
         public CombatRollResult Resolve(SimulationContext context, SimulationActorState src,
@@ -500,8 +500,23 @@ public sealed class FeralDruidSimRunner
                  ability.Key == "ferocious-bite" && effect.Key == "bite-hit"))
                 mechanics()?.CaptureFinisher(context, src, target, ability);
             if (effect.ResolutionType == CombatResolutionTypes.AlwaysHits) return CombatRollResult.Hit();
+            if (request.Tuning.UseCurrentCatRanks && ability.Key == "feral-auto" &&
+                src.ActiveAuras.Any(a => a.Definition.Key == "druid-cat-form" && a.IsActiveAt(context.CurrentTimeSeconds)))
+            {
+                // One white attack table against a level 63 target, skill 300.
+                var roll = (decimal)context.Random.NextDouble() * 100m;
+                if (roll >= request.Tuning.MeleeHitPercent) return CombatRollResult.Miss();
+                if (roll < 40m) return CombatRollResult.Glancing(.65m);
+                var crit = request.Tuning.MeleeCritPercent + request.Talents.Rank("sharpened-claws") * 3m +
+                    (request.Talents.Rank("leader-of-the-pack") > 0 ? 3m : 0m);
+                return roll < 40m + crit ? CombatRollResult.Critical(2m) : CombatRollResult.Hit();
+            }
             if (effect.CanMiss && (decimal)context.Random.NextDouble() * 100m >= request.Tuning.MeleeHitPercent)
+            {
+                if (request.Tuning.UseCurrentCatRanks && ability.Key is "claw" or "shred" or "rake" or "ravage" or "pounce")
+                    mechanics()?.RefundAvoidedBuilder(context, ability);
                 return CombatRollResult.Miss();
+            }
             // Historical pinned Druid tree: +3/+6 percentage points. Keep the
             // authored base and existing provisional periodic/auto roll scope.
             var critical = effect.CanCrit && (decimal)context.Random.NextDouble() * 100m <
@@ -511,6 +526,21 @@ public sealed class FeralDruidSimRunner
                  src.ActiveAuras.Any(a => a.Definition.Key == "druid-berserk" &&
                     a.IsActiveAt(context.CurrentTimeSeconds)) ? 100m : 0m);
             var multiplier = mechanics()?.DamageMultiplier(ability.Key, target.Key, delivery, context.CurrentResolvingAbilityExecutionId) ?? 1m;
+            if (tuning.UseCurrentCatRanks && ability.Key == "rip" && delivery == CombatEffectDeliveryType.Periodic)
+                multiplier = 19m + tuning.RipTickPerPoint * multiplier + .0114m * Math.Min(4m, multiplier) * tuning.AttackPower;
+            if (tuning.UseCurrentCatRanks && ability.Key == "ferocious-bite")
+            {
+                var pool = src.Resources["energy"];
+                var extra = pool.Current;
+                multiplier = 87m + (tuning.BitePerPoint + .037m * tuning.AttackPower) * multiplier + extra * 3.1m;
+                if (extra > 0 && pool.Spend(extra))
+                    context.ScheduleEvent(new CombatEvent {
+                        TimeSeconds = context.CurrentTimeSeconds, Type = CombatEventType.ResourceChanged,
+                        SourceActorKey = src.Key, TargetActorKey = src.Key, AbilityKey = ability.Key,
+                        AbilityExecutionId = context.CurrentResolvingAbilityExecutionId,
+                        ResourceKey = "energy", Amount = -extra, ResourceTotalAfter = pool.Current
+                    });
+            }
             // Rend and Tear increases animal-form melee damage to a bleeding
             // target. Rank magnitude remains provisional and centralized.
             if (request.Talents.Rank("rend-and-tear") > 0 &&
@@ -532,7 +562,7 @@ public sealed class FeralDruidSimRunner
             decimal rawAmount)
         {
             // Bleeds are unaffected by armor; apply only to direct physical hits.
-            if (armor <= 0m || effect.SchoolKey != "physical" ||
+            if (armor <= 0m || (tuning.UseCurrentCatRanks && ability.Key == "rake") || effect.SchoolKey != "physical" ||
                 effect.EffectType == AbilityEffectTypes.PeriodicDamage)
                 return DamageMitigationResult.Unmitigated(rawAmount);
             var faerie = target.ActiveAuras.Any(a => a.Definition.Key == "druid-faerie-fire" &&
@@ -581,6 +611,7 @@ internal sealed class FeralDruidCombatProcessor : ICombatEventProcessor
     private readonly Action<SimulationContext,string>? _retarget;
     private readonly Dictionary<Guid,(string Target,int Points,decimal PaidEnergy)> _pendingFinishers=[];
     private int _lastFinisherPoints;
+    private bool _poised;
     private decimal _nextOmen;
     public decimal FrenziedRegenerationHealing { get; private set; }
     private decimal _frenziedUntil;
@@ -606,6 +637,7 @@ internal sealed class FeralDruidCombatProcessor : ICombatEventProcessor
         Action<SimulationContext,string>? retarget=null)
     {
         _druid = druid; _request = request; _rotation = rotation; _form = form; _auras = auras;
+        _poised = request.Role == "cat" && request.Tuning.UseCurrentCatRanks;
         _shiftTo = shiftTo;
         _resumeAutoAfterOpener = resumeAutoAfterOpener;
         _recovery = recovery;
@@ -632,6 +664,14 @@ internal sealed class FeralDruidCombatProcessor : ICombatEventProcessor
             AbilityKey=ability,ResourceKey=resource,
             Amount=gained,ResourceTotalAfter=pool.Current
         });
+    }
+
+    public void RefundAvoidedBuilder(SimulationContext context, AbilityDefinition ability)
+    {
+        // Read the actual cost before Poised or Clearcasting is consumed.
+        var paid = ResourceAvailabilityCalculator.ResolveCombinedCosts(_druid, ability.ResourceCosts)?
+            .GetValueOrDefault("energy") ?? 0m;
+        Grant(context, "energy", paid * .80m, ability.Key + "-miss-refund");
     }
 
     public void CaptureFinisher(SimulationContext context, SimulationActorState source,
@@ -802,12 +842,16 @@ internal sealed class FeralDruidCombatProcessor : ICombatEventProcessor
                 a.IsActiveAt(context.CurrentTimeSeconds));
             foreach (var (abilityKey, cost) in _baseCosts)
                 _druid.Abilities[abilityKey].Definition.ResourceCosts[0].Amount =
-                    free && abilityKey is not "shifting-power" ? 0m : cost;
+                    free && abilityKey is not "shifting-power" ? 0m :
+                    _poised && _druid.Abilities[abilityKey].Definition.ResourceCosts[0].ResourceKey == "energy"
+                        ? Math.Max(0m, cost - 10m) : cost;
             return;
         }
             // Incoming Bear Rage is generated by the shared normalized
             // damage-taken resource processor, not a flat five-Rage preview.
         if (ev.SourceActorKey != _druid.Key) return;
+        if (ev.Type == CombatEventType.ResourceChanged && ev.ResourceKey == "energy" && ev.Amount < 0m)
+            _poised = false;
         if (ev.Type == CombatEventType.AbilityCastCompleted)
         {
             if (ev.AbilityKey is "rip" or "ferocious-bite" && ev.AbilityExecutionId is Guid fin &&

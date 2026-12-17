@@ -1,0 +1,21 @@
+siml 1
+spec mage
+talents "0502052001001-55500001230133031-003"
+settings:
+  race troll
+  distance_from_target 0
+  reaction_time 0ms
+gear:
+  bonus_stats(stats(spell_damage=700, intellect=178, spirit=79, mana=143, mp5=600, hit_rating=100, crit_rating=42))
+debuffs: curse_of_elements
+sim: iterations 10
+encounter:
+  duration 180
+  targets(id=31146, name="Raid Target", level=63, stats(health=10000000))
+priority:
+  cast pyroblast if not spell(pyroblast).is_casting and (aura(heating_up).num_stacks >= 3 or (aura(heating_up).num_stacks >= 2 and remaining_time <= 6s))
+  cast fire_blast
+  cast scorch if target.aura(fire_vulnerability).num_stacks < 5 or target.aura(fire_vulnerability).remaining_time < 6s
+  cast arcane_blast if not spell(arcane_blast).is_casting and (not aura(arcane_blast).is_active or aura(arcane_blast).remaining_time < 1.5s)
+  cast arcane_missiles if aura(missile_barrage).is_active
+  cast scorch

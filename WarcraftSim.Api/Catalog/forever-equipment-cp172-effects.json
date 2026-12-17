@@ -2100,7 +2100,7 @@
       "sharedCooldownGroup": "trinket-on-use",
       "sharedCooldownSeconds": 30,
       "autoUse": true,
-      "description": "+50 spell power and +100 spell penetration for 30s, 180s cooldown. Mage mitigation does not consume penetration yet."
+      "description": "+50 spell power and +100 spell penetration for 30s, 180s cooldown."
     },
     {
       "key": "warmth-of-forgiveness",

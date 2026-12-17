@@ -63,10 +63,10 @@ public sealed class Cp175F3D0HunterSourceAndCombatCertification
         Assert.Equal(162m,serpent.MinimumValue); // 135 x Improved Stings rank 3 1.20
         Assert.Equal(.06m,serpent.ScalingCoefficient);
         var aimed=Assert.Single(book,x=>x.Key=="aimed-shot").Effects.Single();
-        Assert.Equal(747.5m,aimed.MinimumValue); // (300 + 350) x Barrage rank 3
+        Assert.Equal((240m+350m+9m)*1.15m,aimed.MinimumValue);
         Assert.Equal(.23m,aimed.ScalingCoefficient);
         var sniper=Assert.Single(book,x=>x.Key=="sniper-shot").Effects.Single();
-        Assert.Equal(890m,sniper.MinimumValue); // Barrage does NOT affect Sniper
+        Assert.Equal(830m,sniper.MinimumValue); // Barrage does NOT affect Sniper
         Assert.Equal(.2m,sniper.ScalingCoefficient);
         Assert.Equal(100m,t.TrueshotAttackPower);
         var volley=Assert.Single(book,x=>x.Key=="volley").Effects.Single();
@@ -86,10 +86,10 @@ public sealed class Cp175F3D0HunterSourceAndCombatCertification
         var book=ForeverMarksmanshipHunterSpellbook.Create(
             talents,new ForeverMarksmanshipHunterTuning(),1000m,true);
         var scale=(decimal)multiplier;
-        Assert.Equal(650m*scale,Assert.Single(book,x=>x.Key=="aimed-shot").Effects.Single().MinimumValue);
-        Assert.Equal(300m*scale,Assert.Single(book,x=>x.Key=="multi-shot").Effects.Single().MinimumValue);
+        Assert.Equal(599m*scale,Assert.Single(book,x=>x.Key=="aimed-shot").Effects.Single().MinimumValue);
+        Assert.Equal(249m*scale,Assert.Single(book,x=>x.Key=="multi-shot").Effects.Single().MinimumValue);
         Assert.Equal(scale,Assert.Single(book,x=>x.Key=="volley").Effects.Single().DamageMultiplier);
-        Assert.Equal(890m,Assert.Single(book,x=>x.Key=="sniper-shot").Effects.Single().MinimumValue);
+        Assert.Equal(830m,Assert.Single(book,x=>x.Key=="sniper-shot").Effects.Single().MinimumValue);
     }
 
     [Fact]
@@ -104,7 +104,7 @@ public sealed class Cp175F3D0HunterSourceAndCombatCertification
             .Effects.Single(x=>x.Key=="serpent-tick");
         Assert.Equal(196m,arcane.MinimumValue);
         Assert.Equal(.105m,arcane.ScalingCoefficient);
-        Assert.Equal(590m,aimed.MinimumValue);
+        Assert.Equal(599m,aimed.MinimumValue);
         Assert.Equal(135m,serpent.MinimumValue);
         Assert.Equal(.05m,serpent.ScalingCoefficient);
         Assert.Equal("attack-power",serpent.ScalingStatKey);
@@ -127,9 +127,9 @@ public sealed class Cp175F3D0HunterSourceAndCombatCertification
         Assert.Equal(135m,serpent.MinimumValue);
         Assert.Equal(.05m,serpent.ScalingCoefficient);
         var aimed=Assert.Single(spells,x=>x.Key=="aimed-shot").Effects.Single();
-        Assert.Equal(t.RangedWeaponMinDamage+350m,aimed.MinimumValue);
+        Assert.Equal(t.RangedWeaponMinDamage+359m,aimed.MinimumValue);
         Assert.Equal("hunter-ranged-attack-power",aimed.ScalingStatKey);
-        Assert.Equal(t.RangedWeaponSpeedSeconds/14m,aimed.ScalingCoefficient);
+        Assert.Equal(.2m,aimed.ScalingCoefficient);
         var traps=spells.Where(x=>x.Key is ("immolation-trap" or "explosive-trap" or
             "frost-trap" or "freezing-trap")).ToArray();
         Assert.Equal(4,traps.Length);

@@ -1,0 +1,19 @@
+siml 1
+spec dps_warrior
+talents "-000000000000000001-"
+settings:
+  race human
+  distance_from_target 0
+  default_stance berserker
+  starting_rage 0
+  reaction_time 0ms
+gear:
+  main_hand  `{"id":1640}`
+  bonus_stats(stats(attack_power=800, hit_rating=100, crit_rating=140))
+sim: iterations 500
+encounter:
+  duration 180
+  targets(id=31146, name="Raid Target", level=63, stats(health=10000000, armor=3500))
+priority:
+  cast bloodthirst
+  cast whirlwind

@@ -22,6 +22,10 @@ public sealed class FiveSecondManaRegenerationProcessor : ICombatEventProcessor
     // Optional external talent buff that increases the Spirit regeneration
     // rate itself, rather than the fraction retained while casting.
     private readonly Func<decimal>? _spiritRegenMultiplier;
+    // Opt-in for classes whose paid channels retain the casting rate past 5s.
+    public bool SuppressDuringPaidChannels { get; init; }
+    private Guid? _paidChannel;
+    private string? _lastPaidAbility;
     private decimal _lastSpendAt = decimal.MinValue;
 
     public FiveSecondManaRegenerationProcessor(string actorKey, decimal spiritRegenPerSecond,
@@ -62,7 +66,7 @@ public sealed class FiveSecondManaRegenerationProcessor : ICombatEventProcessor
         var mana = context.GetActor(_actorKey)?.Resources.GetValueOrDefault("mana");
         if (mana is null) return;
         mana.AdvanceTo(context.CurrentTimeSeconds);
-        var insideFiveSecondRule = context.CurrentTimeSeconds < _lastSpendAt + 5m;
+        var insideFiveSecondRule = _paidChannel.HasValue || context.CurrentTimeSeconds < _lastSpendAt + 5m;
         var fraction = insideFiveSecondRule
             ? Math.Clamp(_castingSpiritFraction +
                 (_additionalCastingSpiritFraction?.Invoke() ?? 0m), 0m, 1m)
@@ -76,7 +80,12 @@ public sealed class FiveSecondManaRegenerationProcessor : ICombatEventProcessor
         var multiplier = Math.Max(0m, _spiritRegenMultiplier?.Invoke() ?? 1m);
         NormalRate = _mp5PerSecond + spirit * fraction * multiplier;
         InnervatedRate = _mp5PerSecond + spirit * 5m * multiplier;
-        mana.RegenerationPerSecond = innervate ? InnervatedRate : NormalRate;
+        var rate = innervate ? InnervatedRate : NormalRate;
+        if (rate != mana.RegenerationPerSecond)
+        {
+            mana.SettleThrough(context.CurrentTimeSeconds);
+            mana.RegenerationPerSecond = rate;
+        }
     }
 
     public void Process(SimulationContext context, CombatEvent e)
@@ -94,6 +103,19 @@ public sealed class FiveSecondManaRegenerationProcessor : ICombatEventProcessor
         var mana = context.GetActor(_actorKey)?.Resources.GetValueOrDefault("mana");
         if (mana is null) return;
 
+        // A channel's debit is emitted before ChannelStarted at the same time.
+        // Free channels never prolong the rule, and clipping ends the extension.
+        if (SuppressDuringPaidChannels && e.AbilityExecutionId is Guid id)
+        {
+            if (e.Type == CombatEventType.AbilityChannelStarted && e.AbilityKey is not null &&
+                e.AbilityKey == _lastPaidAbility && _lastSpendAt == context.CurrentTimeSeconds)
+                _paidChannel = id;
+            if (_paidChannel == id && e.Type is CombatEventType.AbilityChannelCompleted or CombatEventType.AbilityChannelCancelled)
+            {
+                _paidChannel = null;
+                RefreshRate(context);
+            }
+        }
         if (e.Type == CombatEventType.ResourceChanged &&
             string.Equals(e.ResourceKey, "mana", StringComparison.OrdinalIgnoreCase) &&
             e.Amount < 0m)
@@ -102,6 +124,7 @@ public sealed class FiveSecondManaRegenerationProcessor : ICombatEventProcessor
             // accounted for at its old rate. Executor already paid the spell.
             mana.AdvanceTo(context.CurrentTimeSeconds);
             _lastSpendAt = context.CurrentTimeSeconds;
+            _lastPaidAbility = e.AbilityKey;
             RefreshRate(context);
             var wakeAt = context.CurrentTimeSeconds + 5m;
             if (wakeAt < context.Options.DurationSeconds)

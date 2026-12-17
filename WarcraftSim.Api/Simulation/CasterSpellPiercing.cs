@@ -24,10 +24,10 @@ internal sealed class CasterSpellPiercing(ICombatRollResolver rolls, IReadOnlyLi
         {
             foreach (var window in windows)
             {
-                var multiplier = window.Multiplier(context.CurrentTimeSeconds, effect.SchoolKey);
-                if (multiplier == 1m) continue;
-                if (multiplier == 0m) return new CombatRollResult { ResultKey = "immune" };
-                hit = Scale(hit, multiplier);
+                var windowMultiplier = window.Multiplier(context.CurrentTimeSeconds, effect.SchoolKey);
+                if (windowMultiplier == 1m) continue;
+                if (windowMultiplier == 0m) return new CombatRollResult { ResultKey = "immune" };
+                hit = Scale(hit, windowMultiplier);
                 break;
             }
         }
@@ -39,12 +39,19 @@ internal sealed class CasterSpellPiercing(ICombatRollResolver rolls, IReadOnlyLi
                 "fire-nova-impact" or "flame-shock-impact";
         if (!eligible) return hit;
 
-        var piercing = source.Stats.Get("spell-penetration");
-        if (piercing <= 0m) return hit;
+        var multiplier = RollMultiplier(context, source);
+        return multiplier == 1m ? hit : Scale(hit, multiplier);
+    }
+
+    internal static decimal RollMultiplier(SimulationContext context, SimulationActorState source,
+        decimal talentPiercing = 0m)
+    {
+        var piercing = source.Stats.Get("spell-penetration") + talentPiercing;
+        if (piercing <= 0m) return 1m;
         var share = piercing / (piercing + 8m * source.Level + 19m);
-        if (share < .01m) return hit;
+        if (share < .01m) return 1m;
         var bonus = RollBonus(share, (decimal)context.Random.NextDouble());
-        return bonus == 0m ? hit : Scale(hit, 1m + bonus);
+        return 1m + bonus;
     }
 
     private static CombatRollResult Scale(CombatRollResult hit, decimal multiplier) =>

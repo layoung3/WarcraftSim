@@ -36,6 +36,7 @@ public sealed class EnhancementShamanSimRunner
             request.BaseMeleeHitPercent is < 0m or > 100m ||
             request.BaseSpellHitPercent is < 0m or > 100m ||
             request.CriticalChancePercent is < 0m or > 100m ||
+            request.Tuning.SpellCritPercent is < 0m or > 100m ||
             request.ProvisionalGlancingChancePercent is < 0m or > 100m ||
             request.Tuning.EarthShockMana < 0m || request.Tuning.LightningBoltMana < 0m ||
             request.Tuning.ManaRegenPerSecond < 0m ||
@@ -354,7 +355,9 @@ public sealed class EnhancementShamanSimRunner
                 "CP130: Enhancement uses the shared combat queue, real seeded Windfury weapon attacks, melee procs, Flurry and rank-aware Maelstrom five-stack Lightning Bolt.",
                 "CP166 Stage 4D: optional real dual-wield main/off-hand streams use the shared dual-white penalty and 50% off-hand damage. The default remains a two-hander for backward-compatible requests.",
                 "Windfury Weapon suppresses personal Windfury Totem; both cannot proc for the same Shaman; extra attacks do not recursively trigger either proc.",
-                "Historical-provisional Stormstrike grants source-owned +20% Nature damage to its struck target for 12 seconds, refreshable and nonconsuming, resolved at impact for spells and Lightning Shield. This is not current-client certification; party totem AI remains future work.",
+                request.Tuning.UseCurrentRanks
+                    ? "Stormstrike grants one 12-second charge for the next landed Earth Shock or Lightning Bolt."
+                    : "Historical-provisional Stormstrike grants source-owned +20% Nature damage to its struck target for 12 seconds, refreshable and nonconsuming, resolved at impact for spells and Lightning Shield. This is not current-client certification; party totem AI remains future work.",
                 "Damage values, spell hit, armor, Maelstrom proc chance and Mana regeneration are configurable provisional Forever assumptions.",
                 "Historical Convection reduces existing Bolt/Shock Mana 2% per rank, Concussion increases existing Bolt/Earth Shock damage 1% per rank and Reverberation reduces Earth Shock cooldown 0.2s per rank. These do not modify Shield, melee, imbue procs or Searing periodic damage. Focus/Maelstrom and own live Stormstrike compose under existing provisional conventions, not independently certified stacking rules. Sixteen supported keys include optional Elemental Devastation; the unified default remains 0/36/0 with 15 unspent. A legal 15/36/0 full allocation is not full modeling or optimization.",
                 "Historical-provisional Elemental Devastation grants 3/6/9 melee critical percentage points for 10 seconds after an owned direct Bolt or Shock critical, including the player-cast Maelstrom Bolt. It refreshes without stacking, applies only to melee rolls, and expires at the exact end boundary. Periodic/channel ticks, Shield, weapon procs, Overload, Fire Nova and totem proxies do not trigger it. Existing queued-event ordering remains: a hit already resolved at the same timestamp before the triggering Damage event is dispatched is not retroactively changed; current-server same-time ordering is not certified.",
@@ -467,19 +470,37 @@ public sealed class EnhancementShamanSimRunner
             var hitChance = isMelee
                 ? Math.Max(0m,req.BaseMeleeHitPercent - (dualWhite ? 19m : 0m))
                 : req.BaseSpellHitPercent;
+            if (req.Tuning.UseCurrentRanks && isMelee && effect.CanGlance)
+            {
+                var roll = (decimal)ctx.Random.NextDouble() * 100m;
+                if (roll >= hitChance) return CombatRollResult.Miss();
+                if (effect.CanBeDodged && roll < 6.5m) return CombatRollResult.Dodge();
+                var threshold = (effect.CanBeDodged ? 6.5m : 0m) + req.ProvisionalGlancingChancePercent;
+                if (roll < threshold) return CombatRollResult.Glancing(.65m);
+                return effect.CanCrit && roll < threshold + req.CriticalChancePercent +
+                    req.Talents.Rank("thundering-strikes") + devastation.MeleeCriticalChanceBonus(src, ctx.CurrentTimeSeconds)
+                    ? CombatRollResult.Critical(2m) : CombatRollResult.Hit();
+            }
             if (effect.CanMiss && (decimal)ctx.Random.NextDouble() * 100m >= hitChance)
                 return CombatRollResult.Miss();
-            if (isMelee && effect.CanBeDodged && (decimal)ctx.Random.NextDouble() * 100m < 5m)
+            if (isMelee && effect.CanBeDodged && (decimal)ctx.Random.NextDouble() * 100m < (req.Tuning.UseCurrentRanks ? 6.5m : 5m))
                 return CombatRollResult.Dodge();
             if (isMelee && effect.CanGlance &&
                 (decimal)ctx.Random.NextDouble() * 100m < req.ProvisionalGlancingChancePercent)
                 return CombatRollResult.Glancing(.70m);
-            if (effect.CanCrit && (decimal)ctx.Random.NextDouble() * 100m <
-                Math.Min(100m, req.CriticalChancePercent +
-                    req.Talents.Rank("thundering-strikes") +
-                    (isMelee ? devastation.MeleeCriticalChanceBonus(src, ctx.CurrentTimeSeconds) : 0m)))
-                return CombatRollResult.Critical(2m);
-            return CombatRollResult.Hit();
+            var chance = isMelee || !req.Tuning.UseCurrentRanks
+                ? req.CriticalChancePercent + req.Talents.Rank("thundering-strikes") +
+                    (isMelee ? devastation.MeleeCriticalChanceBonus(src, ctx.CurrentTimeSeconds) : 0m)
+                : req.Tuning.SpellCritPercent ?? req.CriticalChancePercent;
+            var critical = effect.CanCrit && (decimal)ctx.Random.NextDouble() * 100m < Math.Min(100m, chance);
+            if (req.Tuning.UseCurrentRanks && ability.Key is "earth-shock" or "lightning-bolt" or "maelstrom-lightning-bolt" &&
+                dst.ActiveAuras.Any(a => a.Definition.Key == "shaman-stormstrike-nature" &&
+                    a.SourceActorKey == src.Key && a.IsActiveAt(ctx.CurrentTimeSeconds)))
+                return new CombatRollResult { Landed = true, IsCritical = critical,
+                    ResultKey = critical ? CombatResultTypes.Critical : CombatResultTypes.Hit,
+                    AmountMultiplier = critical ? 1.8m : 1.2m };
+            return critical ? CombatRollResult.Critical(req.Tuning.UseCurrentRanks && !isMelee ? 1.5m : 2m)
+                : CombatRollResult.Hit();
         }
     }
     private sealed class EnhancementArmorMitigation(decimal armor) : IDamageMitigationResolver

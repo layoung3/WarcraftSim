@@ -9,6 +9,32 @@ namespace WarcraftSim.Tests.Consolidated;
 public sealed class Cp166Stage2ResourceMathTests
 {
     [Fact]
+    public void TickedManaForecastCreditsOnlyCompletedTicks()
+    {
+        var pool = new ResourceState("mana", 2367m, 0m, 16.5m) { RegenerationTickSeconds = .1m };
+        Assert.Equal(5m, pool.GetTimeWhenAvailable(81.9m, 4.99m));
+        Assert.Equal(80.85m, pool.Current);
+        Assert.False(pool.Spend(81.9m));
+        pool.AdvanceTo(5m);
+        Assert.True(pool.Spend(81.9m));
+        Assert.Equal(.6m, pool.Current);
+    }
+
+    [Fact]
+    public void RecurringManaIntervalsWakeLateEnoughToPayWithoutGivingFreeMana()
+    {
+        var pool = new ResourceState("mana", 6026m, 364.5625m);
+        pool.AdvanceTo(97m);
+        pool.RegenerationPerSecond = 39.125m;
+        var ready = pool.GetTimeWhenAvailable(450m, 97m)!.Value;
+        Assert.False(pool.CanSpend(450m));
+        Assert.InRange(ready, 99.18m, 99.19m);
+        pool.AdvanceTo(ready);
+        Assert.True(pool.Spend(450m));
+        Assert.InRange(pool.Current, 0m, .00000004m);
+    }
+
+    [Fact]
     public void MultipleSameResourceCostComponentsMustBeAffordableTogether()
     {
         var actor=Actor(100m,10m);

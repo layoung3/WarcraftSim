@@ -1,0 +1,18 @@
+siml 1
+spec hunter
+talents "-05035"
+settings:
+  race night_elf
+  distance_from_target 12
+  reaction_time 0ms
+gear:
+  ranged sniper_rifle
+  bonus_stats(stats(ranged_attack_power=630, hit_rating=100, mana=3611, mp5=100))
+sim: iterations 10
+encounter:
+  duration 180
+  targets(id=31146, name="Raid Target", level=63, stats(health=10000000))
+priority:
+  cast serpent_sting_rank9 if not dot(serpent_sting_rank9).is_active
+  cast arcane_shot
+  cast aimed_shot

@@ -43,7 +43,7 @@ public sealed class Cp175FeralPredatoryPreparation
             var mechanicsType = typeof(FeralDruidSimRunner).Assembly.GetType("WarcraftSim.Api.Simulation.FeralDruidCombatProcessor")!;
             var noMechanics = Expression.Lambda(typeof(Func<>).MakeGenericType(mechanicsType),
                 Expression.Constant(null, mechanicsType)).Compile();
-            Rolls = (ICombatRollResolver)Adapter("FeralRolls", r, noMechanics);
+            Rolls = (ICombatRollResolver)Adapter("FeralRolls", r, r.Tuning, noMechanics);
             executor = new(auras, Rolls, (IDamageMitigationResolver)Adapter("FeralArmorMitigation", r.TargetArmor, r.Tuning));
             foreach (var ability in FeralDruidSimRunner.Preview(r).Abilities) Actor.AddAbility(ability);
             // The existing runner uses these same animal-form/prowl aura gates.

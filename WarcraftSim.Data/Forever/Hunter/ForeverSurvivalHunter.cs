@@ -181,13 +181,9 @@ public static class ForeverSurvivalHunterSpellbook
                     ScalingStatKey="hunter-ranged-attack-power",ScalingCoefficient=.05m
                 }),
             Spell("aimed-shot", 310m, 6m,
-                Damage("aimed-impact",
-                    t.RangedWeaponMinDamage + t.RangedAttackPower / 14m * t.RangedWeaponSpeedSeconds + 350m,
-                    t.RangedWeaponMaxDamage + t.RangedAttackPower / 14m * t.RangedWeaponSpeedSeconds + 350m)),
+                Damage("aimed-impact", 0m, 0m)),
             Spell("multi-shot", ForeverHunterSharedAbilities.MultiShotCost(t.BaseMana), 6m,
-                Damage("multi-impact",
-                    t.RangedWeaponMinDamage + t.RangedAttackPower / 14m * t.RangedWeaponSpeedSeconds,
-                    t.RangedWeaponMaxDamage + t.RangedAttackPower / 14m * t.RangedWeaponSpeedSeconds + 110m)),
+                Damage("multi-impact", 0m, 0m)),
             Spell("immolation-trap", 245m * cost, trapCooldown,
                 new AbilityEffectDefinition { Key="immolation-arming", EffectType=AbilityEffectTypes.ApplyAura,
                     TargetType=AbilityTargetTypes.Self, AuraKey="hunter-fire-trap-armed",
@@ -211,23 +207,13 @@ public static class ForeverSurvivalHunterSpellbook
             Spell("disengage", 0m, 5m),
             ForeverHunterSharedAbilities.CreateRapidFire(),
         };
-        // Live owner RAP (including Lightning Reflexes' 2 RAP/Agility)
-        // drives each ranged weapon shot. No second Agility bonus is added
-        // to the baked base; this prevents permanent buffs double-dipping.
-        foreach (var key in new[]{ "aimed-shot", "multi-shot" }) {
-            var effect = list.Single(a=>a.Key==key).Effects.Single();
-            var baked=t.RangedAttackPower/14m*t.RangedWeaponSpeedSeconds;
-            effect.MinimumValue-=baked;
-            effect.MaximumValue-=baked;
-            effect.ScalingStatKey="hunter-ranged-attack-power";
-            effect.ScalingCoefficient=t.RangedWeaponSpeedSeconds/14m;
-        }
         var aimed = list.Single(a => a.Key == "aimed-shot");
         var multi = list.Single(a => a.Key == "multi-shot");
         aimed.CastTimeSeconds = 2m;
-        aimed.SharedCooldownGroupKey = multi.SharedCooldownGroupKey = "hunter-aimed-multi";
-        aimed.SharedCooldownSeconds = multi.SharedCooldownSeconds = 6m;
-        multi.Effects.Single().MaxTargets = 3;
+        ForeverHunterSharedAbilities.ConfigureWeaponShot(aimed, t.RangedWeaponMinDamage, t.RangedWeaponMaxDamage,
+            "hunter-ranged-attack-power", 350m);
+        ForeverHunterSharedAbilities.ConfigureWeaponShot(multi, t.RangedWeaponMinDamage, t.RangedWeaponMaxDamage,
+            "hunter-ranged-attack-power", 0m);
         foreach (var ability in list.Where(a => a.Key is "immolation-trap" or "explosive-trap")) {
             ability.SharedCooldownGroupKey = "hunter-traps"; // Nov 3 one shared Fire/Frost cooldown
             ability.SharedCooldownSeconds = trapCooldown;

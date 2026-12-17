@@ -87,6 +87,10 @@ public sealed class AbilityEffectDefinition
 
     public string? DamageMultiplierStatKey { get; set; }
 
+    // Rolling damage derived from an already modified hit can opt out of
+    // applying the target's vulnerabilities a second time on each tick.
+    public bool SnapshotIncludesTargetVulnerabilities { get; set; }
+
     // Optional scaling from an additional resource amount consumed by the
     // same ability execution (for example Execute damage per extra Rage).
     public string? ConsumedResourceScalingKey { get; set; }

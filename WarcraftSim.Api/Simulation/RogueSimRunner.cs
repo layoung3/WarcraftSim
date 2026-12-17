@@ -251,8 +251,8 @@ public sealed class RogueSimRunner
                         WeaponHandKey=request.BossAttacksUseWeapon ? WeaponHandKeys.MainHand : null
                     });
             if (!request.StartInStealth &&
-                (!auto.Start(started, "rogue", "target", weapon[0]) ||
-                 !auto.Start(started, "rogue", "target", weapon[1])))
+                (!auto.Start(started, "rogue", "target", weapon[0], request.UseClassWideTalents ? .01m : null) ||
+                 !auto.Start(started, "rogue", "target", weapon[1], request.UseClassWideTalents ? weapon[1].SwingIntervalSeconds / 2m : null)))
                 throw new InvalidOperationException("Rogue weapon attacks failed to start.");
         });
         equipment?.WriteMetrics(run);
@@ -307,6 +307,8 @@ public sealed class RogueSimRunner
             "Shared raw character, gear, enchants and static modifiers enter the existing calculator once. Attack Power combines general and melee Attack Power once; weapon abilities/autos and current poison coefficients consume live AP. Catalog weapon identities replace manual weapon budgets only for selected catalog weapon slots.",
             "Poised/Composure, Shank/Flash of Steel/Boot Knife/Venom, current rank tables, cross-tree cooldowns, Ghostly Strike opener/dodge, Blood Splatter, Relentless Strikes and Death Mark execute through the existing Rogue event engine. Automatic priority derives from learned actions and actual hand types; custom order is validated then uses live resource/aura/CP gates.",
             "Death Mark uses the level-60 client rank 4 tooltip: 12% stored per combo point, double for Garrote/Rupture, six-second release; cap (156+245*CP+.04*AP*CP)*(1+crit/100). AP/crit are snapshotted on application; Coup de Grace modifies storage and payout. These composition/snapshot conventions are provisional pending server logs. " + ForeverRogueClassTalents.DeathMarkSourceUrl,
+            "Against the level-63 boss, class-wide white attacks use 40% glances at 55–75% damage after accuracy and avoidance checks. This assumes 300 weapon skill.",
+            "Eviscerate VIII uses a mean base of 107 plus 168 and 3.2277% of live attack power per combo point. Hemorrhage uses 210% normalized dagger damage or 145% with other weapons.",
             "Class-wide defaults use trained Backstab VIII (+140), Ambush VI (+116) and Garrote VI (109 per tick). Dagger specials use normalized 1.7 speed. The Garrote AP contribution is unresolved. Class-wide overrides are separate from historical solo bonuses.",
             "Mutilate uses current rank 3: normalized weapon damage plus 88 per hand, with a 50% bonus against targets poisoned at cast time, unless an explicit class-wide override is supplied. Off-hand penalty composition, remaining baseline damage tuning, armor and combat-table assumptions are provisional. " + ForeverRogueClassTalents.MutilateSourceUrl,
             "External Faerie Fire modifies live primary-target armor with its configured expiry/maintenance. Additional Blade Flurry targets retain their own armor and do not inherit that primary-target debuff.",
@@ -479,7 +481,14 @@ public sealed class RogueSimRunner
             // Current Mutilate shares the consumed charge across both strikes (EV-0223).
             var coldBlood = combat()?.ConsumeColdBlood(ctx, ability.Key) ?? false;
             var remorseless=r.UseClassWideTalents && effect.CanCrit ? combat()?.ClassWide?.ConsumeRemorseless(ctx,ability.Key)??0m : 0m;
-            var crit = effect.CanCrit && (coldBlood || (decimal)ctx.Random.NextDouble() * 100m <
+            var bonus = combat()?.DamageMultiplier(ability.Key, delivery, ctx, dest) ?? 1m;
+            // Level 60 versus 63, skill 300 vs 315. White glances and
+            // criticals share one roll. Specials never glance.
+            var white = r.UseClassWideTalents && ability.Key is "rogue-main-hand" or "rogue-off-hand";
+            var roll = effect.CanCrit && !coldBlood ? (decimal)ctx.Random.NextDouble() * 100m : 100m;
+            if (white && roll < 40m)
+                return CombatRollResult.Glancing(bonus * (.55m + .20m * (decimal)ctx.Random.NextDouble()));
+            var crit = effect.CanCrit && (coldBlood || roll - (white ? 40m : 0m) <
                 Math.Clamp(r.Tuning.PhysicalCritPercent + r.Talents.Rank("malice") +
                     src.Stats.Get("attack-critical-chance-percent") + effect.BonusCriticalChancePercent + remorseless +
                     (effect.WeaponHandKey == WeaponHandKeys.OffHand ?
@@ -489,7 +498,6 @@ public sealed class RogueSimRunner
                          r.MainHandWeaponType == "fist" ? r.Tuning.HackAndSlashFistCritPercentPerRank : 0m)) *
                     (effect.ResolutionType == CombatResolutionTypes.Melee ?
                         r.Talents.Rank("hack-and-slash") : 0), 0m, 100m));
-            var bonus = combat()?.DamageMultiplier(ability.Key, delivery, ctx, dest) ?? 1m;
             // Historical pinned Lethality list excludes Ambush. Gouge remains
             // control-only here; this does not add a new damaging ability.
             var lethality = crit && ability.Key is

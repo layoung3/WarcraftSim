@@ -48,8 +48,9 @@ public static class ForeverCompanionHitInheritance
     public static decimal FinalHit(decimal baseHit, decimal inheritedBonus) =>
         Math.Clamp(baseHit + inheritedBonus, 0m, 100m);
 
+    // Hit rating already contributes to spell hit. Adding the parallel
+    // melee result again would count one gear stat twice for the demon.
     public static decimal OwnerSpellHitBonus(SimulationActorState owner) =>
         Math.Max(0m, owner.Stats.Get("spell-hit-percent") +
-            owner.Stats.Get(ForeverCombatStatKeys.SpellHitChancePercent) +
-            owner.Stats.Get(ForeverCombatStatKeys.HitChancePercent));
+            owner.Stats.Get(ForeverCombatStatKeys.SpellHitChancePercent));
 }

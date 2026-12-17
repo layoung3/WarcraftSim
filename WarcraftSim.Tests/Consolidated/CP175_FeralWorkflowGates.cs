@@ -79,7 +79,7 @@ public sealed class Cp175FeralWorkflowGates
             Mechanics = (ICombatEventProcessor)Activator.CreateInstance(type,[Actor,r,Rotation,state,Auras,null,null,null,null,null])!;
             var get = Expression.Lambda(typeof(Func<>).MakeGenericType(type),Expression.Constant(Mechanics,type)).Compile();
             object Adapter(string name,params object[] args) => Activator.CreateInstance(typeof(FeralDruidSimRunner).GetNestedType(name,BindingFlags.NonPublic)!,BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance,null,args,null)!;
-            executor = new(Auras,(ICombatRollResolver)Adapter("FeralRolls",r,get),(IDamageMitigationResolver)Adapter("FeralArmorMitigation",r.TargetArmor,r.Tuning));
+            executor = new(Auras,(ICombatRollResolver)Adapter("FeralRolls",r,r.Tuning,get),(IDamageMitigationResolver)Adapter("FeralArmorMitigation",r.TargetArmor,r.Tuning));
             decisions = new(Rotation,"druid","target",executor);
         }
         public void Aura(string target,string key, decimal duration = 60, string source = "druid") => Auras.ApplyAura(Context,Context.Actors[target],new AuraDefinition { Key = key, DurationSeconds = duration },source,key,"test-state");

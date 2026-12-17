@@ -36,6 +36,17 @@ public sealed class ForeverShadowOffenseTests
             e.AbilityKey == "shadow-word-death"));
     }
 
+    [Fact]
+    public void MindBlastCooldownBeginsAfterTheCastFinishes()
+    {
+        var request = Setup();
+        request.DurationSeconds = 15m;
+        var run = new ShadowPriestSimRunner().Run(request);
+        var starts = run.Run.Timeline.Where(e => e.Type == CombatEventType.AbilityCastStarted &&
+            e.AbilityKey == "mind-blast").Select(e => e.TimeSeconds);
+        Assert.Equal(new[] { 0m, 7m, 14m }, starts);
+    }
+
     private static ShadowPriestSimRequest Setup()
     {
         var request = new ShadowPriestSimRequest {

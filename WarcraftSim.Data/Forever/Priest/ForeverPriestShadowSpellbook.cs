@@ -63,6 +63,8 @@ public static class ForeverPriestShadowSpellbook
         var blast = spell("mind-blast", "Mind Blast", tuning.MindBlastMana, 1.5m,
             damage("mind-blast-hit", scaled(tuning.MindBlastDamage, .429m)));
         blast.CooldownSeconds = Math.Max(1m, tuning.MindBlastCooldownSeconds - .5m * talents.Rank("improved-mind-blast"));
+        // The cooldown runs from the completed hardcast, not from its start.
+        blast.CooldownOnCastCompletion = !tuning.LegacyMindBlastCooldownFromStart;
 
         // Improved Mind Flay is progressive across successive channel ticks.
         // The channel processor applies the growth before each tick resolves.
@@ -118,6 +120,7 @@ public sealed class ForeverPriestShadowTuning
     public decimal VampiricEmbraceHealingFraction { get; set; } = .20m;
     public decimal ShadowWeavingDamagePerStackPercent { get; set; } = 3m;
     // Explicit replay option for pre-calibration simulations only.
+    public bool LegacyMindBlastCooldownFromStart { get; set; }
     public bool LegacyPerTickHitAndWeaving { get; set; }
     // Leave null for the current talent curve. Explicit overrides support historical replays.
     public decimal? ImprovedMindFlayGrowthPercent { get; set; }

@@ -9,7 +9,10 @@ namespace WarcraftSim.Api.Controllers;
 public sealed class EnhancementShamanSimController : ControllerBase
 {
     [HttpGet("defaults")]
-    public ActionResult<EnhancementShamanSimRequest> Defaults() => Ok(new EnhancementShamanSimRequest());
+    public ActionResult<EnhancementShamanSimRequest> Defaults() => Ok(new EnhancementShamanSimRequest {
+        Tuning = WarcraftSim.Data.Forever.Shaman.ForeverEnhancementShamanTuning.Current(),
+        ProvisionalGlancingChancePercent = 40m
+    });
 
     [HttpPost("run")]
     public async Task<ActionResult<EnhancementShamanSimResponse>> Run(

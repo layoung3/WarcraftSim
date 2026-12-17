@@ -208,6 +208,10 @@ public sealed class ForeverEnhancementShamanReactiveProcessor : ICombatEventProc
         }
         if (e.Type != CombatEventType.Damage || e.SourceActorKey != _actorKey || e.Amount is not > 0m)
             return;
+        if (_tuning.UseCurrentRanks && !_classWide &&
+            e.AbilityKey is "earth-shock" or "lightning-bolt" or "maelstrom-lightning-bolt" &&
+            e.TargetActorKey is { } key && context.GetActor(key) is { } target)
+            _auras.RemoveAuras(context, target, "shaman-stormstrike-nature", actor.Key, "Stormstrike charge spent");
         if (_talents.Rank("stormstrike") > 0 &&
             e.AbilityKey == "stormstrike" && e.WeaponHandKey == "main-hand" &&
             e.TargetActorKey is not null && context.GetActor(e.TargetActorKey) is { } struckTarget)
@@ -219,8 +223,8 @@ public sealed class ForeverEnhancementShamanReactiveProcessor : ICombatEventProc
             _auras.ApplyAura(context, struckTarget, new AuraDefinition
             {
                 Key = "shaman-stormstrike-nature", Name = "Stormstrike (Nature vulnerability)",
-                DurationSeconds = 12m, SourceOwnedDamageSchoolKey = _classWide ? null : "nature",
-                SourceOwnedDamageMultiplier = _classWide ? 1m : 1.2m
+                DurationSeconds = 12m, SourceOwnedDamageSchoolKey = _classWide || _tuning.UseCurrentRanks ? null : "nature",
+                SourceOwnedDamageMultiplier = _classWide || _tuning.UseCurrentRanks ? 1m : 1.2m
             }, actor.Key, "stormstrike", "stormstrike-nature");
         }
         // Either equipped hand can trigger melee-crit Flurry or Maelstrom.

@@ -1,0 +1,18 @@
+siml 1
+spec mage
+talents "203205-5-053500011121331251"
+settings:
+  race troll
+  distance_from_target 0
+  reaction_time 0ms
+gear:
+  bonus_stats(stats(spell_damage=700, intellect=178, spirit=79, mana=143, mp5=600, hit_rating=100, crit_rating=42))
+debuffs: curse_of_elements
+sim: iterations 10
+encounter:
+  duration 180
+  targets(id=31146, name="Raid Target", level=63, stats(health=10000000))
+priority:
+  cast cone_of_cold if target.aura(winters_chill).num_stacks >= 5
+  cast ice_lance if aura(fingers_of_frost).is_active
+  cast frostbolt_rank11

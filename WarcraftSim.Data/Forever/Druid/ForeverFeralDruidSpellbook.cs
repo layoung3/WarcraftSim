@@ -6,6 +6,20 @@ namespace WarcraftSim.Data.Forever.Druid;
 /// <summary>Combat-oriented, provisional level-60 Feral ranks and AP terms.</summary>
 public sealed class ForeverFeralDruidTuning
 {
+    // Typed legacy imports keep their historical flat terms. The Cat defaults
+    // endpoint selects the level-60 trainer ranks and their AP coefficients.
+    public bool UseCurrentCatRanks { get; set; }
+    public static ForeverFeralDruidTuning CurrentCat() => new()
+    {
+        UseCurrentCatRanks = true, CatClawBonus = 115m, CatShredBonus = 80m,
+        CatRakeDamage = 76m, CatRakeTick = 42m, RipTickPerPoint = 31.9m,
+        BitePerPoint = 160m, OmenProcPercent = 100m / 30m
+    };
+
+    public decimal PawDamage(ForeverDruidForm form) =>
+        ForeverDruidFormState.WeaponDamage(WeaponDps, form) +
+        (UseCurrentCatRanks && form == ForeverDruidForm.Cat ? AttackPower / 14m : 0m);
+
     public decimal WeaponDps { get; set; } = 75m;
     public decimal AttackPower { get; set; } = 800m;
     public decimal MeleeHitPercent { get; set; } = 88m;
@@ -127,7 +141,7 @@ public static class ForeverFeralDruidSpellbook
         ForeverFeralDruidTuning t)
     {
         talents.Validate(); t.Validate();
-        var cat = ForeverDruidFormState.WeaponDamage(t.WeaponDps, ForeverDruidForm.Cat);
+        var cat = t.PawDamage(ForeverDruidForm.Cat);
         var bear = ForeverDruidFormState.WeaponDamage(t.WeaponDps, ForeverDruidForm.DireBear);
         // Historical pinned Druid tree: 5/10% on Claw, Rake, Shred, Maul and
         // Swipe, including Rake ticks. Not current-client coefficient proof.
@@ -161,15 +175,15 @@ public static class ForeverFeralDruidSpellbook
         };
         var list = new List<AbilityDefinition> {
             attack("claw", "cat", 45m - talents.Rank("ferocity"), "energy",
-                hit("claw-hit", (cat + t.CatClawBonus + t.AttackPower * .15m) * savageFury)),
+                hit("claw-hit", (t.UseCurrentCatRanks ? (cat + t.CatClawBonus) * 1.4m : cat + t.CatClawBonus + t.AttackPower * .15m) * savageFury)),
             attack("shred", "cat", 60m - 6m * talents.Rank("shredding-attacks"), "energy",
-                hit("shred-hit", (cat * 2.25m + t.CatShredBonus + t.AttackPower * .1m) * savageFury)),
-            attack("rake", "cat", 40m - talents.Rank("ferocity"), "energy", hit("rake-hit", (t.CatRakeDamage + t.AttackPower * .05m) * savageFury),
-                bleed("rake-tick", "rake", (t.CatRakeTick + t.AttackPower * .03m) * savageFury, 9m, 3m)),
+                hit("shred-hit", (t.UseCurrentCatRanks ? (cat + t.CatShredBonus) * 2m : cat * 2.25m + t.CatShredBonus + t.AttackPower * .1m) * savageFury)),
+            attack("rake", "cat", 40m - talents.Rank("ferocity"), "energy", hit("rake-hit", (t.CatRakeDamage + t.AttackPower * (t.UseCurrentCatRanks ? .065m : .05m)) * savageFury),
+                bleed("rake-tick", "rake", (t.CatRakeTick + t.AttackPower * (t.UseCurrentCatRanks ? .065m : .03m)) * savageFury, 9m, 3m)),
             attack("rip", "cat", 30m, "energy",
                 hit("rip-application", 0m),
-                bleed("rip-tick", "rip", t.RipTickPerPoint, 12m, 2m)),
-            attack("ferocious-bite", "cat", 35m, "energy", hit("bite-hit", t.BitePerPoint)),
+                bleed("rip-tick", "rip", t.UseCurrentCatRanks ? 1m : t.RipTickPerPoint, 12m, 2m)),
+            attack("ferocious-bite", "cat", 35m, "energy", hit("bite-hit", t.UseCurrentCatRanks ? 1m : t.BitePerPoint)),
             attack("maul", "bear", 15m - talents.Rank("ferocity"), "rage", hit("maul-hit", (bear + t.BearMaulBonus) * savageFury)),
             attack("swipe", "bear", 20m - talents.Rank("ferocity"), "rage", hit("swipe-hit", (t.BearSwipeBase + t.AttackPower * .03m) *
                 (1m + talents.Rank("feral-instinct") * t.FeralInstinctSwipeDamagePercentPerRank / 100m) * savageFury)),

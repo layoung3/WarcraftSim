@@ -2384,8 +2384,10 @@ public sealed class AbilityExecutor : ICombatEventProcessor
         // Source-owned target vulnerabilities affect real impacts, including
         // background/periodic damage, without leaking to another actor or school.
         // IsActiveAt makes expiry independent of same-timestamp queue ordering.
+        var applyVulnerabilities = !snapshottedBaseDamage.HasValue ||
+            !effect.SnapshotIncludesTargetVulnerabilities;
         foreach (var aura in target.ActiveAuras)
-            if (aura.Definition.SourceOwnedDamageMultiplier != 1m &&
+            if (applyVulnerabilities && aura.Definition.SourceOwnedDamageMultiplier != 1m &&
                 !string.IsNullOrWhiteSpace(aura.Definition.SourceOwnedDamageSchoolKey) &&
                 string.Equals(aura.SourceActorKey, source.Key, StringComparison.OrdinalIgnoreCase) &&
                 string.Equals(aura.TargetActorKey, target.Key, StringComparison.OrdinalIgnoreCase) &&
@@ -2405,7 +2407,7 @@ public sealed class AbilityExecutor : ICombatEventProcessor
         // the published external Curse of the Elements magic vulnerability.
         // This is checked at actual impact time so timed expiry and different
         // target actors cannot leak a modifier into unrelated damage.
-        if(source.TeamKey!=target.TeamKey &&
+        if(applyVulnerabilities && source.TeamKey!=target.TeamKey &&
             !string.Equals(effect.SchoolKey,"physical",StringComparison.OrdinalIgnoreCase) &&
             !string.Equals(effect.SchoolKey,"healing",StringComparison.OrdinalIgnoreCase) &&
             target.ActiveAuras.Any(a=>a.Definition.Key=="cp173-curse-of-elements" &&

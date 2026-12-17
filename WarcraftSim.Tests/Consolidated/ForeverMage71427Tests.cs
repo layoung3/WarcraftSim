@@ -50,6 +50,26 @@ public sealed class ForeverMage71427Tests
     }
 
     [Fact]
+    public void ExpiredChargesWakeAnIdleMageWithEnoughManaForBaseBlast()
+    {
+        var r = MageSimRequest.CreatePreset("arcane");
+        r.CustomPriority = ["arcane-blast"];
+        r.InputLatencyMs = 0;
+        r.UseEvocation = false;
+        r.Talents.Ranks["arcane-meditation"] = 0;
+        r.Talents.Ranks["arcane-concentration"] = 0;
+        r.Tuning.ManaRegenPerSecond = 0;
+        r.Character.BaseStats.Values["mp5"] = 0;
+        r.DurationSeconds = 22;
+        var runner = new MageSimRunner();
+        r.StartingManaPercent = 40000m / runner.Run(r).MaximumMana;
+        var starts = runner.Run(r).Run.Timeline
+            .Where(e => e.Type == CombatEventType.AbilityCastStarted && e.AbilityKey == "arcane-blast")
+            .Select(e => e.TimeSeconds).ToArray();
+        Assert.Equal(new[] { 0m, 19.5m }, starts);
+    }
+
+    [Fact]
     public void MissilesRollClearcastingAtChannelStartAndEachLandedTick()
     {
         var r=MageSimRequest.CreatePreset("arcane");
@@ -63,6 +83,94 @@ public sealed class ForeverMage71427Tests
         var result=new MageSimRunner().Run(r);
         Assert.Equal(4,result.Run.Timeline.Count(e=>e.Type==CombatEventType.Damage && e.IsChannelTick));
         Assert.Equal(5,result.Run.CustomMetrics["mage-clearcasting-rolls"]);
+    }
+
+    [Fact]
+    public void IgniteDoesNotApplyCurseOfElementsTwice()
+    {
+        var request = MageSimRequest.CreatePreset("fire");
+        request.CustomPriority = ["fire-blast"];
+        request.ExternalModifiers.TargetDebuffs.Add("curse-of-elements");
+        request.Talents.Ranks["ignite"] = 5;
+        request.BaseSpellHitPercent = 100;
+        request.SpellCritPercent = 100;
+        request.DurationSeconds = 5;
+        var result = new MageSimRunner().Run(request);
+        var crit = Assert.Single(result.Run.Timeline, e =>
+            e.Type == CombatEventType.Damage && e.AbilityKey == "fire-blast");
+        Assert.True(crit.IsCritical);
+        Assert.Equal(crit.Amount!.Value * .4m, result.IgniteDamage);
+    }
+
+    [Fact]
+    public void SubtletyAndEquipmentPiercingGiveTheSameFrostboltRolls()
+    {
+        var request = MageSimRequest.CreatePreset("frost");
+        request.Talents = new() { ArcanePointsSpent = 7, Ranks = new() { ["arcane-subtlety"] = 2 } };
+        request.DurationSeconds = 180;
+        request.CustomPriority = ["frostbolt"];
+        request.ProjectileMode = "instant";
+        request.BaseSpellHitPercent = 100;
+        request.SpellCritPercent = 0;
+        request.Character.BaseStats.Set("mp5", 1000);
+        var runner = new MageSimRunner();
+        decimal[] Hits() => runner.Run(request).Run.Timeline
+            .Where(e => e.Type == CombatEventType.Damage && e.ResultKey == "hit")
+            .Select(e => e.Amount!.Value).ToArray();
+        var talented = Hits();
+        request.Talents.Ranks["arcane-subtlety"] = 0;
+        var ordinary = Assert.Single(Hits().Distinct());
+        Assert.Contains(talented, amount => amount > ordinary);
+        Assert.All(talented, amount => Assert.Contains(amount, new[] { ordinary, ordinary * 1.1m, ordinary * 1.2m }));
+        request.Character.BaseStats.Set("spell-penetration", 15);
+        Assert.Equal(talented, Hits());
+    }
+
+    [Fact]
+    public void ConeOfColdCanGrantFingersOfFrostWithoutWinterStacks()
+    {
+        var request = MageSimRequest.CreatePreset("frost");
+        request.CustomPriority = ["cone-of-cold"];
+        request.BaseSpellHitPercent = 100;
+        request.Tuning.FingersOfFrostChancePercentPerRank = 50;
+        request.DurationSeconds = 2;
+        Assert.Contains(Enumerable.Range(1, 20), seed => {
+            request.Seed = seed;
+            return new MageSimRunner().Run(request).FingersOfFrostProcs == 1;
+        });
+    }
+
+    [Fact]
+    public void BlastPaysForUnexpiredChargesBeforeGainingANewOne()
+    {
+        var request = MageSimRequest.CreatePreset("arcane");
+        request.CustomPriority = ["arcane-blast"];
+        request.Talents.Ranks["arcane-concentration"] = 0;
+        request.Talents.Ranks["arcane-meditation"] = 0;
+        request.Character.BaseStats.Set("mana", 20000);
+        request.DurationSeconds = 21.1m;
+        var debits = new MageSimRunner().Run(request).Run.Timeline
+            .Where(e => e.AbilityKey == "arcane-blast" && e.ResourceKey == "mana")
+            .ToDictionary(e => e.TimeSeconds, e => e.Amount);
+        Assert.Equal(-910m, debits[18m]);
+        Assert.Equal(-182m, debits[19.5m]);
+        Assert.Equal(-364m, debits[21m]);
+    }
+
+    [Fact]
+    public void ConsecutiveFrostboltsConsumeOnlyPaidOrFreeCasts()
+    {
+        var request = MageSimRequest.CreatePreset("frost");
+        request.Talents.Ranks["arcane-concentration"] = 5;
+        request.CustomPriority = ["frostbolt"];
+        request.ProjectileMode = "instant";
+        request.BaseSpellHitPercent = 100;
+        request.DurationSeconds = 180;
+        request.Character.BaseStats.Set("mp5", 1000);
+        var result = new MageSimRunner().Run(request);
+        Assert.True(result.ClearcastingConsumed > 0);
+        Assert.Equal(result.ClearcastingConsumed, result.Run.Timeline.Count(e =>
+            e.AbilityKey == "frostbolt" && e.ResourceKey == "mana" && e.Amount == 0m));
     }
 
     [Fact]

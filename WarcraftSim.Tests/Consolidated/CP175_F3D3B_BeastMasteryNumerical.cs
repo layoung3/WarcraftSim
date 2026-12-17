@@ -43,7 +43,7 @@ public sealed class Cp175F3D3BBeastMasteryNumerical
             e.TimeSeconds>=cast.TimeSeconds+18m);
         var melee=run.Run.Timeline.Where(e=>
             e.Type==CombatEventType.Damage && e.SourceActorKey=="hunter-pet" &&
-            e.AbilityKey=="pet-melee" && e.Amount>0m && !e.IsCritical).ToArray();
+            e.AbilityKey=="pet-melee" && e.Amount>0m && e.ResultKey=="hit").ToArray();
         var during=melee.Where(e=>e.TimeSeconds>=cast.TimeSeconds &&
             e.TimeSeconds<cast.TimeSeconds+18m).ToArray();
         var after=melee.Where(e=>e.TimeSeconds>=cast.TimeSeconds+18m).ToArray();
@@ -56,7 +56,7 @@ public sealed class Cp175F3D3BBeastMasteryNumerical
         Assert.Equal(melee.Select(e=>(e.TimeSeconds,e.Amount)).ToArray(),
             replay.Run.Timeline.Where(e=>e.Type==CombatEventType.Damage &&
                 e.SourceActorKey=="hunter-pet" && e.AbilityKey=="pet-melee" &&
-                e.Amount>0m && !e.IsCritical)
+                e.Amount>0m && e.ResultKey=="hit")
                 .Select(e=>(e.TimeSeconds,e.Amount)).ToArray());
     }
 
@@ -188,7 +188,7 @@ public sealed class Cp175F3D3BBeastMasteryNumerical
     public void BestialDisciplineRanksModifyRealPetFocusRegeneration()
     {
         foreach(var (rank,rate,afterFive) in new[] {
-            (0,5m,85m),(1,5.5m,87.5m),(2,6m,90m)
+            (0,10m,70m),(1,11m,75m),(2,12m,80m)
         }){
             var ctx=new SimulationContext(new SimulationRunOptions {
                 DurationSeconds=30m,Seed=1753360
@@ -206,8 +206,8 @@ public sealed class Cp175F3D3BBeastMasteryNumerical
                 new ForeverBeastMasteryHunterTuning(),disciplineRank:rank);
             var focus=pet.Resources["focus"];
             Assert.Equal(rate,focus.RegenerationPerSecond);
-            Assert.True(focus.Spend(40m));
-            Assert.Equal(60m,focus.Current);
+            Assert.True(focus.Spend(80m));
+            Assert.Equal(20m,focus.Current);
             focus.AdvanceTo(5m);
             Assert.Equal(afterFive,focus.Current);
             focus.AdvanceTo(5m);

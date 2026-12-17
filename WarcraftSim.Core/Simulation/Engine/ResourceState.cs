@@ -10,6 +10,10 @@ public sealed class ResourceState
 
     public decimal RegenerationPerSecond { get; set; }
 
+    // Zero keeps continuous regeneration. Ticked pools settle partial intervals
+    // at a rate change, then resume on the encounter clock's tick grid.
+    public decimal RegenerationTickSeconds { get; init; }
+
     public decimal LastUpdatedAtSeconds { get; private set; }
 
     public ResourceState()
@@ -48,6 +52,13 @@ public sealed class ResourceState
 
     public decimal AdvanceTo(
         decimal currentTimeSeconds)
+    {
+        if (RegenerationTickSeconds > 0m)
+            currentTimeSeconds = decimal.Floor(currentTimeSeconds / RegenerationTickSeconds) * RegenerationTickSeconds;
+        return SettleThrough(currentTimeSeconds);
+    }
+
+    internal decimal SettleThrough(decimal currentTimeSeconds)
     {
         if (currentTimeSeconds <=
             LastUpdatedAtSeconds)
@@ -191,9 +202,18 @@ public sealed class ResourceState
             requiredAmount -
             Current;
 
-        return
-            currentTimeSeconds +
-            missingAmount /
-            RegenerationPerSecond;
+        var readyAt = LastUpdatedAtSeconds + missingAmount / RegenerationPerSecond;
+        if (RegenerationTickSeconds > 0m)
+        {
+            var tick = decimal.Ceiling(readyAt / RegenerationTickSeconds) * RegenerationTickSeconds;
+            return Current + (tick - LastUpdatedAtSeconds) * RegenerationPerSecond >= requiredAmount
+                ? tick : tick + RegenerationTickSeconds;
+        }
+        // Decimal division and adding the absolute timestamp can round a
+        // recurring fraction down. A second forecast would then land on
+        // "now", which the rotation ignores. Check the same math as AdvanceTo
+        // and wake one nanosecond later only if that payment would fail.
+        var projected = Current + RegenerationPerSecond * (readyAt - currentTimeSeconds);
+        return projected < requiredAmount ? readyAt + .000000001m : readyAt;
     }
 }

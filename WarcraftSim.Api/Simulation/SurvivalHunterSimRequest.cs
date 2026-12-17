@@ -22,6 +22,8 @@ public sealed class SurvivalHunterSimRequest
     public bool UseRacialActive { get; set; } // opt in to sourced Orc Blood Fury
     public string? Race { get; set; } // opt-in; omitted preserves numeric-only previews
     public int Seed { get; set; } = 159001;
+    // Zero retains immediate impacts for saved historical profiles.
+    public decimal ProjectileDistanceYards { get; set; }
     public decimal DurationSeconds { get; set; } = 120m;
     public bool CaptureTimeline { get; set; } = true;
     public decimal TargetMaximumHealth { get; set; } = 1000000m;

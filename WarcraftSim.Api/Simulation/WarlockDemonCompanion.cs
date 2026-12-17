@@ -290,6 +290,9 @@ public sealed class WarlockDemonCompanion : ICombatEventProcessor
         if(knowledge<=0m)return;
         var delta=direction*knowledge;
         _owner.Stats.Add("spell-power",delta);
+        // The demon receives Knowledge directly and inherits the owner's
+        // resulting spell damage at the same rate as other power changes.
+        Actor.Stats.Add("spell-power", delta * _tuning.OwnerSpellPowerInheritance);
 
         // Existing DoT snapshot definitions stay in the same engine; adjust
         // only the demon-dependent linear component. Effects already using
@@ -505,7 +508,7 @@ public sealed class WarlockDemonCompanion : ICombatEventProcessor
                a.SourceActorKey==Actor.Key && a.IsActiveAt(now)) && _target.IsAlive)
         {
             var improved=1m+.10m*_request.Talents.Rank("improved-imp");
-            var permanentPower=1m+.02m*_request.Talents.Rank("unholy-power");
+            var permanentPower=WarlockSimRunner.PermanentDemonMultiplier(_request);
             var activeMaster=Warlock70425DamageModifiers.Multiplier(
                 Actor.Key,"demon-fire-shield","fire",CombatEffectDeliveryType.Direct,
                 false,_family.Key,

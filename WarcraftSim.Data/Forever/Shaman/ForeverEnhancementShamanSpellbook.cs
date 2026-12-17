@@ -42,7 +42,7 @@ public static class ForeverEnhancementShamanSpellbook
         var concussion = talents.Rank("concussion") == 0 ? 1m : 1m + .01m * talents.Rank("concussion");
         var shock = spell("earth-shock", "Earth Shock", tuning.EarthShockMana * focus * convection,
             0m, talents.Rank("reverberation") == 0 ? 6m : 6m - .2m * talents.Rank("reverberation"),
-            nature("earth-shock-hit", (tuning.EarthShockDamage + spellPower * .429m) * concussion));
+            nature("earth-shock-hit", (tuning.EarthShockDamage + spellPower * (tuning.UseCurrentRanks ? .386m : .429m)) * concussion));
         var lightningDamage = (tuning.LightningBoltDamage + spellPower * .714m) * concussion;
         // Reactive Maelstrom captures this already-discounted base exactly once.
         var lightning = spell("lightning-bolt", "Lightning Bolt", tuning.LightningBoltMana * convection,
@@ -115,6 +115,12 @@ public static class ForeverEnhancementShamanSpellbook
 
 public sealed class ForeverEnhancementShamanTuning
 {
+    public decimal? SpellCritPercent { get; set; }
+    public bool UseCurrentRanks { get; set; }
+    public static ForeverEnhancementShamanTuning Current() => new()
+    {
+        UseCurrentRanks = true, EarthShockDamage = 531m, LightningBoltDamage = 361.4m
+    };
     public decimal EarthShockDamage { get; set; } = 410m;
     public decimal EarthShockMana { get; set; } = 450m;
     public decimal LightningBoltDamage { get; set; } = 540m;

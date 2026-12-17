@@ -1,0 +1,17 @@
+siml 1
+spec enhancement_shaman
+talents "-000000000001-"
+settings:
+  race orc
+  distance_from_target 0
+  reaction_time 0ms
+gear:
+  main_hand the_unstoppable_force
+  bonus_stats(stats(attack_power=800, hit_rating=100, crit_rating=140, intellect=246, mana=-164, mp5=100, spell_damage=700))
+sim: iterations 500
+encounter:
+  duration 180
+  targets(id=31146, name="Raid Target", level=63, stats(health=10000000, armor=0))
+priority:
+  cast stormstrike
+  cast earth_shock

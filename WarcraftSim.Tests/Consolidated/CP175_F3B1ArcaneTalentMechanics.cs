@@ -62,7 +62,7 @@ public sealed class Cp175F3B1ArcaneTalentMechanics
     [InlineData(0,100)]
     [InlineData(1,85)]
     [InlineData(2,70)]
-    public void ArcaneSubtletyReducesRealArcaneThreatWithoutChangingDamage(
+    public void ArcaneSubtletyReducesThreatOnResolvedArcaneDamage(
         int rank,int expectedThreatPercent)
     {
         var req=Setup("arcane-blast");
@@ -215,7 +215,7 @@ public sealed class Cp175F3B1ArcaneTalentMechanics
             e.Type==CombatEventType.ThreatChanged&&e.TargetActorKey=="target")
             .Sum(e=>e.Amount??0m);
         Assert.True(Threat(a)>0m);
-        Assert.Equal(a.DamageDone,b.DamageDone);
-        Assert.Equal(Threat(a)*.7m,Threat(b));
+        Assert.Equal(a.DamageDone,Threat(a));
+        Assert.Equal(b.DamageDone*.7m,Threat(b));
     }
 }

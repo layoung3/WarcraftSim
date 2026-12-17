@@ -53,6 +53,10 @@ public sealed class ForeverRogueTuning
     public decimal PuncturingWoundsExtraPointChancePerRank { get; set; } = 15m;
     public decimal AmbushBonusDamage { get; set; } = 150m;
     public decimal GarroteTickDamage { get; set; } = 65m;
+    // Eviscerate VIII has a separate flat base and AP term. Old exports
+    // use EviscerateDamagePerPoint for the historical point-only model.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public decimal? ClassWideEviscerateDamagePerPoint { get; set; }
     public decimal EviscerateDamagePerPoint { get; set; } = 160m;
     public decimal RuptureTickDamagePerPoint { get; set; } = 24m;
     public decimal PoisonDamage { get; set; } = 90m;
@@ -115,7 +119,7 @@ public sealed class ForeverRogueTuning
             DeadlyPoisonDurationSeconds, DeadlyPoisonTickIntervalSeconds,
             UtilityPoisonDurationSeconds, WoundPoisonHealingReductionPercent, MindNumbingPoisonCastTimeMultiplier, MainHandHitPercent, OffHandHitPercent,
             PhysicalCritPercent, SliceAndDiceHastePercent, AdrenalineRushDurationSeconds };
-        if (ClassWideBackstabBaseDamage is < 0m || ClassWideAmbushBaseDamage is < 0m ||
+        if (ClassWideEviscerateDamagePerPoint is < 0m || ClassWideBackstabBaseDamage is < 0m || ClassWideAmbushBaseDamage is < 0m ||
             ClassWideGarroteTickDamage is < 0m || ClassWideMutilateBonusDamagePerHand is <0m || MasterOfSubtletyDurationSeconds <= 0m ||
             HackAndSlashExtraAttackPercentPerRank > 20m ||
             HackAndSlashMaceArmorIgnorePercentPerRank > 20m ||

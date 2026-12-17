@@ -127,8 +127,6 @@ public static class ForeverMarksmanshipHunterSpellbook
         talent.Validate(); t.Validate();
         if (ap < 0m) throw new ArgumentOutOfRangeException(nameof(ap));
         var lone = talent.Rank("lone-wolf") > 0 && !hasPet ? 1.15m : 1m;
-        // Forever's 14 AP / weapon DPS normalization. Non-verified coefficients stay editable.
-        var weaponBase = (t.WeaponMinDamage + t.WeaponMaxDamage) / 2m;
         var barrage = 1m + .05m * talent.Rank("barrage"); // 70753: 5/10/15%, Aimed/Multi/Volley only
         static AbilityEffectDefinition damage(string key, string school, decimal amount, bool canCrit = true) => new()
         {
@@ -174,19 +172,13 @@ public static class ForeverMarksmanshipHunterSpellbook
         var arcane = shot("arcane-shot", t.ArcaneShotMana, 0m,
             6m, arcaneImpact);
         var aimed = shot("aimed-shot", t.AimedShotMana, 2m, 6m,
-            damage("aimed-shot-impact", "physical", (weaponBase + t.AimedShotBonusDamage) * lone * barrage));
-        aimed.Effects[0].ScalingStatKey = "attack-power";
-        aimed.Effects[0].ScalingCoefficient = t.WeaponSpeedSeconds / 14m * lone * barrage;
-        aimed.SharedCooldownGroupKey = "hunter-aimed-multi";
-        aimed.SharedCooldownSeconds = 6m;
-        var multiEffect = damage("multi-shot-impact", "physical",
-            (weaponBase + t.MultiShotBonusDamage) * lone * barrage);
-        multiEffect.ScalingStatKey = "attack-power";
-        multiEffect.ScalingCoefficient = t.WeaponSpeedSeconds / 14m * lone * barrage;
-        multiEffect.MaxTargets = 3;
-        var multi = shot("multi-shot", t.MultiShotMana, 0m, 6m, multiEffect);
-        multi.SharedCooldownGroupKey = "hunter-aimed-multi";
-        multi.SharedCooldownSeconds = 6m;
+            damage("aimed-shot-impact", "physical", 0m));
+        var multi = shot("multi-shot", t.MultiShotMana, .5m, 6m,
+            damage("multi-shot-impact", "physical", 0m));
+        ForeverHunterSharedAbilities.ConfigureWeaponShot(aimed, t.WeaponMinDamage, t.WeaponMaxDamage,
+            "attack-power", t.AimedShotBonusDamage, lone * barrage);
+        ForeverHunterSharedAbilities.ConfigureWeaponShot(multi, t.WeaponMinDamage, t.WeaponMaxDamage,
+            "attack-power", t.MultiShotBonusDamage, lone * barrage);
         var rapid = ForeverHunterSharedAbilities.CreateRapidFire(
             t.RapidFireCooldownSeconds,
             t.RapidFireDurationSeconds);
@@ -197,9 +189,9 @@ public static class ForeverMarksmanshipHunterSpellbook
         if (talent.Rank("sniper-shot") > 0)
         {
             var sniper = shot("sniper-shot", t.SniperShotMana, 4m, 15m,
-                damage("sniper-shot-impact", "physical", (weaponBase + t.SniperShotBonusDamage) * lone));
-            sniper.Effects[0].ScalingStatKey = "attack-power";
-            sniper.Effects[0].ScalingCoefficient = t.WeaponSpeedSeconds / 14m * lone; // Barrage excludes Sniper Shot
+                damage("sniper-shot-impact", "physical", 0m));
+            ForeverHunterSharedAbilities.ConfigureWeaponShot(sniper, t.WeaponMinDamage, t.WeaponMaxDamage,
+                "attack-power", t.SniperShotBonusDamage, lone);
             list.Add(sniper);
         }
         if(talent.Rank("scatter-shot")>0)

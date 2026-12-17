@@ -214,6 +214,7 @@ public sealed class SurvivalHunterSimRunner
         var rolls = new SurvivalRolls(t, talents,request.PetTuning,request.PetTalents,mmTalents);
         var mitigator = new SurvivalArmor(t, talents, request.TargetIsTracked,family,
             request.PetTalents,mmTalents);
+        HunterProjectileTiming.Configure(hunter, request.ProjectileDistanceYards);
         var executor = new AbilityExecutor(aura, rolls, mitigator);
         var combatItems=new CombatUseItemProcessor(request.CombatItems,executor,hunter,"target","hunter");
         var autos = new AutoAttackProcessor(executor, new ForeverAutoAttackTimingProvider());
@@ -348,7 +349,7 @@ public sealed class SurvivalHunterSimRunner
                     Key = "hunter-ranged-stance", Name = "Ranged engagement",
                     DurationSeconds = request.DurationSeconds
                 }, hunter.Key, "hunter-ranged-engage", "scripted-ranged-stance");
-                autos.Start(started, hunter.Key, boss.Key, rangedAuto, .5m);
+                autos.Start(started, hunter.Key, boss.Key, rangedAuto, HunterProjectileTiming.FirstAutoImpact(request.ProjectileDistanceYards));
             }
             if (request.CombatMode == "weave")
                 started.ScheduleEvent(new CombatEvent { TimeSeconds = .5m,
@@ -618,7 +619,7 @@ public sealed class SurvivalHunterSimRunner
                 ("aimed-shot" or "multi-shot" or "volley"))
                 rawAmount*=1m+.05m*mmTalents.Rank("barrage");
             if(source.Key=="hunter-pet" && petFamily is not null)
-                rawAmount*=(1m+petFamily.DamageModifier)*
+                rawAmount*=HunterCompanionComposition.PetDamageFactor(ability.Key)*(1m+petFamily.DamageModifier)*
                     (1m+.03m*petTalents.Rank("unleashed-fury"));
             if(source.Key.StartsWith("hawk-",StringComparison.Ordinal))
                 rawAmount*=1m+.03m*petTalents.Rank("unleashed-fury");
@@ -708,7 +709,7 @@ public sealed class SurvivalHunterSimRunner
             aura.RemoveAuras(ctx, hunter, "hunter-melee-stance", hunter.Key, "ranged excursion");
             if (request.CombatMode != "weave" || request.WeaveTravelSeconds <= 0m) {
                 ApplyStance("hunter-ranged-stance", now);
-                autos.Start(ctx, hunter.Key, boss.Key, rangedAuto, .5m);
+                autos.Start(ctx, hunter.Key, boss.Key, rangedAuto, HunterProjectileTiming.FirstAutoImpact(request.ProjectileDistanceYards));
             } else schedule(now + request.WeaveTravelSeconds, "hunter-weave-arrive-ranged");
         }
         private void SwitchToMelee(decimal now)
@@ -815,7 +816,7 @@ public sealed class SurvivalHunterSimRunner
             }
             if (ev.EffectKey == "hunter-weave-arrive-ranged") {
                 ApplyStance("hunter-ranged-stance", now);
-                autos.Start(ctx, hunter.Key, boss.Key, rangedAuto, .5m);
+                autos.Start(ctx, hunter.Key, boss.Key, rangedAuto, HunterProjectileTiming.FirstAutoImpact(request.ProjectileDistanceYards));
                 return;
             }
             if (ev.EffectKey == "hunter-weave-return") {

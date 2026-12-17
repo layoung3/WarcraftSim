@@ -1,0 +1,20 @@
+siml 1
+spec feral_cat_druid
+talents "--"
+settings:
+  race night_elf
+  distance_from_target 0
+  reaction_time 0ms
+gear:
+  main_hand the_unstoppable_force
+  bonus_stats(stats(attack_power=800, hit_rating=100, crit_rating=140))
+sim: iterations 500
+encounter:
+  duration 180
+  targets(id=31146, name="Raid Target", level=63, stats(health=10000000, armor=0))
+priority:
+  cast rip if current_combo_points >= 4 and target.aura(rip).is_inactive
+  cast ferocious_bite if current_combo_points >= 4 and target.aura(rip).is_active
+  cast rake if target.aura(rake).is_inactive
+  cast shred
+  cast claw

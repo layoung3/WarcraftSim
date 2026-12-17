@@ -28,8 +28,8 @@ public sealed class FeralDruidPrecombatPreview
         "Legacy authored-inclusive totals already include ordinary Strength/Stamina/Intellect contributions; no baseline or complete effective attribute sheet is claimed.",
         "Initial form only. Heart of the Wild remains frozen to the initial form during mixed-form simulations.",
         "Configured priority is not immediate eligibility. Shifting Power may act at time zero after this preview boundary.",
-        "Energy starts at zero; legacy Rage starts at zero in Cat or twenty in Bear. Lower-rank Furor is not modeled as a probabilistic starting resource grant.",
-        "Feral mechanics and AP coefficients remain partial/provisional. White attacks, Ravage, Rip, Bite, Maul, Primal Bite and Pounce currently do not consume Attack Power.",
+        "Current Cat starts at 100 energy with Poised. Historical energy starts at zero. Rage starts at zero in Cat or twenty in Bear. Lower-rank Furor is not modeled as a probabilistic starting resource grant.",
+        "Feral mechanics and AP coefficients remain partial/provisional. Current Cat adds AP to paw swings, Rip and Bite. Legacy formulas omit those terms. Ravage, Maul, Primal Bite and Pounce remain provisional.",
         "Selected Predatory Strikes adds 30/60/90 AP after Heart of the Wild for this level-60 actor. If authored AP already includes Predatory Strikes, remove that manual bonus to avoid double counting; no heuristic correction is applied.",
         "Historical pinned talent evidence is not current-client certification or strict-mode admission."
     ];

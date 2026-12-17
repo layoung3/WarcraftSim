@@ -228,7 +228,7 @@ public sealed partial class Cp175RogueClassWideExecution
         h.At(.5m,()=>Assert.Contains(h.Actor.ActiveAuras,a=>a.Definition.Key=="rogue-ghostly-opener"));
         h.Run();Assert.Single(h.Context.Timeline,e=>e.Type==CombatEventType.AbilityCastCompleted && e.AbilityKey=="garrote");
         Assert.DoesNotContain(h.Actor.ActiveAuras,a=>a.Definition.Key=="rogue-ghostly-opener");
-        Assert.All(h.Damage("garrote").Where(e=>e.IsPeriodic),e=>Assert.Equal(109m*1.2m*1.15m,e.Amount));
+        Assert.All(h.Damage("garrote").Where(e=>e.IsPeriodic),e=>Assert.Equal(109m*1.2m*1.40m,e.Amount));
         Assert.Equal(1,h.Combat.StealthOpeners);
     }
     [Theory][InlineData(false,0)][InlineData(true,1)]
@@ -306,7 +306,7 @@ public sealed partial class Cp175RogueClassWideExecution
         var r=Request();r.CustomPriority=[];r.DurationSeconds=85;r.TargetArmor=5500;r.Modifiers.TargetDebuffs=["faerie-fire-rank4"];
         var initial=new RogueSimRunner().Run(r);
         var hits=initial.Run.Timeline.Where(e=>e.Type==CombatEventType.Damage && e.AbilityKey=="rogue-main-hand").ToArray();
-        Assert.True(hits.First(e=>e.TimeSeconds<40).Amount>hits.First(e=>e.TimeSeconds>40).Amount);
+        Assert.True(hits.First(e=>e.TimeSeconds<40 && e.ResultKey=="hit").Amount>hits.First(e=>e.TimeSeconds>40 && e.ResultKey=="hit").Amount);
         r.Modifiers.TargetDebuffMode="maintained";
         var maintained=new RogueSimRunner().Run(r);
         Assert.True(maintained.DamageDone>initial.DamageDone);Assert.Equal(3,maintained.Run.CustomMetrics["rogue-external-debuff-applications"]);

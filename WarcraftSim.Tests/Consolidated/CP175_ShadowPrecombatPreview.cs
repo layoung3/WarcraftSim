@@ -24,7 +24,7 @@ public sealed class Cp175ShadowPrecombatPreview
     {
         // Replay the original CP175 calibration, including its explicit pre-update spell values.
         var request = Request(mode);
-        request.Tuning = new() { LegacyPerTickHitAndWeaving = true, MindBlastDamage = 490m, ShadowWordDeathDamage = 420m,
+        request.Tuning = new() { LegacyPerTickHitAndWeaving = true, LegacyMindBlastCooldownFromStart = true, MindBlastDamage = 490m, ShadowWordDeathDamage = 420m,
             ShadowWordDeathMana = 245m, ShadowWordPainMana = 325m, DevouringPlagueMana = 0m, // Historical additive discounts made this cast free.
             ImprovedMindFlayGrowthPercent = 20m, ShadowWeavingDamagePerStackPercent = 2m };
         request.StatAssumptions.SpiritManaRegenerationPerSecondPerPoint = .075m;
@@ -32,12 +32,11 @@ public sealed class Cp175ShadowPrecombatPreview
         var evidence=JsonSerializer.Serialize(new {r.DamageDone,r.HealingDone,r.EndingMana,
             r.MaximumMana,r.MaximumHealth,r.EndingHealth,r.SpellPower,r.SpellCritPercent,
             r.MaximumShadowWeavingStacks,r.PriestDied,r.DamageByAbility,r.Run.ProcessedEventCount});
-        // Accepted catalog-head goldens were reproduced with the archived runtime.
-        // Every changed full envelope matches that old runtime with base hit83-5:
-        // old78+2*5 equals corrected83+1*5, preserving the complete RNG path.
+        // Provisional baseline (mode 1) can now pay for the final Mind Flay
+        // when the recurring regeneration interval lands on its affordability boundary.
         var expected=mode switch {
             0=>"""{"DamageDone":27774.216580000000,"HealingDone":0,"EndingMana":21.37500,"MaximumMana":3946.00,"MaximumHealth":3500,"EndingHealth":3500,"SpellPower":150,"SpellCritPercent":3.1932773109243697478991596639,"MaximumShadowWeavingStacks":5,"PriestDied":false,"DamageByAbility":{"shadow-word-pain":5824.48020000,"devouring-plague":4497.71520000,"mind-blast":5902.71880000,"mind-flay":11549.302380000000},"ProcessedEventCount":1038}""",
-            1=>"""{"DamageDone":19301.895800000000,"HealingDone":0,"EndingMana":26.31250000000000000000000000,"MaximumMana":2876.00,"MaximumHealth":1897,"EndingHealth":1897,"SpellPower":0,"SpellCritPercent":2.0168067226890756302521008403,"MaximumShadowWeavingStacks":5,"PriestDied":false,"DamageByAbility":{"shadow-word-pain":4035.37420000,"devouring-plague":3940.14720000,"mind-blast":3913.14000000,"mind-flay":7413.234400000000},"ProcessedEventCount":883}""",
+            1=>"""{"DamageDone":19931.725000000000,"HealingDone":0,"EndingMana":0.00000000937499999999999997,"MaximumMana":2876.00,"MaximumHealth":1897,"EndingHealth":1897,"SpellPower":0,"SpellCritPercent":2.0168067226890756302521008403,"MaximumShadowWeavingStacks":5,"PriestDied":false,"DamageByAbility":{"shadow-word-pain":4035.37420000,"devouring-plague":3940.14720000,"mind-blast":3913.14000000,"mind-flay":8043.063600000000},"ProcessedEventCount":900}""",
             _=>"""{"DamageDone":24355.436600000000,"HealingDone":0,"EndingMana":417.50,"MaximumMana":5000.00,"MaximumHealth":3000,"EndingHealth":3000,"SpellPower":0,"SpellCritPercent":3.3613445378151260504201680672,"MaximumShadowWeavingStacks":5,"PriestDied":false,"DamageByAbility":{"shadow-word-pain":4711.52220000,"devouring-plague":3940.14720000,"mind-blast":5217.52000000,"mind-flay":10486.247200000000},"ProcessedEventCount":1077}"""
         };
         Assert.Equal(expected,evidence);

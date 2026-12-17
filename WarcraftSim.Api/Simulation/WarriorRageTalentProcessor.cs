@@ -43,6 +43,18 @@ public sealed class WarriorRageTalentProcessor : ICombatEventProcessor
             GainRage(context, "warrior", "improved-berserker-rage", 5m * _improvedBerserkerRageRank);
             return;
         }
+        // These single-hit strikes return 80% of the talent-adjusted
+        // payment when avoided. Whirlwind has no per-target refund.
+        if (combatEvent.Type == CombatEventType.Damage && combatEvent.EffectKey == "damage" &&
+            combatEvent.AbilityKey is "mortal-strike" or "bloodthirst" &&
+            combatEvent.ResultKey is "miss" or "dodge" or "parry" &&
+            context.GetActor("warrior") is { } warrior &&
+            warrior.Abilities.TryGetValue(combatEvent.AbilityKey, out var strike))
+        {
+            var paid = strike.Definition.ResourceCosts.Where(c => c.ResourceKey == "rage").Sum(c => c.Amount);
+            GainRage(context, "warrior", combatEvent.AbilityKey + "-refund", paid * .8m);
+            return;
+        }
         if (_unbridledWrathRank == 0 ||
             combatEvent.Type != CombatEventType.Damage ||
             combatEvent.IsPeriodic ||

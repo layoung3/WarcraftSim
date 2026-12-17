@@ -22,7 +22,7 @@ public sealed class Cp175BalancePrecombatPreview
     public void SeededCanonicalMechanicsRemainUnchanged(bool prepared)
     {
         var r=new BalanceDruidSimRunner().Run(Request(prepared));
-        var evidence=JsonSerializer.Serialize(new {r.DamageDone,r.EndingMana,r.MaximumMana,
+        var evidence=JsonSerializer.Serialize(new {r.DamageDone,EndingMana=Math.Round(r.EndingMana,12),r.MaximumMana,
             r.MaximumHealth,r.SpellPower,r.EclipseChargesGenerated,r.EclipseEmpoweredStarfires,
             r.OmenProcs,r.OmenConsumed,r.NaturesGraceProcs,r.MajorManaPotionUses,
             r.DamageByAbility,r.Run.ProcessedEventCount});

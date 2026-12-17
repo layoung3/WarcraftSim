@@ -266,7 +266,7 @@ public static class ForeverRogueClassTalents
             ["quick-getaway"]="Allows one additional simultaneous Sap target at either rank. Post-Sap movement remains missing.",
             ["heightened-senses"]="Spell/ranged avoidance increases 2 percentage points per rank; stealth detection is missing.",
             ["preparation"]="Resets other learned Rogue ability cooldowns without resetting GCD, resources or itself.",
-            ["hemorrhage"]="Deals sourced main-hand weapon damage and applies a 15% own Garrote/Rupture bonus for 15 seconds.",
+            ["hemorrhage"]="Deals normalized main-hand damage and increases the caster’s Garrote and Rupture damage by 40% for 15 seconds.",
             ["boot-knife"]="Shank has a 20% chance per rank to grant two combo points and reduce the next finisher’s cost by 10 energy for 10 seconds.",
             ["death-mark"]="Stores 12% of own damage per spent point, doubles bleed storage, then releases after six seconds up to the sourced AP/crit cap.",
         };
@@ -324,7 +324,7 @@ public static class ForeverRogueClassTalents
             ["quick-getaway"]="Successful Sap applications enforce the own-source target limit. Movement is a visible partial component.",
             ["heightened-senses"]="Actual incoming spell/ranged resolver for avoidance; detection remains partial.",
             ["preparation"]="An activated Preparation; per-actor abilities only, excluding consumables.",
-            ["hemorrhage"]="Landed strike; dagger coefficient 145%, other hand types 100%; target-owned live mark.",
+            ["hemorrhage"]="On a landed strike, daggers deal 210% weapon damage and other weapons deal 145%. The mark belongs to the target.",
             ["boot-knife"]="One landed Shank execution, even if weapon damage is zero.",
             ["death-mark"]="Live target mark; removal cancels release; foreign damage is excluded; source composition remains provisional.",
         };

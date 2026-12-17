@@ -1,5 +1,7 @@
 # Elemental and Balance Patchwerk comparison
 
+See the [DPS comparison index](Forever-Patchwerk-DPS.md) for the other 18 specializations.
+
 ## Resource and rotation follow-up
 
 The table below supersedes the original measurements for current builds. Each comparison uses 500 independent 180-second runs per simulator with the same stat budget and zero added input delay. The original mixed priority remains available for a like-for-like comparison. The adaptive comparison uses the [current single-target priority](../../tools/patchwerk/balance-adaptive.siml) with the [WoWSims queue checks](https://github.com/wowsims/forever/blob/7f10bcf381a8bcfce5163a0b66085293f05437fb/ui/specs/druid/balance/defaults.siml). Both comparisons disable proactive conservation, Innervate, consumables, and prepull casts to isolate spell decisions. The interactive preset retains its automatic mana management.

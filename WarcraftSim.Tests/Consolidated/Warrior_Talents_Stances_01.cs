@@ -1442,7 +1442,7 @@ public sealed class ForeverWarriorRageGenerationTests
     }
 
     [Fact]
-    public void TwoHandedCriticalBasicAttack_AddsOneHandedBaseShare()
+    public void TwoHandedCriticalBasicAttack_DoublesItsWholeShare()
     {
         var definition =
             ForeverWarriorAutoAttackFactory.CreateTwoHandedMainHand(
@@ -1473,7 +1473,7 @@ public sealed class ForeverWarriorRageGenerationTests
             generation.CriticalBonusAmountPerLandedSwing
         );
         Assert.Equal(
-            expectedNormalRage + expectedCriticalBonus,
+            2m * expectedNormalRage,
             generation.AmountPerLandedSwing +
             generation.CriticalBonusAmountPerLandedSwing
         );
@@ -1503,7 +1503,7 @@ public sealed class ForeverWarriorRageGenerationTests
         );
 
         Assert.Equal(
-            28.656m,
+            32.4m,
             source.Resources["rage"].Current
         );
     }

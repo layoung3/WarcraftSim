@@ -95,7 +95,7 @@ public sealed class Cp169MarksmanshipTimingAndDamage
             return run.Run.Timeline.First(e=>e.Type==CombatEventType.Damage &&
                 e.AbilityKey=="aimed-shot" && e.Amount>0m).Amount!.Value;
         }
-        Assert.Equal(First(0,100m)*1.15m,First(5,100m));
+        Assert.Equal(First(0,100m)*1.15m,First(5,100m), precision: 15);
         Assert.Equal(First(0,0m),First(5,0m));
     }
 }

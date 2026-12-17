@@ -203,6 +203,7 @@ public static class ForeverMageDpsSpellbook
         frostNova.CooldownSeconds=25m-2m*t.Rank("improved-frost-nova");
         // Provisional 70707: rank 1/2 reduces cooldown by 2/4 seconds.
         var igniteTick = dot("ignite-tick", "mage-ignite", "fire", 0m, 4m, 2m);
+        igniteTick.SnapshotIncludesTargetVulnerabilities = true;
         igniteTick.CanMiss = false; igniteTick.CanCrit = false;
         var ignite = spell("mage-ignite", "Ignite (reactive)", 0m, 0m, igniteTick);
         ignite.IsOffGlobalCooldown = true; ignite.GlobalCooldownSeconds = 0m;

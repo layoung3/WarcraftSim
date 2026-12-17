@@ -178,7 +178,7 @@ public sealed class PaladinSimRunner
             PrimaryActorKey="paladin",MaximumProcessedEvents=180000,CancellationToken=cancellationToken});
         var actor=new SimulationActorState {Key="paladin",Name=r.Character.Name,TeamKey="raid",Level=60,Stats=p.Stats,MaximumHealth=p.Health};
         actor.InitializeHealth(p.Health,p.Health*r.InitialHealthPercent/100m);
-        actor.AddResource(new ResourceState("mana",p.Mana,p.Mana*r.InitialManaPercent/100m));context.AddActor(actor);
+        actor.AddResource(new ResourceState("mana",p.Mana,p.Mana*r.InitialManaPercent/100m) { RegenerationTickSeconds = .1m });context.AddActor(actor);
         for(var i=0;i<r.TargetCount;i++)
         {
             var target=new SimulationActorState {Key=i==0?"target":$"target-{i+1}",Name=$"Level 63 {r.TargetCreatureType} target {i+1}",
@@ -200,7 +200,8 @@ public sealed class PaladinSimRunner
         var autos=new AutoAttackProcessor(executor,new ForeverAutoAttackTimingProvider());
         var main=ForeverAutoAttackFactory.CreatePlayerMelee("main-hand-auto","Paladin main hand",r.WeaponMinDamage,r.WeaponMaxDamage,
             r.WeaponSpeedSeconds,"main-hand-weapon-skill");
-        main.DamageEffect.CanGlance=false; // No unreviewed glancing distribution is silently supplied.
+        main.DamageEffect.SchoolKey = "physical";
+        main.DamageEffect.CanGlance = !r.UseManualCombatAssumptions;
         var mechanic=new PaladinCombatProcessor(r,actor,auras,absorbs,executor,autos,main,p.WeaponKind,p.Shield,rolls);
         mitigation.TransferSacrifice=mechanic.TransferSacrifice;
         var regen=new FiveSecondManaRegenerationProcessor(actor.Key,r.ManaRegenPerSecond,actor.Stats.Get("mp5"),.15m*r.Talents.Rank("reverence"));

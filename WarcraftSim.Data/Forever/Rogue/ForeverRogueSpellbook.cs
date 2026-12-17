@@ -8,6 +8,10 @@ namespace WarcraftSim.Data.Forever.Rogue;
 /// This does not claim full baseline or talent-tree completion.</summary>
 public static class ForeverRogueSpellbook
 {
+    // Trainer rank VIII (11300). EV-0086 measures the AP term after build 71309.
+    public static decimal EviscerateBase(ForeverRogueTuning tuning, decimal ap, int points) =>
+        107m + points * ((tuning.ClassWideEviscerateDamagePerPoint ?? 168m) + .029m * 1.113m * ap);
+
     public static IReadOnlyList<AbilityDefinition> Create(string spec, ForeverRogueTalentBuild talents,
         ForeverRogueTuning t, decimal attackPower, bool bothDaggers, bool behindTarget = true)
         // Compatibility callers have no independent hand identity. Preserve their
@@ -68,8 +72,9 @@ public static class ForeverRogueSpellbook
                 hit("backstab-hit", backstab *
                     (1m + opportunity + (useClassWideTalents ? 0m : aggression)))),
             spell("eviscerate", "Eviscerate", 35m,
-                hit("eviscerate-hit", t.EviscerateDamagePerPoint *
-                    (1m + improvedEviscerate + aggression)))
+                hit("eviscerate-hit", useClassWideTalents
+                    ? EviscerateBase(t, 0, 1) * (1m + improvedEviscerate) * (1m + aggression)
+                    : t.EviscerateDamagePerPoint * (1m + improvedEviscerate + aggression)))
         };
         var rupture = spell("rupture", "Rupture", 25m, new AbilityEffectDefinition
         {
@@ -219,7 +224,7 @@ public static class ForeverRogueSpellbook
             }));
         if (talents.Rank("hemorrhage") > 0)
             outList.Add(spell("hemorrhage", "Hemorrhage", 35m - efficient,
-                hit("hemorrhage-hit", useClassWideTalents ? mh * (mainHandIsDagger ? 1.45m : 1m) : mh + t.HemorrhageBonusDamage),
+                hit("hemorrhage-hit", useClassWideTalents ? mh * (mainHandIsDagger ? 2.10m : 1.45m) : mh + t.HemorrhageBonusDamage),
                 new AbilityEffectDefinition { Key = "hemorrhage-mark", EffectType = AbilityEffectTypes.ApplyAura,
                     AuraKey = "hemorrhage-rupture", TargetType = AbilityTargetTypes.Enemy,
                     DependsOnEffectKey = "hemorrhage-hit", DependencyCondition = EffectDependencyConditions.Landed,
@@ -313,7 +318,7 @@ public static class ForeverRogueSpellbook
                     "ambush"=>2.5m*(1m+opportunity),
                     "mutilate"=>(1m+opportunity)*(off?offMultiplier:1m),
                     "ghostly-strike"=>mainHandIsDagger?1.8m:1.25m,
-                    "hemorrhage"=>mainHandIsDagger?1.45m:1m,
+                    "hemorrhage"=>mainHandIsDagger?2.10m:1.45m,
                     "riposte"=>1.5m,
                     "shank"=>.5m*offMultiplier,
                     _=>0m
@@ -323,6 +328,7 @@ public static class ForeverRogueSpellbook
                     effect.ScalingStatKey="attack-power";
                     // These dagger attacks use normalized AP on each hand.
                     var speed = ability.Key is "backstab" or "ambush" or "mutilate" ? 1.7m :
+                        ability.Key is "hemorrhage" or "sinister-strike" ? (mainHandIsDagger ? 1.7m : 2.4m) :
                         off ? t.OffHandSpeedSeconds : t.MainHandSpeedSeconds;
                     effect.ScalingCoefficient = coefficient * speed / 14m;
                 }

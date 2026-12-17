@@ -1,0 +1,19 @@
+siml 1
+spec retribution_paladin
+talents "05005-5032-55233001101301321"
+settings:
+  race human
+  distance_from_target 0
+  reaction_time 0ms
+gear:
+  main_hand `{"id":1640}`
+  bonus_stats(stats(attack_power=-159, mana=-20))
+sim: iterations 500
+encounter:
+  duration 180
+  targets(id=31146, name="Raid Target", level=63, stats(health=10000000))
+priority:
+  cast seal_of_righteousness if not aura(seal_of_righteousness_20293).is_active
+  cast judgement
+  cast holy_strike
+  cast consecration

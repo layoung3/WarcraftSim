@@ -87,19 +87,20 @@ public sealed class WarlockDemonicBrandProcessor : ICombatEventProcessor
 
         var shadow=IsShadow(family);
         var school=shadow?"shadow":"fire";
-        // Rank 1/2/3 share the current client base damage, while the rank
-        // controls charges. Coefficient is provisional from the beta guide.
+        // 1293697/1293698 always land and use the owner's matching school.
+        // EV-0201 permits a separate critical roll on the demon.
         var power = _owner.Stats.Values.GetValueOrDefault("spell-power", _spellPower) +
-            _owner.Stats.Get("shadow-damage") + _owner.Stats.Get("shadow-spell-power");
+            (shadow ? _owner.Stats.Get("shadow-damage") + _owner.Stats.Get("shadow-spell-power")
+                    : _owner.Stats.Get("fire-spell-power"));
         var value=66.5m+power*.078m;
         _executor.ExecuteBackgroundDirectDamage(context,source,target,
             shadow?"demonic-brand-shadow":"demonic-brand-fire",
             "Demonic Brand",new AbilityEffectDefinition {
                 Key="demonic-brand-proc",EffectType=AbilityEffectTypes.DirectDamage,
                 TargetType=AbilityTargetTypes.Enemy,SchoolKey=school,
-                ResolutionType=CombatResolutionTypes.AlwaysHits,
+                ResolutionType=CombatResolutionTypes.Spell,
                 MitigationType=DamageMitigationTypes.None,
-                CanMiss=false,CanCrit=false,
+                CanMiss=false,CanCrit=true,
                 MinimumValue=value,MaximumValue=value
             });
         Triggers++;

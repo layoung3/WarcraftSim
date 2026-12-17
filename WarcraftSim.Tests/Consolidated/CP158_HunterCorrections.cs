@@ -29,10 +29,36 @@ public sealed class Cp158HunterCorrectionsTests
             .ToDictionary(x => x.Key);
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(12)]
+    public void NormalizedShotsKeepTheWeaponRollAndStartCooldownOnCompletion(int yards)
+    {
+        var request = new MarksmanshipHunterSimRequest
+        {
+            DurationSeconds = 19m, ProjectileDistanceYards = yards, CustomPriority = ["aimed-shot"],
+            Talents = new() { Ranks = new() },
+            Tuning = new()
+            {
+                WeaponSpeedSeconds = 3m, WeaponMinDamage = 42m, WeaponMaxDamage = 79m,
+                RangedAttackPower = 1000m, HitChancePercent = 100m, CriticalChancePercent = 0m, TargetArmor = 0m
+            }
+        };
+        var events = new MarksmanshipHunterSimRunner().Run(request).Run.Timeline;
+        Assert.Equal(new decimal[] { 2m, 10m, 18m }, events.Where(e =>
+            e.AbilityKey == "aimed-shot" && e.Type == CombatEventType.AbilityCastCompleted).Select(e => e.TimeSeconds));
+        var shots = events.Where(e => e.AbilityKey == "aimed-shot" && e.Type == CombatEventType.Damage).ToList();
+        Assert.Equal(new[] { 2m, 10m, 18m }.Select(t => t + yards / 40m), shots.Select(e => e.TimeSeconds));
+        Assert.All(shots, e => Assert.InRange(e.Amount!.Value, 601m, 638m));
+    }
+
     [Fact]
     public void ForeverLevel60ShotTimingRankDataAndSharedCooldowns()
     {
         var book = Spells(Talents());
+        Assert.Equal(.5m, book["multi-shot"].CastTimeSeconds);
+        Assert.True(book["multi-shot"].CooldownOnCastCompletion);
+        Assert.True(book["aimed-shot"].CooldownOnCastCompletion);
         Assert.Equal(2m, book["aimed-shot"].CastTimeSeconds);
         Assert.Equal(6m, book["aimed-shot"].CooldownSeconds);
         Assert.Equal("hunter-aimed-multi", book["aimed-shot"].SharedCooldownGroupKey);

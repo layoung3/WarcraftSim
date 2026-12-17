@@ -169,6 +169,7 @@ public sealed class BeastMasteryHunterSimRunner
         var aura=new AuraManager();
         var state=new BeastState(request,ctx,hunter,pet,hawks,boss,family,aura,
             talent,t,trackingRank,mmTalents);
+        HunterProjectileTiming.Configure(hunter, request.ProjectileDistanceYards);
         var executor=new AbilityExecutor(aura,new BeastRolls(request,state,mmTalents,svTalents),new BeastMitigation(t,state,mmTalents));
         var combatItems=new CombatUseItemProcessor(request.CombatItems,executor,hunter,"target","hunter");
         var auto=new AutoAttackProcessor(executor,new ForeverAutoAttackTimingProvider());
@@ -277,7 +278,7 @@ public sealed class BeastMasteryHunterSimRunner
                 },hunter.Key,"hunter-melee-stance","controlled-melee-engagement");
             auto.Start(started,hunter.Key,boss.Key,
                 request.UseMeleeAuto ? meleeAttack : rangedAttack,
-                request.UseMeleeAuto ? 0m : .5m);
+                request.UseMeleeAuto ? 0m : HunterProjectileTiming.FirstAutoImpact(request.ProjectileDistanceYards));
             parry.Start(started);
             if(pet is not null){
                 var engage=request.PetEngagementDelaySeconds /
@@ -469,7 +470,7 @@ public sealed class BeastMasteryHunterSimRunner
                 (owner?.Stats.Get(ForeverCombatStatKeys.ParryReductionPercent) ?? 0m));
             if(pet && effect.CanBeDodged && (decimal)ctx.Random.NextDouble()*100m < dodge)
                 return CombatRollResult.Dodge();
-            if(pet && effect.CanBeParried && (decimal)ctx.Random.NextDouble()*100m < parry)
+            if(pet && !req.Tuning.PetAttacksFromBehind && effect.CanBeParried && (decimal)ctx.Random.NextDouble()*100m < parry)
                 return CombatRollResult.Parry();
             var ownerRangedCrit=owner?.Stats.Get("ranged-critical-chance-percent") ??
                 req.Tuning.HunterCriticalPercent+req.Talents.Rank("lethal-attacks");
@@ -494,7 +495,9 @@ public sealed class BeastMasteryHunterSimRunner
                     (ranged?.06m*mmTalents.Rank("mortal-shots"):0m)+
                     (meleeAbility?.06m*svTalents.Rank("predators-edge"):0m));
             }
-            return CombatRollResult.Hit();
+            return pet && effect.Key == "pet-melee-impact"
+                ? HunterCompanionComposition.PetSwingResult(ctx, target.Level - source.Level)
+                : CombatRollResult.Hit();
         }
     }
     private sealed class BeastMitigation(ForeverBeastMasteryHunterTuning t,BeastState state,
@@ -506,6 +509,8 @@ public sealed class BeastMasteryHunterSimRunner
             if(ability.Key=="lacerating-strikes")
                 return DamageMitigationResult.Unmitigated(rawAmount);
             rawAmount*=state.DamageMultiplier(source.Key,ctx.CurrentTimeSeconds);
+            if (source.Key == "hunter-pet")
+                rawAmount *= HunterCompanionComposition.PetDamageFactor(ability.Key);
             if(source.Key=="hunter" && effect.SchoolKey=="physical" &&
                ability.Key is ("auto-shot" or "aimed-shot" or "multi-shot" or
                    "sniper-shot" or "scatter-shot"))

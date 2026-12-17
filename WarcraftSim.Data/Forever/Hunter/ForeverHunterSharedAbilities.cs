@@ -14,6 +14,30 @@ public static class ForeverHunterSharedAbilities
     internal static decimal ArcaneShotCost(decimal baseMana) => ManaCost(baseMana, .11m);
     internal static decimal MultiShotCost(decimal baseMana) => ManaCost(baseMana, .139m);
 
+    // WoWSims Forever EV-0068 and EV-0069. Normalized specials use 2.8 s
+    // for the RAP share, regardless of the equipped weapon's auto swing.
+    internal static void ConfigureWeaponShot(AbilityDefinition shot, decimal min, decimal max,
+        string powerKey, decimal rankBonus, decimal multiplier = 1m)
+    {
+        var effect = shot.Effects.Single();
+        var bonus = rankBonus + (shot.Key is "aimed-shot" or "multi-shot" ? 9m : 0m);
+        effect.MinimumValue = (min + bonus) * multiplier;
+        effect.MaximumValue = (max + bonus) * multiplier;
+        effect.ScalingStatKey = powerKey;
+        effect.ScalingCoefficient = 2.8m / 14m * multiplier;
+        if (shot.Key == "multi-shot")
+        {
+            shot.CastTimeSeconds = .5m;
+            effect.MaxTargets = 3;
+        }
+        shot.CooldownOnCastCompletion = true;
+        if (shot.Key is "aimed-shot" or "multi-shot")
+        {
+            shot.SharedCooldownGroupKey = "hunter-aimed-multi";
+            shot.SharedCooldownSeconds = shot.CooldownSeconds;
+        }
+    }
+
     // Apply once to newly created owner spells. These ranks belong to the
     // allocation, regardless of which Hunter runner constructed the spell.
     // Spell masks and curves: WoWSims Forever 7f10bcf, spells_auto_gen.go.

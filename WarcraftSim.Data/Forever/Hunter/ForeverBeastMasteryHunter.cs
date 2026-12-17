@@ -130,7 +130,9 @@ public sealed class ForeverBeastMasteryHunterTuning
     public decimal HunterExpertisePercent { get; set; } = 0m;
     public decimal PetAvoidancePercent { get; set; }=5m;
     public decimal PetCriticalBonusPercent { get; set; }=0m;
-    public decimal PetFocusPerSecond { get; set; }=5m;
+    // EV-0072 measured one Focus every 100 ms before Bestial Discipline.
+    public decimal PetFocusPerSecond { get; set; }=10m;
+    public bool PetAttacksFromBehind { get; set; }
     public decimal PetOwnerAttackPowerInheritance { get; set; }=.10m;
     public decimal PetOwnerArmorInheritance { get; set; }=.30m;
     public decimal PetHealthPerOwnerStamina { get; set; }=2m;
@@ -205,26 +207,14 @@ public static class ForeverBeastMasteryHunterSpellbook
         talent.Validate();tuning.Validate();
         var baseMana = ownerBaseMana ?? tuning.HunterBaseMana;
         if (baseMana <= 0m) throw new ArgumentOutOfRangeException(nameof(ownerBaseMana));
-        // Retain the weapon's actual damage roll rather than collapsing each
-        // shot to a constant average. Both special shots inherit the same AP.
-        decimal weaponAp=0m; // resolved from live owner RAP on every hit
-        var aimed=Action("aimed-shot","hunter","mana",310m,6m,
-            Damage("aimed-impact","physical",
-                tuning.HunterWeaponMin+weaponAp+350m,
-                tuning.HunterWeaponMax+weaponAp+350m));
-        aimed.Effects[0].ScalingStatKey="attack-power";
-        aimed.Effects[0].ScalingCoefficient=tuning.HunterWeaponSpeed/14m;
+        var aimed=Action("aimed-shot","hunter","mana",310m,6m,Damage("aimed-impact","physical",0m,0m));
         aimed.CastTimeSeconds=2m;
-        aimed.SharedCooldownGroupKey="hunter-aimed-multi";
-        aimed.SharedCooldownSeconds=6m;
         var multi=Action("multi-shot","hunter","mana",ForeverHunterSharedAbilities.MultiShotCost(baseMana),6m,
-            Damage("multi-impact","physical",
-                tuning.HunterWeaponMin+weaponAp,
-                tuning.HunterWeaponMax+weaponAp,3));
-        multi.Effects[0].ScalingStatKey="attack-power";
-        multi.Effects[0].ScalingCoefficient=tuning.HunterWeaponSpeed/14m;
-        multi.SharedCooldownGroupKey="hunter-aimed-multi";
-        multi.SharedCooldownSeconds=6m;
+            Damage("multi-impact","physical",0m,0m));
+        ForeverHunterSharedAbilities.ConfigureWeaponShot(aimed, tuning.HunterWeaponMin, tuning.HunterWeaponMax,
+            "attack-power", 350m);
+        ForeverHunterSharedAbilities.ConfigureWeaponShot(multi, tuning.HunterWeaponMin, tuning.HunterWeaponMax,
+            "attack-power", 0m);
         var arcaneHit=Damage("arcane-impact","arcane",196m,196m);
         arcaneHit.ScalingStatKey="attack-power";
         arcaneHit.ScalingCoefficient=.105m; // EV-0068, post-hotfix RAP share.

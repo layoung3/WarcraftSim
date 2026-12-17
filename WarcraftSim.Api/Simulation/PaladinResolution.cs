@@ -27,11 +27,40 @@ public sealed class PaladinCombatRolls(PaladinSimRequest r,bool shield):ICombatR
         var hit=(ranged?r.BaseRangedHitPercent:melee?r.BaseMeleeHitPercent:r.BaseSpellHitPercent)+
             source.Stats.Get(physicalTable?ForeverCombatStatKeys.HitChancePercent:ForeverCombatStatKeys.SpellHitChancePercent)+r.Talents.Rank("precision");
         if(!physicalTable&&e.SchoolKey=="holy")hit+=4m*r.Talents.Rank("divine-precision");
-        if((e.CanMiss||a.Key=="consecration")&&(decimal)c.Random.NextDouble()*100m>=Math.Clamp(hit,0m,100m))return CombatRollResult.Miss();
-        if(melee&&e.CanBeDodged&&!r.UseManualCombatAssumptions&&(decimal)c.Random.NextDouble()*100m<5m)return CombatRollResult.Dodge();
-        var crit=(r.UseManualCombatAssumptions?r.CriticalChancePercent:source.Stats.Get(physicalTable?
-            ForeverCombatStatKeys.AttackCriticalChancePercent:ForeverCombatStatKeys.SpellCriticalChancePercent))+
-            2m*r.Talents.Rank("conviction")+e.BonusCriticalChancePercent;
+        // EV-0249 excludes ranged Judgements and Hammer from Conviction.
+        var conviction = ranged ? 0m : 2m*r.Talents.Rank("conviction");
+        var crit = (r.UseManualCombatAssumptions ? r.CriticalChancePercent : source.Stats.Get(physicalTable ?
+            ForeverCombatStatKeys.AttackCriticalChancePercent : ForeverCombatStatKeys.SpellCriticalChancePercent))
+            + conviction + e.BonusCriticalChancePercent;
+        if (!r.UseManualCombatAssumptions && !healing)
+        {
+            // Level 60 class base crit and Human passive. The sheet supplies
+            // Agility / Intellect and rating. Boss suppression applies only to physical rolls.
+            var racial = r.Character.Race == "human" ? 1m : 0m;
+            crit += racial + (physicalTable ? .7m : 3.5m);
+            if (physicalTable)
+            {
+                var auraCrit = crit - .7m - source.Stats.Get("agility") / 19.8m;
+                crit -= 3m + Math.Clamp(auraCrit, 0m, 1.8m);
+            }
+        }
+        // Level 63 boss, skill 300. Miss, dodge, glance and critical
+        // share the white swing table. A special rolls crit after landing.
+        var miss = e.CanMiss || a.Key == "consecration" ? Math.Clamp(100m-hit,0m,100m) : 0m;
+        var dodge = melee && e.CanBeDodged && !r.UseManualCombatAssumptions ? 6.5m : 0m;
+        if (a.Key == "main-hand-auto" && e.CanGlance && !r.UseManualCombatAssumptions)
+        {
+            var roll = (decimal)c.Random.NextDouble()*100m;
+            if (roll < miss) return CombatRollResult.Miss();
+            if (roll < miss+dodge) return CombatRollResult.Dodge();
+            if (roll < miss+dodge+40m)
+                return CombatRollResult.Glancing(.55m+.20m*(decimal)c.Random.NextDouble());
+            return e.CanCrit && roll < miss+dodge+40m+crit
+                ? CombatRollResult.Critical(2m) : CombatRollResult.Hit();
+        }
+        if ((e.CanMiss || a.Key == "consecration") && (decimal)c.Random.NextDouble()*100m >= 100m-miss)
+            return CombatRollResult.Miss();
+        if (dodge > 0m && (decimal)c.Random.NextDouble()*100m < dodge) return CombatRollResult.Dodge();
         if(a.Key is "holy-light" or "flash-of-light" or "holy-shock" or "holy-shock-heal"&&Active(source,"paladin-divine-favor",c.CurrentTimeSeconds))crit=100m;
         if(healing&&a.Key=="holy-shock-heal"&&!Active(target,"paladin-oath-of-light",c.CurrentTimeSeconds))
             crit+=15m*r.Talents.Rank("boundless-light");
