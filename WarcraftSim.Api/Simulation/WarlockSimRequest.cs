@@ -82,8 +82,7 @@ public sealed class WarlockSimRequest
     // Legacy scripted replacement remains unchanged until selected.
     public bool ModelReplacementSummon { get; set; }
     public bool UseFelDominationOnReplacement { get; set; }
-    // Level-60 base Mana is not independently measured: adjustable input.
-    public decimal SummonBaseMana { get; set; } = 1376m;
+    public decimal SummonBaseMana { get; set; } = ForeverClientBaseManaCatalog.GetBaseMana("warlock", 60);
     public string? ReplacementDemonType { get; set; }
     public ForeverWarlockDemonTuning DemonTuning { get; set; } = new();
     public bool UseLifeTap { get; set; } = true;

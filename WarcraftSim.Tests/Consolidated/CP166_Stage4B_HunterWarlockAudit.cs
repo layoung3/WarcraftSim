@@ -339,7 +339,7 @@ public sealed class Cp166Stage4BHunterWarlockAuditTests
         var spells=ForeverWarlockDpsSpellbook.Create("destruction",talents,
             new ForeverWarlockTuning(),200m,180m);
         var ability=Assert.Single(spells,x=>x.Key=="bane-of-havoc");
-        Assert.Equal(43m,Assert.Single(ability.ResourceCosts).Amount);
+        Assert.Equal(62.1m,Assert.Single(ability.ResourceCosts).Amount);
         Assert.Equal(300m,Assert.Single(ability.Effects).DurationSeconds);
 
         var ctx=new SimulationContext(new SimulationRunOptions{

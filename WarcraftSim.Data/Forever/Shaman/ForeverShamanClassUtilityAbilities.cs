@@ -10,6 +10,8 @@ public static class ForeverShamanClassUtilityAbilities
 {
     public static IReadOnlyList<AbilityDefinition> Create(ForeverEnhancementShamanTalents talents,decimal baseMana)
     {
+        // The base spell cost rounds before any talent discount.
+        decimal percentCost(decimal fraction) => Math.Round(baseMana * fraction, MidpointRounding.AwayFromZero);
         AbilityDefinition totem(string key,string effect,string aura,decimal mana,decimal duration,decimal cooldown=0m)=>new()
         {
             Key=key,Name=key,ClassKey="shaman",GlobalCooldownSeconds=1m,CooldownSeconds=cooldown,
@@ -31,16 +33,16 @@ public static class ForeverShamanClassUtilityAbilities
                 ResolutionType=CombatResolutionTypes.AlwaysHits,CanMiss=false,CanCrit=false}]
         };
         return [wolf,cancel,
-            totem("earthbind-totem","earthbind-aura","shaman-earthbind-totem",baseMana*.06m,45m,15m),
+            totem("earthbind-totem","earthbind-aura","shaman-earthbind-totem",percentCost(.06m),45m,15m),
             totem("stoneclaw-totem","stoneclaw-aura","shaman-stoneclaw-totem",140m,15m,30m),
             totem("windwall-totem","windwall-aura","shaman-windwall-totem",225m,300m),
-            totem("grounding-totem","grounding-aura","shaman-grounding-totem",baseMana*.06m,45m,15m-talents.Rank("guardian-totems")),
+            totem("grounding-totem","grounding-aura","shaman-grounding-totem",percentCost(.06m),45m,15m-talents.Rank("guardian-totems")),
             totem("flametongue-totem","flametongue-totem-aura","shaman-flametongue-totem",275m,300m),
             new AbilityDefinition
             {
                 Key="totemic-call",Name="Totemic Call",ClassKey="shaman",CooldownSeconds=30m,
                 GlobalCooldownSeconds=1m,ResourceCosts=[new AbilityResourceCost{ResourceKey="mana",
-                    Amount=baseMana*.25m*(1m-.05m*talents.Rank("totemic-focus"))}]
+                    Amount=percentCost(.25m)*(1m-.05m*talents.Rank("totemic-focus"))}]
             },
             new AbilityDefinition
             {

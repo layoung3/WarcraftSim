@@ -43,7 +43,10 @@ public sealed class ForeverBalanceAncientTests
         request.DurationSeconds = 8m;
         var result = new BalanceDruidSimRunner().Run(request);
         Assert.Equal(2, result.OmenProcs);
-        Assert.Equal(2, result.OmenConsumed);
+        // The second proc is pending during Starfire at 8s.
+        Assert.Equal(1, result.OmenConsumed);
+        request.DurationSeconds = 11m;
+        Assert.Equal(2, new BalanceDruidSimRunner().Run(request).OmenConsumed);
         request.CustomPriority = ["insect-swarm"];
         var swarm = new BalanceDruidSimRunner().Run(request);
         Assert.Equal(1, swarm.OmenProcs);

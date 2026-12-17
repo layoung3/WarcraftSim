@@ -10,11 +10,11 @@ public static class ForeverEnhancementShamanSpellbook
 {
     public static IReadOnlyList<AbilityDefinition> Create(ForeverEnhancementShamanTuning tuning,
         ForeverEnhancementShamanTalents talents, decimal spellPower, decimal weaponSpeed,
-        decimal minimumWeaponDamage, decimal maximumWeaponDamage, bool dualWield = false)
+        decimal minimumWeaponDamage, decimal maximumWeaponDamage, bool dualWield = false, decimal baseMana = 1520m)
     {
         ArgumentNullException.ThrowIfNull(tuning);
         ArgumentNullException.ThrowIfNull(talents);
-        if (spellPower < 0m || weaponSpeed <= 0m || minimumWeaponDamage < 0m ||
+        if (baseMana < 0m || spellPower < 0m || weaponSpeed <= 0m || minimumWeaponDamage < 0m ||
             maximumWeaponDamage < minimumWeaponDamage || tuning.EarthShockDamage < 0m ||
             tuning.LightningBoltDamage < 0m)
             throw new ArgumentException("Invalid Enhancement spellbook values.");
@@ -73,7 +73,7 @@ public static class ForeverEnhancementShamanSpellbook
                     ? ForeverNormalizedWeaponSpeeds.OneHanded
                     : ForeverNormalizedWeaponSpeeds.TwoHanded) / 14m
             };
-            result.Add(spell("stormstrike", "Stormstrike", 125m, 0m, 8m, melee));
+            result.Add(spell("stormstrike", "Stormstrike", Math.Round(baseMana * .08m, MidpointRounding.AwayFromZero), 0m, 8m, melee));
         }
         // Forever build 70532: Rage of the Farseer grants +30% melee
         // attack speed for 25 seconds, no cost, 3-minute cooldown.
@@ -116,9 +116,9 @@ public static class ForeverEnhancementShamanSpellbook
 public sealed class ForeverEnhancementShamanTuning
 {
     public decimal EarthShockDamage { get; set; } = 410m;
-    public decimal EarthShockMana { get; set; } = 430m;
+    public decimal EarthShockMana { get; set; } = 450m;
     public decimal LightningBoltDamage { get; set; } = 540m;
-    public decimal LightningBoltMana { get; set; } = 320m;
+    public decimal LightningBoltMana { get; set; } = 220m;
     public decimal WindfuryWeaponProcChancePercent { get; set; } = 20m;
     public decimal WindfuryWeaponBonusAttackPower { get; set; } = 333m;
     public decimal WindfuryWeaponInternalCooldownSeconds { get; set; } = 1.5m;

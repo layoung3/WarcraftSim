@@ -1391,6 +1391,13 @@ public sealed class ForeverWarriorSimRunner
                     {
                         ConditionType = RotationConditionTypes.TargetAuraMissing,
                         Key = ForeverRendFactory.AuraKey
+                    },
+                    // No damage is dealt until the first tick. Avoid an empty
+                    // Rage spend and an unnecessary Battle Stance transition.
+                    new RotationConditionDefinition
+                    {
+                        ConditionType = RotationConditionTypes.EncounterTimeRemainingSeconds,
+                        ComparisonOperator = RotationComparisonOperators.GreaterThan, Value = 3m
                     }
                 ]
             });

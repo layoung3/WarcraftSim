@@ -15,8 +15,8 @@ public sealed class Cp175EnhancementCrossTreePassives
     {
         decimal[] bolt = [540m,545.4m,550.8m,556.2m,561.6m,567m];
         decimal[] shock = [410m,414.1m,418.2m,422.3m,426.4m,430.5m];
-        decimal[] boltMana = [320m,313.6m,307.2m,300.8m,294.4m,288m];
-        decimal[] shockMana = [430m,421.4m,412.8m,404.2m,395.6m,387m];
+        decimal[] boltMana = [220m,215.6m,211.2m,206.8m,202.4m,198m];
+        decimal[] shockMana = [450m,441m,432m,423m,414m,405m];
         decimal[] cooldown = [6m,5.8m,5.6m,5.4m,5.2m,5m];
         for(int rank=0;rank<=5;rank++) yield return [rank,bolt[rank],shock[rank],boltMana[rank],shockMana[rank],cooldown[rank]];
     }
@@ -53,8 +53,8 @@ public sealed class Cp175EnhancementCrossTreePassives
         Assert.All(run.Timeline.Where(e=>e.Type==CombatEventType.ResourceChanged),e=>Assert.Equal(-shockMana,e.Amount));
     }
     [Theory]
-    [InlineData(5,1,230.4,2)] [InlineData(5,4,57.6,.5)] [InlineData(5,5,0,0)]
-    [InlineData(1,5,230.4,2)]
+    [InlineData(5,1,158.4,2)] [InlineData(5,4,39.6,.5)] [InlineData(5,5,0,0)]
+    [InlineData(1,5,158.4,2)]
     public void PassiveCostIsCapturedOnceUnderPartialAndFullMaelstrom(int rank,int stacks,double cost,double seconds)
     {
         var h=new Harness(rank,5m); h.Hits(0m,stacks);
@@ -62,7 +62,7 @@ public sealed class Cp175EnhancementCrossTreePassives
         h.At(1m,()=>Assert.True(h.Executor.TryStartAbility(h.Context,"shaman","target","lightning-bolt").Success));
         var run=h.Run();
         Assert.Equal(1000m-(decimal)cost,h.Actor.Resources["mana"].Current);
-        Assert.Equal(288m,h.BoltCost);
+        Assert.Equal(198m,h.BoltCost);
         Assert.Equal(0,h.Reactive.CurrentMaelstromStacks);
         Assert.Equal(1m+(decimal)seconds,Assert.Single(run.Timeline,e=>e.Type==CombatEventType.AbilityCastCompleted).TimeSeconds);
         Assert.Equal(567m,Assert.Single(run.Timeline,e=>e.Type==CombatEventType.Damage && e.AbilityKey=="lightning-bolt").Amount);
@@ -73,7 +73,7 @@ public sealed class Cp175EnhancementCrossTreePassives
         var h=new Harness(0,2m,focus:1,spellPower:100m);
         h.At(0m,()=>Assert.True(h.Executor.TryStartAbility(h.Context,"shaman","target","earth-shock").Success));
         var run=h.Run();
-        Assert.Equal(-212.85m,Assert.Single(run.Timeline,e=>e.Type==CombatEventType.ResourceChanged).Amount);
+        Assert.Equal(-222.75m,Assert.Single(run.Timeline,e=>e.Type==CombatEventType.ResourceChanged).Amount);
         Assert.Equal(475.545m,Assert.Single(run.Timeline,e=>e.Type==CombatEventType.Damage).Amount);
         Assert.Equal(203.5m,h.Actor.Abilities["lightning-shield"].Definition.ResourceCosts.Single().Amount);
         Assert.Equal(641.97m,h.Actor.Abilities["lightning-bolt"].Definition.Effects.Single().MinimumValue);
@@ -99,13 +99,13 @@ public sealed class Cp175EnhancementCrossTreePassives
         h.At(29.9m,()=>Assert.True(h.Executor.TryStartAbility(h.Context,"shaman","target","lightning-bolt").Success));
         h.Hits(30.1m,1);
         if(cancel) h.At(30.2m,()=>Assert.True(h.Executor.TryCancelCurrentCast(h.Context,"shaman")));
-        h.At(32.2m,()=>{Assert.Equal(1,h.Reactive.CurrentMaelstromStacks);Assert.Equal(276.48m,h.BoltCost);});
+        h.At(32.2m,()=>{Assert.Equal(1,h.Reactive.CurrentMaelstromStacks);Assert.Equal(190.08m,h.BoltCost);});
         h.At(33m,()=>Assert.True(h.Executor.TryStartAbility(h.Context,"shaman","target","lightning-bolt").Success));
         var run=h.Run();
-        Assert.Equal(cancel?723.52m:470.08m,h.Actor.Resources["mana"].Current);
-        Assert.Equal(288m,h.BoltCost); Assert.Equal(0,h.Reactive.CurrentMaelstromStacks);
+        Assert.Equal(cancel?809.92m:635.68m,h.Actor.Resources["mana"].Current);
+        Assert.Equal(198m,h.BoltCost); Assert.Equal(0,h.Reactive.CurrentMaelstromStacks);
         var costs=run.Timeline.Where(e=>e.Type==CombatEventType.ResourceChanged).Select(e=>e.Amount).ToArray();
-        Assert.Equal(cancel?new decimal?[]{-276.48m}:new decimal?[]{-253.44m,-276.48m},costs);
+        Assert.Equal(cancel?new decimal?[]{-190.08m}:new decimal?[]{-174.24m,-190.08m},costs);
     }
     [Theory]
     [InlineData("windfury","windfury-weapon-extra")]
@@ -174,10 +174,10 @@ public sealed class Cp175EnhancementCrossTreePassives
         });
         h.Hits(6m, 1);
         var run = h.Run();
-        Assert.Equal(-241.92m, Assert.Single(run.Timeline, e => e.Type == CombatEventType.ResourceChanged).Amount);
+        Assert.Equal(-166.32m, Assert.Single(run.Timeline, e => e.Type == CombatEventType.ResourceChanged).Amount);
         Assert.Equal(567m, Assert.Single(run.Timeline, e => e.Type == CombatEventType.Damage && e.AbilityKey == "lightning-bolt").Amount);
         Assert.Equal(1, h.Reactive.CurrentMaelstromStacks);
-        Assert.Equal(276.48m, h.BoltCost); // No stale execution re-latches after the unsuccessful cast.
+        Assert.Equal(190.08m, h.BoltCost); // No stale execution re-latches after the unsuccessful cast.
     }
 
     private sealed class Harness

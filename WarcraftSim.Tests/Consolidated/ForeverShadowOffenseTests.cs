@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.Mvc;
+using WarcraftSim.Api.Controllers;
 using WarcraftSim.Api.Simulation;
 using WarcraftSim.Core.Simulation.Engine;
 
@@ -5,6 +7,35 @@ namespace WarcraftSim.Tests.Consolidated;
 
 public sealed class ForeverShadowOffenseTests
 {
+    [Fact]
+    public void SoloPresetMatchesTheSustainedShadowOpenerAndPaidCosts()
+    {
+        var defaults = new ShadowPriestSimController().Defaults();
+        var request = Assert.IsType<ShadowPriestSimRequest>(Assert.IsType<OkObjectResult>(defaults.Result).Value);
+        request.BaseSpellHitPercent = 100m;
+        request.DurationSeconds = 9.1m;
+        var result = new ShadowPriestSimRunner().Run(request);
+        var debits = result.Run.Timeline.Where(e => e.Type == CombatEventType.ResourceChanged &&
+            e.ResourceKey == "mana" && e.Amount < 0m).Take(5).ToArray();
+        Assert.Equal(new[] { "shadow-word-pain", "devouring-plague", "mind-blast", "shadow-word-death", "mind-flay" },
+            debits.Select(e => e.AbilityKey));
+        Assert.Equal(new[] { -235m, -246.25m, -175m, -170m, -102.5m }, debits.Select(e => e.Amount!.Value));
+    }
+
+    [Fact]
+    public void SustainedDeathWaitsRatherThanSpendingTheLastHealth()
+    {
+        var request = Setup();
+        request.UseMindBlast = false;
+        request.UseShadowWordDeathOnCooldown = true;
+        request.DurationSeconds = 60m;
+        var result = new ShadowPriestSimRunner().Run(request);
+        Assert.False(result.PriestDied);
+        Assert.Equal(350m, result.EndingHealth);
+        Assert.Equal(3, result.Run.Timeline.Count(e => e.Type == CombatEventType.AbilityCastStarted &&
+            e.AbilityKey == "shadow-word-death"));
+    }
+
     private static ShadowPriestSimRequest Setup()
     {
         var request = new ShadowPriestSimRequest {

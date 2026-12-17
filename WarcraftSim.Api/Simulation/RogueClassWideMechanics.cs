@@ -21,6 +21,10 @@ public sealed class RogueClassWideMechanics
     private readonly HashSet<Guid> _shanks=[];
     private readonly Dictionary<string,Mark> _marks=new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string,(decimal Expires,int Initial)> _premeditation=new(StringComparer.OrdinalIgnoreCase);
+    private (Guid Execution, decimal Paid)? _eviscerate;
+    private static bool IsFinisher(string key) => key is "slice-and-dice" or "kidney-shot" or
+        "expose-armor" or "rupture" or "eviscerate" or "death-mark";
+
     private bool _inCombat;
     private bool _poised;
     private sealed class Mark(Guid aura,decimal expires,decimal rate,decimal cap,decimal multiplier)
@@ -68,11 +72,14 @@ public sealed class RogueClassWideMechanics
             _poised=true;
             Apply(context,"rogue-poised",3600m,"poised");
         }
+        var bootKnife = Has(context, "rogue-boot-knife");
+        var poisedDiscount = _poised ? 10m + 5m * Rank("composure") : 0m;
         foreach(var (key,cost) in _baseCosts)
         {
             if(!_actor.Abilities.TryGetValue(key,out var state))continue;
             var energy=state.Definition.ResourceCosts.FirstOrDefault(c=>c.ResourceKey=="energy");
-            if(energy is not null)energy.Amount=Math.Max(0m,cost-(_poised?10m+5m*Rank("composure"):0m));
+            if (energy is not null)
+                energy.Amount = Math.Max(0m, cost - poisedDiscount - (bootKnife && IsFinisher(key) ? 10m : 0m));
         }
         foreach(var (target,p) in _premeditation.ToArray())
             if(context.CurrentTimeSeconds>=p.Expires)
@@ -183,6 +190,12 @@ public sealed class RogueClassWideMechanics
         }
         if(ev.Type==CombatEventType.AbilityCastCompleted && ev.AbilityKey is {} ability)
         {
+            // EV-0263: the charge is spent on cast even if the finisher misses.
+            // Preserve the discounted payment before Synchronize resets the spell.
+            if (ability == "eviscerate" && ev.AbilityExecutionId is Guid execution)
+                _eviscerate = (execution, _actor.Abilities[ability].Definition.ResourceCosts.Single().Amount);
+            if (IsFinisher(ability) && Has(context, "rogue-boot-knife"))
+                _auras.RemoveAuras(context, _actor, "rogue-boot-knife", _actor.Key, "finisher cast");
             if(_poised && _baseCosts.GetValueOrDefault(ability)>0m)
             {
                 _poised=false;PoisedUses++;
@@ -213,6 +226,13 @@ public sealed class RogueClassWideMechanics
         }
         if(ev.Type==CombatEventType.Damage && !ev.IsPeriodic && ev.ResultKey is not ("miss" or "dodge" or "parry") &&
             ev.AbilityKey=="ghostly-strike")Apply(context,"rogue-ghostly-opener",7m,"ghostly-strike");
+        if (ev.Type == CombatEventType.Damage && ev.AbilityKey == "eviscerate" &&
+            _eviscerate is { } cast && cast.Execution == ev.AbilityExecutionId)
+        {
+            _eviscerate = null;
+            if (ev.ResultKey is "miss" or "dodge" or "parry")
+                GainEnergy(context, cast.Paid * .8m, "eviscerate-refund");
+        }
         if(ev.Type==CombatEventType.Damage && !ev.IsPeriodic && ev.AbilityKey=="shank" &&
             ev.ResultKey is not ("miss" or "dodge" or "parry") && ev.AbilityExecutionId is Guid shankId && _shanks.Add(shankId))
         {
@@ -220,6 +240,7 @@ public sealed class RogueClassWideMechanics
             if(Rank("boot-knife")>0 && ev.TargetActorKey is {} shankTarget && (decimal)context.Random.NextDouble()*100m<20m*Rank("boot-knife"))
             {
                 _addPoints(shankTarget,2);BootKnifeProcs++;
+                Apply(context, "rogue-boot-knife", 10m, "shank");
             }
             if(Rank("venom")>0)Apply(context,"venom",6m,"shank");
         }

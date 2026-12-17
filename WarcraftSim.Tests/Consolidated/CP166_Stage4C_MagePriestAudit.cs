@@ -377,7 +377,7 @@ public sealed class Cp166Stage4CMagePriestAudit
         var run=new ShadowPriestSimRunner().Run(req);
         var backlash=Assert.Single(run.Run.Timeline,e=>e.Type==CombatEventType.Damage &&
             e.AbilityKey=="shadow-word-death-backlash");
-        Assert.Equal(req.PriestMaximumHealth*.10m,backlash.Amount);
+        Assert.Equal(req.PriestMaximumHealth*.30m,backlash.Amount);
     }
 
     [Fact]

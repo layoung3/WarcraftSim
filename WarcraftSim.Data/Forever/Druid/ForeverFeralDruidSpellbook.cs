@@ -12,7 +12,7 @@ public sealed class ForeverFeralDruidTuning
     public decimal MeleeCritPercent { get; set; } = 20m;
     public decimal ShapeshiftMana { get; set; } = 250m;
     // Level-60 base Mana, not gear/Intellect-increased maximum Mana.
-    // Explicitly tune when current game values change. 55% of 1244 = 684.2.
+    // Explicitly tune when current game values change. 55% of 1244 rounds to 684 before discounts.
     public decimal ShiftingPowerBaseMana { get; set; } = 1244m;
     // Applies future verified reductions shared with shapeshifting costs.
     public decimal ShiftingPowerCostReductionPercent { get; set; } = 0m;
@@ -232,7 +232,7 @@ public static class ForeverFeralDruidSpellbook
         list.Add(faerieFire);
         // No artificial threat gain: Challenging Roar forces the enemy's target
         // through Core's existing ForcedTargetManager for six seconds.
-        var challenging = attack("challenging-roar", "bear", 0m, "rage",
+        var challenging = attack("challenging-roar", "bear", 15m, "rage",
             new AbilityEffectDefinition { Key = "challenging-roar-marker",
                 EffectType = AbilityEffectTypes.ApplyAura, TargetType = AbilityTargetTypes.Self,
                 AuraKey = "druid-challenging-roar", DurationSeconds = 6m,
@@ -278,7 +278,7 @@ public static class ForeverFeralDruidSpellbook
                     TargetType = AbilityTargetTypes.Self, DurationSeconds = 1m,
                     ResolutionType = CombatResolutionTypes.AlwaysHits, CanMiss = false, CanCrit = false });
             // Forever: 55% of BASE Mana, reduced by shapeshift cost reductions.
-            shifting.ResourceCosts[0].Amount = t.ShiftingPowerBaseMana * .55m *
+            shifting.ResourceCosts[0].Amount = Math.Round(t.ShiftingPowerBaseMana * .55m, MidpointRounding.AwayFromZero) *
                 (1m - t.ShiftingPowerCostReductionPercent / 100m);
             shifting.CooldownSeconds = 16m - 4m * talents.Rank("improved-shifting-power");
             list.Add(shifting);

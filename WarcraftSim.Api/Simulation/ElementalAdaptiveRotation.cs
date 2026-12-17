@@ -1,3 +1,4 @@
+using WarcraftSim.Core.Abilities;
 using WarcraftSim.Core.Rotations;
 using WarcraftSim.Core.Simulation;
 using WarcraftSim.Data.Forever.Shaman;
@@ -17,7 +18,7 @@ public static class ElementalAdaptiveRotation
     };
 
     public static RotationProfile Build(ElementalShamanSimRequest request, decimal spellPower,
-        decimal natureBonus = 0m, decimal fireBonus = 0m)
+        decimal natureBonus = 0m, decimal fireBonus = 0m, IReadOnlyList<AbilityDefinition>? spells = null)
     {
         ArgumentNullException.ThrowIfNull(request);
         if (request.RotationPolicy is not ("adaptive" or "legacy"))
@@ -62,7 +63,7 @@ public static class ElementalAdaptiveRotation
             if (request.UseElementalMastery && t.Rank("elemental-mastery")>0) keys.Add("elemental-mastery");
             if (request.UseFlameShock && (request.RotationPolicy=="legacy" ||
                  request.FlameShockPolicy=="always" ||
-                 request.FlameShockPolicy=="auto" && ShouldUseFlameShock(request,spellPower,natureBonus,fireBonus)))
+                 request.FlameShockPolicy=="auto" && ShouldUseFlameShock(request,spellPower,natureBonus,fireBonus,spells)))
                 keys.Add("flame-shock");
             if (request.UseLavaBurst && t.Rank("lava-burst")>0) keys.Add("lava-burst");
             if (request.UseEarthShock) keys.Add("earth-shock");
@@ -114,21 +115,25 @@ public static class ElementalAdaptiveRotation
     }
 
     public static bool ShouldUseFlameShock(ElementalShamanSimRequest req, decimal sp,
-        decimal natureBonus = 0m, decimal fireBonus = 0m)
+        decimal natureBonus = 0m, decimal fireBonus = 0m, IReadOnlyList<AbilityDefinition>? spells = null)
     {
         if (req.FlameShockPolicy=="always") return true;
         if (req.FlameShockPolicy=="never") return false;
-        var v=req.Tuning; var t=req.Talents;
-        var extension=12m+3m*t.Rank("call-of-flame");
-        var expected=(v.FlameShockDirectDamage+(sp+fireBonus)*.214m)+
-            (v.FlameShockTickDamage+(sp+fireBonus)*.10m)*(extension/3m);
-        expected*=1m+.05m*t.Rank("call-of-flame");
-        if (req.UseLavaBurst && t.Rank("lava-burst")>0)
-            expected+=(v.LavaBurstDamage+(sp+fireBonus)*.714m)*.2m*(extension/10m);
-        // Approximate foregone filler/other uses; conservative on fights shorter than DoT duration.
-        var filler=(v.LightningBoltDamage+(sp+natureBonus)*.714m)*1.05m;
-        var manaEfficiency=expected/Math.Max(1m,v.FlameShockMana);
-        var boltEfficiency=filler/Math.Max(1m,v.LightningBoltMana);
-        return req.DurationSeconds>=extension && manaEfficiency>=boltEfficiency*.90m;
+        // Price the actual learned ranks, including Call of Thunder and Shamanistic Focus.
+        spells ??= ForeverElementalShamanSpellbook.Create(req.Talents, req.Tuning, sp,
+            natureBonus: natureBonus, fireBonus: fireBonus);
+        var shock = spells.Single(a => a.Key == "flame-shock");
+        var bolt = spells.Single(a => a.Key == "lightning-bolt");
+        var dot = shock.Effects.Single(e => e.Key == "flame-shock-tick");
+        if (req.DurationSeconds < dot.DurationSeconds) return false;
+        var expected = shock.Effects.Single(e => e.Key == "flame-shock-impact").MinimumValue
+            + dot.MinimumValue * (dot.DurationSeconds / dot.TickIntervalSeconds);
+        if (req.UseLavaBurst && spells.FirstOrDefault(a => a.Key == "lava-burst") is { } lava)
+            expected += lava.Effects.Single().MinimumValue * req.Tuning.LavaBurstFlameShockBonusPercent / 100m
+                * (dot.DurationSeconds / lava.CooldownSeconds);
+        // Allow a 10% efficiency margin for the instant cast. Cross multiplication
+        // also keeps zero-cost overrides valid without dividing by zero.
+        return expected * bolt.ResourceCosts.Single().Amount >=
+            bolt.Effects.Single().MinimumValue * shock.ResourceCosts.Single().Amount * .90m;
     }
 }

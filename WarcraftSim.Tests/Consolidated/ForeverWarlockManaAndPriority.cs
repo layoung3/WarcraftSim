@@ -7,6 +7,48 @@ namespace WarcraftSim.Tests.Consolidated;
 public sealed class ForeverWarlockManaAndPriority
 {
     [Theory]
+    [InlineData(0, 69.0)]
+    [InlineData(1, 66.93)]
+    [InlineData(2, 64.86)]
+    [InlineData(3, 62.1)]
+    public void HavocDebitsRoundedBaseManaBeforeCataclysm(int rank, double expected)
+    {
+        var request = WarlockSimRequest.CreatePreset("destruction");
+        request.Talents.Ranks["cataclysm"] = rank;
+        request.AdditionalTargets = 1;
+        request.BaneOfHavocTargetKey = "target-1";
+        request.CustomPriority = ["bane-of-havoc"];
+        request.DurationSeconds = 2;
+        request.BaseSpellHitPercent = 100;
+        var result = new WarlockSimRunner().Run(request);
+        var debit = Assert.Single(result.Run.Timeline, e => e.Type == CombatEventType.ResourceChanged &&
+            e.AbilityKey == "bane-of-havoc" && e.ResourceKey == "mana");
+        Assert.Equal(-(decimal)expected, debit.Amount);
+    }
+
+    [Fact]
+    public void SummonRoundsWarlockBaseCostBeforeTalentReductions()
+    {
+        var request = WarlockSimRequest.CreatePreset("demonology");
+        request.Talents.Ranks["master-summoner"] = 2;
+        var imp = ForeverWarlockSummonSpellbook.Replacement("imp", request.Talents, request.SummonBaseMana, false);
+        Assert.Equal(1098m * .6m, Assert.Single(imp.ResourceCosts).Amount);
+    }
+
+    [Theory]
+    [InlineData("voidwalker", "torment", 145)]
+    [InlineData("voidwalker", "suffering", 600)]
+    [InlineData("felhunter", "spell-lock", 200)]
+    [InlineData("succubus", "seduction", 256)]
+    [InlineData("incubus", "seduction", 256)]
+    public void DemonUtilitySpellsUseLevel60ManaCosts(string demon, string spell, int mana)
+    {
+        var spells = ForeverWarlockDemonSpellbook.Create(ForeverWarlockDemons.Get(demon), new());
+        var ability = Assert.Single(spells, a => a.Key == "demon-" + spell);
+        Assert.Equal((decimal)mana, Assert.Single(ability.ResourceCosts).Amount);
+    }
+
+    [Theory]
     [InlineData("affliction", 0, 604.0)]
     [InlineData("demonology", 1, 664.4)]
     [InlineData("destruction", 2, 724.8)]

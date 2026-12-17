@@ -189,7 +189,8 @@ public sealed class ElementalShamanSimRunner
             (item.ItemId is null && item.SlotKey == "relic" && item.Name == "Totem of the Storm"));
         var natureBonus = actor.Stats.Get("nature-power") + actor.Stats.Get("nature-spell-power");
         var fireBonus = actor.Stats.Get("fire-spell-power");
-        foreach (var ability in ForeverElementalShamanSpellbook.Create(request.Talents,t,sp,stormRelic,natureBonus,fireBonus))
+        var spells = ForeverElementalShamanSpellbook.Create(request.Talents,t,sp,stormRelic,natureBonus,fireBonus);
+        foreach (var ability in spells)
             actor.AddAbility(ability);
         // A single periodic aura drives pulses. Resolve the nearby targets on each
         // pulse so enemies arriving after placement can still be hit.
@@ -229,7 +230,7 @@ public sealed class ElementalShamanSimRunner
         actor.AddAbility(ForeverShamanTotemCalls.Call("call-of-spirits",
             actor.Abilities.Values.Select(x=>x.Definition).ToArray(),request.CallOfSpiritsTotems));
         actor.AddAbility(ForeverShamanTotemCalls.Recall());
-        var rotation=ElementalAdaptiveRotation.Build(request,sp,natureBonus,fireBonus);
+        var rotation=ElementalAdaptiveRotation.Build(request,sp,natureBonus,fireBonus,spells);
         return new(request,ctx,actor,boss,sp,maxMana,baseline,preparationNotes,rotation);
     }
 

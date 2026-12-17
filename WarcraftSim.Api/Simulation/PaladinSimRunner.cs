@@ -156,7 +156,7 @@ public sealed class PaladinSimRunner
         notes.Add("Resistance auras use the source-measured average R/(R+9×attackerLevel) model; level-60 extrapolation and average rather than partial-resist sampling remain provisional. Current level-60 spell ranks and selected historical beta weapon coefficients retain distinct source confidence. Seal of Justice requires an explicit manual proc-rate input because its client sentinel is not a rate. Fury absorbs use the sourced open-world 50% replacement/30-second model; dungeon base-level scaling is unavailable in this bounded encounter.");
         notes.Add("Focused Health/incoming-hit/friendly-target scenarios execute real healing, overhealing, absorption, block, threat, control and cooldowns. They are not full raid-healing, tank-assignment, positioning or PvP workflows. Unselected or disabled inventory never becomes an automatic unlimited effect.");
         notes.Add("Blessing of Sacrifice transfers up to 55 damage per friendly hit for 30 seconds through real damage events. Its bounded ordering is provisional: after target mitigation and before target absorption, then caster immunity/absorption with no second mitigation pass. Active Blessing of Kings changes the Paladin's current five primary statistics through shared derived deltas and live resource caps; a configured friendly target has explicit Health but no class/stat profile, so this engine does not invent allied primary statistics. Ending maximum Health/Mana distinguish live caps from prepared caps. Active Might never duplicates the same selected external Might contribution. Illumination rolls once per originating Light's Vigil cast across the bounded party; this multi-target refund policy is provisional, independently of the separate Holy Shock refund.");
-        notes.Add("Spiritual Focus/Concentration consume real cast-pushback events. Whether fully absorbed hits should trigger pushback remains unmeasured; the bounded model counts damaging-or-absorbed hits before the sourced resistance roll. Sanctified Judgement uses the currently pinned measured base-cost × (1 + Benediction reduction) refund convention, distinct from discounted paid seal cost.");
+        notes.Add("Spiritual Focus/Concentration consume real cast-pushback events. Whether fully absorbed hits should trigger pushback remains unmeasured; the bounded model counts damaging-or-absorbed hits before the sourced resistance roll. Sanctified Judgement refunds a share of the seal cost after Benediction (EV-0063).");
         notes.Add("Seal of the Crusader uses the independently pinned historical Forever 1.4 haste/1÷1.4 auto damage and level-scaled Attack Power model, labeled provisional rather than a current realm observation. Hammer of the Righteous trainer availability is pending evidence. Shieldsworn uses the later official broad spell-block/all-block-trigger wording, including Reckoning; the client enumerates Holy Shield and Shield Specialization, so server scope remains provisional. A window starts on any shield Holy Strike attempt, while free block effects require a landed strike. This is a source conflict disclosure, not a missing implementation.");
         return new(r,raw,stats,mana,health,baseline,shared,weaponKind,shield,abilities,rotation,notes);
     }
@@ -289,7 +289,7 @@ public sealed class PaladinSimRunner
             "divine-favor","oath-of-light","lights-vigil","holy-shock-heal","holy-light","flash-of-light",
             "righteous-fury","aura-"+r.Aura,"holy-shield","seal-of-"+r.Seal,
             r.SecondarySeal is null?"":"seal-of-"+r.SecondarySeal,
-            "hammer-of-wrath","swift-judgement","judgement","holy-strike","exorcism","holy-shock","holy-wrath","consecration"
+            "judgement","swift-judgement","hammer-of-wrath","holy-strike","holy-shock","holy-wrath","consecration","exorcism"
         }:new List<string>(r.CustomPriority!);
         if(!automatic&&(keys.Count is <1 or >64||keys.Count!=keys.Distinct(StringComparer.Ordinal).Count()))
             throw new ArgumentException("Custom Paladin priority requires 1–64 distinct action keys.");
@@ -355,6 +355,9 @@ public sealed class PaladinSimRunner
                 if(key=="cleanse")cond(RotationConditionTypes.SourceStatValue,"paladin-heal-target-cleansable",1m,RotationComparisonOperators.GreaterThanOrEqual);
                 if(key=="blessing-of-freedom")cond(RotationConditionTypes.SourceStatValue,"paladin-heal-target-movement-impaired",1m,RotationComparisonOperators.GreaterThanOrEqual);
                 if(key=="holy-wrath"&&r.TargetCount<2)continue;
+                // Preserve mana for seals and Judgement in automatic DPS mode.
+                if(!r.UseRighteousFury && key is "consecration" or "exorcism")
+                    cond(RotationConditionTypes.SourceResourcePercent,"mana",10m,RotationComparisonOperators.GreaterThanOrEqual);
                 if(key=="consecration")cond(RotationConditionTypes.TargetAuraMissing,"paladin-consecration");
             }
             rotation.Entries.Add(e);

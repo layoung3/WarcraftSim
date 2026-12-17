@@ -122,7 +122,7 @@ public sealed class EnhancementShamanSimRunner
         var abilities = ForeverEnhancementShamanSpellbook.Create(request.Tuning,
             request.Talents, spellPower, request.WeaponSpeedSeconds,
             request.WeaponMinDamage, request.WeaponMaxDamage,
-            dualWield: request.DualWield).ToList();
+            dualWield: request.DualWield, baseMana: ForeverClientBaseManaCatalog.GetBaseMana("shaman", 60)).ToList();
         abilities.Add(ForeverShamanTotemCalls.Call("call-of-elements", abilities, request.CallOfElementsTotems));
         abilities.Add(ForeverShamanTotemCalls.Call("call-of-ancestors", abilities, request.CallOfAncestorsTotems));
         abilities.Add(ForeverShamanTotemCalls.Call("call-of-spirits", abilities, request.CallOfSpiritsTotems));
@@ -431,6 +431,7 @@ public sealed class EnhancementShamanSimRunner
         if(request.DualWield)imbue("off-hand",request.OffHandImbue);
         add(request.UseRageOfTheFarseer &&
             request.Talents.Rank("rage-of-the-farseer") > 0,"rage-of-the-farseer");
+        add(request.UseStormstrike && request.Talents.Rank("stormstrike") > 0, "stormstrike");
         if (request.UseMaelstromLightningBolt && request.Talents.Rank("maelstrom-weapon") > 0)
             rotation.Entries.Add(new RotationEntry
             {
@@ -443,7 +444,6 @@ public sealed class EnhancementShamanSimRunner
                     Key = "maelstrom-ready"
                 }]
             });
-        add(request.UseStormstrike && request.Talents.Rank("stormstrike") > 0, "stormstrike");
         add(request.UseEarthShock, "earth-shock");
         add(request.UseLightningBoltFiller, "lightning-bolt");
         return rotation;

@@ -69,7 +69,7 @@ public sealed class ForeverMarksmanshipHunterTuning
     public decimal Agility { get; set; }
     public decimal MaximumMana { get; set; } = 4200m;
     // Scatter Shot costs 8% of BASE Mana, not gear-increased maximum Mana.
-    public decimal BaseMana { get; set; } = 4200m; // provisional level-60 Hunter base
+    public decimal BaseMana { get; set; } = ForeverHunterSharedAbilities.Level60BaseMana;
     public decimal MaximumHealth { get; set; } = 3900m;
     public decimal WeaponMinDamage { get; set; } = 240m;
     public decimal WeaponMaxDamage { get; set; } = 360m;
@@ -83,13 +83,17 @@ public sealed class ForeverMarksmanshipHunterTuning
     // Retain an explicit flat override for saved tunings.
     private decimal? _arcaneShotMana;
     public decimal ArcaneShotMana {
-        get => _arcaneShotMana ?? BaseMana * .11m;
+        get => _arcaneShotMana ?? ForeverHunterSharedAbilities.ArcaneShotCost(BaseMana);
         set => _arcaneShotMana = value;
     }
     public decimal AimedShotBonusDamage { get; set; } = 350m; // 70753 rank 6
     public decimal AimedShotMana { get; set; } = 310m;
     public decimal MultiShotBonusDamage { get; set; } = 0m; // Forever single rank: removed old flat-damage ranks
-    public decimal MultiShotMana { get; set; } = 275m; // Provisional: Forever cost is 13.9% of BASE mana
+    private decimal? _multiShotMana;
+    public decimal MultiShotMana {
+        get => _multiShotMana ?? ForeverHunterSharedAbilities.MultiShotCost(BaseMana);
+        set => _multiShotMana = value;
+    }
     public decimal SerpentStingTickDamage { get; set; } = 135m; // 70753 rank 9: 675/5 ticks
     public decimal SerpentStingMana { get; set; } = 250m; // Forever 70532 rank 9
     public decimal SniperShotBonusDamage { get; set; } = 590m; // 70753 rank 3, doubled on Nov 3
@@ -216,7 +220,7 @@ public static class ForeverMarksmanshipHunterSpellbook
                 AuraKey="hunter-scatter-shot-disorient",DurationSeconds=4m,
                 DependsOnEffectKey="scatter-shot-impact",CanMiss=false,CanCrit=false
             };
-            list.Add(shot("scatter-shot",t.BaseMana*.08m,0m,30m,
+            list.Add(shot("scatter-shot",ForeverHunterSharedAbilities.ManaCost(t.BaseMana, .08m),0m,30m,
                 hit,disorient));
         }
         foreach (var spell in list) ForeverHunterSharedAbilities.ApplyShotTalents(spell, talent);

@@ -18,7 +18,7 @@ public static class ForeverDruidSharedCooldowns
         {
             Key = "innervate", Name = "Innervate", ClassKey = "druid",
             RequiredLevel = 40, CooldownSeconds = 360m, GlobalCooldownSeconds = 1.5m,
-            ResourceCosts = [new AbilityResourceCost { ResourceKey = "mana", Amount = baseMana * .05m }],
+            ResourceCosts = [new AbilityResourceCost { ResourceKey = "mana", Amount = Math.Round(baseMana * .05m, MidpointRounding.AwayFromZero) }],
             Effects = [new AbilityEffectDefinition
             {
                 Key = "innervate-regen", EffectType = AbilityEffectTypes.ApplyAura,

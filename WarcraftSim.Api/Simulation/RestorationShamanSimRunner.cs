@@ -67,10 +67,9 @@ public sealed class RestorationShamanSimRunner
             shaman.AddAbility(ForeverShamanTotemCalls.Stoneskin());
             shaman.AddAbility(ForeverShamanSharedAbilities.CreateWindfuryTotem());
             var focus=1m-.05m*request.Talents.Rank("totemic-focus");
-            // The healing-stream spellbook already discounts that one totem.
+            // The Restoration spellbook already prices Healing Stream and Mana Tide.
             foreach(var key in new[] {"searing-totem","mana-spring-totem",
-                "strength-of-earth-totem","stoneskin-totem","windfury-totem",
-                "mana-tide-totem"})
+                "strength-of-earth-totem","stoneskin-totem","windfury-totem"})
                 if(shaman.Abilities.TryGetValue(key,out var existing))
                     foreach(var cost in existing.Definition.ResourceCosts.Where(x=>x.ResourceKey=="mana"))
                         cost.Amount*=focus;

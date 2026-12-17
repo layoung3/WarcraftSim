@@ -182,7 +182,7 @@ public sealed class SurvivalHunterSimRunner
         if(pet is not null || hawks.Count>0)
         {
             var bmSpells=ForeverBeastMasteryHunterSpellbook.Hunter(
-                request.PetTalents,request.PetTuning);
+                request.PetTalents,request.PetTuning,t.BaseMana);
             if(hawks.Count>0)
             {
                 var summonHawk=bmSpells.Single(a=>a.Key=="summon-hawk");
@@ -518,11 +518,10 @@ public sealed class SurvivalHunterSimRunner
         add(true, "raptor-strike", melee:true);
         add(true, "lacerate", melee:true, targetMissing:"hunter-lacerate");
         add(req.UseWingClip, "wing-clip", melee:true, targetMissing:"hunter-wing-clip-slow");
-        add(true, "serpent-sting", targetMissing:"serpent-sting");
-        add(req.UseAimedShot && req.AdditionalTargets == 0, "aimed-shot");
         add(req.UseMultiShot && req.AdditionalTargets > 0, "multi-shot");
-        add(req.UseAimedShot, "aimed-shot");
+        add(true, "serpent-sting", targetMissing:"serpent-sting");
         add(true, "arcane-shot");
+        add(req.UseAimedShot, "aimed-shot");
         if(req.CustomPriority is null)
             throw new ArgumentException("Survival custom priority cannot be null.");
         if(req.CustomPriority.Count>0)

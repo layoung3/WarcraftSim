@@ -58,8 +58,7 @@ public sealed class ForeverPriestShadowReactiveProcessor : ICombatEventProcessor
 
         if (e.AbilityKey == "shadow-word-death" && victim.IsAlive)
         {
-            // WoW Forever SW:D backlash is 10% MAXIMUM caster health;
-            // it is not a percentage of this spell's dealt damage.
+            // Backlash scales with the caster’s maximum health.
             var reflected = priest.TakeDamage(priest.MaximumHealth *
                 Math.Max(0m, _tuning.ShadowWordDeathBacklashFraction));
             if (reflected > 0m)

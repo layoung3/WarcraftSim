@@ -139,6 +139,7 @@ public static class ForeverRestorationShamanSpellbook
             ResourceCosts = [new AbilityResourceCost { ResourceKey = "mana", Amount = mana }],
             Effects = effects.ToList()
         };
+        var totemCost = classWide ? 1m : 1m - talents.Rank("totemic-focus") * .05m;
         var hw = spell("healing-wave", "Healing Wave", t.HealingWaveMana * tidalFocus,
             3m-castReduction-(classWide?.1m*talents.Rank("improved-healing-wave"):0m),
             heal("healing-wave-heal", (t.HealingWaveBase + t.HealingPower * .857m) * healingWay));
@@ -189,7 +190,7 @@ public static class ForeverRestorationShamanSpellbook
         }
         if (talents.Rank("mana-tide-totem") > 0)
         {
-            var tide = spell("mana-tide-totem", "Mana Tide Totem", 60m, 0m,
+            var tide = spell("mana-tide-totem", "Mana Tide Totem", 60m * totemCost, 0m,
                 new AbilityEffectDefinition { Key = "mana-tide-aura",
                     EffectType = AbilityEffectTypes.ApplyAura, AuraKey = "mana-tide-active",
                     TargetType = AbilityTargetTypes.Self, DurationSeconds = 12m,
@@ -201,7 +202,7 @@ public static class ForeverRestorationShamanSpellbook
         // Self-owned totem state; the processor chooses an injured ally on each
         // pulse instead of sticking a 120-second healing aura on the cast target.
         var stream = spell("healing-stream-totem", "Healing Stream Totem",
-            t.HealingStreamMana * (classWide ? 1m : 1m - talents.Rank("totemic-focus") * .05m), 0m,
+            t.HealingStreamMana * totemCost, 0m,
             new AbilityEffectDefinition {
                 Key = "healing-stream-aura", EffectType = AbilityEffectTypes.ApplyAura,
                 TargetType = AbilityTargetTypes.Self, AuraKey = "healing-stream-totem",

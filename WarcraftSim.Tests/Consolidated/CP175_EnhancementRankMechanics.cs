@@ -119,8 +119,8 @@ public sealed class Cp175EnhancementRankMechanics
     }
 
     [Theory]
-    [InlineData(0, 370, 430, 450, 410)]
-    [InlineData(1, 203.5, 236.5, 247.5, 225.5)]
+    [InlineData(0, 370, 450, 450, 410)]
+    [InlineData(1, 203.5, 247.5, 247.5, 225.5)]
     public void ShamanisticFocusDiscountsOnlyShocksAndShieldInBothSpellbooks(
         int rank, double shieldCost, double enhancementShock, double elementalShock, double flameShock)
     {
@@ -135,7 +135,7 @@ public sealed class Cp175EnhancementRankMechanics
         Assert.Equal((decimal)enhancementShock, Cost(enhance, "earth-shock"));
         Assert.Equal((decimal)elementalShock, Cost(ele, "earth-shock"));
         Assert.Equal((decimal)flameShock, Cost(ele, "flame-shock"));
-        Assert.Equal(320m, Cost(enhance, "lightning-bolt"));
+        Assert.Equal(220m, Cost(enhance, "lightning-bolt"));
         Assert.Equal(220m, Cost(ele, "lightning-bolt"));
         Assert.Equal(250m, Cost(enhance, "windfury-totem"));
         Assert.Equal(250m, Cost(ele, "windfury-totem"));
@@ -176,8 +176,8 @@ public sealed class Cp175EnhancementRankMechanics
     }
 
     [Theory]
-    [InlineData(1, 2, 256)] [InlineData(2, 1.5, 192)]
-    [InlineData(3, 1, 128)] [InlineData(4, .5, 64)] [InlineData(5, 0, 0)]
+    [InlineData(1, 2, 176)] [InlineData(2, 1.5, 132)]
+    [InlineData(3, 1, 88)] [InlineData(4, .5, 44)] [InlineData(5, 0, 0)]
     public void FiveStackRotationUsesRankSpecificRealCastTimeAndMana(int rank, double seconds, int mana)
     {
         var r = Input();
@@ -575,7 +575,8 @@ public sealed class Cp175EnhancementRankMechanics
             Context.AddActor(Actor);
             Context.AddActor(target);
             var talents = new ForeverEnhancementShamanTalents { Ranks = new() { ["maelstrom-weapon"] = rank } };
-            var tuning = new ForeverEnhancementShamanTuning { MaelstromChancePerMeleePercentPerRank = 100m };
+            // Retain the original test vector for snapshot and cancellation arithmetic.
+            var tuning = new ForeverEnhancementShamanTuning { LightningBoltMana = 320m, MaelstromChancePerMeleePercentPerRank = 100m };
             foreach (var spell in ForeverEnhancementShamanSpellbook.Create(tuning, talents, 0m, 2.8m, 100m, 100m))
                 Actor.AddAbility(spell);
             ForeverEnhancementShamanReactiveProcessor? state = null;

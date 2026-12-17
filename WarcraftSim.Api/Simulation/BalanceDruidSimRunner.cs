@@ -33,7 +33,10 @@ public sealed class BalanceDruidSimRunner
             prepared.SpellHitPercent,prepared.SpellCritPercent,
             1.5m+request.Talents.Rank("vengeance")*.1m, revelation);
         var executor=new AbilityExecutor(aura,new CasterSpellPiercing(roll, request.DamageWindows),new ForeverCasterSoloSupport.Unmitigated(),
-            abilityTimingProvider:baseline is null ? state : new ForeverEquipmentCastHasteTimingProvider(state));
+            abilityTimingProvider:baseline is null ? state : new ForeverEquipmentCastHasteTimingProvider(state),
+            // A simultaneous decision must see the spent Eclipse stack and mana debit.
+            completionOrderedAbilityKeys: request.Talents.UseBuild71427
+                ? new HashSet<string> { "starfire", "wrath" } : null);
         var potion=baseline is null ? new CasterManaPotionProcessor(actor,executor,
             request.MajorManaPotionCharges,request.MajorManaPotionBelowManaPercent) : null;
         var items=new CombatUseItemProcessor(request.CombatItems,executor,actor,"target","druid");
@@ -120,7 +123,7 @@ public sealed class BalanceDruidSimRunner
                     ? "Nature's Grace begins 10ms after a direct crit. It grants 10% cast speed and reduces the global cooldown another 10% for three seconds."
                     : "Historical Nature's Grace reduces cast time and GCD by 10% for three seconds after a direct crit.",
                 request.Talents.UseBuild71427
-                    ? "Omen scales its 1.5s reference chance by base cast time. Moonkin doubles the chance and halves the 10s cooldown. Clearcasting lasts 15s and excludes Wrath."
+                    ? "Clearcasting arrives 10ms after a proc and is consumed at payment. Omen scales its 1.5s reference chance by base cast time. Moonkin doubles the chance and halves the 10s cooldown. Clearcasting lasts 15s and excludes Wrath."
                     : "Omen uses a configurable chance and 10s cooldown. Wrath cannot consume it.",
                 request.Talents.UseBuild71427
                     ? "Eclipse grants two charges per landed Wrath for 15 seconds, capped at four. Fixed rank timings supersede the legacy per-rank setting."
@@ -263,14 +266,29 @@ public sealed class BalanceDruidSimRunner
             for (var i = 0; i < rolls; i++)
             {
                 if ((decimal)ctx.Random.NextDouble() * 100m >= chance) continue;
-                _omen = true;
-                OmenProcs++;
-                _omenExpires = ctx.CurrentTimeSeconds + 15m;
+                if (r.Talents.UseBuild71427)
+                {
+                    // The batch arrives after same-timestamp instants have paid.
+                    ctx.ScheduleEvent(new CombatEvent
+                    {
+                        TimeSeconds = ctx.CurrentTimeSeconds + .010m,
+                        Type = CombatEventType.AuraApplied, SourceActorKey = "druid",
+                        TargetActorKey = "druid", AbilityKey = "clearcasting"
+                    });
+                }
+                else ActivateOmen(ctx);
                 _nextOmenEligible = ctx.CurrentTimeSeconds + (r.Talents.UseBuild71427 && moonkin ? 5m : 10m);
-                DiscountOmen();
                 return;
             }
         }
+        private void ActivateOmen(SimulationContext ctx)
+        {
+            _omen = true;
+            OmenProcs++;
+            _omenExpires = ctx.CurrentTimeSeconds + 15m;
+            DiscountOmen();
+        }
+
         private string? _freeCast;
         public int ChargesGenerated{get;private set;}
         public int EmpoweredStarfires{get;private set;}
@@ -352,16 +370,24 @@ public sealed class BalanceDruidSimRunner
         private void RefreshRotation(SimulationContext ctx)
         {
             if(r.CustomPriority.Count>0)return;
+            var remaining = r.DurationSeconds - ctx.CurrentTimeSeconds;
+            var current = r.Talents.UseBuild71427 && r.RotationPolicy == "adaptive";
+            var refreshDots = current ? remaining > 8m : remaining >= 3m;
             foreach(var entry in rotation.Entries)
             {
                 switch(entry.AbilityKey)
                 {
                     case "starfire":entry.IsEnabled=ShouldUseStarfire(ctx);break;
                     case "moonfire":
-                        entry.IsEnabled=r.UseMoonfire&&r.DurationSeconds-ctx.CurrentTimeSeconds>=3m;
+                        // The final instant is worthwhile for its direct hit
+                        // even when the existing DoT has time left.
+                        var finish = current && remaining <= 2.5m;
+                        entry.IsEnabled = r.UseMoonfire && (refreshDots || finish);
+                        if (finish)
+                            entry.Conditions.RemoveAll(c => c.ConditionType == RotationConditionTypes.TargetAuraMissing);
                         break;
                     case "insect-swarm":
-                        entry.IsEnabled=r.UseInsectSwarm&&r.DurationSeconds-ctx.CurrentTimeSeconds>=3m;
+                        entry.IsEnabled = r.UseInsectSwarm && refreshDots;
                         break;
                 }
             }
@@ -400,6 +426,8 @@ public sealed class BalanceDruidSimRunner
             }
             if(ev.SourceActorKey=="druid")
             {
+                if (ev.Type == CombatEventType.AuraApplied && ev.AbilityKey == "clearcasting")
+                    ActivateOmen(ctx);
                 if(ev.Type==CombatEventType.AbilityCastStarted)
                 {
                     if (ev.AbilityKey == "hurricane" && r.HurricaneAtSeconds.HasValue)
@@ -408,7 +436,7 @@ public sealed class BalanceDruidSimRunner
                     {
                         _empoweredCast=ev.AbilityExecutionId;
                     }
-                    if(_omen&&ev.AbilityKey is not null&&CanConsumeOmen(ev.AbilityKey)&&
+                    if(!r.Talents.UseBuild71427&&_omen&&ev.AbilityKey is not null&&CanConsumeOmen(ev.AbilityKey)&&
                         _baseCosts.ContainsKey(ev.AbilityKey))
                     {
                         _omen=false;_freeCast=ev.AbilityKey;OmenConsumed++;
@@ -426,6 +454,14 @@ public sealed class BalanceDruidSimRunner
                     }
                     if (!r.Talents.UseBuild71427 && ev.AbilityKey == "wrath")
                         GrantEclipse(ctx);
+                    // The executor debits mana on completion. A batch during
+                    // a hardcast discounts that cast and consumes the proc once.
+                    if (r.Talents.UseBuild71427 && _omen && ev.AbilityKey is { } key && CanConsumeOmen(key))
+                    {
+                        _omen = false;
+                        OmenConsumed++;
+                        RestoreCosts();
+                    }
                     if(_freeCast==ev.AbilityKey)
                     {
                         _freeCast=null;RestoreCosts();

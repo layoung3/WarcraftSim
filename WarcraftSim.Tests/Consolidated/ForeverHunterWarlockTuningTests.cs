@@ -80,7 +80,7 @@ public sealed class ForeverHunterWarlockTuningTests
             Assert.Equal(100m,rapid.ResourceCosts.Single().Amount);
         }
         var hawk=beast.Single(a=>a.Key=="summon-hawk");
-        Assert.Equal(161.5m,hawk.ResourceCosts.Single().Amount);
+        Assert.Equal(160.65m,hawk.ResourceCosts.Single().Amount);
         Assert.Equal(6m,hawk.SharedCooldownSeconds);
         Assert.Equal(4.5m,beast.Single(a=>a.Key=="arcane-shot").SharedCooldownSeconds);
     }

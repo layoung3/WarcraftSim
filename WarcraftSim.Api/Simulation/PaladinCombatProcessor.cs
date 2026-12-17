@@ -332,8 +332,11 @@ internal sealed class PaladinCombatProcessor : ICombatEventProcessor
         }
         var rank=Rank("sanctified-judgement");
         if(rank>0&&Roll(c,rank==3?100m:33m*rank))
-            GainMana(c,_actor,"sanctified-judgement",PaladinSpellbook.SealCost(seal,ForeverClientBaseManaCatalog.GetBaseMana("paladin",60))*
-                (1m+.02m*Rank("benediction"))*.2m*rank);
+        {
+            // EV-0063 counts the discounted cost, including when Judgement misses.
+            var sealCost = _actor.Abilities["seal-of-"+seal].Definition.ResourceCosts.Single(x=>x.ResourceKey=="mana").Amount;
+            GainMana(c,_actor,"sanctified-judgement",sealCost*.2m*rank);
+        }
         Count(action+"-casts");
     }
     private void RefreshJudgements(SimulationContext c,SimulationActorState target,bool allSources=false)

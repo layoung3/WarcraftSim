@@ -29,9 +29,10 @@ public sealed class Cp175BalancePrecombatPreview
         // Swarm now takes one hit roll per application, which changes downstream
         // seeded rolls. The direct profile also starts instant spells at pull.
         var expected=prepared
-            ? """{"DamageDone":13169.682900000,"EndingMana":16.55000000000000000000000000,"MaximumMana":2909,"MaximumHealth":2173,"SpellPower":35,"EclipseChargesGenerated":12,"EclipseEmpoweredStarfires":8,"OmenProcs":4,"OmenConsumed":4,"NaturesGraceProcs":0,"MajorManaPotionUses":0,"DamageByAbility":{"moonfire":3851.224300000,"insect-swarm":1856.45460000,"wrath":3088.404000,"starfire":4373.600},"ProcessedEventCount":555}"""
-            : """{"DamageDone":25405.942650000,"EndingMana":276.70200623644100000000000000,"MaximumMana":4526,"MaximumHealth":3400,"SpellPower":210,"EclipseChargesGenerated":18,"EclipseEmpoweredStarfires":17,"OmenProcs":2,"OmenConsumed":2,"NaturesGraceProcs":0,"MajorManaPotionUses":1,"DamageByAbility":{"moonfire":5981.919350000,"insect-swarm":3484.01130000,"wrath":2863.212000,"starfire":13076.800},"ProcessedEventCount":594}""";
-        Assert.Equal(expected,evidence);
+            ? """{"DamageDone":13169.682900000,"EndingMana":16.75000000000000000000000000,"MaximumMana":2909,"MaximumHealth":2173,"SpellPower":35,"EclipseChargesGenerated":12,"EclipseEmpoweredStarfires":8,"OmenProcs":4,"OmenConsumed":4,"NaturesGraceProcs":0,"MajorManaPotionUses":0,"DamageByAbility":{"moonfire":3851.224300000,"insect-swarm":1856.45460000,"wrath":3088.404000,"starfire":4373.600},"ProcessedEventCount":555}"""
+            : """{"DamageDone":25405.942650000,"EndingMana":276.90200623644100000000000000,"MaximumMana":4526,"MaximumHealth":3400,"SpellPower":210,"EclipseChargesGenerated":18,"EclipseEmpoweredStarfires":17,"OmenProcs":2,"OmenConsumed":2,"NaturesGraceProcs":0,"MajorManaPotionUses":1,"DamageByAbility":{"moonfire":5981.919350000,"insect-swarm":3484.01130000,"wrath":2863.212000,"starfire":13076.800},"ProcessedEventCount":594}""";
+        // Decimal scale is not a combat mechanic.
+        Assert.True(JsonElement.DeepEquals(JsonElement.Parse(expected), JsonElement.Parse(evidence)), evidence);
     }
 
     [Theory]

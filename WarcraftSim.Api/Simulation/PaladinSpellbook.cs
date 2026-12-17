@@ -13,11 +13,12 @@ public static class PaladinSpellbook
     internal static readonly string[] HealingActions=["holy-light","flash-of-light","holy-shock-heal","lights-vigil","oath-of-light","cleanse","purify","blessing-of-freedom","blessing-of-protection","lay-on-hands"];
     internal static readonly IReadOnlyDictionary<string,decimal> SealCosts=new Dictionary<string,decimal>
     { ["righteousness"]=200m,["fury"]=200m,["light"]=210m,["wisdom"]=200m,["justice"]=-.13m,["crusader"]=160m,["command"]=210m };
-    internal static decimal SealCost(string seal,decimal baseMana)=>SealCosts[seal]<0m?-SealCosts[seal]*baseMana:SealCosts[seal];
+    internal static decimal SealCost(string seal,decimal baseMana)=>SealCosts[seal]<0m?Math.Round(-SealCosts[seal]*baseMana,MidpointRounding.AwayFromZero):SealCosts[seal];
     internal static decimal BaseHealCost(string action)=>action switch {"holy-light"=>660m,"flash-of-light"=>140m,"holy-shock-heal"=>325m,"lights-vigil" or "lights-vigil-heal"=>ForeverPaladinSourceData.LightsVigilManaCost,_=>0m};
 
     public static List<AbilityDefinition> Create(PaladinSimRequest r,string weaponKind,bool shield,decimal baseMana,decimal maxHealth)
     {
+        decimal baseCost(decimal fraction)=>Math.Round(baseMana*fraction,MidpointRounding.AwayFromZero);
         int rank(string key)=>r.Talents.Rank(key);
         var book=new List<AbilityDefinition>();
         AbilityDefinition action(string key,decimal cost=0m,decimal cooldown=0m,decimal cast=0m,List<AbilityEffectDefinition>? effects=null)
@@ -31,8 +32,8 @@ public static class PaladinSpellbook
             action("seal-of-"+seal,SealCost(seal,baseMana),effects:[AuraEffect("paladin-seal-"+seal,30m)]);
         foreach(var aura in Auras)
             action("aura-"+aura,effects:[AuraEffect("paladin-aura-"+aura,3600m)]);
-        action("righteous-fury",.30m*baseMana,effects:[AuraEffect("paladin-righteous-fury",1800m)]);
-        var judgement=action("judgement",.06m*baseMana,10m-rank("improved-judgement"));
+        action("righteous-fury",baseCost(.30m),effects:[AuraEffect("paladin-righteous-fury",1800m)]);
+        var judgement=action("judgement",baseCost(.06m),10m-rank("improved-judgement"));
         judgement.IsOffGlobalCooldown=true;judgement.GlobalCooldownSeconds=0m;
         judgement.RequiredAnySourceAuraKeys=Seals.Select(s=>"paladin-seal-"+s).ToList();
         if(rank("swift-judgement")>0)
@@ -64,7 +65,7 @@ public static class PaladinSpellbook
         action("flash-of-light",140m,cast:1.5m,effects:[Heal("flash-of-light-heal",ForeverPaladinSourceData.FlashOfLightMinimumAt60*light,ForeverPaladinSourceData.FlashOfLightMaximumAt60*light,ForeverPaladinSourceData.DirectHolySpellPower*light)]);
         if(rank("divine-favor")>0)
         {
-            var favor=action("divine-favor",.04m*baseMana,120m,effects:[AuraEffect("paladin-divine-favor",600m)]);
+            var favor=action("divine-favor",baseCost(.04m),120m,effects:[AuraEffect("paladin-divine-favor",600m)]);
             favor.IsOffGlobalCooldown=true;
         }
         if(rank("oath-of-light")>0)
@@ -96,17 +97,17 @@ public static class PaladinSpellbook
             .ForbiddenSourceAuraKeys.Add("paladin-forbearance");
         action("divine-protection",35m,300m-sacred,effects:[AuraEffect("paladin-divine-protection",8m)])
             .ForbiddenSourceAuraKeys.Add("paladin-forbearance");
-        action("blessing-of-protection",.07m*baseMana,300m-60m*rank("guardians-favor"),
+        action("blessing-of-protection",baseCost(.07m),300m-60m*rank("guardians-favor"),
             effects:[AuraEffect("paladin-blessing-of-protection",10m,AbilityTargetTypes.Friendly)])
             .ForbiddenTargetAuraKeys.Add("paladin-forbearance");
-        action("blessing-of-freedom",.10m*baseMana,20m,effects:[AuraEffect("paladin-blessing-of-freedom",
+        action("blessing-of-freedom",baseCost(.10m),20m,effects:[AuraEffect("paladin-blessing-of-freedom",
             10m+3m*rank("guardians-favor"),AbilityTargetTypes.Friendly)]);
-        action("cleanse",.08m*baseMana*(1m-.1m*rank("purifying-power")));
-        action("purify",.08m*baseMana*(1m-.1m*rank("purifying-power")));
+        action("cleanse",baseCost(.08m)*(1m-.1m*rank("purifying-power")));
+        action("purify",baseCost(.08m)*(1m-.1m*rank("purifying-power")));
         // Base-kit single-friendly-target blessing scope uses the same one-blessing ownership as Protection/Freedom.
         action("blessing-of-might",130m,effects:[AuraEffect("paladin-blessing-of-might",3600m,AbilityTargetTypes.Friendly)]);
         action("blessing-of-wisdom",125m,effects:[AuraEffect("paladin-blessing-of-wisdom",3600m,AbilityTargetTypes.Friendly)]);
-        action("blessing-of-kings",.08m*baseMana,effects:[AuraEffect("paladin-blessing-of-kings",3600m,AbilityTargetTypes.Friendly)]);
+        action("blessing-of-kings",baseCost(.08m),effects:[AuraEffect("paladin-blessing-of-kings",3600m,AbilityTargetTypes.Friendly)]);
         if(r.FriendlyTargetEnabled)
             action("blessing-of-sacrifice",ForeverPaladinSourceData.BlessingOfSacrificeManaCost,
                 effects:[AuraEffect("paladin-blessing-of-sacrifice",ForeverPaladinSourceData.BlessingOfSacrificeDurationSeconds,AbilityTargetTypes.Friendly)]);

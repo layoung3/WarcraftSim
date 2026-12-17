@@ -1,3 +1,4 @@
+using WarcraftSim.Api.Simulation;
 using WarcraftSim.Data.Forever.Shaman;
 
 namespace WarcraftSim.Tests.Consolidated;
@@ -54,5 +55,51 @@ public sealed class ForeverShamanTuningTests
         Assert.Equal(594.6m, spells["chain-lightning"].Effects.Single().MinimumValue);
         Assert.Equal(313.4m, spells["flame-shock"].Effects.Single(e => e.Key == "flame-shock-impact").MinimumValue);
         Assert.Equal(90m, spells["flame-shock"].Effects.Single(e => e.Key == "flame-shock-tick").MinimumValue);
+    }
+
+    [Fact]
+    public void StormstrikeScalesWithBaseManaAndIgnoresSpellPower()
+    {
+        var talents = new ForeverEnhancementShamanTalents { Ranks = new() { ["stormstrike"] = 1 } };
+        decimal Cost(decimal mana, decimal power) =>
+            ForeverEnhancementShamanSpellbook.Create(new(), talents, power, 2m, 50m, 60m, baseMana: mana)
+                .Single(a => a.Key == "stormstrike").ResourceCosts.Single().Amount;
+        Assert.Equal(122m, Cost(ForeverClientBaseManaCatalog.GetBaseMana("shaman", 60), 0m));
+        Assert.Equal(122m, Cost(1520m, 700m));
+        Assert.Equal(80m, Cost(1000m, 700m));
+    }
+
+    [Fact]
+    public void UtilityPercentageCostsRoundBeforeDiscounts()
+    {
+        var talents = new ForeverEnhancementShamanTalents { Ranks = new() { ["totemic-focus"] = 5 } };
+        var spells = ForeverShamanClassUtilityAbilities.Create(talents, 1522m).ToDictionary(a => a.Key);
+        Assert.Equal(91m, spells["earthbind-totem"].ResourceCosts.Single().Amount);
+        Assert.Equal(91m, spells["grounding-totem"].ResourceCosts.Single().Amount);
+        Assert.Equal(381m * .75m, spells["totemic-call"].ResourceCosts.Single().Amount);
+    }
+
+    [Fact]
+    public void TotemicFocusDiscountsBothWaterTotemsBeforeStandaloneExecution()
+    {
+        var talents = new ForeverRestorationShamanTalents();
+        talents.Ranks["totemic-focus"] = 5;
+        var spells = ForeverRestorationShamanSpellbook.Create(talents, new()).ToDictionary(a => a.Key);
+        Assert.Equal(45m, spells["mana-tide-totem"].ResourceCosts.Single().Amount);
+        Assert.Equal(60m, spells["healing-stream-totem"].ResourceCosts.Single().Amount);
+    }
+
+    [Fact]
+    public void AdaptiveShockUsesTalentedCostsAndHonorsExplicitPriorities()
+    {
+        var request = ElementalPreRaidProfileCatalog.Setup("throughput", "lightning");
+        request.Talents.Ranks["shamanistic-focus"] = 0;
+        Assert.False(ElementalAdaptiveRotation.ShouldUseFlameShock(request, 700m));
+        request.Talents.Ranks["shamanistic-focus"] = 1;
+        Assert.True(ElementalAdaptiveRotation.ShouldUseFlameShock(request, 700m));
+        request.Tuning.LightningBoltMana = 0m;
+        Assert.False(ElementalAdaptiveRotation.ShouldUseFlameShock(request, 700m));
+        request.CustomPriority = ["flame-shock", "lightning-bolt"];
+        Assert.Equal("flame-shock", ElementalAdaptiveRotation.Build(request, 700m).Entries[0].AbilityKey);
     }
 }

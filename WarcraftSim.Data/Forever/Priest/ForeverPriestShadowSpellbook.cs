@@ -23,7 +23,7 @@ public static class ForeverPriestShadowSpellbook
             throw new ArgumentException("Invalid Shadow spell tuning.");
 
         var shadowform = talents.Rank("shadowform") > 0;
-        decimal instantCost(decimal amount) => Math.Max(0m, amount * (shadowform ? .5m : 1m));
+        decimal shadowCost(decimal amount) => Math.Max(0m, amount * (shadowform ? .5m : 1m));
         decimal scaled(decimal baseValue, decimal coefficient) => baseValue + spellPower * coefficient;
         AbilityEffectDefinition damage(string key, decimal amount, bool canCrit = true) => new()
         {
@@ -37,7 +37,7 @@ public static class ForeverPriestShadowSpellbook
         {
             Key = key, Name = name, ClassKey = "priest", SpecializationKey = "shadow",
             CastTimeSeconds = cast, GlobalCooldownSeconds = 1.5m,
-            ResourceCosts = [new AbilityResourceCost { ResourceKey = "mana", Amount = instantCost(mana) }],
+            ResourceCosts = [new AbilityResourceCost { ResourceKey = "mana", Amount = shadowCost(mana) }],
             Effects = effects.ToList()
         };
 
@@ -58,12 +58,6 @@ public static class ForeverPriestShadowSpellbook
         plague.AuraKey = "devouring-plague";
         var plagueCost = tuning.DevouringPlagueMana * (1m - .25m * talents.Rank("devouring-contagion"));
         var devouring = spell("devouring-plague", "Devouring Plague", plagueCost, 0m, plague);
-        // Historical Forever: Contagion and active Shadowform subtract from the
-        // same cost multiplier. Assign the final cost once, bypassing instantCost.
-        // Keep rank zero/form-off operation ordering (including decimal scale).
-        if (shadowform && talents.Rank("devouring-contagion") > 0)
-            devouring.ResourceCosts[0].Amount = Math.Max(0m, tuning.DevouringPlagueMana *
-                (1m - .25m * talents.Rank("devouring-contagion") - .5m));
         devouring.CooldownSeconds = 24m;
 
         var blast = spell("mind-blast", "Mind Blast", tuning.MindBlastMana, 1.5m,
@@ -84,7 +78,6 @@ public static class ForeverPriestShadowSpellbook
         // Build 70532 spell rank currently reports 18s, superseding
         // the earlier September class-preview article's 15s claim.
         swd.CooldownSeconds = 18m;
-        // PvE execute-only rotation; manual starts are still permitted above 20%.
 
         var spells = new List<AbilityDefinition> { swp, devouring, blast, swd };
         if (talents.Rank("mind-flay") > 0) spells.Add(flay);
@@ -128,7 +121,7 @@ public sealed class ForeverPriestShadowTuning
     public bool LegacyPerTickHitAndWeaving { get; set; }
     // Leave null for the current talent curve. Explicit overrides support historical replays.
     public decimal? ImprovedMindFlayGrowthPercent { get; set; }
-    // Forever: 10% of the Priest's MAXIMUM health if the victim survives.
+    // Spell 1309636 effect 3, as a fraction of maximum caster health.
     // Kept as a tunable fraction for backward-compatible request shape.
-    public decimal ShadowWordDeathBacklashFraction { get; set; } = .10m;
+    public decimal ShadowWordDeathBacklashFraction { get; set; } = .30m;
 }

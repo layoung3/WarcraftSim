@@ -24,6 +24,19 @@ public sealed class BalanceTalentTree71427Tests
     }
 
     [Fact]
+    public void RaidPresetUsesTheFullBuildAndTrainerStarfire()
+    {
+        var result = new BalanceDruidSimController().Defaults(raidBuild: true);
+        var profile = Assert.IsType<BalanceDruidSimRequest>(Assert.IsType<OkObjectResult>(result.Result).Value);
+        profile.Talents.Validate();
+        Assert.Equal(51, profile.Talents.Ranks.Values.Sum());
+        var book = ForeverBalanceDruidSpellbook.Create(profile.Talents, profile.Tuning, 0m);
+        Assert.Equal(236.25m, book.Single(a => a.Key == "starfire").ResourceCosts.Single().Amount);
+        Assert.Equal(45m, book.Single(a => a.Key == "wrath").ResourceCosts.Single().Amount);
+        Assert.True(new BalanceDruidSimRunner().Run(profile).EclipseEmpoweredStarfires > 0);
+    }
+
+    [Fact]
     public void CurrentImprovedStarfireAllowsTwoRanksWithoutChangingCastTime()
     {
         var t = BalanceTalentTree71427.CreatePreset();

@@ -76,12 +76,12 @@ public sealed class Cp155DruidExportCorrectionsTests
         };
         var spells = ForeverFeralDruidSpellbook.Create(talents, tuning);
         var ability = Assert.Single(spells, a => a.Key == "shifting-power");
-        Assert.Equal(684.2m, Assert.Single(ability.ResourceCosts).Amount);
+        Assert.Equal(684m, Assert.Single(ability.ResourceCosts).Amount);
         Assert.Equal(8m, ability.CooldownSeconds);
         Assert.Equal(42m, Assert.Single(spells.Single(a => a.Key == "shred").ResourceCosts).Amount);
         Assert.Equal(12m, Assert.Single(spells.Single(a => a.Key == "lacerate").ResourceCosts).Amount);
         tuning.ShiftingPowerCostReductionPercent = 20m;
-        Assert.Equal(547.36m, Assert.Single(ForeverFeralDruidSpellbook.Create(talents,tuning)
+        Assert.Equal(547.2m, Assert.Single(ForeverFeralDruidSpellbook.Create(talents,tuning)
             .Single(a => a.Key == "shifting-power").ResourceCosts).Amount);
     }
 

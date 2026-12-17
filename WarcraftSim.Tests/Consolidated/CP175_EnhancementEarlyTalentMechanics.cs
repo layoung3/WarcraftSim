@@ -149,7 +149,7 @@ public sealed class Cp175EnhancementEarlyTalentMechanics
             e.AbilityKey == "lightning-bolt");
         Assert.Equal(540m + (6m + expectedIntellect * .30m) * .714m, bolt.Amount);
         Assert.False(bolt.IsCritical);
-        Assert.Equal(run.MaximumMana - 320m, run.EndingMana);
+        Assert.Equal(run.MaximumMana - 220m, run.EndingMana);
     }
 
     public static IEnumerable<object[]> ShieldCases()

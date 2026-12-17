@@ -9,7 +9,11 @@ namespace WarcraftSim.Api.Controllers;
 public sealed class ShadowPriestSimController : ControllerBase
 {
     [HttpGet("defaults")]
-    public ActionResult<ShadowPriestSimRequest> Defaults() => Ok(new ShadowPriestSimRequest());
+    public ActionResult<ShadowPriestSimRequest> Defaults() => Ok(new ShadowPriestSimRequest
+    {
+        UseVampiricEmbrace = false,
+        UseShadowWordDeathOnCooldown = true
+    });
 
     [HttpPost("run")]
     public async Task<ActionResult<ShadowPriestSimResponse>> Run(

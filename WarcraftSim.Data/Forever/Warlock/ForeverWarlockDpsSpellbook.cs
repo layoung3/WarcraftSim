@@ -212,7 +212,7 @@ public static class ForeverWarlockDpsSpellbook
             // Client: 5% base Mana, instant, five-minute duration, one target.
             // Position and secondary-target selection remain encounter inputs.
             spells.Add(spell("bane-of-havoc", "Bane of Havoc",
-                tuning.BaneOfHavocMana, 0m, new AbilityEffectDefinition {
+                cost(tuning.BaneOfHavocMana, true), 0m, new AbilityEffectDefinition {
                     Key="havoc-application",EffectType=AbilityEffectTypes.ApplyAura,
                     TargetType=AbilityTargetTypes.Enemy,SchoolKey="shadow",
                     ResolutionType=CombatResolutionTypes.Spell,
@@ -318,9 +318,8 @@ public sealed class ForeverWarlockTuning
     // or 46 unmodified average per tick. It ramps instead of hitting flat.
     public decimal BaneTick { get; set; } = 46m;
     public decimal BaneMana { get; set; } = 215m;
-    // Client tooltip: 5% base Mana (approximately 43 at level 60);
-    // kept tunable because derived base Mana differs from equipped maximum.
-    public decimal BaneOfHavocMana { get; set; } = 43m;
+    // Spell 1225228 uses 5% of level 60 Warlock base mana, rounded before Cataclysm.
+    public decimal BaneOfHavocMana { get; set; } = Math.Round(1373m * .05m);
     public decimal ImmolateDirect { get; set; } = 158m;
     public decimal ImmolateTick { get; set; } = 55m;
     public decimal ImmolateMana { get; set; } = 380m;

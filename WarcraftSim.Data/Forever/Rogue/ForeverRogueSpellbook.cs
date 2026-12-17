@@ -280,7 +280,7 @@ public static class ForeverRogueSpellbook
         outList.Add(utility("sprint", 0m,
             300m * (1m - talents.Rank("endurance") * (useClassWideTalents ? .30m : .10m)),
             "rogue-sprint", 15m, self: true));
-        outList.Add(utility("distract", 0m, 30m, "rogue-distract-detection", 10m));
+        outList.Add(utility("distract", useClassWideTalents ? 30m : 0m, 30m, "rogue-distract-detection", 10m));
         if (talents.Rank("preparation") > 0)
         {
             var prep = utility("preparation", 0m, 600m,

@@ -180,7 +180,7 @@ public sealed class MarksmanshipHunterSimRunner
         if(pet is not null || hawks.Count>0)
         {
             var bmSpells=ForeverBeastMasteryHunterSpellbook.Hunter(
-                request.PetTalents,petTuning);
+                request.PetTalents,petTuning,t.BaseMana);
             if(hawks.Count>0)
             {
                 var summonHawk=bmSpells.Single(a=>a.Key=="summon-hawk");
@@ -485,14 +485,13 @@ public sealed class MarksmanshipHunterSimRunner
         add(req.HasPet && req.PetTalents.Rank("bestial-wrath")>0,"bestial-wrath");
         add(req.HasPet && req.PetTalents.Rank("intimidation")>0,"intimidation");
         add(req.UseVolley && req.AdditionalTargets > 0, "volley");
+        add(req.UseMultiShot && req.AdditionalTargets > 0, "multi-shot");
         add(req.UseSerpentSting, "serpent-sting", new RotationConditionDefinition {
             ConditionType = RotationConditionTypes.TargetAuraMissing, Key = "serpent-sting"
         });
-        add(req.UseSniperShot, "sniper-shot");
-        // Multi-shot is only considered when the request has multiple targets.
-        add(req.UseMultiShot && req.AdditionalTargets > 0, "multi-shot");
-        add(req.UseAimedShot, "aimed-shot");
         add(req.UseArcaneShot, "arcane-shot");
+        add(req.UseAimedShot, "aimed-shot");
+        add(req.UseSniperShot, "sniper-shot");
         return rotation;
     }
 

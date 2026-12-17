@@ -316,8 +316,8 @@ public sealed class ShamanClassWideSimRunner
         {
             "nature-swiftness","riptide","lesser-healing-wave","water-shield","mana-tide-totem",
             "healing-stream-totem","mana-spring-totem","stoneskin-totem","windfury-totem",
-            "strength-of-earth-totem","lightning-mastery","rage-of-the-farseer","maelstrom-lightning-bolt",
-            "stormstrike","magma-totem","searing-totem","fire-nova","flame-shock","chain-lightning","earth-shock","lightning-bolt"
+            "strength-of-earth-totem","lightning-mastery","rage-of-the-farseer",
+            "magma-totem","searing-totem","fire-nova","flame-shock","stormstrike","maelstrom-lightning-bolt","chain-lightning","earth-shock","lightning-bolt"
         }:request.CustomPriority??throw new ArgumentException("Custom class-wide policy requires a priority list.");
         if(keys.Count is <1 or >64 || keys.Count!=keys.Distinct(StringComparer.OrdinalIgnoreCase).Count())
             throw new ArgumentException("Class-wide priority must contain 1–64 unique actions.");

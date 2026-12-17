@@ -35,7 +35,7 @@ public sealed class BalanceDruidSimRequest
     public bool UseFaerieFire {get;set;}=false;
     public bool UseThorns {get;set;}=false;
     public bool UseInnervate {get;set;}=true;
-    // Earliest decision for a self-cast. Null keeps the 35% mana threshold.
+    // Earliest decision for a self-cast. Automatic threshold is below 40% for current adaptive builds and at or below 35% otherwise.
     public decimal? InnervateAtSeconds {get;set;}
     public bool UseSpiritBasedManaRegen {get;set;}
     public bool MaintainCurseOfElements {get;set;}

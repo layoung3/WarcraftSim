@@ -23,8 +23,8 @@ public static class ForeverWarlockSummonSpellbook
             throw new ArgumentException("Fel Domination must be learned.");
         var rank=talents.Rank("master-summoner");
         var time=Math.Max(.5m,10m-2m*rank-(useFelDomination?5.5m:0m));
-        var mana=baseMana*(demon.Key=="imp"?.8m:1m)*
-            (1m-.2m*rank)*(useFelDomination?.5m:1m);
+        var summonCost = Math.Round(baseMana * (demon.Key == "imp" ? .8m : 1m), MidpointRounding.AwayFromZero);
+        var mana = summonCost * (1m - .2m * rank) * (useFelDomination ? .5m : 1m);
         var summon=new AbilityDefinition {
             Key="summon-"+demon.Key,Name="Summon "+demon.Key,
             ClassKey="warlock",CastTimeSeconds=time,

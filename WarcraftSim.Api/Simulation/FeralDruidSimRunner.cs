@@ -780,7 +780,8 @@ internal sealed class FeralDruidCombatProcessor : ICombatEventProcessor
                         !_druid.ActiveAuras.Any(a => a.Definition.Key == "druid-frenzied-regeneration" &&
                             a.IsActiveAt(context.CurrentTimeSeconds)),
                     "shifting-power" => !inProwl && _form.Form == ForeverDruidForm.Cat &&
-                        _druid.Resources["energy"].Current < 100m,
+                        _druid.Resources["energy"].Current <= 53m &&
+                        context.Options.DurationSeconds - context.CurrentTimeSeconds > 1m,
                     // Bounded fixed policy: maintain Rip first; spend surplus
                     // target-owned points with Bite while that Rip is active.
                     // No pooling, refresh threshold, or end-of-fight heuristic.

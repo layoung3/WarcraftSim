@@ -42,10 +42,10 @@ public sealed class Cp169BeastMasteryCurrentManaAndPrerequisites
         var result=new BeastMasteryHunterSimRunner().Run(req);
         Assert.Contains(result.Run.Timeline,e=>e.Type==CombatEventType.ResourceChanged &&
             e.SourceActorKey=="hunter" && e.AbilityKey=="bestial-wrath" &&
-            e.ResourceKey=="mana" && e.Amount==-504m);
+            e.ResourceKey=="mana" && e.Amount==-206m);
         Assert.Contains(result.Run.Timeline,e=>e.Type==CombatEventType.ResourceChanged &&
             e.SourceActorKey=="hunter" && e.AbilityKey=="intimidation" &&
-            e.ResourceKey=="mana" && e.Amount==-336m);
+            e.ResourceKey=="mana" && e.Amount==-138m);
         Assert.Contains(result.Run.Timeline,e=>e.Type==CombatEventType.Damage &&
             e.SourceActorKey=="hunter-pet" && e.Amount>0m);
         Assert.InRange(Math.Abs(result.DamageDone-result.DamageByAbility.Values.Sum()),

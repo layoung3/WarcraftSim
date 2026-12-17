@@ -1,5 +1,41 @@
 # Elemental and Balance Patchwerk comparison
 
+## Resource and rotation follow-up
+
+The table below supersedes the original measurements for current builds. Each comparison uses 500 independent 180-second runs per simulator with the same stat budget and zero added input delay. The original mixed priority remains available for a like-for-like comparison. The adaptive comparison uses the [current single-target priority](../../tools/patchwerk/balance-adaptive.siml) with the [WoWSims queue checks](https://github.com/wowsims/forever/blob/7f10bcf381a8bcfce5163a0b66085293f05437fb/ui/specs/druid/balance/defaults.siml). Both comparisons disable proactive conservation, Innervate, consumables, and prepull casts to isolate spell decisions. The interactive preset retains its automatic mana management.
+
+| Spec and priority | MP5 | WarcraftSim | WoWSims | Gap |
+| --- | ---: | ---: | ---: | ---: |
+| Balance original mixed | 100 | 770.66 | 769.73 | +0.12% |
+| Balance original mixed | 600 | 789.82 | 790.05 | −0.03% |
+| Balance Wrath only | 600 | 615.52 | 617.02 | −0.24% |
+| Balance adaptive | 100 | 772.25 | 774.58 | −0.30% |
+| Balance adaptive | 600 | 795.64 | 799.27 | −0.45% |
+| Elemental mixed | 100 | 724.63 | 728.73 | −0.56% |
+| Elemental mixed | 600 | 726.81 | 730.84 | −0.55% |
+| Elemental Lightning Bolt only | 600 | 665.99 | 674.01 | −1.19% |
+
+At 100 MP5 the original mixed priority moved from 34.3 Wraths and 39.5 Starfires to 43.9 and 34.3. WoWSims averaged 45.0 and 33.6. With adaptive priorities the respective counts were 44.1 and 34.5 versus 45.5 and 33.8. Averages still differ slightly. WoWSims can queue before a cast resolves and WarcraftSim waits for completion. The runner checks every mixed iteration for unempowered Starfires. All 2,000 WarcraftSim mixed Balance iterations passed.
+
+The WoWSims v1.0.80 CLI reported paid costs of 45 Wrath VIII, 236.25 Starfire VI, 281.25 Moonfire X, 120 Insect Swarm V, 1,121.25 Hurricane III, 115 Faerie Fire, 62 Innervate and zero Barkskin. Starlight Wrath and Moonglow scale successively. Historical Improved Wrath remains additive. A 10 ms Clearcasting delay lets an instant spell pay before the buff arrives and lets an eligible hardcast consume it at completion. Resolving the last Starfire before the next decision prevents reusing the last Eclipse charge.
+
+The 71427 adaptive preset refreshes DoTs above eight seconds remaining and uses direct Moonfire in the last 2.5 seconds. Automatic Innervate triggers below 40% mana. Explicit schedules and custom priorities remain available. Open `/balance.html` or request `/api/sim/balance-druid/defaults?raidBuild=true` for the 33/0/18 trainer-rank preset. The historical Solo DPS talent editor links to this preset separately to preserve its saved allocations.
+
+Run the command below in addition to the original six comparisons. The numbers are simulator cross-checks. Raid logs remain necessary for encounter-specific validation.
+
+```sh
+python3 tools/patchwerk/compare.py http://127.0.0.1:5370 /path/to/wowsimcli --adaptive-balance
+```
+
+### Other class audits
+
+- [Shaman](Forever-Resources-Shaman.md) and [Priest](Forever-Resources-Priest.md)
+- [Warrior, Rogue and Feral](Forever-Resources-Melee.md)
+- [Hunter and Paladin](Forever-Resources-HunterPaladin.md)
+- [Mage](Forever-Resources-Mage.md) and [Warlock](Forever-Resources-Warlock.md) mana checks
+
+## Original measurements before the fixes
+
 WarcraftSim 23ee552 versus [WoWSims Forever v1.0.80](https://github.com/wowsims/forever/releases/tag/v1.0.80). Each cell reports mean DPS over 500 fights. Gap is relative to WoWSims. These are simulator comparisons, not live parse percentiles.
 
 | Spec | Priority | MP5 | WarcraftSim | WoWSims | Gap |

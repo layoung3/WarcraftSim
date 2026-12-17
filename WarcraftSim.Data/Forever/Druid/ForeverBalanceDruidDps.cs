@@ -142,9 +142,10 @@ public static class ForeverBalanceDruidSpellbook
         var dotBonus = 1m + t.Rank("genesis") * (t.UseBuild71427 ? .02m : .01m);
         var moonRank = t.Rank(t.UseBuild71427 ? "moon-and-stars" : "improved-moonfire");
         var moonBonus = 1m + moonRank * .05m;
-        // Historical Forever: Moonglow and Improved Wrath subtract from one cost multiplier.
+        // Starlight Wrath scales the base cost before Moonglow. Historical
+        // Improved Wrath instead shares one additive reduction with Moonglow.
         var moonglow=1m-(t.Rank("moonglow") switch {1=>.08m,2=>.17m,3=>.25m,_=>0.00m});
-        var wrathMana=t.Rank("moonglow")==0||t.WrathSpeedRank()==0
+        var wrathMana=t.Rank("starlight-wrath")>0
             ? v.WrathMana*moonglow*(1m-t.WrathSpeedRank()*.1m)
             : v.WrathMana*(moonglow-t.WrathSpeedRank()*.1m);
         var durationBonus=t.Rank("natures-splendor")>0?3m:0m;

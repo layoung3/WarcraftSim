@@ -34,7 +34,7 @@ public sealed class Cp167AfIceBarrier
         t.Validate("frost");
         var b=Assert.Single(ForeverMageDpsSpellbook.Create(t,new ForeverMageTuning(),0m),
             s=>s.Key=="ice-barrier");
-        Assert.Equal(480m,Assert.Single(b.ResourceCosts).Amount);
+        Assert.Equal(480m * .85m,Assert.Single(b.ResourceCosts).Amount);
         Assert.Equal(30m,b.CooldownSeconds);
         var shield=Assert.Single(b.Effects,e=>e.EffectType==WarcraftSim.Core.Abilities.AbilityEffectTypes.Absorb);
         var offense=Assert.Single(b.Effects,e=>e.EffectType==WarcraftSim.Core.Abilities.AbilityEffectTypes.ApplyAura);

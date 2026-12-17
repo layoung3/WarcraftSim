@@ -17,12 +17,14 @@ public sealed class Cp175PreparedEnhancementInputs
         if (scenario == 3) { r.MainHandImbue = "frostbrand"; r.UseCallOfElements = true; r.UseTotemicRecall = true; r.UseLightningShield = true; r.IncomingBossHitDamage = 10m; }
         return r;
     }
-    // Source-corrected fingerprints. Prior preparation-era hashes remain at
+    // 71427 costs now debit 122 for Stormstrike and 247.5 per focused Shock.
+    // Scenarios 0–2 preserve their cast times and damage. Scenario 3 can
+    // afford Stormstrike earlier after repeated totem calls. Prior hashes remain at
     // 229eb180d37cd0711f5fccb7b44834a64cb6cbda. Stormstrike now persists for 12 seconds;
     // Focus discounts Shield: 370 * .55 = 203.5. Independent rank/window/resource
     // tests and preserved before/after controls justify these intentional changes.
     // Keep full combat/timeline hashing; do not replace it with a nonzero-DPS check.
-    [Theory][InlineData(0,"1A2675BFEB162A7CB71189062323E2071C55BF67F183F0E748067395162FEB55")][InlineData(1,"CF9C63312AEFE9FCFD05F697A6FA2848AD176A3F81A9A3D5919FB2B5D75A4E4B")][InlineData(2,"2E3CBE0CE7ECAA271C876D5E28C669A2B3CFA2D3A24992BF3E79DE864D5B8AF2")][InlineData(3,"6A966C6BEE6873825EE44F266AED514CF63E4DBB452C5500B4D6327424ACF630")]
+    [Theory][InlineData(0,"4D4DF85E31CDA726C20D21A2BC2E7ED4321835A007308B7C533A8B835C7A6A20")][InlineData(1,"1A42C9CBF64D615914C2AD694317D8C36DDFB44A4B2500E299C46B6DB339FE03")][InlineData(2,"97647E1FA3D6647575907DF2EEEB21842CE52517217913BC833300968581F3AC")][InlineData(3,"C51D40017CE83D1F07BC0263B93606DB8594723186FB083858163D0683BE2999")]
     public void SeededCombatMatchesSourceCorrectedFingerprints(int scenario, string expected)
     {
         var result = new EnhancementShamanSimRunner().Run(Input(scenario));
@@ -39,8 +41,7 @@ public sealed class Cp175PreparedEnhancementInputs
             return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(combat)));
         }
         var actual = Fingerprint(); Assert.True(expected == actual, $"Scenario {scenario}: {actual}");
-        // The multi-slot Call/Recall fixture gains owned fire-marker events only.
-        // Retain its old literal fingerprint as an independent preservation check,
+        // Keep a separate fingerprint without owned fire-marker events
         // alongside the new complete (unfiltered) timeline fingerprint above.
         if (scenario == 3)
         {
@@ -57,7 +58,7 @@ public sealed class Cp175PreparedEnhancementInputs
                 Assert.True(removal.TimeSeconds >= application.TimeSeconds);
                 Assert.Contains(result.Run.Timeline, e => e.Type == CombatEventType.AbilityCastCompleted && e.AbilityKey == "totemic-recall" && e.TimeSeconds == removal.TimeSeconds);
             }
-            Assert.Equal("ADF538989142431B71137DC5822EA7314FC129A0351944572A7714ECB6B86A1C", Fingerprint(omitNewFireMarker: true));
+            Assert.Equal("42DB74C23E86048E74AB383AD80F112D9E9CF0D47780306EA99D84F340F98208", Fingerprint(omitNewFireMarker: true));
         }
     }
     private static EnhancementShamanSimRequest Prepared()

@@ -98,7 +98,7 @@ public sealed class ForeverBeastMasteryHunterTuning
     public decimal HunterHealth { get; set; }=3900m;
     public decimal HunterMana { get; set; }=4200m;
     // Base Mana is distinct from gear-increased maximum Mana.
-    public decimal HunterBaseMana { get; set; }=4200m; // Provisional level-60 base
+    public decimal HunterBaseMana { get; set; }=ForeverHunterSharedAbilities.Level60BaseMana;
     public decimal HunterStamina { get; set; }=180m;
     // Raw Agility defaults to zero in legacy numeric mode, not an invented
     // observation. Baseline/equipment/external adapters populate it explicitly.
@@ -200,9 +200,11 @@ public static class ForeverBeastMasteryHunterSpellbook
         Effects=effects.ToList()
     };
     public static IReadOnlyList<AbilityDefinition> Hunter(ForeverBeastMasteryHunterTalents talent,
-        ForeverBeastMasteryHunterTuning tuning)
+        ForeverBeastMasteryHunterTuning tuning, decimal? ownerBaseMana = null)
     {
         talent.Validate();tuning.Validate();
+        var baseMana = ownerBaseMana ?? tuning.HunterBaseMana;
+        if (baseMana <= 0m) throw new ArgumentOutOfRangeException(nameof(ownerBaseMana));
         // Retain the weapon's actual damage roll rather than collapsing each
         // shot to a constant average. Both special shots inherit the same AP.
         decimal weaponAp=0m; // resolved from live owner RAP on every hit
@@ -215,7 +217,7 @@ public static class ForeverBeastMasteryHunterSpellbook
         aimed.CastTimeSeconds=2m;
         aimed.SharedCooldownGroupKey="hunter-aimed-multi";
         aimed.SharedCooldownSeconds=6m;
-        var multi=Action("multi-shot","hunter","mana",275m,6m,
+        var multi=Action("multi-shot","hunter","mana",ForeverHunterSharedAbilities.MultiShotCost(baseMana),6m,
             Damage("multi-impact","physical",
                 tuning.HunterWeaponMin+weaponAp,
                 tuning.HunterWeaponMax+weaponAp,3));
@@ -226,7 +228,7 @@ public static class ForeverBeastMasteryHunterSpellbook
         var arcaneHit=Damage("arcane-impact","arcane",196m,196m);
         arcaneHit.ScalingStatKey="attack-power";
         arcaneHit.ScalingCoefficient=.105m; // EV-0068, post-hotfix RAP share.
-        var arcane=Action("arcane-shot","hunter","mana",tuning.HunterBaseMana*.11m,6m,arcaneHit);
+        var arcane=Action("arcane-shot","hunter","mana",ForeverHunterSharedAbilities.ArcaneShotCost(baseMana),6m,arcaneHit);
         arcane.SharedCooldownGroupKey="hunter-arcane-hawk";
         arcane.SharedCooldownSeconds=6m;
         var list=new List<AbilityDefinition>{ForeverHunterSharedAbilities.CreateRapidFire(),
@@ -250,20 +252,20 @@ public static class ForeverBeastMasteryHunterSpellbook
                     DependsOnEffectKey="serpent-impact",CanCrit=true,CanMiss=false
                 })};
         if(talent.Rank("summon-hawk")>0) {
-            var hawk=Action("summon-hawk","hunter","mana",190m,6m);
+            var hawk=Action("summon-hawk","hunter","mana",ForeverHunterSharedAbilities.ManaCost(baseMana, .11m),6m);
             hawk.SharedCooldownGroupKey="hunter-arcane-hawk";
             hawk.SharedCooldownSeconds=6m;
             list.Add(hawk);
         }
         if(talent.Rank("bestial-wrath")>0){
             var wrath=Action("bestial-wrath","hunter","mana",
-                .12m*tuning.HunterBaseMana,tuning.BestialWrathCooldownSeconds);
+                ForeverHunterSharedAbilities.ManaCost(baseMana, .12m),tuning.BestialWrathCooldownSeconds);
             wrath.RequiredSourceAuraKeys.Add("hunter-pet-active");
             list.Add(wrath);
         }
         if(talent.Rank("intimidation")>0){
             var stun=Action("intimidation","hunter","mana",
-                .08m*tuning.HunterBaseMana,60m);
+                ForeverHunterSharedAbilities.ManaCost(baseMana, .08m),60m);
             stun.RequiredSourceAuraKeys.Add("hunter-pet-active");
             list.Add(stun);
         }

@@ -25,17 +25,37 @@ public sealed partial class Cp175PaladinMechanics
 
     [Theory]
     [InlineData(0)] [InlineData(2)] [InlineData(5)]
-    public void BenedictionChangesInstantPaymentAndMeasuredSanctifiedRefundUsesBasePlusReduction(int rank)
+    public void BenedictionChangesInstantPaymentAndSanctifiedRefundUsesDiscountedCost(int rank)
     {
         var r=Request(("benediction",5),("sanctified-judgement",3));r.Talents.Ranks["benediction"]=rank;
         // Retain the independent first-row points when removing Benediction.
         r.Talents.Ranks["deflection"]=5;r.Seal="righteousness";r.InitialManaPercent=50m;r.BaseRangedHitPercent=0m;
         r.CustomPriority=["seal-of-righteousness","judgement"];r.DurationSeconds=2m;
         var result=Run(r);Assert.Equal(200m*(1m-.02m*rank),Spent(result,"seal-of-righteousness"));
-        Assert.Equal(200m*(1m+.02m*rank)*.6m,Metric(result,"sanctified-judgement-mana"));
+        Assert.Equal(Spent(result,"seal-of-righteousness")*.6m,Metric(result,"sanctified-judgement-mana"));
         Assert.All(Events(result,"judgement-righteousness"),e=>Assert.Equal("miss",e.ResultKey));
         var healing=Copy(r);healing.CustomPriority=["holy-light"];healing.DurationSeconds=3m;
         Assert.Equal(660m,Spent(Run(healing),"holy-light"));
+    }
+
+    [Fact]
+    public void AutomaticDpsConservesManaForJudgementButCustomPrioritiesStillSpend()
+    {
+        var r=Request();
+        r.CustomPriority=null;
+        r.InitialManaPercent=8m;
+        r.InitialHealthPercent=100m;
+        r.TargetCreatureType="undead";
+        r.Seal="righteousness";
+        r.DurationSeconds=6m;
+        var automatic=Run(r);
+        Assert.Equal(91m,Spent(automatic,"judgement"));
+        Assert.Equal(0m,Spent(automatic,"consecration"));
+        Assert.Equal(0m,Spent(automatic,"exorcism"));
+        r.CustomPriority=["consecration","exorcism"];
+        var manual=Run(r);
+        Assert.Equal(565m,Spent(manual,"consecration"));
+        Assert.Equal(345m,Spent(manual,"exorcism"));
     }
 
     [Fact]

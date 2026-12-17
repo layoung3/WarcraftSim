@@ -476,16 +476,24 @@ public sealed class RogueCombatProcessor : ICombatEventProcessor, IAbilityResour
     private void UpdateRotation(SimulationContext context)
     {
         var cp = ComboPointsFor("target");
+        var automatic = _request.UseClassWideTalents && _request.CustomPriority is null;
+        var ending = context.Options.DurationSeconds - context.CurrentTimeSeconds <= 6m;
+        var bleedBuild = _request.Talents.Rank("blood-splatter") > 0 || _request.Talents.Rank("hemorrhage") > 0;
+        var useRupture = !ending && bleedBuild && _request.Talents.Rank("flawless-execution") == 0;
         foreach (var entry in _rotation.Entries)
             entry.IsEnabled = entry.AbilityKey switch
             {
-                "slice-and-dice" => cp >= 2 && !HasAura(context, "slice-and-dice"),
+                "slice-and-dice" => (automatic ? cp >= 1 && !ending : cp >= 2) && !HasAura(context, "slice-and-dice"),
                 "venom" => cp >= 3 && !HasAura(context, "venom"),
-                "rupture" => cp >= 4 && !context.GetActor("target")!.ActiveAuras.Any(a =>
+                "rupture" => (automatic ? useRupture && cp >= (_request.Talents.Rank("death-mark") > 0 ? 4 : 3) : cp >= 4)
+                    && !context.GetActor("target")!.ActiveAuras.Any(a =>
                     a.Definition.Key == "rupture" && a.IsActiveAt(context.CurrentTimeSeconds)),
-                "eviscerate" => cp >= 4,
-                "death-mark" => cp>=4,
-                "shank" => _actor.Resources["energy"].Current <= _actor.Resources["energy"].Maximum -
+                "eviscerate" => automatic
+                    ? cp >= (ending || _actor.Abilities.ContainsKey("mutilate") ? 3 : _actor.Abilities.ContainsKey("backstab") ? 4 : 5)
+                    : cp >= 4,
+                "death-mark" => cp >= 4 && (!automatic || !ending),
+                "shank" => (!automatic || _request.Talents.Rank("boot-knife") == 0 || cp <= 3)
+                    && _actor.Resources["energy"].Current <= _actor.Resources["energy"].Maximum -
                     (25m+3m*_request.Talents.Rank("flash-of-steel")-5m),
                 "ambush" => HasAura(context, "rogue-stealth") || HasAura(context, "rogue-cutthroat") || (_request.UseClassWideTalents && HasAura(context,"rogue-ghostly-opener")),
                 "garrote" => HasAura(context,"rogue-stealth") || (_request.UseClassWideTalents && HasAura(context,"rogue-ghostly-opener")),

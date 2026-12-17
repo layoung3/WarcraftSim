@@ -121,7 +121,8 @@ public static class ForeverMageDpsSpellbook
             arcaneWrath.CastTimeSeconds-.1m*t.Rank("accelerant"));
         arcaneWrath.CooldownSeconds = 6m;
         // October 2026 Forever Frost Channeling: -5% Frost spell mana/rank.
-        // Frostfire Bolt is both Fire and Frost, so it qualifies as Frost.
+        // The cost mask on 11160 includes Frostfire Bolt and the Frost
+        // defensives Ice Block and Ice Barrier (family flag 0x80000).
         var frostCostMultiplier = 1m - .05m * t.Rank("frost-channeling");
         foreach (var frostSpell in new[] { frostbolt, frostfire })
             foreach (var cost in frostSpell.ResourceCosts.Where(c => c.ResourceKey == "mana"))
@@ -321,7 +322,7 @@ public static class ForeverMageDpsSpellbook
         // invulnerable to incoming damage and unable to cast, 5-minute CD.
         if(t.Rank("ice-block")>0)
         {
-            var iceBlock=spell("ice-block","Ice Block",15m,0m,
+            var iceBlock=spell("ice-block","Ice Block",15m * frostCostMultiplier,0m,
                 new AbilityEffectDefinition {
                     Key="ice-block-aura",EffectType=AbilityEffectTypes.ApplyAura,
                     TargetType=AbilityTargetTypes.Self,AuraKey="mage-ice-block",
@@ -336,7 +337,7 @@ public static class ForeverMageDpsSpellbook
         // damage depletion and expiration; no artificial DPS contribution.
         if(t.Rank("ice-barrier")>0)
         {
-            var barrier=spell("ice-barrier","Ice Barrier",480m,0m,
+            var barrier=spell("ice-barrier","Ice Barrier",480m * frostCostMultiplier,0m,
                 new AbilityEffectDefinition {
                     Key="ice-barrier-absorb",EffectType=AbilityEffectTypes.Absorb,
                     TargetType=AbilityTargetTypes.Self,AbsorbKey="mage-ice-barrier",

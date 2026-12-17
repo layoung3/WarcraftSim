@@ -28,13 +28,13 @@ public sealed class Cp167AkIceBlock
     }
 
     [Fact]
-    public void IceBlockRankOneCostsFifteenManaAndIsTalentGated()
+    public void IceBlockRankOneAppliesFrostChannelingAndIsTalentGated()
     {
         var t=ForeverMageTalentBuild.Default("frost");
         Assert.DoesNotContain(ForeverMageDpsSpellbook.Create(t,new ForeverMageTuning(),0m),x=>x.Key=="ice-block");
         t.Ranks["ice-block"]=1;
         var ice=Assert.Single(ForeverMageDpsSpellbook.Create(t,new ForeverMageTuning(),0m),x=>x.Key=="ice-block");
-        Assert.Equal(15m,Assert.Single(ice.ResourceCosts).Amount);
+        Assert.Equal(15m * .85m,Assert.Single(ice.ResourceCosts).Amount);
         Assert.Equal(300m,ice.CooldownSeconds);
         Assert.Equal(10m,Assert.Single(ice.Effects).DurationSeconds);
         Assert.Throws<ArgumentException>(()=>new MageSimRunner().Run(Setup(false)));

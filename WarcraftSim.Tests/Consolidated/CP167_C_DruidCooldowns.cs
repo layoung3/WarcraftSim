@@ -17,7 +17,7 @@ public sealed class Cp167CDruidCooldowns
         var barkskin=ForeverDruidSharedCooldowns.CreateBarkskin();
         Assert.Equal(360m,innervate.CooldownSeconds);
         Assert.Equal(20m,innervate.Effects.Single().DurationSeconds);
-        Assert.Equal(1244m*.05m,innervate.ResourceCosts.Single().Amount);
+        Assert.Equal(62m,innervate.ResourceCosts.Single().Amount);
         Assert.Equal(60m,barkskin.CooldownSeconds);
         Assert.Equal(15m,barkskin.Effects.Single().DurationSeconds);
         Assert.Empty(barkskin.ResourceCosts);

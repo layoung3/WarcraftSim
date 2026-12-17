@@ -141,7 +141,7 @@ public sealed class Cp175ShadowDamageFactorsTests
         Assert.Equal(242m,hit.RawAmount);Assert.Equal(lethal?100m:242m,hit.Amount);
         var backlash=output.Run.Timeline.Where(e=>e.AbilityKey=="shadow-word-death-backlash"&&e.Type==CombatEventType.Damage).ToArray();
         if(lethal){Assert.Empty(backlash);Assert.Equal(output.MaximumHealth,output.EndingHealth);}
-        else {Assert.Equal(350m,Assert.Single(backlash).Amount);Assert.Equal(output.MaximumHealth-350m,output.EndingHealth);}
+        else {Assert.Equal(1050m,Assert.Single(backlash).Amount);Assert.Equal(output.MaximumHealth-1050m,output.EndingHealth);}
     }
 
     [Fact]
@@ -151,7 +151,7 @@ public sealed class Cp175ShadowDamageFactorsTests
         Assert.Equal(242m,Assert.Single(Damage(output,"devouring-plague")).Amount);
         var heal=Assert.Single(output.Run.Timeline,e=>e.Type==CombatEventType.Healing&&e.AbilityKey=="devouring-plague-heal");
         Assert.Equal(242m,heal.RawAmount);Assert.Equal(0m,heal.Amount);Assert.Equal(242m,heal.OverhealingAmount);
-        Assert.Equal(0m,output.HealingDone);Assert.Equal(output.MaximumMana,output.EndingMana);
+        Assert.Equal(0m,output.HealingDone);Assert.Equal(output.MaximumMana-246.25m,output.EndingMana);
     }
 
     [Theory][InlineData("mind-blast")][InlineData("shadow-word-pain")][InlineData("devouring-plague")][InlineData("mind-flay")][InlineData("shadow-word-death")]

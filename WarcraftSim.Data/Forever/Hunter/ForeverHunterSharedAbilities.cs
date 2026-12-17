@@ -6,6 +6,14 @@ namespace WarcraftSim.Data.Forever.Hunter;
 /// <summary>Baseline abilities available to all Forever Hunter specializations.</summary>
 public static class ForeverHunterSharedAbilities
 {
+    // Level 60 PlayerExpectedStat, class 3. Maximum mana includes equipment and intellect.
+    public const decimal Level60BaseMana = 1720m;
+    // Rounded at spell creation, before Efficiency or Resourcefulness.
+    internal static decimal ManaCost(decimal baseMana, decimal fraction) =>
+        Math.Round(baseMana * fraction, MidpointRounding.AwayFromZero);
+    internal static decimal ArcaneShotCost(decimal baseMana) => ManaCost(baseMana, .11m);
+    internal static decimal MultiShotCost(decimal baseMana) => ManaCost(baseMana, .139m);
+
     // Apply once to newly created owner spells. These ranks belong to the
     // allocation, regardless of which Hunter runner constructed the spell.
     // Spell masks and curves: WoWSims Forever 7f10bcf, spells_auto_gen.go.

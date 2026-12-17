@@ -41,7 +41,7 @@ public sealed class ForeverSurvivalHunterTalents
 /// <summary>Editable equipment/stat and experimental encounter inputs; spell-rank constants are level 60.</summary>
 public sealed class ForeverSurvivalHunterTuning
 {
-    public decimal BaseMana { get; set; } = 4200m; // provisional, distinct from gear-increased max Mana
+    public decimal BaseMana { get; set; } = ForeverHunterSharedAbilities.Level60BaseMana;
     public decimal MaximumMana { get; set; } = 4200m;
     public decimal MaximumHealth { get; set; } = 3900m;
     public decimal Agility { get; set; } = 220m;
@@ -154,7 +154,7 @@ public static class ForeverSurvivalHunterSpellbook
                     weapon + t.MongooseBiteBonusDamage, melee:true)),
             Spell("wing-clip", 80m * cost, 0m,
                 Damage("wing-clip-impact", t.WingClipDamage, t.WingClipDamage, melee:true)),
-            Spell("arcane-shot", t.BaseMana*.11m, 6m,
+            Spell("arcane-shot", ForeverHunterSharedAbilities.ArcaneShotCost(t.BaseMana), 6m,
                 new AbilityEffectDefinition {
                     Key="arcane-shot-impact",EffectType=AbilityEffectTypes.DirectDamage,
                     TargetType=AbilityTargetTypes.Enemy,SchoolKey="arcane",
@@ -184,7 +184,7 @@ public static class ForeverSurvivalHunterSpellbook
                 Damage("aimed-impact",
                     t.RangedWeaponMinDamage + t.RangedAttackPower / 14m * t.RangedWeaponSpeedSeconds + 350m,
                     t.RangedWeaponMaxDamage + t.RangedAttackPower / 14m * t.RangedWeaponSpeedSeconds + 350m)),
-            Spell("multi-shot", 275m, 6m,
+            Spell("multi-shot", ForeverHunterSharedAbilities.MultiShotCost(t.BaseMana), 6m,
                 Damage("multi-impact",
                     t.RangedWeaponMinDamage + t.RangedAttackPower / 14m * t.RangedWeaponSpeedSeconds,
                     t.RangedWeaponMaxDamage + t.RangedAttackPower / 14m * t.RangedWeaponSpeedSeconds + 110m)),
@@ -238,7 +238,7 @@ public static class ForeverSurvivalHunterSpellbook
         }
         list.Single(a => a.Key == "mongoose-bite").RequiredTargetOpportunityKey = "hunter-mongoose-ready";
         if (r("strider-kick") > 0)
-            list.Add(Spell("strider-kick", t.BaseMana * .0581m * cost, 8m,
+            list.Add(Spell("strider-kick", ForeverHunterSharedAbilities.ManaCost(t.BaseMana, .0581m) * cost, 8m,
                 Damage("strider-impact", weapon, weapon, melee:true)));
         if (r("deterrence") > 0)
             list.Add(Spell("deterrence", 0m, 300m * (1m - .20m*r("survivalists-discipline")),
@@ -246,7 +246,7 @@ public static class ForeverSurvivalHunterSpellbook
                     TargetType=AbilityTargetTypes.Self, AuraKey="hunter-deterrence", DurationSeconds=10m,
                     ResolutionType=CombatResolutionTypes.AlwaysHits, CanMiss=false, CanCrit=false }));
         if (r("counterattack") > 0) {
-            var counter = Spell("counterattack", 30m*cost,5m,
+            var counter = Spell("counterattack", 85m*cost,5m,
                 Damage("counter-impact", weapon*.5m+110m,weapon*.5m+110m, melee:true));
             counter.RequiredTargetOpportunityKey="hunter-counterattack-ready";
             counter.Effects.Single().CanBeDodged=false;

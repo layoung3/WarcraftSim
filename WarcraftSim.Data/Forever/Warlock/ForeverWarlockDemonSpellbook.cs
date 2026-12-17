@@ -121,8 +121,8 @@ public static class ForeverWarlockDemonSpellbook
                 }));
                 break;
             case "voidwalker":
-                list.Add(Cast("torment",60m,5m));
-                list.Add(Cast("suffering",100m,120m));
+                list.Add(Cast("torment",145m,5m));
+                list.Add(Cast("suffering",600m,120m));
                 break;
             case "succubus":
             case "incubus":
@@ -135,12 +135,13 @@ public static class ForeverWarlockDemonSpellbook
                 list.Add(Cast("lash-of-pain",160m,12m,0m,lash));
                 // Seduction requires a susceptible encounter target and is
                 // enabled by the runner only when explicitly configured.
-                list.Add(Cast("seduction",120m,30m,1.5m));
+                // Spell 6358 uses 24% of the level 60 Sayaad base pool, excluding inherited mana.
+                list.Add(Cast("seduction", Math.Round(1066m * .24m), 30m, 1.5m));
                 break;
             case "felhunter":
                 list.Add(Cast("shadow-bite",90m,6m,0m,
                     Damage("shadow-bite-hit","shadow",tuning.FelhunterSpellDamage)));
-                list.Add(Cast("spell-lock",120m,Math.Max(0m,24m-2m*improvedFelhunterRanks)));
+                list.Add(Cast("spell-lock",200m,Math.Max(0m,24m-2m*improvedFelhunterRanks)));
                 // Devour Magic may only fire if there is an actual magic aura
                 // available in the encounter model.
                 list.Add(Cast("devour-magic",215m,8m));

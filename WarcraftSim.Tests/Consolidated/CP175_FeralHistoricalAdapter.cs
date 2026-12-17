@@ -158,7 +158,7 @@ public sealed class Cp175FeralHistoricalAdapter
         r.ManualInputs.ShiftingPowerCostReductionPercent = 20m;
         var p = FeralHistoricalInputAdapter.Prepare(r);
         var shifting = p.Preview.Abilities.Single(a => a.Key == "shifting-power");
-        Assert.Equal(547.36m, shifting.ResourceCosts.Single().Amount); // 1244 * .55 * .8
+        Assert.Equal(547.2m, shifting.ResourceCosts.Single().Amount); // round(1244 * .55) * .8
         Assert.Equal(8m, shifting.CooldownSeconds); Assert.Equal(2594m, p.Preview.MaximumMana);
         Assert.Equal(250m, p.Preview.InitialShiftManaCost); // Not silently reduced by the separate knob.
         var run = FeralHistoricalInputAdapter.Run(r).Simulation;

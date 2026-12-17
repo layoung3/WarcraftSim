@@ -267,7 +267,7 @@ public static class ForeverRogueClassTalents
             ["heightened-senses"]="Spell/ranged avoidance increases 2 percentage points per rank; stealth detection is missing.",
             ["preparation"]="Resets other learned Rogue ability cooldowns without resetting GCD, resources or itself.",
             ["hemorrhage"]="Deals sourced main-hand weapon damage and applies a 15% own Garrote/Rupture bonus for 15 seconds.",
-            ["boot-knife"]="Shank has 20% chance per rank to grant two combo points.",
+            ["boot-knife"]="Shank has a 20% chance per rank to grant two combo points and reduce the next finisher’s cost by 10 energy for 10 seconds.",
             ["death-mark"]="Stores 12% of own damage per spent point, doubles bleed storage, then releases after six seconds up to the sourced AP/crit cap.",
         };
     public static IReadOnlyDictionary<string,string> ScenarioConditions { get; } =

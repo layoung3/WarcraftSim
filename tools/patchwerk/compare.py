@@ -16,9 +16,10 @@ SEED = 41001
 DURATION = 180
 
 
-def reference(cli, spec, iterations, mp5, filler):
+def reference(cli, spec, iterations, mp5, filler, adaptive=False):
+    config = "balance-adaptive" if adaptive else spec
     parsed = json.loads(subprocess.check_output(
-        [cli, "siml", "parse", "-json", ROOT / f"{spec}.siml"]))
+        [cli, "siml", "parse", "-json", ROOT / f"{config}.siml"]))
     player = parsed["player"]
     # WoWSims proto StatMP5. Reject unexpected stat layouts.
     stats = player["bonusStats"]["stats"]
@@ -92,10 +93,12 @@ def profile(spec, mp5, filler):
                 customPriority=["lightning-bolt"] if filler else ["flame-shock", "chain-lightning", "lightning-bolt"])
 
 
-def local(base, spec, iterations, mp5, filler):
+def local(base, spec, iterations, mp5, filler, adaptive=False):
     endpoint = "balance-druid" if spec == "balance" else "elemental-shaman"
     url = base.rstrip("/") + "/api/sim/" + endpoint + "/run"
     body = profile(spec, mp5, filler)
+    if adaptive:
+        body["rotationPolicy"] = "adaptive"
     damage, casts = Counter(), Counter()
     values, mana = [], []
     normal, counts, spend = Counter(), Counter(), Counter()
@@ -105,6 +108,11 @@ def local(base, spec, iterations, mp5, filler):
             result = json.load(response)
         if result["maximumMana"] != 6026 or result["spellPower"] != 700:
             raise ValueError("WarcraftSim mana or spell power mismatch")
+        if spec == "balance" and not filler:
+            completed = sum(event["type"] == 4 and event["abilityKey"] == "starfire"
+                            for event in result["run"]["timeline"])
+            if result["eclipseEmpoweredStarfires"] != completed:
+                raise ValueError(f"Unempowered Starfire on seed {seed}")
         values.append(result["dps"])
         mana.append(result["endingMana"])
         for event in result["run"]["timeline"]:
@@ -131,17 +139,20 @@ if __name__ == "__main__":
     parser.add_argument("api")
     parser.add_argument("cli")
     parser.add_argument("--iterations", type=int, default=500)
+    parser.add_argument("--adaptive-balance", action="store_true",
+                        help="Run just the current Balance priorities at both regeneration rates")
     args = parser.parse_args()
     if args.iterations < 1:
         parser.error("iterations must be positive")
-    for mp5, filler in [(600, False), (600, True), (100, False)]:
-        for spec in ("elemental", "balance"):
-            ref = reference(args.cli, spec, args.iterations, mp5, filler)
-            sim = local(args.api, spec, args.iterations, mp5, filler)
+    cases = [(100, False), (600, False)] if args.adaptive_balance else [(600, False), (600, True), (100, False)]
+    for mp5, filler in cases:
+        for spec in (("balance",) if args.adaptive_balance else ("elemental", "balance")):
+            ref = reference(args.cli, spec, args.iterations, mp5, filler, args.adaptive_balance)
+            sim = local(args.api, spec, args.iterations, mp5, filler, args.adaptive_balance)
             for run in (ref, sim):
                 if abs(sum(run["spellDps"].values()) - run["dps"]) > .01:
                     raise ValueError("Damage breakdown does not reconcile")
                 if run["casts"].keys() != ref["casts"].keys():
                     raise ValueError("The engines used different spells")
-            print(json.dumps(dict(spec=spec, mp5=mp5, filler=filler, iterations=args.iterations,
+            print(json.dumps(dict(spec=spec, adaptive=args.adaptive_balance, mp5=mp5, filler=filler, iterations=args.iterations,
                                   reference=ref, warcraftSim=sim, gap=100*(sim["dps"]/ref["dps"]-1))), flush=True)

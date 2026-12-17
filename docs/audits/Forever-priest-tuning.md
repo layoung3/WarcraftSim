@@ -21,7 +21,7 @@ Means include level gain up to the rank cap. Heal caps at 39, retaining 55% of i
 
 In the extended healing preview, set `powerInfusionTargetKey` to `tank` or an existing ally such as `raid-1` with major cooldowns and the talent enabled. Spell 10060 buffs the priest and that recipient for 15 seconds. The default self cast applies once. Preview allies have no independent spell rotation, so their aura appears in the timeline without a second caster throughput estimate. The shield multiplier remains a [provisional reference assumption](https://github.com/wowsims/forever/blob/30719d894e2140f8041bc0dbc976c8dfafbecade/sim/priest/power_word_shield.go).
 
-Shadow Weaving 15258 grants 3% per stack. The generated talent curve for Improved Mind Flay 1225139 gives 18% and 35% successive growth despite a raw dummy effect of 20%. The historical seeded regression supplies its old spell values and growth explicitly. Plague cost composition still uses the documented historical Shadowform rule. This pass does not address spread, projectile flight, Binding Heal calibration or full raid buff interactions.
+Shadow Weaving 15258 grants 3% per stack. The generated talent curve for Improved Mind Flay 1225139 gives 18% and 35% successive growth despite a raw dummy effect of 20%. The historical seeded regression supplies its old spell values and growth explicitly. See the [current Shadow resource check](Forever-Resources-Priest.md) for Plague cost composition. This pass does not address spread, projectile flight, Binding Heal calibration or full raid buff interactions.
 
 ## Healing talents
 

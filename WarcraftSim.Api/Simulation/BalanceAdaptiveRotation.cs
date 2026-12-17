@@ -47,6 +47,7 @@ public static class BalanceAdaptiveRotation
             throw new ArgumentException("Scheduled Innervate requires a time within the encounter and Innervate in the rotation.");
         var rotation=new RotationProfile{Name=$"Balance {request.RotationPolicy}",ClassKey="druid",
             RulesetKey="wow-forever",SimulationType=SimulationType.Dps};
+        var current = request.Talents.UseBuild71427 && request.RotationPolicy == "adaptive" && request.CustomPriority.Count == 0;
         for(var i=0;i<keys.Count;i++)
         {
             var entry=new RotationEntry{Priority=i,AbilityKey=keys[i]};
@@ -60,7 +61,8 @@ public static class BalanceAdaptiveRotation
                         ComparisonOperator=RotationComparisonOperators.GreaterThanOrEqual,Value=timing }
                     : new RotationConditionDefinition {
                     ConditionType=RotationConditionTypes.SourceResourcePercent,Key="mana",
-                    ComparisonOperator=RotationComparisonOperators.LessThanOrEqual,Value=35m });
+                    ComparisonOperator=current ? RotationComparisonOperators.LessThan : RotationComparisonOperators.LessThanOrEqual,
+                    Value=current ? 40m : 35m });
             if(keys[i] is "moonfire" or "insect-swarm" or "faerie-fire")
                 entry.Conditions.Add(new RotationConditionDefinition
                 {ConditionType=RotationConditionTypes.TargetAuraMissing,

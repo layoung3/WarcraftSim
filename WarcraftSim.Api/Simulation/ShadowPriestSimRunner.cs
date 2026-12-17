@@ -75,7 +75,7 @@ public sealed class ShadowPriestSimRunner
             [
                 BaselineNote(baseline),
                 "Level-60 spell means and costs default to WoWSims Forever 30719d8. Hit and regeneration remain provisional.",
-                "70532 Shadow Weaving has three 33/67/100% ranks; SW:D uses 18s client spell cooldown and 10% of caster maximum HP backlash; Vampiric Embrace uses 30s client spell cooldown. September notes differ.",
+                "70532 Shadow Weaving has three 33/67/100% ranks; SW:D uses an 18s cooldown and defaults to 30% maximum HP backlash (spell 1309636); Vampiric Embrace uses 30s client spell cooldown. September notes differ.",
                 "Shadow Weaving modifies only the Priest's shadow damage, not raid-wide damage.",
                 "Shadowform is assumed active from the pull when talented; damage, mana and critical bonus are applied.",
                 "Periodic damage is crit-enabled; proc chance and internal RNG use the configured seed.",
@@ -235,7 +235,7 @@ public sealed class ShadowPriestSimRunner
     {
         var rotation = new RotationProfile
         {
-            Name = "Shadow Priest — CP129 priority", ClassKey = "priest",
+            Name = "Shadow Priest — single target", ClassKey = "priest",
             RulesetKey = "wow-forever", SimulationType = SimulationType.Dps
         };
         void add(int priority, string key, params RotationConditionDefinition[] conditions)
@@ -273,14 +273,22 @@ public sealed class ShadowPriestSimRunner
             add(0, "vampiric-embrace", missing("vampiric-embrace"));
         if (request.UseShadowWordPain) addDot(1, "shadow-word-pain");
         if (request.UseDevouringPlague) addDot(2, "devouring-plague");
-        if (request.UseShadowWordDeathOnCooldown) add(3, "shadow-word-death");
+        // In the sustained DPS priority, keep Blast on cooldown ahead of Death.
+        if (request.UseMindBlast && request.UseShadowWordDeathOnCooldown) add(3, "mind-blast");
+        if (request.UseShadowWordDeathOnCooldown)
+            add(4, "shadow-word-death", new RotationConditionDefinition
+            {
+                ConditionType = RotationConditionTypes.SourceHealthPercent,
+                ComparisonOperator = RotationComparisonOperators.GreaterThan,
+                Value = 100m * Math.Clamp(request.Tuning.ShadowWordDeathBacklashFraction, 0m, 1m)
+            });
         else if (request.UseShadowWordDeathExecute)
             add(3, "shadow-word-death", new RotationConditionDefinition
             {
                 ConditionType = RotationConditionTypes.TargetHealthPercent,
                 ComparisonOperator = RotationComparisonOperators.LessThanOrEqual, Value = 20m
             });
-        if (request.UseMindBlast) add(4, "mind-blast");
+        if (request.UseMindBlast && !request.UseShadowWordDeathOnCooldown) add(4, "mind-blast");
         if (request.UseMindFlay) add(5, "mind-flay");
         return rotation;
     }

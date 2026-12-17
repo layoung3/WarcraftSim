@@ -114,8 +114,8 @@ public sealed class Cp175EnhancementPreviewEndpoints
         var entries = Stats(r).Rotation.Entries;
         Assert.Equal(new[] { "stoneskin-totem", "call-of-ancestors", "call-of-spirits",
             "call-of-elements", "totemic-recall", "lightning-shield", "rockbiter-weapon-main-hand",
-            "flametongue-weapon-off-hand", "rage-of-the-farseer", "maelstrom-lightning-bolt",
-            "stormstrike", "earth-shock", "lightning-bolt" }, entries.Select(x => x.AbilityKey));
+            "flametongue-weapon-off-hand", "rage-of-the-farseer", "stormstrike",
+            "maelstrom-lightning-bolt", "earth-shock", "lightning-bolt" }, entries.Select(x => x.AbilityKey));
         Assert.Equal(Enumerable.Range(1, entries.Count), entries.Select(x => x.Priority));
         Assert.All(entries, x => Assert.True(x.IsEnabled));
         var predicates = new Dictionary<string, (string Type, string Key)>

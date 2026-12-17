@@ -39,7 +39,7 @@ public static class ForeverShamanClassSpellbook
     public static IReadOnlyList<AbilityDefinition> Create(ForeverEnhancementShamanTalents talents,
         ForeverEnhancementShamanTuning enhancement, ForeverElementalShamanTuning elemental,
         ForeverRestorationShamanTuning restoration, decimal weaponSpeed,
-        decimal weaponMinimum, decimal weaponMaximum, bool dualWield,decimal baseMana=1376m)
+        decimal weaponMinimum, decimal weaponMaximum, bool dualWield,decimal baseMana=1520m)
     {
         ForeverShamanClassTalents.Validate(talents.Ranks, talents.ElementalPointsSpent,
             talents.EnhancementPointsSpent, talents.RestorationPointsSpent);
@@ -54,7 +54,7 @@ public static class ForeverShamanClassSpellbook
             .Where(x => x.Key is not ("lava-burst" or "elemental-mastery" or "lightning-bolt-rank7"))
             .ToDictionary(x => x.Key, StringComparer.OrdinalIgnoreCase);
         foreach(var ability in ForeverEnhancementShamanSpellbook.Create(enhancement, talents, 0m,
-            weaponSpeed, weaponMinimum, weaponMaximum, dualWield))
+            weaponSpeed, weaponMinimum, weaponMaximum, dualWield, baseMana))
             if(!book.ContainsKey(ability.Key) && ability.Key != "maelstrom-lightning-bolt")
                 book.Add(ability.Key, ability);
         var resto = RestorationTalents(talents);
@@ -91,7 +91,7 @@ public static class ForeverShamanClassSpellbook
             book.Add("lightning-mastery",new AbilityDefinition
             {
                 Key="lightning-mastery",Name="Lightning Mastery",ClassKey="shaman",
-                IsOffGlobalCooldown=true,CooldownSeconds=180m,
+                IsOffGlobalCooldown=true,CooldownSeconds=120m,
                 Effects=[new AbilityEffectDefinition
                 {
                     Key="lightning-mastery-buff",EffectType=AbilityEffectTypes.ApplyAura,

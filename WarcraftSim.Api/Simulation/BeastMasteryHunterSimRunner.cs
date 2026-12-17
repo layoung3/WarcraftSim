@@ -387,11 +387,11 @@ public sealed class BeastMasteryHunterSimRunner
         add(req.UseBestialWrath && req.PetEnabled,"bestial-wrath");
         add(req.UseIntimidation && req.PetEnabled,"intimidation");
         add(req.UseSummonHawk,"summon-hawk");
+        add(req.UseMultiShot&&req.AdditionalTargets>0,"multi-shot");
         add(req.UseSerpentSting,"serpent-sting",new RotationConditionDefinition{
             ConditionType=RotationConditionTypes.TargetAuraMissing,Key="serpent-sting"});
-        add(req.UseMultiShot&&req.AdditionalTargets>0,"multi-shot");
-        add(req.UseAimedShot,"aimed-shot");
         add(req.UseArcaneShot,"arcane-shot");
+        add(req.UseAimedShot,"aimed-shot");
         if(req.CustomPriority is null)
             throw new ArgumentException("Beast Mastery owner priority cannot be null.");
         if(req.CustomPriority.Count>0)

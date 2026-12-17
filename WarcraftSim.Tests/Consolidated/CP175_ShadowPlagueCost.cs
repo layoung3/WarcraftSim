@@ -12,10 +12,7 @@ using WarcraftSim.Data.Forever.Priest;
 
 namespace WarcraftSim.Tests.Consolidated;
 
-/// <summary>Literal historical cost-composition oracles, not certification of other Shadow mechanics.
-/// gunba/wow-forever-sim@1cc5ae1: devouring_plague.go initializes 100-25*rank;
-/// talents.go Shadowform subtracts 50 from that same multiplier after registration.
-/// Provisional local base 790 and allocated-form-as-active modeling are intentionally retained.</summary>
+/// <summary>Shadowform halves the mana remaining after Devouring Contagion.</summary>
 public sealed class Cp175ShadowPlagueCostTests
 {
     private const string Plague = "devouring-plague";
@@ -42,8 +39,8 @@ public sealed class Cp175ShadowPlagueCostTests
         Assert.Single(Definitions(r), a => a.Key == Plague).ResourceCosts.Single().Amount;
     public static IEnumerable<object[]> CostCases()
     {
-        decimal[][] costs = [[790m,592.5m,395m],[395m,197.5m,0m],
-            [400m,300m,200m],[200m,100m,0m]];
+        decimal[][] costs = [[790m,592.5m,395m],[395m,296.25m,197.5m],
+            [400m,300m,200m],[200m,150m,100m]];
         for (var b = 0; b < 2; b++) for (var form = 0; form < 2; form++) for (var rank = 0; rank < 3; rank++)
             yield return [b == 0 ? 790m : 400m, rank, form == 1, costs[2*b+form][rank]];
     }
@@ -67,7 +64,7 @@ public sealed class Cp175ShadowPlagueCostTests
     }
 
     [Theory][MemberData(nameof(CostCases))]
-    public void ActualExecutorSpendsLiteralCostAndRetainsZeroDebitEvent(decimal cost, int rank, bool form, decimal expected)
+    public void ActualExecutorSpendsLiteralCostAndRetainsFractionalDebits(decimal cost, int rank, bool form, decimal expected)
     {
         var h = new Harness(Request(rank, form, cost), 1000m, 3.1m);
         h.At(0m, () => h.Cast(Plague)); h.Run();
@@ -78,7 +75,7 @@ public sealed class Cp175ShadowPlagueCostTests
         Assert.Contains(h.Context.Timeline, e => e.Type == CombatEventType.Damage && e.AbilityKey == Plague && e.TimeSeconds == 3m);
     }
 
-    [Theory][InlineData(790,197.5)][InlineData(400,100)]
+    [Theory][InlineData(790,296.25)][InlineData(400,150)]
     public void RankOneExactManaIsAdmittedAndOneThousandthBelowIsRejected(int cost, double expectedValue)
     {
         var expected = (decimal)expectedValue;
@@ -94,9 +91,9 @@ public sealed class Cp175ShadowPlagueCostTests
     }
 
     [Fact]
-    public void RankTwoFormAdmitsActualPlagueAtZeroMana()
+    public void ExplicitFreePlagueIsAdmittedAtZeroMana()
     {
-        var h = new Harness(Request(), 0m, 3.1m);
+        var h = new Harness(Request(cost: 0m), 0m, 3.1m);
         h.At(0m, () => h.Cast(Plague)); h.Run();
         Assert.Equal(0m,h.Mana.Current);
         Assert.Contains(h.Context.Timeline,e => e.Type == CombatEventType.Damage && e.AbilityKey == Plague && e.Amount > 0m);
@@ -106,7 +103,7 @@ public sealed class Cp175ShadowPlagueCostTests
     [Theory][InlineData(3)][InlineData(6)]
     public void FreePlagueDuringOrAfterPaidSuppressionDoesNotRestartFiveSecondRule(int freeAt)
     {
-        var h = new Harness(Request(),1000m,8m,spirit:10m);
+        var h = new Harness(Request(cost: 0m),1000m,8m,spirit:10m);
         h.At(0m,() => h.Cast("shadow-word-pain"));
         h.At(freeAt,() => h.Cast(Plague));
         h.At(4m,() => Assert.Equal(0m,h.Mana.RegenerationPerSecond));
@@ -122,7 +119,7 @@ public sealed class Cp175ShadowPlagueCostTests
     [Fact]
     public void FreePlagueWithoutPriorSpendNeverStartsSuppression()
     {
-        var h = new Harness(Request(),1000m,6m,spirit:10m);
+        var h = new Harness(Request(cost: 0m),1000m,6m,spirit:10m);
         h.At(0m,() => h.Cast(Plague)); h.Run();
         Assert.Equal(1060m,h.Mana.Current); Assert.Equal(10m,h.Mana.RegenerationPerSecond);
         Assert.DoesNotContain(h.ProcessedEvents,e => e.EffectKey == FiveSecondManaRegenerationProcessor.WakeKey);
@@ -135,7 +132,7 @@ public sealed class Cp175ShadowPlagueCostTests
             Assert.Equal(0m,PlagueCost(Request(rank,form,0m)));
             Assert.Equal(0m,PlagueCost(Request(rank,form,-10m)));
             var r = Request(rank,form,123.456m);
-            var expected = form ? new[]{61.728m,30.864m,0m}[rank] : new[]{123.456m,92.592m,61.728m}[rank];
+            var expected = form ? new[]{61.728m,46.296m,30.864m}[rank] : new[]{123.456m,92.592m,61.728m}[rank];
             Assert.Equal(expected,PlagueCost(r));
             var serialized = JsonSerializer.Serialize(r);
             Assert.Equal(expected,PlagueCost(JsonSerializer.Deserialize<ShadowPriestSimRequest>(serialized)!));
@@ -175,7 +172,7 @@ public sealed class Cp175ShadowPlagueCostTests
         var r = Request(rank,true,400m); r.Character.Race = "human"; r.UseProvisionalLevel60Baseline = true;
         r.Character.Equipment.Items.Add(new(){SlotKey="head",ItemKey="plague-cost-budget",Stats=new(){Values=new(StringComparer.Ordinal){["intellect"]=100m,["spell-power"]=20m}}});
         var before = JsonSerializer.Serialize(r); var preview = ShadowPriestSimRunner.Preview(r);
-        var h = new Harness(r,1000m,3.1m); Assert.Equal(new[]{200m,100m,0m}[rank],h.Actor.Abilities[Plague].Definition.ResourceCosts.Single().Amount);
+        var h = new Harness(r,1000m,3.1m); Assert.Equal(new[]{200m,150m,100m}[rank],h.Actor.Abilities[Plague].Definition.ResourceCosts.Single().Amount);
         var result = new ShadowPriestSimRunner().Run(r);
         var replay = new ShadowPriestSimRunner().Run(JsonSerializer.Deserialize<ShadowPriestSimRequest>(before)!);
         Assert.Equal(Canonical(result),Canonical(replay));
