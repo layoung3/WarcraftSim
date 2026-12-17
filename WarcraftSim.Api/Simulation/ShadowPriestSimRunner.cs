@@ -28,6 +28,7 @@ public sealed class ShadowPriestSimRunner
             // The magic critical bonus is 50%, doubled by active Shadowform.
             Math.Clamp(crit, 0m, 100m), form ? 2m : 1.5m, majorCooldowns);
         var executor = new AbilityExecutor(auraManager, roll, new ShadowPriestNoMitigation());
+        var items=new CombatUseItemProcessor(request.CombatItems,executor,priest,"target","priest");
         var rotation = prepared.Rotation;
         var priority = new PriorityRotationExecutor(rotation, "priest", "target", executor,
             reactToTargetStateChanges: true);
@@ -41,12 +42,14 @@ public sealed class ShadowPriestSimRunner
         var progressiveFlay = new ShadowPriestProgressiveMindFlayProcessor(
             priest, request.Talents.Rank("improved-mind-flay"));
         var engine = new SimulationEngine([progressiveFlay, executor, auraManager,
-            majorCooldowns, reactive, regen, new ThreatManager(new PriestShadowDamageThreat()), priority]);
+            majorCooldowns, reactive, regen, items, new ThreatManager(new PriestShadowDamageThreat()), priority]);
         regen.Initialize(context);
         var run = engine.Run(context);
         var actorSummary = run.Summary.ActorSummaries["priest"];
-                return new ShadowPriestSimResponse
+        return new ShadowPriestSimResponse
         {
+            CombatItemUses=new(items.Uses,StringComparer.OrdinalIgnoreCase),
+            CombatItemDecisionReasons=items.SelectionReasons.ToArray(),
             Dps = actorSummary.DamageDone / request.DurationSeconds,
             DamageDone = actorSummary.DamageDone,
             HealingDone = actorSummary.HealingDone,
@@ -61,14 +64,14 @@ public sealed class ShadowPriestSimRunner
             PriestDied = !priest.IsAlive, Run = run,
             ModelingNotes =
             [
-                BaselineNote(baseline),
+                BaselineNote(baseline),..prepared.ModifierNotes,
                 "CP129: spell bases/mana costs, level-63 hit and regen are explicit provisional values.",
                 "70532 Shadow Weaving has three 33/67/100% ranks; SW:D uses 18s client spell cooldown and 10% of caster maximum HP backlash; Vampiric Embrace uses 30s client spell cooldown. September notes differ.",
                 "Shadow Weaving modifies only the Priest's shadow damage, not raid-wide damage.",
                 "Shadowform is assumed active from the pull when talented; damage, mana and critical bonus are applied.",
                 "Periodic damage is crit-enabled; proc chance and internal RNG use the configured seed.",
                 "Devouring Contagion cost reduction works; on-death multi-target plague spread is deferred.",
-                "No trinket procs, wand auto-attacks, boss resistances or raid buffs are modeled in this first Shadow preview."
+                "Selected static buffs and consumables use the prepared baseline. Combat recovery uses the supplied inventory. Trinket procs, wand attacks and boss resistances remain unavailable."
             ]
         };
     }
@@ -95,15 +98,25 @@ public sealed class ShadowPriestSimRunner
             throw new ArgumentException("CP129 supports a level-60 Shadow Priest character.");
         request.Talents.Validate(request.Character.Level);
 
+        if(request.CombatItems is null)throw new ArgumentException("Shadow combat inventory is required.");
+        request.CombatItems.Validate("priest");
+        if(request.CombatItems.DenseDynamiteCharges>0 || request.CombatItems.GoblinSapperCharges>0)
+            throw new ArgumentException("Shadow supports recovery items only.");
+        var notes=new List<string>();
         var baseline = ForeverLevel60Baseline.Resolve(request.Level60Baseline,
             request.UseReviewedLevel60Baseline, request.Character.Race ?? "", "priest",
             request.UseProvisionalLevel60Baseline);
+        if(baseline is null && request.ExternalModifiers is not null)
+            throw new ArgumentException("Shadow static modifiers require an explicit level-60 baseline.");
         if (baseline is not null)
         {
             if (request.Character.Equipment.Items.Any(item => item.ItemId.HasValue ||
                 item.EnchantSpellId.HasValue || item.TemporaryEnchantSpellId.HasValue))
                 throw new ArgumentException("Prepared Shadow catalog equipment and enchants are not enabled; use explicitly authored stat budgets.");
-            request.Character = CasterSimulationRequestSnapshot.GenerateBaseline(request.Character, baseline);
+            request.Character = request.ExternalModifiers is null
+                ? CasterSimulationRequestSnapshot.GenerateBaseline(request.Character, baseline)
+                : ForeverCasterSoloSupport.PrepareProfile(request.Character,baseline,request.ExternalModifiers,
+                    request.DurationSeconds,notes);
         }
         var derived = ForeverPriestCharacterCalculator.Calculate(request.Character,
             request.StatAssumptions,
@@ -161,7 +174,7 @@ public sealed class ShadowPriestSimRunner
             priest.AddAbility(ForeverPriestMajorCooldowns.PowerInfusion());
 
         return new(request,context,priest,boss,derived,spellPower,crit,baseline,
-            form,baseDamageBonus,BuildRotation(request,priest));
+            form,baseDamageBonus,BuildRotation(request,priest),notes);
     }
 
     private static string BaselineNote(ForeverLevel60BaselineObservation? baseline)=>
@@ -189,8 +202,8 @@ public sealed class ShadowPriestSimRunner
         return new(stats,prepared.Derived.MaximumMana,prepared.Actor.MaximumHealth,
             prepared.SpellPower,prepared.Baseline is null ? null : ForeverLevel60Baseline.Summary(prepared.Baseline),
             prepared.Baseline?.VerificationStatus??"explicit-user-profile-not-client-verified",
-            [BaselineNote(prepared.Baseline),
-                "Display-only exact Shadow precombat snapshot. Spell power includes the explicit override or spell-power plus shadow-power; crit includes the explicit override or Priest derived crit. Ability-specific crit and dynamic procs are excluded. Fixed toggle-driven priority only; no custom rotation, shared combat items, selected external modifiers or equipment haste execution. Existing Priest regeneration assumptions remain provisional, not current-client certification."],
+            [BaselineNote(prepared.Baseline),..prepared.ModifierNotes,
+                "Display-only exact Shadow precombat snapshot. Spell power includes the explicit override or spell-power plus shadow-power; crit includes the explicit override or Priest derived crit. Ability-specific crit and dynamic procs are excluded. Fixed toggle-driven priority only; selected static modifiers are included. Recovery items execute in combat only. Custom rotation and equipment haste are unavailable. Existing Priest regeneration assumptions remain provisional, not current-client certification."],
             prepared.Rotation,prepared.Derived.SpiritRegenerationPerSecond,prepared.Derived.ManaPerFiveSeconds);
     }
 
@@ -294,7 +307,7 @@ public sealed class ShadowPriestSimRunner
 internal sealed record ShadowPrecombatPreparation(ShadowPriestSimRequest Request,
     SimulationContext Context,SimulationActorState Actor,SimulationActorState Target,
     ForeverPriestCalculatedStats Derived,decimal SpellPower,decimal Crit,
-    ForeverLevel60BaselineObservation? Baseline,bool Form,decimal BaseDamageBonus,RotationProfile Rotation);
+    ForeverLevel60BaselineObservation? Baseline,bool Form,decimal BaseDamageBonus,RotationProfile Rotation,IReadOnlyList<string> ModifierNotes);
 public sealed record ShadowPrecombatPreview(StatCollection EffectiveStats,decimal MaximumMana,
     decimal MaximumHealth,decimal SpellPower,object? Baseline,string SourceStatus,
     IReadOnlyList<string> ModelingNotes,RotationProfile Rotation,

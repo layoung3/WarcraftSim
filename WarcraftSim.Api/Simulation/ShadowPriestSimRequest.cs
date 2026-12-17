@@ -7,6 +7,8 @@ namespace WarcraftSim.Api.Simulation;
 
 public sealed class ShadowPriestSimRequest
 {
+    public ForeverExternalModifierSelection? ExternalModifiers { get; set; }
+    public CombatUseItemsOptions CombatItems { get; set; } = new();
     // Optional naked baseline; absent selection preserves the legacy Priest calculation.
     public ForeverLevel60BaselineObservation? Level60Baseline { get; set; }
     public bool UseReviewedLevel60Baseline { get; set; }
@@ -46,6 +48,8 @@ public sealed class ShadowPriestSimRequest
 
 public sealed class ShadowPriestSimResponse
 {
+    public Dictionary<string,int> CombatItemUses {get;init;}=new();
+    public IReadOnlyList<string> CombatItemDecisionReasons {get;init;}=[];
     public decimal Dps { get; init; }
     public decimal DamageDone { get; init; }
     public decimal HealingDone { get; init; }

@@ -14,14 +14,24 @@ The direct runner now rolls Overload once on the first landed eligible hit per c
 
 The [Druid talent source](https://github.com/gunba/wow-forever-sim/blob/1cc5ae1e9abdbf941b7326d2d90421822dce31ba/sim/druid/talents.go) gives Eclipse reductions of 170, 330 and 500 ms and Reflection fractions of 17%, 33% and 50%. Explicit custom Eclipse rates stay linear. Nature's Grace divides hardcast time by 1.10 and multiplies the global cooldown by 0.90. Genesis now includes Hurricane. Custom Hurricane base damage and cost remain available.
 
+[Moonfire rank 10](https://github.com/gunba/wow-forever-sim/blob/1cc5ae1e9abdbf941b7326d2d90421822dce31ba/sim/druid/moonfire.go) uses the midpoint 139.5 of the historical 128–151 range. The four ticks deal 60 each before modifiers. At 100 spell power the impact and each tick deal 154.5 and 73 respectively before critical hits or talents. The original precombat regression fixture supplies its old 135 and 15 values explicitly.
+
+## Solo DPS workflow
+
+Elemental, Balance and Shadow support 1–100 runs. The distribution uses consecutive seeds. The report identifies the sample closest to the median for ability totals and timeline replay. Disabling timeline capture also applies to the representative run.
+
+The Solo DPS picker offers reviewed Augur belt and bracers (19829 and 19830) for Elemental and dragonhide wrists (18434) for eligible Balance characters. The server checks race, class, slot and static enchant compatibility. Other slots and dynamic gear effects remain unavailable.
+
+Shadow supports static self buffs, consumables and recovery inventory on the prepared path. Preview and execution use the same stat preparation. Each run starts with fresh charges. The fixed toggle-driven rotation and 36-point starting allocation remain in place.
+
 ## Remaining caster work before Warrior
 
 - Reconcile the historical Elemental preset with the newer class-wide Shaman workflow. Check differences in rank values and Overload child data against the intended client build.
-- Review Balance talent coverage and source values for Moonfire, Thorns and Omen. Complete shared build access to gear, modifiers and comparisons. The older Balance preset spends 35 points.
-- Shadow Priest has a working restricted DPS path. Shared gear, modifiers, combat items and cross-tree support still need work.
+- Review Balance talent coverage, Thorns and the provisional Omen proc rate. Expand verified gear coverage. The older Balance preset spends 35 points.
+- Shadow Priest has a working restricted DPS path. Catalog gear, target debuffs and Discipline/Holy cross-tree support still need work.
 - The [Warlock audit](CP175-F3C-warlock-talent-coverage.md) records no outstanding category A stationary solo DPS gaps. It tracks 16 partial and four unmodeled talents across wider scenarios. Recheck the [Mage audit](CP175-F3B-mage-talent-coverage.md) for residual core DPS issues before leaving casters.
 - Continue with the [Warrior audit](CP175-F3A-warrior-talent-coverage.md) once the caster work is closed.
 
 ## Local verification
 
-The full .NET suite passed 8,469 tests, including 14 new cases in `CP175_CasterArea.cs` and `CP175_CasterTalents.cs`. The prepared-class and class-wide HTTP suites passed 199 and 82 checks. The Elemental and Balance contract suites passed. Chromium passed 29 Elemental, 28 Balance and 31 class-wide checks across separate runs. Some browser launches initially aborted the capabilities fetch. The successful retries used the same test scripts with local API instances. Live-server calibration and remote CI remain unverified.
+The full .NET suite passed 8,481 tests. The prepared-class and class-wide HTTP suites passed 199 and 82 checks. The Elemental, Balance, Shadow, Enhancement, Feral and Rogue JavaScript contract suites passed. Chromium passed 31 Elemental, 30 Balance and 35 Shadow checks. Live-server calibration and remote CI remain unverified.

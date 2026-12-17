@@ -37,7 +37,7 @@ function environment(cls='shaman',spec='enhancement'){
  const enhancement=cls==='shaman'&&spec==='enhancement';
  const request={talents:enhancement?{elementalPointsSpent:0,enhancementPointsSpent:36,restorationPointsSpent:0,ranks:plain(preset.ranks)}:{ranks:{}},combatItems:{majorManaPotionCharges:0,majorHealingPotionCharges:0},petEngagementDelaySeconds:0};
  if(enhancement){delete request.petEngagementDelaySeconds;Object.assign(request,settings);}
- if(cls==='priest'||cls==='rogue')delete request.combatItems;
+ if(cls==='priest')request.combatItems.disabledItemKeys=[];if(cls==='rogue')delete request.combatItems;
  if(cls==='rogue'){delete request.petEngagementDelaySeconds;Object.assign(request,{talents:{assassinationPointsSpent:0,combatPointsSpent:0,subtletyPointsSpent:0,ranks:{}},targetArmor:0,targetDodgePercent:0,targetParryPercent:0,rogueMaximumHealth:4000,startingEnergyPercent:100,poisonChargesPerWeapon:100,startInStealth:true,isBehindTarget:true,useExposeArmor:false,mainHandPoison:'instant',offHandPoison:'instant',tuning:{mainHandWeaponDamage:125,offHandWeaponDamage:80,mainHandSpeedSeconds:2.6,offHandSpeedSeconds:1.8}});}
  const cfg={equipment:{items:[]},effects:{buffs:[],consumables:[],targetDebuffs:[],targetDebuffMode:'maintained'}};
  const sandbox={$:id=>elements[id],request,loadedClass:cls,loadedSpec:spec,clone:plain,itemizedMode:true,talentCatalog:[...Object.keys(preset.ranks).map(key=>({key,tree:'enhancement',modeled:true})),...['convection','concussion','reverberation','elemental-devastation'].map(key=>({key,tree:'elemental',maxRank:key==='elemental-devastation'?3:5,modeled:true}))],cfg,priorityRows:[],soloScript:{enabled:false,startingHealthPercent:100,bossHealthMilestones:[],addWindows:[]},
@@ -131,8 +131,8 @@ for(const child of ['elemental','shadow','balance']){const invalid=plain(a);inva
 
 // Actual nested-import validation uses the schema of the real defaults response.
 const stock={majorManaPotionCharges:1,majorHealingPotionCharges:0,disabledItemKeys:[],restorationPolicy:'conservative-no-overcap',allowEmergencyHealingOvercap:false};
-c.validateEnhancementCombatItems(stock,stock);
-for(const change of [x=>x.enabled=false,x=>x.majorManaPotionCharges='1',x=>x.majorManaPotionCharges=.5,x=>x.disabledItemKeys=null,x=>x.disabledItemKeys=[1],x=>x.allowEmergencyHealingOvercap='false']){const bad=plain(stock);change(bad);assert.throws(()=>c.validateEnhancementCombatItems(bad,stock));}
+c.validateCombatInventory(stock,stock);
+for(const change of [x=>x.enabled=false,x=>x.majorManaPotionCharges='1',x=>x.majorManaPotionCharges=.5,x=>x.disabledItemKeys=null,x=>x.disabledItemKeys=[1],x=>x.allowEmergencyHealingOvercap='false']){const bad=plain(stock);change(bad);assert.throws(()=>c.validateCombatInventory(bad,stock));}
 (async()=>{
  let release,calls=0;const hold=new Promise(resolve=>release=resolve),controls=[{disabled:false},{disabled:true}];
  const locked={setBuildPreparing:()=>{},buildPreparationPending:false,requirePreparedBuild:()=>{},document:{querySelectorAll:()=>controls},simulate:async()=>{calls++;await hold;return 'done';}};
@@ -147,7 +147,7 @@ for(const change of [x=>x.enabled=false,x=>x.majorManaPotionCharges='1',x=>x.maj
  for(const phase of ['preflight','in-flight']){
   let release,entered;const pending=new Promise(r=>release=r),started=new Promise(r=>entered=r);const current=report(),prior={sentinel:'prior report'};
   const state={body:()=>plain(current.originalSimulationRequest),saveConfig:()=>plain(current.build),request:{talents:plain(current.build.talents)},talentCatalog:[],itemizedMode:true,generation:1,clone:plain,
-   $:id=>({value:id==='iterations'?'1':'',disabled:false}),isRestrictedCaster:()=>true,restrictedCasterName:()=> 'Enhancement',
+   $:id=>({value:id==='iterations'?'1':'',disabled:false}),isRestrictedCaster:()=>true,singleRunOnly:()=>true,restrictedCasterName:()=> 'Enhancement',
    validateTalentSelection:async()=>{if(phase==='preflight'){entered();await pending;}},validateGear:async()=>({}),preview:async()=>({}),api:async()=>({}),note:()=>{},results:prior,
    post:async()=>{entered();await pending;return {sim:{}};}};
   vm.createContext(state);vm.runInContext(part('async function simulate(){','function replaySignature('),state);
@@ -160,7 +160,7 @@ for(const change of [x=>x.enabled=false,x=>x.majorManaPotionCharges='1',x=>x.maj
  const {sandbox:c,elements}=environment();let entered,release;
  const barrier=new Promise(resolve=>entered=resolve),pending=new Promise(resolve=>release=resolve);
  Object.assign(c,{generation:1,presetLoadId:0,buildDirty:false,baselineAvailable:false,priorityRows:[],classCapabilities:[],note:()=>{},
-  augmentItemizedCatalog:async()=>{},recalculateTalentTotals:()=>{},validateTalentSelection:async()=>{},renderTalents:()=>{},renderMods:()=>{},updateIdentity:()=>{},drawPriorityRows:()=>{},renderPriorityConditions:()=>{},queueStatRefresh:()=>{},human:x=>x,
+  augmentItemizedCatalog:async()=>{},recalculateTalentTotals:()=>{},validateTalentSelection:async()=>{},renderTalents:()=>{},renderMods:()=>{},renderGear:()=>{},updateIdentity:()=>{},drawPriorityRows:()=>{},renderPriorityConditions:()=>{},queueStatRefresh:()=>{},human:x=>x,
   api:async route=>route.includes('defaults')?plain({seed:42,durationSeconds:30,targetMaximumHealth:200000,captureTimeline:true,talents:{ranks:{}},combatItems:{majorManaPotionCharges:0,majorHealingPotionCharges:0},...settings}):route.includes('default-itemized')?plain(preset):route.includes('/capabilities/')?{executesThroughCurrentUnifiedEndpoint:true,hasRotationPreview:true,encounterControls:[],knownRestrictions:[]}: {talents:Object.keys(preset.ranks).map(key=>({key,tree:'enhancement',modeled:true}))},
   checkBaseline:async()=>{entered();await pending;}});
  for(const id of ['scriptedBossEnabled'])elements[id].closest=()=>({hidden:false});

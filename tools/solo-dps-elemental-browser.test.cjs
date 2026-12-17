@@ -169,7 +169,7 @@ async function main(){
  assert.match(await text('#classCapabilityNotes'),/63/);
  assert.match(await text('#classCapabilityNotes'),/unmitigated/i);
  assert.match(await text('#classCapabilityNotes'),/racial/i);
- assert.equal(await evaluate("document.querySelector('#iterations').disabled"),true);
+ assert.equal(await evaluate("document.querySelector('#iterations').disabled"),false);
  assert.equal(await evaluate("document.querySelector('#scriptedBossEnabled').getClientRects().length===0"),true);checks++;
  await click('[data-view=effects]');assert.equal(await evaluate("document.querySelector('#racialActive').disabled"),true);
  await click('[data-view=equipment]');
@@ -177,7 +177,7 @@ async function main(){
  await setInput('#duration',30);
  await evaluate("document.querySelector('#timeline').checked=true");
  const timed=await exportBuild('elemental-timed');
- const a=await run('elemental-baseline');await verifyParity(a.data);assert.doesNotMatch(await text('#distributionNotice'),/Select 2-100/,'Elemental results must not suggest unsupported batch statistics');
+ const a=await run('elemental-baseline');await verifyParity(a.data);assert.match(await text('#distributionNotice'),/2–100/);
  assert.equal(a.data.originalSimulationRequest.classKey,'shaman');
  assert.ok(a.data.talentAllocation.selected.length>0);
  for(const talent of a.data.talentAllocation.selected){assert.equal(talent.historicalValidationSourceCommit,preset.provenance.sourceCommit);assert.equal(talent.historicalValidationSourceUrl,preset.provenance.sources[0]);assert.match(talent.historicalValidationSourceStatus,/historical.*provisional|historical.*validated/);}
@@ -196,8 +196,8 @@ async function main(){
  assert.equal(compareReports(a.data,a.data).dpsDelta,0);checks++;
  // Every malformed fixture starts with a real exported build. Rejection must
  // leave that build intact, not merely preserve the selected dropdown text.
- const cases=[['racial',x=>x.racialActive=true],['gear',x=>x.gear.items.push({slotKey:'main-hand',itemId:1})],['iterations',x=>x.encounter.iterations=2],['target-level',x=>x.encounter.targetLevel=62],['target-armor',x=>x.encounter.targetArmor=3500],['script',x=>x.encounter.soloScript.enabled=true],['debuff',x=>x.modifiers.targetDebuffs.push('curse-of-elements')],['conditions',x=>x.encounter.priorityRows=[{key:'lightning-bolt',enabled:true,conditions:[{kind:'mana-percent',value:50}]}]],['target-override',x=>x.encounter.priorityRows=[{key:'lightning-bolt',enabled:true,targetActorKey:'target'}]],['rotation-condition',x=>x.encounter.rotationConditions.foo=1]];
- const rejectionPatterns={racial:'racial actives',gear:'eligibility evidence',iterations:'one deterministic', 'target-level':'targetLevel','target-armor':'targetArmor',script:'generic encounter scripts',debuff:'target debuffs',conditions:'conditional priorities','target-override':'conditional priorities','rotation-condition':'custom rotation conditions'};
+ const cases=[['racial',x=>x.racialActive=true],['gear',x=>x.gear.items.push({slotKey:'main-hand',itemId:1})],['iterations',x=>x.encounter.iterations=101],['target-level',x=>x.encounter.targetLevel=62],['target-armor',x=>x.encounter.targetArmor=3500],['script',x=>x.encounter.soloScript.enabled=true],['debuff',x=>x.modifiers.targetDebuffs.push('curse-of-elements')],['conditions',x=>x.encounter.priorityRows=[{key:'lightning-bolt',enabled:true,conditions:[{kind:'mana-percent',value:50}]}]],['target-override',x=>x.encounter.priorityRows=[{key:'lightning-bolt',enabled:true,targetActorKey:'target'}]],['rotation-condition',x=>x.encounter.rotationConditions.foo=1]];
+ const rejectionPatterns={racial:'racial actives',gear:'eligibility evidence',iterations:'iteration count', 'target-level':'targetLevel','target-armor':'targetArmor',script:'generic encounter scripts',debuff:'target debuffs',conditions:'conditional priorities','target-override':'conditional priorities','rotation-condition':'custom rotation conditions'};
  for(const [name,mutate] of cases){
   const data=structuredClone(timed.data);mutate(data);const file=path.join(reportDir,'rejected-'+name+'.json');fs.writeFileSync(file,JSON.stringify(data));
   await evaluate("window.__importStatusChanges=0;window.__importObserver?.disconnect();window.__importObserver=new MutationObserver(()=>window.__importStatusChanges++);window.__importObserver.observe(document.querySelector('#status'),{childList:true,subtree:true,characterData:true});");
@@ -255,6 +255,27 @@ async function main(){
  await importBuild(timed.file);const restored=await run('elemental-restored');
  assert.deepEqual(restored.data.combatSummary,a.data.combatSummary,'Full build re-import restores actual seeded gameplay');
  await replay('Deterministic replay matched');checks++;console.log('Elemental actual run, preview/resource parity and replay passed.');
+ await click('[data-view=equipment]');await click('.gear-slot[data-slot="wrist"]');
+ await click('.picker-item[data-item-id="19830"]');
+ await until("document.querySelector('#pickerDetails .picker-actions .simulate')?.disabled===false");
+ await click('#pickerDetails .picker-actions .simulate');
+ await until("!document.querySelector('#itemDialog').open");
+ const geared=await run('elemental-wrist');
+ assert.equal(geared.data.originalSimulationRequest.elemental.character.equipment.items[0].itemId,19830);
+ assert.ok(geared.data.combatSummary.maximumMana>a.data.combatSummary.maximumMana);
+ await replay('Deterministic replay matched');checks++;
+ await importBuild(timed.file);
+ await click('[data-view=encounter]');await setInput('#iterations',3);
+ const multi=await exportBuild('elemental-multi');
+ await setInput('#iterations',1);await importBuild(multi.file);
+ assert.equal(await evaluate("document.querySelector('#iterations').value"),'3');
+ const repeated=await run('elemental-multi'),batch=repeated.data.iterationStatistics;
+ assert.equal(batch.samples.length,3);
+ assert.deepEqual(batch.samples.map(x=>x.seed),[batch.baseSeed,batch.baseSeed+1,batch.baseSeed+2]);
+ assert.equal(batch.samples[0].dps,a.data.combatSummary.dps);
+ assert.equal(batch.samples.find(x=>x.seed===batch.representativeSeed).dps,repeated.data.combatSummary.dps);
+ await replay('Repeated seeded distribution matched');checks++;
+ await setInput('#iterations',1);
  await command('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
  await click('[data-view=encounter]');await screenshot('cp175-elemental-encounter-mobile','#classCapabilityNotes');
  await click('[data-view=talents]');await screenshot('cp175-elemental-talents-mobile','#talentSummary');

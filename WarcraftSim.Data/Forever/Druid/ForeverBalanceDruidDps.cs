@@ -64,8 +64,8 @@ public sealed class ForeverBalanceDruidTuning
     public decimal WrathMana {get;set;}=120m;
     public decimal StarfireDamage {get;set;}=381m;
     public decimal StarfireMana {get;set;}=340m;
-    public decimal MoonfireDirectDamage {get;set;}=135m;
-    public decimal MoonfireTickDamage {get;set;}=15m;
+    public decimal MoonfireDirectDamage {get;set;}=139.5m; // Rank 10 midpoint of 128–151.
+    public decimal MoonfireTickDamage {get;set;}=60m; // 240 over four ticks.
     public decimal MoonfireMana {get;set;}=375m;
     public decimal InsectSwarmTickDamage {get;set;}=31m;
     public decimal InsectSwarmMana {get;set;}=160m;

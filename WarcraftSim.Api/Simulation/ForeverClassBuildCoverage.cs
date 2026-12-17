@@ -47,22 +47,23 @@ public static class ForeverClassBuildCoverage
             "shaman"=>"published Augur belt/bracers and supported static enchants; other catalog restrictions and weapon proficiency pending",
             "rogue"=>"published leather wrists and supported static enchants; other catalog restrictions and weapon proficiency pending",
             "paladin"=>"Shared stat/equipment/enchant pipeline; narrowly reviewed weapon/shield witnesses; unknown item restrictions or proficiency remain pending",
-            "druid"=>"prepared Balance runner supports published dragonhide wrists/enchants; strict UI and fixed-Cat catalog integration remain missing",
+            "druid"=>"prepared Balance runner supports published dragonhide wrists/enchants; available in Solo DPS, fixed-Cat catalog integration missing",
             "priest"=>"unified gear integration missing",_=>"engine and integration missing"},
         modifiers=cls switch {
             "mage" or "warlock" or "hunter" or "warrior"=>"existing supported self/target paths",
             "shaman" or "rogue" or "paladin"=>"shared static self modifiers and live Faerie Fire; other target debuffs remain gated",
+            "priest"=>"Shadow static self modifiers only",
             "druid"=>"Balance static self modifiers; Feral integration missing",_=>"unified integration missing"},
-        combatItems=cls is "mage" or "warlock" or "hunter" or "warrior" or "shaman" or "rogue" or "paladin"?"shared processor":"partial or missing unified integration",
+        combatItems=cls=="priest"?"Shadow recovery items":cls=="druid"?"Balance combat items only":cls is "mage" or "warlock" or "hunter" or "warrior" or "shaman" or "rogue" or "paladin"?"shared processor":"partial or missing unified integration",
         rotations=cls is "shaman" or "rogue" or "paladin"?"class-wide talent/equipment-derived live priority":
             "existing typed policies; all-tree consumer/registration parity remains incomplete",
-        batches=cls is "warrior" or "mage" or "warlock" or "hunter" or "shaman" or "rogue" or "paladin",
+        batches=cls is "warrior" or "mage" or "warlock" or "hunter" or "shaman" or "rogue" or "paladin" or "priest" or "druid",
         missingCode=cls=="paladin"?new[]{"White-hit glancing outcome is not implemented; current Forever glancing damage range is pending evidence. Racial combat effects are unconnected."}:
             ForeverClassBuildCatalog.CanExecuteClassBuild(cls)?ForeverClassBuildCatalog.Talents(cls)
             .Where(x=>x.ImplementationStatus!="implemented").SelectMany(x=>x.MissingEffects.Select(m=>x.Name+": "+m)).ToArray():
             new[]{"Retained per-tree audits contain partial/unimplemented effects; reconcile current source before closing each confirmed code gap"},
         missingIntegration=cls switch {
-            "priest"=>new[]{"Discipline/Holy cross-tree access in shared DPS; generic gear/modifiers"},
+            "priest"=>new[]{"Discipline/Holy cross-tree access in shared DPS; catalog gear and target debuffs"},
             "druid"=>new[]{"Complete Balance/Feral/Restoration cross-tree access; fixed-Cat AP consumers and shared inputs"},
             "paladin"=>new[]{"Racial combat effects; full raid healing, tank assignments and PvP workflows remain separate"},
             "shaman" or "rogue"=>new[]{"Other target debuffs and racial actives; full healer/tank workflows remain separate scope"},
@@ -99,7 +100,7 @@ public static class ForeverClassBuildCoverage
         "druid" when tree=="restoration"=>["Connect Restoration stat/resource/healing/defensive effects to legal shared Balance/Feral allocations"],
         "druid" when tree=="feral"=>["Complete Cat AP consumers and shared equipment; reconcile Bear/form-transition prerequisites and off-tree effects"],
         "druid"=>["Move beyond restricted Balance allocations; connect all applicable Restoration/Feral effects and shared UI inputs"],
-        "priest" when tree=="shadow"=>["Extend strict shared allocation beyond retained Shadow keys and connect gear/modifiers/items"],
+        "priest" when tree=="shadow"=>["Extend strict shared allocation beyond retained Shadow keys and connect catalog gear and target debuffs"],
         "priest"=>[$"Reuse existing {tree} healing/defensive code and connect applicable cross-tree costs, cooldowns and actions to shared DPS"],
         _=>[$"Reconcile every current {tree} node with the retained effect audit; distinguish missing mechanics, adapter gaps and missing scenario evidence"]};
 }

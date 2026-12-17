@@ -10,6 +10,8 @@ const pretty=value=>JSON.stringify(value,null,2);
 const option=(value,label)=>new Option(label,value);
 const specMap={rogue:['assassination','combat'],priest:['shadow'],druid:['balance','feral'],shaman:['elemental','enhancement'],mage:['arcane','fire','frost'],warlock:['affliction','demonology','destruction'],hunter:['marksmanship','survival','beast-mastery'],warrior:['arms','fury','protection']};
 const typedKey=(c,s)=>c==='priest'?'shadow':c==='druid'?s:c==='shaman'?s:c==='hunter'?({marksmanship:'marksmanship',survival:'survival','beast-mastery':'beastMastery'}[s]):c;
+const preparedArmor=()=>['elemental','balance'].includes($('spec').value);
+const singleRunOnly=()=>isRestrictedCaster() && !['elemental','balance','shadow'].includes($('spec').value);
 const isRestrictedCaster=()=>['shaman','druid','priest','rogue'].includes($('classKey').value);
 const isFeral=()=>$('classKey').value==='druid'&&$('spec').value==='feral';
 const isRogue=()=>$('classKey').value==='rogue';
@@ -51,6 +53,11 @@ function body(){
  if(!['hunter','shaman','druid','priest'].includes(c))r.specialization=s;
  r.useReviewedLevel60Baseline=!validMode();r.useProvisionalLevel60Baseline=validMode();
  if(!['shaman','druid','priest','rogue'].includes(c))r.useRacialActive=$('racialActive').checked;if(c!=='priest'&&c!=='rogue'&&!enhancement)r.externalModifiers=mods();
+ if(c==='priest'){
+  const effects=mods();
+  if(effects.buffs.length||effects.consumables.length)r.externalModifiers=effects;
+  else delete r.externalModifiers;
+ }
  r.durationSeconds=Number($('duration').value);r.seed=Number($('seed').value);r.targetMaximumHealth=Number($('targetHealth').value);r.captureTimeline=$('timeline').checked;
  if(!Number.isInteger(r.seed)||r.durationSeconds<=0||r.durationSeconds>1200||r.targetMaximumHealth<=0)throw Error('Check encounter duration, seed and target health.');
  if(c==='hunter'){r.race=$('race').value;r.equipment=clone(cfg.equipment);r.petFamily=$('petFamily').value;if(s==='beast-mastery')r.petEnabled=$('companionEnabled').checked;else r.hasPet=$('companionEnabled').checked;}
@@ -298,15 +305,15 @@ function validateEnhancementSettings(settings){
  if(!['none','windfury','flametongue','rockbiter','frostbrand'].includes(settings.mainHandImbue)||!['none','flametongue','rockbiter','frostbrand'].includes(settings.offHandImbue)||(!settings.dualWield&&settings.offHandImbue!=='none'))throw Error('Enhancement imbues require a valid hand; off-hand requires dual wield and cannot use Windfury.');
  return settings;
 }
-function validateEnhancementCombatItems(saved,defaults){
- if(!saved||typeof saved!=='object'||Array.isArray(saved))throw Error('Enhancement combat inventory must be an object.');
+function validateCombatInventory(saved,defaults){
+ if(!saved||typeof saved!=='object'||Array.isArray(saved))throw Error('combat inventory must be an object.');
  for(const [key,value] of Object.entries(saved)){
-  if(!Object.prototype.hasOwnProperty.call(defaults,key))throw Error('Unsupported Enhancement combat inventory field: '+key);
+  if(!Object.prototype.hasOwnProperty.call(defaults,key))throw Error('Unsupported combat inventory field: '+key);
   const expected=defaults[key];
   if(Array.isArray(expected)){
-   if(!Array.isArray(value)||value.some(entry=>typeof entry!=='string'))throw Error('Enhancement '+key+' must be a list of item keys.');
-  }else if(typeof value!==typeof expected||typeof value==='number'&&!Number.isFinite(value))throw Error('Invalid Enhancement combat inventory type: '+key);
-  if((key.endsWith('Charges')||key==='engineeringSkill')&&!Number.isInteger(value))throw Error('Enhancement '+key+' must be an integer.');
+   if(!Array.isArray(value)||value.some(entry=>typeof entry!=='string'))throw Error(''+key+' must be a list of item keys.');
+  }else if(typeof value!==typeof expected||typeof value==='number'&&!Number.isFinite(value))throw Error('Invalid combat inventory type: '+key);
+  if((key.endsWith('Charges')||key==='engineeringSkill')&&!Number.isInteger(value))throw Error(''+key+' must be an integer.');
  }
  return saved;
 }
@@ -356,7 +363,7 @@ async function loadPreset(token=generation){
    request.useMajorManaPotion=false;request.majorManaPotionCharges=0;request.combatItems.majorManaPotionCharges=0;
   }
   if(['shaman','druid'].includes(c)&&s!=='feral'){if(s!=='enhancement')request.majorManaPotionCharges=0;request.combatItems.majorManaPotionCharges=0;}
-  if(c==='shaman'&&s==='enhancement'){for(const key of Object.keys(request.combatItems))if(key.endsWith('Charges'))request.combatItems[key]=0;request.mainHandImbue=request.mainHandImbue??(request.useWindfuryWeapon?'windfury':'none');restoreEnhancementSettings(request);cfg.effects={buffs:[],consumables:[],targetDebuffs:[],targetDebuffMode:'maintained'};}
+  if(c==='shaman'&&s==='enhancement'){cfg.equipment={items:[]};for(const key of Object.keys(request.combatItems))if(key.endsWith('Charges'))request.combatItems[key]=0;request.mainHandImbue=request.mainHandImbue??(request.useWindfuryWeapon?'windfury':'none');restoreEnhancementSettings(request);cfg.effects={buffs:[],consumables:[],targetDebuffs:[],targetDebuffMode:'maintained'};}
   if(c==='rogue'){Object.assign(request,rogueSettingsFor(s));restoreRogueSettings(Object.fromEntries([...rogueNumericKeys,...rogueBooleanKeys,...roguePoisonKeys,...Object.keys(rogueFixedSettings),'tuning'].map(key=>[key,request[key]])));cfg.effects={buffs:[],consumables:[],targetDebuffs:[],targetDebuffMode:'maintained'};}
   recalculateTalentTotals();
   await validateTalentSelection();
@@ -657,6 +664,12 @@ async function loadCatalog(){
  const current=()=>loadId===catalogLoadId&&c===$('classKey').value&&race===$('race').value;
  if(isRestrictedCaster()){
   const data=await api('/api/forever/character/modifiers');if(!current())return;
+  if(c==='druid'||c==='shaman'){
+   const gear=await api('/api/forever/equipment/prepared-caster?'+new URLSearchParams({classKey:c,race}));
+   if(!current())return;
+   catalog=gear.items;catalogAll=gear.items;enchants=gear.enchants;modifiers=data.modifiers;
+   renderGear();renderMods();return;
+  }
   catalog=[];catalogAll=[];enchants=[];modifiers=data.modifiers;
   $('catalogCoverage').textContent=restrictedCasterName()+' catalog equipment and enchants are pending eligibility evidence; no gear is equipped.';renderGear();renderMods();return;
  }
@@ -690,6 +703,9 @@ const slotSymbols={'head':'◉','neck':'◇','shoulder':'◆','back':'▧','ches
 function renderGear(){
  queueStatRefresh();
  const root=$('gearRows');root.replaceChildren();
+ if(['shaman','druid'].includes($('classKey').value))$('catalogCoverage').textContent=preparedArmor()
+  ? catalog.length+' reviewed armor items for this race. Static enchants only. Other slots are pending eligibility evidence.'
+  : restrictedCasterName()+' equipment is pending eligibility evidence.';
  for(const slot of slots){
   const equipped=cfg.equipment.items.find(x=>x.slotKey===slot),item=catalog.find(x=>x.id===equipped?.itemId);
   const button=document.createElement('button');button.type='button';button.className='gear-slot';button.dataset.slot=slot;button.setAttribute('aria-label',human(slot)+': '+(item?.name||'Empty')+'. Open item picker');
@@ -705,6 +721,7 @@ function renderGear(){
    const enchantSource=enchants.find(x=>x.spellId===equipped.enchantSpellId);
    if(enchantSource)attachSourceIndicators(button,enchantSource);
   }
+  if(preparedArmor())button.disabled=!catalog.some(item=>slotsFor(item).includes(slot));
   button.addEventListener('click',()=>openPicker(slot,'items'));
    const wrap=document.createElement('div');wrap.className='gear-slot-wrap';wrap.append(button);
    if(equipped){
@@ -726,7 +743,7 @@ function setPickerTab(tab){
  if(!items)renderPickerEnchants().catch(showError);
 }
 function openPicker(slot,tab='items'){
- if(isRestrictedCaster()){note(restrictedCasterName()+' equipment is pending eligibility evidence. No item is permanently prohibited.');return;}
+ if(isRestrictedCaster()&&!preparedArmor()){note(restrictedCasterName()+' equipment is pending eligibility evidence. No item is permanently prohibited.');return;}
  activeSlot=slot;pickerPage=1;pickerSelected=null;pickerCompatible=null;pickerDetailsLoad++;
  $('pickerDetails').classList.remove('is-loading');$('pickerDetails').removeAttribute('aria-busy');
  $('pickerDetails').textContent='Select an item to inspect its details.';$('pickerTitle').textContent=human(slot);$('itemSearch').value='';
@@ -758,6 +775,7 @@ async function resolvePickerEnchants(item,slot){
  try{
   const result=await api('/api/forever/equipment/items/'+item.id+'/compatible-enchants?slot='+encodeURIComponent(slot));
   if(loadId!==pickerDetailsLoad||item!==pickerSelected||slot!==activeSlot||!$('itemDialog').open)return null;
+  if(preparedArmor())result.enchants=result.enchants.filter(e=>enchants.some(x=>x.spellId===e.spellId));
   pickerCompatible=result;
   const equipped=cfg.equipment.items.find(x=>x.slotKey===slot),same=equipped?.itemId===item.id;
   pickerEnchantSelection={permanent:same?equipped.enchantSpellId||0:0,temporary:same?equipped.temporaryEnchantSpellId||0:0};
@@ -1009,7 +1027,7 @@ function modifierTile({name,selected,onToggle,tooltip,disabled=false,iconKey=nul
 function renderMods(){
  queueStatRefresh();
  const root=$('modifiers');root.replaceChildren();
- if($('classKey').value==='priest'||isRogue()||isFeral()){const note=document.createElement('p');note.textContent=restrictedCasterName()+' external modifiers, combat items and racial actives are unavailable. No inventory or modifier selections are sent to this runner.';root.append(note);return;}
+ if(isRogue()||isFeral()){const note=document.createElement('p');note.textContent=restrictedCasterName()+' external modifiers, combat items and racial actives are unavailable. No inventory or modifier selections are sent to this runner.';root.append(note);return;}
  const sections=[
   {title:'Flasks & elixirs',category:'consumable',match:m=>m.exclusiveGroup!=='well-fed-food',field:'consumables'},
   {title:'Food',category:'consumable',match:m=>m.exclusiveGroup==='well-fed-food',field:'consumables'},
@@ -1099,6 +1117,7 @@ function renderMods(){
   const potionSources={superiorManaPotionCharges:'https://www.wowhead.com/forever/item=13443/superior-mana-potion',
    superiorHealingPotionCharges:'https://www.wowhead.com/forever/item=3928/superior-healing-potion'};
   for(const [key,name] of options){
+   if($('classKey').value==='priest'&&['denseDynamiteCharges','goblinSapperCharges'].includes(key))continue;
    if(['manaRubyCharges','manaCitrineCharges','manaJadeCharges','manaAgateCharges'].includes(key)&&$('classKey').value!=='mage')continue;
    if(key==='mightyRagePotionCharges'&&$('classKey').value!=='warrior')continue;
    const itemKey=abilityKeys[key],quantityNow=Number(request.combatItems[key]||0);
@@ -1145,7 +1164,7 @@ function renderMods(){
   skill.className='tree-points';const field=document.createElement('input');field.type='number';field.min=0;field.max=300;
   field.value=request.combatItems.engineeringSkill||0;
   field.addEventListener('change',()=>{const v=Number(field.value);if(Number.isInteger(v)&&v>=0&&v<=300){request.combatItems.engineeringSkill=v;buildDirty=true;}});
-  skill.append(field);section.append(skill);root.append(section);
+  skill.append(field);if($('classKey').value!=='priest')section.append(skill);root.append(section);
  }
  const racial=document.createElement('section');racial.className='modifier-group modifier-tiles';
  const title=document.createElement('h2');title.textContent='Relevant racial actives';racial.append(title);
@@ -1157,7 +1176,15 @@ function renderMods(){
  racial.append(tiles);root.append(racial);
 }
 async function validateGear(){
- if(isRestrictedCaster()){if(cfg.equipment.items.length)throw Error(restrictedCasterName()+' catalog equipment remains pending class eligibility evidence.');return {normalizedLoadout:{items:[]},unmodeledEquippedEffects:[],sourceStatus:'equipment-pending-evidence'};}
+ if(preparedArmor()&&cfg.equipment.items.length){
+  for(const entry of cfg.equipment.items){
+   if(!catalog.some(x=>x.id===entry.itemId&&slotsFor(x).includes(entry.slotKey))||
+      (entry.enchantSpellId&&!enchants.some(x=>x.spellId===entry.enchantSpellId)))
+    throw Error('Unsupported item or enchant. Check class and race eligibility evidence.');
+  }
+  const spec=$('spec').value;
+  await post('/api/forever/character/preview-'+spec,body()[spec]);
+ }else if(isRestrictedCaster()){if(cfg.equipment.items.length)throw Error(restrictedCasterName()+' catalog equipment remains pending class eligibility evidence.');return {normalizedLoadout:{items:[]},unmodeledEquippedEffects:[],sourceStatus:'equipment-pending-evidence'};}
  try{const r=await post('/api/forever/equipment/resolve',{classKey:$('classKey').value,level:60,race:$('race').value,equipment:cfg.equipment});
  $('gearStatus').textContent='Server validated '+r.normalizedLoadout.items.length+' items; '+(r.unmodeledEquippedEffects?.length||0)+' unmodeled effects.';return r;
  }catch(e){$('gearStatus').textContent=e.message;throw e;}
@@ -1222,7 +1249,7 @@ async function simulate(){
  const b=body(),build=clone(saveConfig()),runGeneration=generation,runTalents=clone(request.talents||{}),runCatalog=clone(talentCatalog),runItemizedMode=itemizedMode;
  const ensureUnchanged=()=>{if(runGeneration!==generation||JSON.stringify(body())!==JSON.stringify(b)||JSON.stringify(saveConfig())!==JSON.stringify(build))throw Error('Build changed while simulation was pending; no mismatched report was published. Run again with the selected build.');};
  const iterations=Number($('iterations').value);
- if(isRestrictedCaster()&&iterations!==1)throw Error(restrictedCasterName()+' supports one deterministic run only.');
+ if(singleRunOnly()&&iterations!==1)throw Error(restrictedCasterName()+' supports one deterministic run only.');
  if(!Number.isInteger(iterations)||iterations<1||iterations>100)
   throw Error('Choose between 1 and 100 real seeded iterations.');
  await validateTalentSelection();
@@ -1267,7 +1294,7 @@ async function simulate(){
     dps:data.dps??null,damageDone:data.damageDone??null,
     ownerDamage:data.hunterDamage??data.warlockDamage??(['mage','shaman','druid','priest','rogue'].includes(b.classKey)?data.damageDone:null),petDamage:data.petDamage??(['mage','rogue'].includes(b.classKey)?0:null),hawkDamage:data.hawkDamage??null,
     damageByAbility:clone(data.damageByAbility||{}),abilityMetrics:clone(data.run?.summary?.abilities||{}),
-    combatItemUses:['priest','rogue'].includes(b.classKey)?null:clone(data.combatItemUses||{}),consumableDecisions:['priest','rogue'].includes(b.classKey)?null:clone(data.combatItemDecisionReasons||[]),
+    combatItemUses:b.classKey==='rogue'?null:clone(data.combatItemUses||{}),consumableDecisions:b.classKey==='rogue'?null:clone(data.combatItemDecisionReasons||[]),
     timelineEventCount:data.run?.timeline?.length??null,
     actorKey:b.classKey,maximumMana:data.maximumMana??null,endingMana:data.endingMana??null,
     maximumHealth:data.maximumHealth??null,endingHealth:data.endingHealth??null,
@@ -1289,8 +1316,8 @@ async function simulate(){
  const distribution=$('distributionSummary');distribution.replaceChildren();
  distribution.hidden=!batch;
  $('distributionNotice').textContent=batch?
-  'DPS statistics from '+batch.iterations+' independent seeded simulations. '+batch.standardDeviationMethod+'. '+batch.percentileMethod+'.':
-  (isRestrictedCaster()?restrictedCasterName()+': one deterministic run; batch statistics unavailable.':'Single deterministic run. Select 2–100 iterations to compute a meaningful DPS distribution.');
+  'DPS statistics from '+batch.iterations+' independent seeded simulations. The timeline and ability totals use representative seed '+batch.representativeSeed+'. '+batch.standardDeviationMethod+'. '+batch.percentileMethod+'.':
+  (singleRunOnly()?restrictedCasterName()+': one deterministic run; batch statistics unavailable.':'Single deterministic run. Select 2–100 iterations to compute a meaningful DPS distribution.');
  if(batch){
   const d=batch.dps;
   const rows=[
@@ -1388,6 +1415,7 @@ async function applyConfig(data){
  $('classKey').value=data.classKey;await initClass();$('spec').value=data.specialization;await loadPreset();
  if(![...$('race').options].some(x=>x.value===data.race))throw Error('Race is not eligible for this class.');
  $('race').value=data.race;$('provisional').checked=!!data.provisional;
+ if(preparedArmor())await loadCatalog();
  if(data.classKey==='shaman'&&data.specialization==='enhancement'){Object.assign(request,clone(data.encounter.enhancement));restoreEnhancementSettings(request);}
  if(data.classKey==='rogue'){validateRogueSettings(data.encounter.rogue,request.tuning,data.specialization);restoreRogueSettings(data.encounter.rogue,data.specialization);Object.assign(request,clone(data.encounter.rogue));}
  if(data.classKey==='priest'){$('shadowTargetInitialHealth').value=data.encounter?.shadowTargetInitialHealth??100;$('shadowPriestHealth').value=data.encounter?.shadowPriestHealth??3500;}
@@ -1407,7 +1435,7 @@ async function applyConfig(data){
     throw Error('Imported build contains a talent outside the current class catalog.');
  }
  if(request&&data.encounter?.combatItems&&request.combatItems){
-  if(data.classKey==='shaman'&&data.specialization==='enhancement')validateEnhancementCombatItems(data.encounter.combatItems,request.combatItems);
+  if(data.classKey==='priest'||data.classKey==='shaman'&&data.specialization==='enhancement')validateCombatInventory(data.encounter.combatItems,request.combatItems);
   request.combatItems=clone(data.encounter.combatItems);
  }
  if(request&&data.classKey==="hunter"){
@@ -1468,6 +1496,7 @@ async function applyConfig(data){
  }
  if(data.classKey==='rogue')await post('/api/forever/character/preview-rogue',body().rogue);
  if(data.classKey==='shaman'&&data.specialization==='enhancement')await post('/api/forever/character/preview-enhancement',body().enhancement);
+ if(data.classKey==='priest')await post('/api/forever/character/preview-shadow',body().shadow);
  await validateGear();
  renderGear();renderMods();renderTalents();renderPriorityConditions();updateIdentity();buildDirty=false;await checkBaseline();queueStatRefresh();
 }
@@ -2664,8 +2693,9 @@ function validateRestrictedCasterImport(data){
  const enc=data.encounter||{},script=enc.soloScript||{},effects=data.modifiers||{};
  const permitted=new Set(['duration','seed','iterations','targetHealth','timeline','rotation','customPriority','priorityRows','rotationConditions','combatItems','soloScript','majorManaPotionCharges','useMajorManaPotion','shadowTargetInitialHealth','shadowPriestHealth',...(enhancement?['enhancement']:[])]);
  for(const key of Object.keys(enc))if(!permitted.has(key))throw Error('Unsupported '+label+' encounter setting: '+key);
+ if(!data.gear||!Array.isArray(data.gear.items)||Object.keys(data.gear).some(key=>key!=='items'))
+  throw Error('Unsupported '+label+' equipment shape.');
  if(enhancement){
-  if(!data.gear||!Array.isArray(data.gear.items)||Object.keys(data.gear).some(key=>key!=='items'))throw Error('Unsupported Enhancement equipment shape.');
   if(Object.keys(effects).some(key=>!['buffs','consumables','targetDebuffs','targetDebuffMode'].includes(key))||['buffs','consumables','targetDebuffs'].some(key=>!Array.isArray(effects[key])))throw Error('Unsupported Enhancement modifier shape.');
   if(!enc.combatItems||typeof enc.combatItems!=='object'||Array.isArray(enc.combatItems))throw Error('Enhancement combat inventory must be an object.');
   if(data.preparedCombatConsumables!==undefined){
@@ -2677,16 +2707,32 @@ function validateRestrictedCasterImport(data){
   validateEnhancementSettings(enc.enhancement);
  }
  if(data.classKey==='priest'){
-  for(const key of ['rotation','customPriority','priorityRows','rotationConditions','combatItems','majorManaPotionCharges','useMajorManaPotion'])
+  for(const key of ['rotation','customPriority','priorityRows','rotationConditions','majorManaPotionCharges','useMajorManaPotion'])
    if(Object.prototype.hasOwnProperty.call(enc,key))throw Error('Unsupported Shadow setting: '+key);
-  if(effects.buffs?.length||effects.consumables?.length||effects.targetDebuffs?.length||data.preparedCombatConsumables?.length)
-   throw Error('Shadow external modifiers and combat items are unavailable.');
+  if(effects.targetDebuffs?.length)throw Error('Shadow target debuffs are unavailable.');
+  if([effects.buffs,effects.consumables].some(xs=>!Array.isArray(xs)||xs.some(k=>typeof k!=='string'||!k.trim())))
+   throw Error('Unsupported Shadow modifier list.');
+  if(enc.combatItems!==undefined&&(!enc.combatItems||!Array.isArray(enc.combatItems.disabledItemKeys)))
+   throw Error('Unsupported Shadow combat inventory.');
+  const inventory=Object.entries(enc.combatItems||{}).filter(([k,v])=>k.endsWith('Charges')&&v>0);
+  const receipt=data.preparedCombatConsumables||[];
+  if(!Array.isArray(receipt)||inventory.length!==receipt.length||inventory.some(([k,v])=>!receipt.some(x=>x?.key===k&&x.charges===v)))
+   throw Error('Unsupported Shadow combat inventory mismatch.');
   if(!(Number(enc.shadowTargetInitialHealth??100)>0&&Number(enc.shadowTargetInitialHealth??100)<=100)||!(Number(enc.shadowPriestHealth??3500)>0)||!Number.isFinite(Number(enc.shadowPriestHealth??3500)))
    throw Error('Shadow target initial health and Priest maximum health must be valid distinct values.');
  }else if(enc.shadowTargetInitialHealth!==undefined||enc.shadowPriestHealth!==undefined)throw Error('Shadow health fields are unavailable for this class.');
  if(data.racialActive)throw Error(label+' racial actives are unavailable.');
- if(data.gear?.items?.length)throw Error(label+' equipment is pending eligibility evidence.');
- if(Number(enc.iterations??1)!==1)throw Error(label+' supports one deterministic run only.');
+ if(data.gear.items.length){
+  if(!['elemental','balance'].includes(data.specialization)||
+     data.gear.items.some(item=>!item||!['wrist','waist'].includes(item.slotKey)||!Number.isInteger(item.itemId)||
+      ('enchantSpellId' in item&&(!Number.isInteger(item.enchantSpellId)||item.enchantSpellId<=0))||
+      Object.keys(item).some(k=>!['slotKey','itemId','enchantSpellId'].includes(k))))
+   throw Error(label+' equipment is pending eligibility evidence.');
+ }
+ const count=enc.iterations===undefined?1:enc.iterations;
+ if(!['number','string'].includes(typeof count)||!Number.isInteger(Number(count))||Number(count)<1||Number(count)>100)
+  throw Error('Unsupported iteration count. Choose 1 to 100 runs.');
+ if(enhancement&&Number(count)!==1)throw Error(label+' supports one deterministic run only.');
  if(script.enabled||Number(script.startingHealthPercent??100)!==100||script.bossHealthMilestones?.length||script.addWindows?.length)
   throw Error(label+' generic encounter scripts are unavailable.');
  if(Object.keys(script).some(k=>!['enabled','startingHealthPercent','bossHealthMilestones','addWindows'].includes(k)))throw Error('Unknown '+label+' encounter script field.');
@@ -2806,7 +2852,7 @@ saveConfig=function(){
   saved.encounter.enhancement=readEnhancementSettings();
  }
  if($('classKey').value==='priest'){
-  for(const key of ['rotation','customPriority','priorityRows','rotationConditions','combatItems','majorManaPotionCharges','useMajorManaPotion'])delete saved.encounter[key];
+  for(const key of ['rotation','customPriority','priorityRows','rotationConditions','majorManaPotionCharges','useMajorManaPotion'])delete saved.encounter[key];
   saved.encounter.shadowTargetInitialHealth=Number($('shadowTargetInitialHealth').value);
   saved.encounter.shadowPriestHealth=Number($('shadowPriestHealth').value);
  }
@@ -2816,6 +2862,7 @@ const beforeElementalPreset=loadPreset;
 loadPreset=async function(token=generation){
  await beforeElementalPreset(token);if(token!==generation||!request)return;
  const elemental=isRestrictedCaster();setRestrictedPanels();
+ if(['druid','shaman'].includes($('classKey').value))renderGear();
  const shadow=$('classKey').value==='priest',enhancement=isEnhancement(),rogue=isRogue(),feral=isFeral();
  $('feralSettings').hidden=!feral;$('feralFixedRotation').hidden=!feral;$('feralTalentScope').hidden=!feral;
  if(feral){$('rotationSubtitle').textContent='Fixed Cat configured priority from the exact preparation receipt. Shifting Power can act at t=0 after the preview boundary.';}
@@ -2832,13 +2879,13 @@ loadPreset=async function(token=generation){
  $('priorityEditor').hidden=shadow||enhancement||rogue||feral;$('rotationRow').hidden=shadow||enhancement||rogue||feral||$('classKey').value==='hunter';
  $('racialActive').disabled=elemental;
  if(elemental)$('racialActive').checked=false;
- $('iterations').disabled=elemental;if(elemental)$('iterations').value=1;
- $('iterationHelp').textContent=elemental?restrictedCasterName()+' supports one deterministic run; batch statistics are unavailable.':'One run is deterministic debugging; choose 2-100 independently seeded runs for DPS statistics.';
+ $('iterations').disabled=singleRunOnly();if(singleRunOnly())$('iterations').value=1;
+ $('iterationHelp').textContent=singleRunOnly()?restrictedCasterName()+' supports one deterministic run; batch statistics are unavailable.':'One run is deterministic debugging; choose 2-100 independently seeded runs for DPS statistics.';
  const scriptGroup=$('scriptedBossEnabled').closest('.settings-group');if(scriptGroup)scriptGroup.hidden=elemental;
  if(elemental){
   $('classCapabilityNotes').textContent+=' Racial active and combat passive effects are not modeled here beyond explicit baseline primary-stat assumptions. '+(feral?'Historical baseline owns pre-talent Health/Mana; manual AP is not an observation. Troll is extrapolated. Tauren Endurance Health is omitted.':shadow?'Supplied observed or historical-proxy naked Health takes precedence over the manual Priest health fallback.':'Health uses a manual scenario cap only without supplied baseline Health.');
   $('priorityStatus').textContent=restrictedCasterName()+' engine-owned initial action order only; custom predicates and target overrides are unavailable.';
-  $('distributionNotice').textContent=restrictedCasterName()+': one deterministic run; batch statistics unavailable.';
+  $('distributionNotice').textContent=$('iterationHelp').textContent;
   renderMods();
  }
 };
@@ -3013,7 +3060,16 @@ $('exportResults').addEventListener('click',()=>{if(results)download('warcraftsi
  $('replayResult').addEventListener('click',safe(replayLastResult));
 $('petFamily').replaceChildren(...families.map(f=>option(f,f)));
 (async()=>{try{
- const capabilities=await api('/api/forever/shared/capabilities');
+ // A cold browser can abort the initial request during navigation. Retry
+ // only this idempotent read on a transport failure, never an HTTP rejection.
+ let capabilities;
+ for(let attempt=0;attempt<3;attempt++){
+  try{capabilities=await api('/api/forever/shared/capabilities');break;}
+  catch(error){
+   if(!(error instanceof TypeError)||attempt===2)throw error;
+   await new Promise(resolve=>setTimeout(resolve,250*(attempt+1)));
+  }
+ }
  classCapabilities=capabilities.classes||[];
  const r=await api('/api/forever/character/races');races=r.races;const iconList=await api('/api/forever/icons/available');availableIconKeys=new Set(iconList.files||[]);await initClass();const initial=new URLSearchParams(window.location.search).get('view');if(['equipment','talents','effects','encounter','rotation','results'].includes(initial))navigate(initial);}catch(e){note('Initialization failed: '+e.message);}})();
 })();

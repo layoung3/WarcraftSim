@@ -6,7 +6,7 @@ using WarcraftSim.Core.Simulation.Batch;
 namespace WarcraftSim.Api.Controllers;
 
 /// <summary>
-/// CP175 Stage E: repeated genuinely seeded Mage/Warlock/Hunter runs through the
+/// CP175 Stage E: repeated genuinely seeded typed DPS runs through the
 /// SAME strict unified simulation gate. No duplicate combat formulas, no fake
 /// distribution from a single simulation. Warrior's native batch remains on
 /// /api/sim/warrior until its shared configuration adapter is validated.
@@ -69,7 +69,25 @@ public sealed class ForeverSharedIterationsController : ControllerBase
             bm.CaptureTimeline=captureTimeline;
             return(seed,cls,spec);
         }
-        throw new ArgumentException("Iteration endpoint currently supports strict Mage, Warlock and Hunter typed requests. Warrior retains its existing seeded batch API.");
+        if(cls=="shaman" && spec=="elemental" && request.Elemental is { } elemental){
+            var seed=elemental.Seed;
+            if(replaceSeed.HasValue)elemental.Seed=replaceSeed.Value;
+            elemental.CaptureTimeline=captureTimeline;
+            return(seed,cls,spec);
+        }
+        if(cls=="druid" && spec=="balance" && request.Balance is { } balance){
+            var seed=balance.Seed;
+            if(replaceSeed.HasValue)balance.Seed=replaceSeed.Value;
+            balance.CaptureTimeline=captureTimeline;
+            return(seed,cls,spec);
+        }
+        if(cls=="priest" && spec=="shadow" && request.Shadow is { } shadow){
+            var seed=shadow.Seed;
+            if(replaceSeed.HasValue)shadow.Seed=replaceSeed.Value;
+            shadow.CaptureTimeline=captureTimeline;
+            return(seed,cls,spec);
+        }
+        throw new ArgumentException("Iteration endpoint currently supports strict Mage, Warlock, Hunter, Elemental, Balance and Shadow typed requests. Warrior retains its existing seeded batch API.");
     }
 
     private static async Task<JsonElement> One(
@@ -90,7 +108,7 @@ public sealed class ForeverSharedIterationsController : ControllerBase
         [FromBody] IterationRequest? request,CancellationToken token)
     {
         if(request is null || (request.Configuration is null)==(request.Warrior is null))
-            return BadRequest(new{error="Provide exactly one strict Mage/Warlock/Hunter configuration OR a typed Warrior configuration."});
+            return BadRequest(new{error="Provide exactly one strict level-60 configuration OR a typed Warrior configuration."});
         if(request.Iterations is <1 or >100)
             return BadRequest(new{error="Iteration count must be 1–100 in this initial endpoint."});
         if(request.Warrior is { } warriorInput){
@@ -134,13 +152,19 @@ public sealed class ForeverSharedIterationsController : ControllerBase
 
         try{
             var original=Clone(request.Configuration!);
-            var (baseSeed,cls,spec)=SetSeed(original,null,true);
+            var timeline=original.ClassKey?.Trim().ToLowerInvariant() switch {
+                "shaman"=>original.Elemental?.CaptureTimeline,
+                "druid"=>original.Balance?.CaptureTimeline,
+                "priest"=>original.Shadow?.CaptureTimeline,
+                _=>true
+            } ?? true;
+            var (baseSeed,cls,spec)=SetSeed(original,null,timeline);
             var samples=new List<Sample>(request.Iterations);
             JsonElement? oneRun=null;
             for(var i=0;i<request.Iterations;i++){
                 token.ThrowIfCancellationRequested();
                 var seed=unchecked(baseSeed+i);
-                var response=await One(original,seed,request.Iterations==1,token);
+                var response=await One(original,seed,request.Iterations==1 && timeline,token);
                 var sim=response.GetProperty("sim");
                 samples.Add(new Sample(seed,sim.GetProperty("dps").GetDecimal()));
                 if(request.Iterations==1)oneRun=response;
@@ -152,7 +176,7 @@ public sealed class ForeverSharedIterationsController : ControllerBase
             var representative=samples.OrderBy(x=>Math.Abs(x.Dps-distribution.Median))
                 .ThenBy(x=>samples.IndexOf(x)).First();
             if(request.Iterations>1)
-                oneRun=await One(original,representative.Seed,true,token);
+                oneRun=await One(original,representative.Seed,timeline,token);
             return Ok(new {
                 schema="warcraftsim.level60-distribution",
                 version=1,cls,specialization=spec,

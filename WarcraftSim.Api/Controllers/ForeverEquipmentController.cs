@@ -46,6 +46,42 @@ public sealed class ForeverEquipmentController : ControllerBase
         });
     }
 
+    // Published armor with explicit class evidence. Validate with the same
+    // rules as the prepared runner before offering an item or enchant.
+    [HttpGet("prepared-caster")]
+    public IActionResult PreparedCaster([FromQuery] string classKey,[FromQuery] string race)
+    {
+        if (classKey is not ("shaman" or "druid") || string.IsNullOrWhiteSpace(race))
+            return BadRequest(new {error="Select a Shaman or Druid race."});
+        var catalog=ForeverEquipmentCatalog.GetCatalog();
+        var items=new List<ForeverEquipmentItem>();
+        var enchants=new Dictionary<int,ForeverEquipmentEnchant>();
+        foreach(var id in classKey=="shaman" ? new[]{19829,19830} : new[]{18434})
+        {
+            var item=ForeverEquipmentCatalog.FindItem(id);
+            var slot=item.AllowedSlots.Single();
+            bool Eligible(int? enchantId)
+            {
+                var gear=new CharacterEquipmentLoadout { Items=[new CharacterEquipmentItem {
+                    ItemId=id,SlotKey=slot,EnchantSpellId=enchantId }] };
+                try
+                {
+                    ForeverCasterSoloSupport.ValidatePreparedItem(item,classKey);
+                    _=ForeverSharedEquipmentResolver.Resolve(gear,classKey,60,race);
+                    return ForeverEquipmentEffectsCatalog.Select(gear,includeUnmodeled:true).Count==0;
+                }
+                catch(ArgumentException){return false;}
+                catch(InvalidOperationException){return false;}
+            }
+            if(!Eligible(null))continue;
+            items.Add(item);
+            foreach(var enchant in catalog.Enchants.Where(e=>!e.IsTemporary && e.AllowedSlots.Contains(slot)
+                && ForeverCasterSoloSupport.SupportsStaticEnchant(e,0m)))
+                if(Eligible(enchant.SpellId))enchants[enchant.SpellId]=enchant;
+        }
+        return Ok(new {items,enchants=enchants.Values});
+    }
+
     [HttpGet("items")]
     public IActionResult Items([FromQuery] string? search=null,
         [FromQuery] string? slot=null,[FromQuery] int page=1,[FromQuery] int pageSize=25,

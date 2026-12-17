@@ -66,8 +66,8 @@ public sealed class Cp175BalanceNaturalistTests
         var powered=DamageEffects(Talents(5,5),210m,new());
         Assert.Equal(243.3585m,Assert.Single(powered,e=>e.Key=="wrath-impact").MinimumValue);
         Assert.Equal(682.605m,Assert.Single(powered,e=>e.Key=="starfire-impact").MinimumValue);
-        Assert.Equal(192.3075m,Assert.Single(powered,e=>e.Key=="moonfire-impact").MinimumValue);
-        Assert.Equal(48.8565m,Assert.Single(powered,e=>e.Key=="moonfire-tick").MinimumValue);
+        Assert.Equal(197.505m,Assert.Single(powered,e=>e.Key=="moonfire-impact").MinimumValue);
+        Assert.Equal(100.8315m,Assert.Single(powered,e=>e.Key=="moonfire-tick").MinimumValue);
         Assert.Equal(74.1279m,Assert.Single(powered,e=>e.Key=="insect-swarm-tick").MinimumValue);
         Assert.Equal(159.7365m,Assert.Single(powered,e=>e.Key=="hurricane-tick").MinimumValue);
     }

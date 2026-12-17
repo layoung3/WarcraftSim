@@ -164,10 +164,10 @@ async function main(){
  await click('[data-view=encounter]');
  for(const limitation of [/fixed/i,/63/,/unmitigated/i,/racial/i,/manual/i])assert.match(await text('#classCapabilityNotes'),limitation);
  assert.match(await text('#shadowHealthPrecedence'),/observed or historical-proxy naked Health takes precedence/i);
- assert.equal(await evaluate("document.querySelector('#iterations').disabled"),true);
+ assert.equal(await evaluate("document.querySelector('#iterations').disabled"),false);
  assert.equal(await evaluate("document.querySelector('#scriptedBossEnabled').getClientRects().length===0"),true);checks++;
  await click('[data-view=effects]');assert.equal(await evaluate("document.querySelector('#racialActive').disabled"),true);
- assert.equal(await evaluate("[...document.querySelectorAll('#modifiers button,#modifiers input')].filter(x=>!x.disabled&&x.getClientRects().length).length"),0,'No active modifiers or items on fixed Shadow workflow');
+ assert.equal(await evaluate("document.querySelector('[data-modifier-key=arcane-intellect]').disabled"),false);checks++;
  await click('[data-view=equipment]');assert.match(await text('#catalogCoverage'),/pending|not enabled|unavailable/i);checks++;
  await setInput('#duration',30);await evaluate("document.querySelector('#timeline').checked=true");
  const timed=await exportBuild('shadow-timed');
@@ -175,7 +175,7 @@ async function main(){
  assert.equal(a.data.resolvedCharacter.effectiveStats.values['spell-hit-chance-percent'],88,'Pinned Shadow Focus5 adds5 points to the provisional base83; literal source witness, not only preview/render parity');
  const input=a.data.originalSimulationRequest.shadow;
  assert.equal(a.data.originalSimulationRequest.classKey,'priest');assert.equal(a.data.originalSimulationRequest.specialization,'shadow');
- for(const field of ['externalModifiers','combatItems','customPriority','rotationPolicy','majorManaPotionCharges'])assert.equal(Object.hasOwn(input,field),false,'Unsupported Shadow field absent: '+field);
+ for(const field of ['externalModifiers','customPriority','rotationPolicy','majorManaPotionCharges'])assert.equal(Object.hasOwn(input,field),false,'Unsupported Shadow field absent: '+field);
  assert.equal(a.data.combatSummary.actorKey,'priest');assert.equal(a.data.combatSummary.ownerDamage,a.data.combatSummary.damageDone);
  assert.equal(a.data.combatSummary.maximumMana,a.data.resolvedCharacter.maximumMana);
  assert.deepEqual(a.data.combatSummary.targetSemantics,{level:63,mitigation:'unmitigated',targetCount:1,initialHealthPercent:100});
@@ -186,9 +186,9 @@ async function main(){
  await importReport('A',a.file);await importReport('B',a.file);assert.match(await text('#compareStatus'),/Encounter settings match/);checks++;
  console.log('Shadow partial preset, actual fixed preview/resource parity, report and replay passed.');
  const cases=[
- ['racial',x=>x.racialActive=true],['gear',x=>x.gear.items.push({slotKey:'main-hand',itemId:1})],['iterations',x=>x.encounter.iterations=2],
+ ['racial',x=>x.racialActive=true],['gear',x=>x.gear.items.push({slotKey:'main-hand',itemId:1})],['iterations',x=>x.encounter.iterations=101],
  ['target-level',x=>x.encounter.targetLevel=62],['target-armor',x=>x.encounter.targetArmor=3500],['script',x=>x.encounter.soloScript.enabled=true],
- ['buff',x=>x.modifiers.buffs.push('arcane-intellect')],['consumable',x=>x.modifiers.consumables.push('greater-arcane-elixir')],['debuff',x=>x.modifiers.targetDebuffs.push('curse-of-elements')],
+ ['buff',x=>x.modifiers.buffs.push('unknown-buff')],['consumable',x=>x.modifiers.consumables.push('unknown-elixir')],['debuff',x=>x.modifiers.targetDebuffs.push('curse-of-elements')],
  ['custom-priority',x=>x.encounter.customPriority=['mind-blast']],['combat-item',x=>x.encounter.combatItems={majorManaPotionCharges:1}],['rotation-policy',x=>x.encounter.rotation='adaptive'],
  ['conditions',x=>x.encounter.priorityRows=[{key:'mind-blast',enabled:true,conditions:[{kind:'mana-percent',value:50}]}]],['rotation-condition',x=>x.encounter.rotationConditions={foo:1}]
  ];
@@ -238,6 +238,29 @@ async function main(){
  await importReport('A',manualHealth.file);await importReport('B',initialHealth.file);assert.match(await text('#compareStatus'),/Not directly comparable/);checks++;
  await importBuild(timed.file);
 
+ await click('[data-view=effects]');
+ await click('[data-modifier-key="arcane-intellect"]');
+ await click('[data-modifier-key="greater-arcane-elixir"]');
+ await setInput('input[aria-label="Major Mana Potion available charges"]',1);
+ const stocked=await exportBuild('shadow-stocked');
+ await importBuild(stocked.file);
+ const boosted=await run('shadow-boosted');
+ assert.equal(boosted.data.combatSummary.maximumMana,a.data.combatSummary.maximumMana+465);
+ assert.equal(boosted.data.rawServerResponse.sim.spellPower,a.data.rawServerResponse.sim.spellPower+35);
+ assert.equal(boosted.data.originalSimulationRequest.shadow.combatItems.majorManaPotionCharges,1);
+ await replay('Deterministic replay matched');checks++;
+ await importBuild(timed.file);
+ await click('[data-view=encounter]');await setInput('#iterations',3);
+ const multi=await exportBuild('shadow-multi');
+ await setInput('#iterations',1);await importBuild(multi.file);
+ assert.equal(await evaluate("document.querySelector('#iterations').value"),'3');
+ const repeated=await run('shadow-multi'),batch=repeated.data.iterationStatistics;
+ assert.equal(batch.samples.length,3);
+ assert.deepEqual(batch.samples.map(x=>x.seed),[batch.baseSeed,batch.baseSeed+1,batch.baseSeed+2]);
+ assert.equal(batch.samples[0].dps,a.data.combatSummary.dps);
+ assert.equal(batch.samples.find(x=>x.seed===batch.representativeSeed).dps,repeated.data.combatSummary.dps);
+ await replay('Repeated seeded distribution matched');checks++;
+ await setInput('#iterations',1);
  await command('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
  await click('[data-view=encounter]');await screenshot('cp175-shadow-encounter-mobile','#classCapabilityNotes');
  await screenshot('cp175-shadow-health-precedence-mobile','#shadowHealthSettings');

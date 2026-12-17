@@ -4,9 +4,11 @@ const source=fs.readFileSync("WarcraftSim.Api/wwwroot/solo-dps.js","utf8");
 const gate=source.slice(source.indexOf("function validateRestrictedCasterImport(data)"),source.indexOf("const beforeElementalImport="));
 const ctx={};vm.createContext(ctx);vm.runInContext(gate,ctx);
 const build=()=>({classKey:"shaman",gear:{items:[]},modifiers:{buffs:[],consumables:[],targetDebuffs:[]},encounter:{duration:30,seed:1,iterations:1,targetHealth:200000,timeline:true,rotation:"adaptive",customPriority:[],priorityRows:[],rotationConditions:{},combatItems:{majorManaPotionCharges:0},soloScript:{enabled:false,startingHealthPercent:100,bossHealthMilestones:[],addWindows:[]}}});
+for(const n of [1,2,"100"]){const b=build();b.encounter.iterations=n;ctx.validateRestrictedCasterImport(b);}
+for(const n of [0,-1,1.5,true,null,[],101]){const b=build();b.encounter.iterations=n;assert.throws(()=>ctx.validateRestrictedCasterImport(b));}
 ctx.validateRestrictedCasterImport(build());
 let count=1;
-for(const change of [x=>x.racialActive=true,x=>x.gear.items.push({itemId:1}),x=>x.encounter.iterations=2,x=>x.encounter.targetArmor=3500,x=>x.encounter.targetLevel=62,x=>x.encounter.soloScript.enabled=true,x=>x.encounter.soloScript.addWindows.push({}),x=>x.encounter.priorityRows.push({conditions:[{}]}),x=>x.encounter.priorityRows.push({targetActorKey:"target"}),x=>x.encounter.priorityRows.push({orGroups:[[]]}),x=>x.modifiers.targetDebuffs.push("curse-of-elements"),x=>x.encounter.majorManaPotionCharges=1,x=>x.encounter.rotationConditions.foo=1,x=>x.encounter.classSettings={foo:true}]){const b=build();change(b);assert.throws(()=>ctx.validateRestrictedCasterImport(b));count++;}
+for(const change of [x=>x.racialActive=true,x=>x.gear.items.push({itemId:1}),x=>x.encounter.iterations=101,x=>x.encounter.targetArmor=3500,x=>x.encounter.targetLevel=62,x=>x.encounter.soloScript.enabled=true,x=>x.encounter.soloScript.addWindows.push({}),x=>x.encounter.priorityRows.push({conditions:[{}]}),x=>x.encounter.priorityRows.push({targetActorKey:"target"}),x=>x.encounter.priorityRows.push({orGroups:[[]]}),x=>x.modifiers.targetDebuffs.push("curse-of-elements"),x=>x.encounter.majorManaPotionCharges=1,x=>x.encounter.rotationConditions.foo=1,x=>x.encounter.classSettings={foo:true}]){const b=build();change(b);assert.throws(()=>ctx.validateRestrictedCasterImport(b));count++;}
 const preset=JSON.parse(fs.readFileSync("WarcraftSim.Api/wwwroot/itemized-presets/shaman-elemental.json"));
 const old=JSON.parse(fs.readFileSync("WarcraftSim.Api/wwwroot/default-talents/shaman-elemental.json"));
 assert.deepEqual(preset.ranks,old.overrides.talents.ranks);assert.equal(Object.values(preset.ranks).reduce((a,b)=>a+b),51);
@@ -16,7 +18,7 @@ console.log(`Elemental import and preset contracts passed: ${count} gate fixture
 for(const field of ["historicalValidationSourceStatus","historicalValidationSourceCommit"])
  assert.ok(source.includes(`${field}:t.${field}||null`),field+" preserves exact source facts or unknown");
 assert.ok(source.includes("historicalValidationSourceUrl:t.historicalValidationSourceStatus?t.sourceUrl||null:null"));
-assert.ok(source.includes("(isRestrictedCaster()?restrictedCasterName()+': one deterministic run; batch statistics unavailable.':"));
+assert.ok(source.includes("(singleRunOnly()?restrictedCasterName()+': one deterministic run; batch statistics unavailable.':"));
 console.log("Elemental historical validation provenance and result disclosure contracts passed.");
 
 assert.ok(source.includes("const admitted=talentCatalog.filter(t=>t.historicalValidationSourceStatus)"));

@@ -21,7 +21,10 @@ public sealed class Cp175BalancePrecombatPreview
     [InlineData(true)]
     public void SeededCanonicalMechanicsRemainUnchanged(bool prepared)
     {
-        var r=new BalanceDruidSimRunner().Run(Request(prepared));
+        // Replay the original CP175 profile with its historical Moonfire values.
+        var input=Request(prepared);
+        input.Tuning.MoonfireDirectDamage=135m;input.Tuning.MoonfireTickDamage=15m;
+        var r=new BalanceDruidSimRunner().Run(input);
         var evidence=JsonSerializer.Serialize(new {r.DamageDone,r.EndingMana,r.MaximumMana,
             r.MaximumHealth,r.SpellPower,r.EclipseChargesGenerated,r.EclipseEmpoweredStarfires,
             r.OmenProcs,r.OmenConsumed,r.NaturesGraceProcs,r.MajorManaPotionUses,
