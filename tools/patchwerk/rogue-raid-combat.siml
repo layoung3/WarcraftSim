@@ -1,0 +1,26 @@
+siml 1
+spec rogue
+talents "00530320201-3200132202012321551"
+settings:
+  race night_elf
+  distance_from_target 0
+  reaction_time 0ms
+gear:
+  main_hand stiletto
+  off_hand stiletto
+  bonus_stats(stats(attack_power=500, crit_rating=140, hit_rating=300, expertise_rating=300))
+consumables:
+  mh_imbue instant_poison_vi
+  oh_imbue instant_poison_vi
+sim: iterations 500
+encounter:
+  duration 180
+  targets(id=31146, name="Raid Target", level=63, stats(health=10000000, armor=3500))
+priority:
+  cast blade_flurry
+  cast adrenaline_rush if current_energy <= 50 and aura(slice_and_dice).is_active
+  cast shank if current_energy <= 60
+  cast slice_and_dice if current_combo_points >= 2 and not aura(slice_and_dice).is_active
+  cast cold_blood if current_combo_points >= 4
+  cast eviscerate if current_combo_points >= 4
+  cast sinister_strike if current_combo_points < 4

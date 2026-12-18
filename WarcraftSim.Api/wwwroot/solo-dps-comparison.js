@@ -10,7 +10,7 @@
     Number.isFinite(Number(value))?Number(value):null;
   const keyFor=spec=>({"beast-mastery":"beastMastery",marksmanship:"marksmanship",
     survival:"survival"})[spec]||spec;
-  const specs={rogue:["assassination","combat"],priest:["shadow"],druid:["balance","feral"],shaman:["elemental","enhancement"],mage:["arcane","fire","frost"],warlock:["affliction","demonology","destruction"],
+  const specs={rogue:["assassination","combat","subtlety"],priest:["shadow"],druid:["balance","feral"],shaman:["elemental","enhancement"],mage:["arcane","fire","frost"],warlock:["affliction","demonology","destruction"],
     hunter:["beast-mastery","marksmanship","survival"],warrior:["arms","fury","protection"]};
   function stable(value){
     if(Array.isArray(value))return value.map(stable);
@@ -523,7 +523,19 @@
        (!(input.build.classKey==="druid"&&input.build.specialization==="feral")&&!record(input.build.encounter))||!record(input.combatSummary)||
        !record(input.originalSimulationRequest)||!record(input.rawServerResponse?.sim))
       reject("Report, build, request and raw simulation objects are required.");
-    if(input.build.classKey==='rogue'&&input.build.specialization==='combat'){
+    const raidRogue=input.build.classKey==='rogue'&&input.build.encounter.rogue?.useRaidRotation===true;
+    if(input.build.classKey==='rogue'&&input.build.specialization==='subtlety'&&!raidRogue)reject('Subtlety requires a raid build.');
+    if(raidRogue){
+      const {build,originalSimulationRequest:request,rawServerResponse:raw,talentAllocation:allocation}=input;
+      const typed=request.rogue,ranks=build.talents?.ranks;
+      if(typed?.useRaidRotation!==true||typed.useClassWideTalents!==true||typed.character?.classKey!=='rogue'||
+         request.classKey!=='rogue'||raw.classKey!=='rogue'||!build.itemizedMode||!request.itemizedTalentMode||
+         [typed.character.specializationKey,typed.specialization,request.specialization,raw.specialization,raw.sim.specialization].some(s=>s!==build.specialization)||
+         !record(ranks)||!equal(ranks,request.itemizedTalentRanks)||!equal(build.talents,typed.talents)||
+         !Array.isArray(allocation?.selected)||!equal(selectedRanks(ranks),selectedRanks(Object.fromEntries(allocation.selected.map(t=>[t.key,t.rank])))))
+        reject('Rogue raid specialization and ranked talents must match the submitted build.');
+    }
+    if(!raidRogue&&input.build.classKey==='rogue'&&input.build.specialization==='combat'){
       // Validate original JSON before copying or comparison-only projections.
       try{
         legacyRogue.validateRequest(input.originalSimulationRequest.rogue);
@@ -531,7 +543,7 @@
       }catch(error){reject(error.message);}
     }
     if(input.build.classKey==="druid"&&input.build.specialization==="feral")return inspectFeralReport(input,reject);
-    if(input.build.classKey==="rogue"&&input.build.specialization==="combat")return inspectCombatReport(input,reject);
+    if(!raidRogue&&input.build.classKey==="rogue"&&input.build.specialization==="combat")return inspectCombatReport(input,reject);
     const buildInput=input.build,requestInput=input.originalSimulationRequest,
       typedKey=buildInput.classKey==="priest"?"shadow":buildInput.classKey==="druid"?"balance":buildInput.classKey==="shaman"?buildInput.specialization:buildInput.classKey==="hunter"?keyFor(buildInput.specialization):buildInput.classKey;
     if(!record(requestInput[typedKey])||
@@ -540,7 +552,7 @@
        (own(requestInput,"classKey")&&requestInput.classKey!==buildInput.classKey)||
        (own(requestInput,"specialization")&&requestInput.specialization!==buildInput.specialization))
       reject("The typed simulation request must match the build's class and preset.");
-    if(buildInput.classKey==="rogue"&&buildInput.specialization==="assassination"){
+    if(!raidRogue&&buildInput.classKey==="rogue"&&buildInput.specialization==="assassination"){
       inspectAssassinationTalents(input,reject);
       try{
         legacyRogue.validateRequest(requestInput.rogue);
@@ -619,24 +631,25 @@
       consistent("Enhancement target semantics",summary.targetSemantics,{level:63,mitigation:"physical-armor-nature-unmitigated",targetArmor:typed.targetArmor,targetCount:1,initialHealthPercent:100});
     }
     if(typedKey==="rogue"){
-      integrityCaveats.push("Assassination talent and allocation checks establish internal consistency, not server attestation.");
-      if(!record(enc.rogue)||!record(enc.rogue.tuning))reject("Assassination settings and explicit tuning are required.");
+      const label=raidRogue?"Rogue raid":"Assassination";
+      integrityCaveats.push(label+" talent and allocation checks establish internal consistency, not server attestation.");
+      if(!record(enc.rogue)||!record(enc.rogue.tuning))reject(label+" settings and explicit tuning are required.");
       const required=['targetArmor','targetDodgePercent','targetParryPercent','rogueMaximumHealth','startingEnergyPercent','poisonChargesPerWeapon','startInStealth','isBehindTarget','useExposeArmor','mainHandPoison','offHandPoison','useInstantPoison','bothWeaponsDaggers','mainHandWeaponType','offHandWeaponType','useUtilityAbilities','additionalTargets','enableBossAttacks','tuning'];
-      for(const key of required)if(!own(enc.rogue,key)||!own(typed,key))reject("Assassination saved and executed "+key+" are required.");
-      if(!record(typed.tuning))reject("Assassination executed tuning is required.");
+      for(const key of required)if(!own(enc.rogue,key)||!own(typed,key))reject(label+" saved and executed "+key+" are required.");
+      if(!record(typed.tuning))reject(label+" executed tuning is required.");
       for(const key of ['maximumEnergy','startingEnergy','endingEnergy','maximumHealth','endingHealth']){
         const actual=key==='startingEnergy'?sim.run?.summary?.actorSummaries?.rogue?.startingResources?.energy:sim[key];
-        if(!own(summary,key)||number(summary[key])===null||number(actual)===null)reject("Assassination resource metric "+key+" is required in both summary and execution.");
-        consistent("Assassination "+key,summary[key],actual);
+        if(!own(summary,key)||number(summary[key])===null||number(actual)===null)reject(label+" resource metric "+key+" is required in both summary and execution.");
+        consistent(label+" "+key,summary[key],actual);
       }
-      if(!record(summary.targetSemantics))reject("Assassination target semantics are required.");
-      for(const [key,value] of Object.entries(enc.rogue))consistent("Assassination "+key,value,typed[key],
+      if(!record(summary.targetSemantics))reject(label+" target semantics are required.");
+      for(const [key,value] of Object.entries(enc.rogue))consistent(label+" "+key,value,typed[key],
         key==='tuning'?legacyRogue.projectTuning:value=>value);
-      consistent("Assassination target semantics",summary.targetSemantics,{level:63,mitigation:"physical-armor-nature-unmitigated",targetArmor:typed.targetArmor,targetDodgePercent:typed.targetDodgePercent,targetParryPercent:typed.targetParryPercent,targetCount:1,initialHealthPercent:100});
-      consistent("Assassination maximum Energy",summary.maximumEnergy,sim.maximumEnergy);
-      consistent("Assassination starting Energy",summary.startingEnergy,sim.run?.summary?.actorSummaries?.rogue?.startingResources?.energy);
-      consistent("Assassination ending Energy",summary.endingEnergy,sim.endingEnergy);
-      consistent("Assassination player maximum Health",summary.maximumHealth,sim.maximumHealth);
+      consistent(label+" target semantics",summary.targetSemantics,{level:63,mitigation:"physical-armor-nature-unmitigated",targetArmor:typed.targetArmor,targetDodgePercent:typed.targetDodgePercent,targetParryPercent:typed.targetParryPercent,targetCount:1,initialHealthPercent:100});
+      consistent(label+" maximum Energy",summary.maximumEnergy,sim.maximumEnergy);
+      consistent(label+" starting Energy",summary.startingEnergy,sim.run?.summary?.actorSummaries?.rogue?.startingResources?.energy);
+      consistent(label+" ending Energy",summary.endingEnergy,sim.endingEnergy);
+      consistent(label+" player maximum Health",summary.maximumHealth,sim.maximumHealth);
     }
     consistent("Boss attacks",enc.warrior?.enableBossAutoAttacks,typed.enableBossAutoAttacks);
     consistent("Scripted parries",enc.hunterParryEvery,typed.scriptedParryEverySeconds,number);
@@ -815,12 +828,14 @@
     }
     for(const key of new Set([...Object.keys(lx.enhancement||{}),...Object.keys(rx.enhancement||{})]))
       if(!equal(lx.enhancement?.[key],rx.enhancement?.[key]))changes.push("Enhancement "+key+": "+String(lx.enhancement?.[key])+" → "+String(rx.enhancement?.[key]));
+    const rogueLabel=lx.rogue?.useRaidRotation||rx.rogue?.useRaidRotation?"Rogue raid":
+      left.specialization==="combat"||right.specialization==="combat"?"Combat":"Assassination";
     for(const key of new Set([...Object.keys(lx.rogue||{}),...Object.keys(rx.rogue||{})])){
       if(key==='tuning'){
         const lt=legacyRogue.projectTuning(lx.rogue?.tuning||{}),rt=legacyRogue.projectTuning(rx.rogue?.tuning||{});
         for(const field of new Set([...Object.keys(lt),...Object.keys(rt)]))
-          if(!equal(lt[field],rt[field]))changes.push((left.specialization==="combat"||right.specialization==="combat"?"Combat":"Assassination")+" tuning "+field+": "+String(lt[field])+" → "+String(rt[field]));
-      }else if(!equal(lx.rogue?.[key],rx.rogue?.[key]))changes.push((left.specialization==="combat"||right.specialization==="combat"?"Combat":"Assassination")+" "+key+": "+String(lx.rogue?.[key])+" → "+String(rx.rogue?.[key]));
+          if(!equal(lt[field],rt[field]))changes.push(rogueLabel+" tuning "+field+": "+String(lt[field])+" → "+String(rt[field]));
+      }else if(!equal(lx.rogue?.[key],rx.rogue?.[key]))changes.push(rogueLabel+" "+key+": "+String(lx.rogue?.[key])+" → "+String(rx.rogue?.[key]));
     }
     if(left.specialization==="feral"||right.specialization==="feral"){
       for(const key of new Set([...Object.keys(left.manualInputs||{}),...Object.keys(right.manualInputs||{})]))
@@ -829,7 +844,7 @@
       for(const key of new Set([...Object.keys(ar),...Object.keys(br)]))
         if(own(ar,key)!==own(br,key)&&(number(ar[key])??0)===(number(br[key])??0))changes.push("Talent "+key+": explicit zero-key presence differs");
     }
-    if([left.specialization,right.specialization].some(spec=>["combat","assassination"].includes(spec)))for(const key of new Set([...Object.keys(ar),...Object.keys(br)]))
+    if([left.specialization,right.specialization].some(spec=>["combat","assassination","subtlety"].includes(spec)))for(const key of new Set([...Object.keys(ar),...Object.keys(br)]))
       if(own(ar,key)!==own(br,key)&&(number(ar[key])??0)===(number(br[key])??0))changes.push("Talent "+key+": explicit zero-key presence differs");
     if(!equal(left.preparedCombatConsumables,right.preparedCombatConsumables))
       changes.push("Prepared combat consumables differ");
@@ -884,8 +899,8 @@
       for(const entry of a.report.talentAllocation.selected){const other=rightNodes.get(entry.key);if(!other)continue;
         for(const key of ["provenance","sourceCommit","sourceUrl","historicalValidationSourceStatus","historicalValidationSourceCommit","historicalValidationSourceUrl","simulationStatus","dataConfidence","knownLimitations"])mismatch("Talent "+entry.key+" source "+key,entry[key],other[key]);}
     }
-    if([a,b].some(x=>x.build.specialization==="combat")&&[a,b].some(x=>x.build.specialization==="assassination"))caveats.push("Older Assassination reports do not carry the mandatory Combat preparation/source/timing receipts; cross-spec equivalence is unavailable.");
-    if([a,b].every(x=>x.build.classKey==='rogue'&&x.build.specialization==='assassination')){
+    if([a,b].some(x=>x.build.specialization==="combat")&&[a,b].some(x=>x.build.specialization==="assassination"&&!x.build.encounter.rogue?.useRaidRotation))caveats.push("Older Assassination reports do not carry the mandatory Combat preparation/source/timing receipts; cross-spec equivalence is unavailable.");
+    if([a,b].every(x=>x.build.classKey==='rogue'&&x.build.specialization==='assassination'&&!x.build.encounter.rogue?.useRaidRotation)){
       // Assassination's older optional metadata remains advisory, unlike the
       // mandatory Combat source receipts. Differences must still be visible.
       const source=x=>({metadata:x.report.metadata??null,baseline:x.report.baselineProvenance??null,

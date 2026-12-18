@@ -49,7 +49,7 @@ function environment(cls='shaman',spec='enhancement'){
 }
 let checked=0;const index=environment();
 const specs=vm.runInContext('specMap',index.sandbox);
-for(const [cls,options] of Object.entries(specs))for(const spec of options.filter(value=>value!=='feral'&&!(cls==='rogue'&&value==='combat'))){
+for(const [cls,options] of Object.entries(specs))for(const spec of options.filter(value=>value!=='feral'&&!(cls==='rogue'&&value!=='assassination'))){
  const {sandbox:c}=environment(cls,spec),before=JSON.stringify(c.request),built=plain(c.body());
  const key=vm.runInContext(`typedKey(${JSON.stringify(cls)},${JSON.stringify(spec)})`,c),typed=built[key];
  assert.equal(built.classKey,cls);assert.equal(built.specialization,spec);assert.equal(typed.seed,42);assert.equal(typed.durationSeconds,30);assert.equal(JSON.stringify(c.request),before,'request generation must not mutate defaults');

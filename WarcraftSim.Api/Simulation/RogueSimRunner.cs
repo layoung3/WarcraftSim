@@ -20,6 +20,8 @@ public sealed class RogueSimRunner
     {
         ArgumentNullException.ThrowIfNull(request);
         request=RogueSimulationRequestSnapshot.Create(request);
+        if (request.UseRaidRotation)
+            request.UseClassWideTalents = true;
         if (request.Character is null || request.Talents is null || request.Tuning is null || request.Modifiers is null || request.CombatItems is null ||
             request.DurationSeconds is <= 0m or > 1200m ||
             request.TargetMaximumHealth <= 0m || request.RogueMaximumHealth <= 0m ||
@@ -110,7 +112,8 @@ public sealed class RogueSimRunner
         var startingEnergy = energyMax * request.StartingEnergyPercent / 100m;
         var abilities = ForeverRogueSpellbook.Create(request.Specialization,
             request.Talents, request.Tuning, ap, request.BothWeaponsDaggers,
-            request.IsBehindTarget, mainHandIsDagger: request.MainHandWeaponType == "dagger", useClassWideTalents:request.UseClassWideTalents);
+            request.IsBehindTarget, mainHandIsDagger: request.MainHandWeaponType == "dagger", useClassWideTalents: request.UseClassWideTalents,
+            raid: request.UseRaidRotation);
         var rotation = request.UseClassWideTalents ? BuildClassWideRotation(request,abilities) : BuildRotation(request);
         var weapons = CreateWeaponDefinitions(request.Tuning, ap, request.Talents,request.UseClassWideTalents);
         return new(request, stats, ap, energyMax, startingEnergy, maximumHealth,
@@ -216,7 +219,7 @@ public sealed class RogueSimRunner
         var roll = new RogueRollResolver(request, () => combat);
         var executor = new AbilityExecutor(aura, roll,
             new RogueArmorMitigation(request, () => combat), resourceCostPolicy: () => combat);
-        var auto = new AutoAttackProcessor(executor, new RogueAutoAttackTimingProvider(request.Tuning));
+        var auto = new AutoAttackProcessor(executor, new RogueAutoAttackTimingProvider(request.Tuning, request.UseRaidRotation));
         var weapon = prepared.Weapons;
         combat = new RogueCombatProcessor(request, rogue, rotation, executor, aura, auto, weapon);
         var poisons = new RoguePoisonProcessor(request, rogue, aura, executor);
@@ -261,6 +264,7 @@ public sealed class RogueSimRunner
         if(items is not null)
             foreach(var (key,uses) in items.Uses)run.CustomMetrics["combat-item-uses-"+key]=uses;
         var report = run.Summary.ActorSummaries["rogue"];
+        if (request.UseRaidRotation) run.CustomMetrics["rogue-combo-points-spent"] = combat.ComboPointsSpent;
         run.CustomMetrics["rogue-expose-armor-points"] = combat.ExposeArmorPoints;
         run.CustomMetrics["rogue-stealth-openers"] = combat.StealthOpeners;
         run.CustomMetrics["rogue-finisher-count"] = combat.FinishersUsed;
@@ -306,10 +310,14 @@ public sealed class RogueSimRunner
             $"Current class-wide Rogue allocation: {ForeverRogueClassTalents.SourceBuild}, reviewed {ForeverRogueClassTalents.ReviewedDate}; {ForeverRogueClassTalents.TreeUrl}. All 54 nodes have sourced caps, tiers and parent ranks. Preset origin does not select mechanics or policy.",
             "Shared raw character, gear, enchants and static modifiers enter the existing calculator once. Attack Power combines general and melee Attack Power once; weapon abilities/autos and current poison coefficients consume live AP. Catalog weapon identities replace manual weapon budgets only for selected catalog weapon slots.",
             "Poised/Composure, Shank/Flash of Steel/Boot Knife/Venom, current rank tables, cross-tree cooldowns, Ghostly Strike opener/dodge, Blood Splatter, Relentless Strikes and Death Mark execute through the existing Rogue event engine. Automatic priority derives from learned actions and actual hand types; custom order is validated then uses live resource/aura/CP gates.",
-            "Death Mark uses the level-60 client rank 4 tooltip: 12% stored per combo point, double for Garrote/Rupture, six-second release; cap (156+245*CP+.04*AP*CP)*(1+crit/100). AP/crit are snapshotted on application; Coup de Grace modifies storage and payout. These composition/snapshot conventions are provisional pending server logs. " + ForeverRogueClassTalents.DeathMarkSourceUrl,
+            prepared.Request.UseRaidRotation
+                ? "Raid Death Mark stores physical damage, doubling Garrote and Rupture contributions. Its cap uses live attack power and sheet crit. Coup de Grace scales storage and the cap."
+                : "Death Mark uses the level-60 client rank 4 tooltip: 12% stored per combo point, double for Garrote/Rupture, six-second release; cap (156+245*CP+.04*AP*CP)*(1+crit/100). AP/crit are snapshotted on application; Coup de Grace modifies storage and payout. These composition/snapshot conventions are provisional pending server logs. " + ForeverRogueClassTalents.DeathMarkSourceUrl,
             "Against the level-63 boss, class-wide white attacks use 40% glances at 55–75% damage after accuracy and avoidance checks. This assumes 300 weapon skill.",
             "Eviscerate VIII uses a mean base of 107 plus 168 and 3.2277% of live attack power per combo point. Hemorrhage uses 210% normalized dagger damage or 145% with other weapons.",
-            "Class-wide defaults use trained Backstab VIII (+140), Ambush VI (+116) and Garrote VI (109 per tick). Dagger specials use normalized 1.7 speed. The Garrote AP contribution is unresolved. Class-wide overrides are separate from historical solo bonuses.",
+            prepared.Request.UseRaidRotation
+                ? "Single-target raid priorities use learned actions and live combo points, energy, bleeds and cooldowns. Timings assume continuous energy regeneration."
+                : "Class-wide defaults use trained Backstab VIII (+140), Ambush VI (+116) and Garrote VI (109 per tick). Dagger specials use normalized 1.7 speed. The Garrote AP contribution is unresolved. Class-wide overrides are separate from historical solo bonuses.",
             "Mutilate uses current rank 3: normalized weapon damage plus 88 per hand, with a 50% bonus against targets poisoned at cast time, unless an explicit class-wide override is supplied. Off-hand penalty composition, remaining baseline damage tuning, armor and combat-table assumptions are provisional. " + ForeverRogueClassTalents.MutilateSourceUrl,
             "External Faerie Fire modifies live primary-target armor with its configured expiry/maintenance. Additional Blade Flurry targets retain their own armor and do not inherit that primary-target debuff.",
             "Control witnesses are synthetic susceptible-target scenarios, not certification of raid boss immunities. Non-trivial Remorseless targets are explicitly modeled as enemies within five levels. Full tank/healer workflows remain separate.",
@@ -325,6 +333,19 @@ public sealed class RogueSimRunner
                 r.CustomPriority.Distinct(StringComparer.OrdinalIgnoreCase).Count()!=r.CustomPriority.Count)
                 throw new ArgumentException("Custom Rogue priority must contain at most 64 distinct learned, weapon-eligible actions.");
             keys=r.CustomPriority.Select(x=>x.ToLowerInvariant());
+        }
+        else if (r.UseRaidRotation)
+        {
+            var builder = available.Contains("mutilate") ? "mutilate" :
+                available.Contains("hemorrhage") ? "hemorrhage" : "sinister-strike";
+            var priority = new List<string>();
+            if (r.StartInStealth || available.Contains("ghostly-strike")) priority.Add("garrote");
+            priority.AddRange(["preparation", "blade-flurry", "adrenaline-rush", "shank", "premeditation"]);
+            if (r.UseExposeArmor) priority.Add("expose-armor");
+            priority.AddRange(["slice-and-dice", "death-mark"]);
+            if (r.Talents.Rank("blood-splatter") > 0) priority.Add("rupture");
+            priority.AddRange(["cold-blood", "eviscerate", "ghostly-strike", builder]);
+            keys = priority.Where(available.Contains);
         }
         else
         {
@@ -430,12 +451,19 @@ public sealed class RogueSimRunner
         ];
     }
 
-    private sealed class RogueAutoAttackTimingProvider(ForeverRogueTuning t) : IAutoAttackTimingProvider
+    private sealed class RogueAutoAttackTimingProvider(ForeverRogueTuning t, bool raid) : IAutoAttackTimingProvider
     {
+        public RogueAutoAttackTimingProvider(ForeverRogueTuning t) : this(t, false) { }
         public AutoAttackTimingSnapshot Resolve(SimulationContext context, SimulationActorState actor,
             AutoAttackDefinition def)
         {
             var haste = Math.Max(0m, actor.Stats.Get("haste-percent"));
+            if (raid)
+            {
+                var buff = RogueCombatProcessor.RaidSwingHaste(actor, context.CurrentTimeSeconds, t);
+                return new AutoAttackTimingSnapshot { SwingIntervalSeconds =
+                    def.SwingIntervalSeconds / (1m + haste / 100m) / (1m + buff / 100m) };
+            }
             if (actor.ActiveAuras.Any(a => a.Definition.Key == "slice-and-dice" &&
                 a.IsActiveAt(context.CurrentTimeSeconds))) haste += t.SliceAndDiceHastePercent;
             if (actor.ActiveAuras.Any(a => a.Definition.Key == "blade-flurry" &&
@@ -455,15 +483,20 @@ public sealed class RogueSimRunner
             CombatEffectDeliveryType delivery)
         {
             if (effect.ResolutionType == CombatResolutionTypes.AlwaysHits) return CombatRollResult.Hit();
+            if (r.UseRaidRotation && ability.Key == "instant-poison")
+                return RoguePoisonProcessor.RollInstant(ctx, src, r, combat()?.DamageMultiplier(ability.Key, delivery, ctx, dest) ?? 1m);
             var hit = effect.WeaponHandKey == WeaponHandKeys.OffHand ? r.Tuning.OffHandHitPercent :
                 effect.ResolutionType == CombatResolutionTypes.Spell ? r.Tuning.MainHandHitPercent :
                     r.Tuning.MainHandHitPercent;
             hit = Math.Clamp(hit + r.Talents.Rank("precision") + src.Stats.Get("hit-chance-percent"), 0m, 100m);
+            var debuff = r.UseRaidRotation && ability.Key is "death-mark" or "expose-armor";
+            if (debuff && hit >= 100m && r.TargetDodgePercent == 0m && (r.IsBehindTarget || r.TargetParryPercent == 0m))
+                return CombatRollResult.Hit();
             if (effect.CanMiss && (decimal)ctx.Random.NextDouble() * 100m >= hit)
                 return CombatRollResult.Miss();
             // The encounter's frontal dodge/parry are explicit inputs, not
             // hidden in the hit percentage. Weapon Expertise reduces them.
-            if (delivery != CombatEffectDeliveryType.Periodic &&
+            if (!(r.UseRaidRotation && (ability.Key == "shank" || effect.Key == "mutilate-off")) && delivery != CombatEffectDeliveryType.Periodic &&
                 effect.ResolutionType == CombatResolutionTypes.Melee &&
                 dest.TeamKey != src.TeamKey)
             {
@@ -484,7 +517,8 @@ public sealed class RogueSimRunner
             var bonus = combat()?.DamageMultiplier(ability.Key, delivery, ctx, dest) ?? 1m;
             // Level 60 versus 63, skill 300 vs 315. White glances and
             // criticals share one roll. Specials never glance.
-            var white = r.UseClassWideTalents && ability.Key is "rogue-main-hand" or "rogue-off-hand";
+            var white = r.UseClassWideTalents && ability.Key is "rogue-main-hand" or "rogue-off-hand"
+                || r.UseRaidRotation && ability.Key == "hack-and-slash-extra";
             var roll = effect.CanCrit && !coldBlood ? (decimal)ctx.Random.NextDouble() * 100m : 100m;
             if (white && roll < 40m)
                 return CombatRollResult.Glancing(bonus * (.55m + .20m * (decimal)ctx.Random.NextDouble()));

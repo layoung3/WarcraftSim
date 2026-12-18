@@ -8,14 +8,15 @@ const post=(url,body)=>api(url,{method:'POST',headers:{'Content-Type':'applicati
 const clone=value=>JSON.parse(JSON.stringify(value));
 const pretty=value=>JSON.stringify(value,null,2);
 const option=(value,label)=>new Option(label,value);
-const specMap={rogue:['assassination','combat'],priest:['shadow'],druid:['balance','feral'],shaman:['elemental','enhancement'],mage:['arcane','fire','frost'],warlock:['affliction','demonology','destruction'],hunter:['marksmanship','survival','beast-mastery'],warrior:['arms','fury','protection']};
+const specMap={rogue:['assassination','combat','subtlety'],priest:['shadow'],druid:['balance','feral'],shaman:['elemental','enhancement'],mage:['arcane','fire','frost'],warlock:['affliction','demonology','destruction'],hunter:['marksmanship','survival','beast-mastery'],warrior:['arms','fury','protection']};
 const typedKey=(c,s)=>c==='priest'?'shadow':c==='druid'?s:c==='shaman'?s:c==='hunter'?({marksmanship:'marksmanship',survival:'survival','beast-mastery':'beastMastery'}[s]):c;
 const isRestrictedCaster=()=>['shaman','druid','priest','rogue'].includes($('classKey').value);
 const isFeral=()=>$('classKey').value==='druid'&&$('spec').value==='feral';
 const isRogue=()=>$('classKey').value==='rogue';
-const isCombatRogue=()=>isRogue()&&$('spec').value==='combat';
+const isRaidRogue=()=>isRogue()&&request?.useRaidRotation===true;
+const isCombatRogue=()=>isRogue()&&!isRaidRogue()&&$('spec').value==='combat';
 const isEnhancement=()=>$('classKey').value==='shaman'&&$('spec').value==='enhancement';
-const restrictedCasterName=()=>isRogue()?(isCombatRogue()?'Combat':'Assassination'):$('classKey').value==='priest'?'Shadow':$('classKey').value==='druid'?(isFeral()?'Feral':'Balance'):isEnhancement()?'Enhancement':'Elemental';
+const restrictedCasterName=()=>isRogue()?($('spec').value==='combat'?'Combat':$('spec').value==='subtlety'?'Subtlety':'Assassination'):$('classKey').value==='priest'?'Shadow':$('classKey').value==='druid'?(isFeral()?'Feral':'Balance'):isEnhancement()?'Enhancement':'Elemental';
 const slots=['head','neck','shoulder','back','chest','wrist','hands','waist','legs','feet','finger1','finger2','trinket1','trinket2','main-hand','off-hand','ranged'];
 const families=['bat','bear','bird-of-prey','boar','carrion-bird','cat','core-hound','crab','crocolisk','fox','gorilla','hyena','raptor','scorpid','spider','tallstrider','turtle','wind-serpent','wolf'];
 let classCapabilities=[],races=[],catalog=[],catalogAll=[],showCatalogAll=false,enchants=[],modifiers=[],talentCatalog=[],request=null,results=null,generation=0,activeSlot=null,pickerPage=1,pickerSelected=null,pickerTimer=null,pickerDetailsLoad=0,priorityRows=[],availableIconKeys=new Set(),presetLoadId=0,loadedClass=null,loadedSpec=null,buildDirty=false,pendingPreset=null,statsRefreshId=0,statsRefreshTimer=null,baselineCheckId=0,baselineAvailable=false,itemizedMode=true,pickerTab='items',pickerCompatible=null,pickerEnchantSelection={permanent:0,temporary:0};
@@ -61,11 +62,12 @@ function body(){
  if(c==='rogue'){
   Object.assign(r,readRogueSettings());
   // Adapt only the outgoing copy; historical saved tuning stays byte-equivalent.
-  r.tuning=SoloDpsAssumptions.legacyRogue.wireTuning(r.tuning);
+  if(r.useRaidRotation)r.modifiers=mods();
+  else r.tuning=SoloDpsAssumptions.legacyRogue.wireTuning(r.tuning);
  }
  if(enhancement){Object.assign(r,readEnhancementSettings());r.useWindfuryWeapon=r.mainHandImbue==='windfury';}
  const property=typedKey(c,s);
- if(itemizedMode)r.talents.ranks=Object.fromEntries(Object.entries(r.talents.ranks||{}).filter(([key])=>
+ if(itemizedMode&&!r.useRaidRotation)r.talents.ranks=Object.fromEntries(Object.entries(r.talents.ranks||{}).filter(([key])=>
    talentCatalog.some(t=>t.key===key&&t.modeled!==false)));
  return {classKey:c,specialization:s,itemizedTalentMode:itemizedMode,
   ...(itemizedMode?{itemizedTalentRanks:clone(request.talents.ranks||{})}:{}),[property]:r};
@@ -196,10 +198,11 @@ const rogueFixedSettings={useInstantPoison:true,bothWeaponsDaggers:true,mainHand
 const combatRogueFixedSettings={...rogueFixedSettings,bothWeaponsDaggers:false,mainHandWeaponType:'sword',offHandWeaponType:'sword'};
 const rogueSettingsFor=spec=>spec==='combat'?combatRogueFixedSettings:rogueFixedSettings;
 function validateRogueSettings(settings,tuningSchema,specialization='assassination'){
- const label=specialization==='combat'?'Combat':'Assassination';
- if(!['assassination','combat'].includes(specialization))throw Error('Unsupported canonical Rogue specialization.');
+ const raid=settings?.useRaidRotation===true;
+ const label=specialization==='subtlety'?'Subtlety':specialization==='combat'?'Combat':'Assassination';
+ if(!['assassination','combat'].includes(specialization)&&!(raid&&specialization==='subtlety'))throw Error('Unsupported canonical Rogue specialization.');
  if(!settings||typeof settings!=='object'||Array.isArray(settings))throw Error(label+' manual settings are required.');
- const allowed=[...rogueNumericKeys,...rogueBooleanKeys,...roguePoisonKeys,...Object.keys(rogueSettingsFor(specialization)),'tuning'];
+ const allowed=[...rogueNumericKeys,...rogueBooleanKeys,...roguePoisonKeys,...Object.keys(rogueSettingsFor(specialization)),'tuning',...(raid?['useRaidRotation']:[])];
  for(const key of Object.keys(settings))if(!allowed.includes(key))throw Error('Unsupported '+label+' setting: '+key);
  for(const key of rogueNumericKeys)if(typeof settings[key]!=='number'||!Number.isFinite(settings[key])||settings[key]<0)throw Error(label+' '+key+' must be a finite nonnegative number.');
  for(const key of rogueBooleanKeys)if(typeof settings[key]!=='boolean')throw Error(label+' '+key+' must be a boolean.');
@@ -223,6 +226,7 @@ function validateRogueSettings(settings,tuningSchema,specialization='assassinati
 }
 function readRogueSettings(){
  const settings={...rogueSettingsFor($('spec').value),tuning:clone(request.tuning)};
+ if(request.useRaidRotation)settings.useRaidRotation=true;
  for(const key of [...rogueNumericKeys,...rogueBooleanKeys,...roguePoisonKeys]){
   const input=$('rogue'+key[0].toUpperCase()+key.slice(1));
   settings[key]=rogueBooleanKeys.includes(key)?input.checked:rogueNumericKeys.includes(key)?(isCombatRogue()?readCombatNumber(input.id):Number(input.value)):input.value;
@@ -281,11 +285,20 @@ function capabilityNotesForDisplay(capability){
  // Preserve the historical class capability response; availability is scoped to
  // the selected preset here, while the separate Combat option remains visible.
  const legacy='Assassination only: partial historical provisional 38/0/0 allocation with 13 unspent; twelve source-backed talent keys, not optimized, a complete build or current-client certification. Combat and Subtlety are unavailable.';
- return notes.map(note=>note===legacy?'Selected Assassination preset: partial historical provisional 38/0/0 allocation with 13 unspent; twelve source-backed talent keys, not optimized, a complete build or current-client certification. Combat is available as a separate partial historical-provisional preset; Subtlety remains unavailable.':note);
+ return notes.map(note=>note===legacy?'Selected Assassination preset: partial historical provisional 38/0/0 allocation with 13 unspent; twelve source-backed talent keys, not optimized, a complete build or current-client certification. Combat is available as a separate partial historical-provisional preset; Subtlety uses its separate raid preset.':note);
 }
 function setRogueScope(){
- const combat=isCombatRogue();$('rogueSettingsTitle').textContent=(combat?'Combat':'Assassination')+' manual assumptions';$('roguePriorityTitle').textContent='Fixed '+(combat?'Combat':'Assassination')+' priority';
- $('rogueAssassinationScope').hidden=combat;$('rogueCombatScope').hidden=!combat;$('rogueCombatTalentScope').hidden=!combat;
+ const combat=isCombatRogue(),raid=isRaidRogue(),spec=$('spec').value;
+ const name=spec==='combat'?'Combat':spec==='subtlety'?'Subtlety':'Assassination';
+ $('rogueSettingsTitle').textContent=name+' manual assumptions';$('roguePriorityTitle').textContent=(raid?'Raid ':'Fixed ')+name+' priority';
+ $('rogueRaidScope').hidden=!raid;
+ if(raid)$('rogueRaidScope').textContent='Single target · dual '+(spec==='combat'?'swords':'daggers')+' · manual weapon damage and swing times. Use the Talents tab to reset your ranks.';
+ $('roguePresetPanel').hidden=!isRogue();
+ if(isRogue()){
+  $('roguePresetName').textContent={assassination:'Mutilate · 31/19/1',combat:'Sinister Strike · 16/35/0',subtlety:'Death Mark with Slice · 12/8/31'}[spec];
+  $('roguePresetStatus').textContent=raid?'Raid rotation active. You can edit the ranks below.':'Historical partial build active.';
+ }
+ $('rogueAssassinationScope').hidden=combat||raid;$('rogueCombatScope').hidden=!combat;$('rogueCombatTalentScope').hidden=!combat;
  if(combat){$('rogueCombatTalentLimitations').replaceChildren();for(const t of talentCatalog){const li=document.createElement('li');li.textContent=human(t.key)+': '+(t.simulationStatus||'partial')+'. '+(Array.isArray(t.knownLimitations)?t.knownLimitations.join(' '):t.knownLimitations||'');$('rogueCombatTalentLimitations').append(li);}}
 }
 const enhancementNumericKeys=['targetArmor','maximumHealth','weaponMinDamage','weaponMaxDamage','weaponSpeedSeconds','offHandWeaponMinDamage','offHandWeaponMaxDamage','offHandWeaponSpeedSeconds','incomingBossHitDamage','incomingBossSwingSeconds'];
@@ -334,21 +347,63 @@ async function initClass(){
  catch(error){if(token===generation){setBuildPreparing(false);throw error;}}
  finally{if(pendingClassCatalog?.work===catalogWork)pendingClassCatalog=null;}
 }
+async function fetchRogueRaid(spec){
+ const [initial,catalog]=await Promise.all([
+  api('/api/sim/rogue/defaults?spec='+encodeURIComponent(spec)+'&raid=true'),
+  api('/api/forever/shared/class-builds/rogue/catalog')
+ ]);
+ if(!initial.useRaidRotation||!initial.useClassWideTalents||initial.specialization!==spec||
+    Object.values(initial.talents.ranks).reduce((sum,n)=>sum+n,0)!==51)throw Error('Rogue raid preset unavailable.');
+ const talents=catalog.talents.map(t=>({...t,requiredEarlierPoints:(t.row-1)*5,
+  enginePrerequisiteKey:t.prerequisiteKey,enginePrerequisiteRank:t.prerequisiteRank,
+  simulationStatus:t.implementationStatus,knownLimitations:t.missingEffects,
+  historicalRankDescriptions:[t.implementedEffects.join(' ')]}));
+ return {initial,talents};
+}
+function activateRogueRaid({initial,talents}){
+ request=initial;talentCatalog=talents;
+ $('provisional').checked=initial.useProvisionalLevel60Baseline;
+ $('talentCoverage').textContent='WoWSims Forever raid build · all three Rogue trees. Check each talent for modeled effects and limitations.';
+ $('classCapabilityNotes').textContent='Single-target Rogue raid rotation with manual weapon assumptions and a provisional race baseline.';
+ $('rogueRotationEntries').textContent='Preview your raid priority to see the current order.';
+}
+async function applyRoguePreset(){
+ // A valid raid preset can replace a historical Combat draft even when its
+ // preview is blocked on baseline selection or invalid weapon assumptions.
+ const ready=()=>request&&loadedClass==='rogue'&&loadedSpec===$('spec').value&&
+  !buildPreparationPending&&!buildImportInFlight&&!simulationInFlight;
+ if(!ready())throw Error('Wait for the selected Rogue specialization to load.');
+ const owner=request,token=generation,spec=loadedSpec,previous=JSON.stringify(request.talents);
+ const raid=await fetchRogueRaid(spec);
+ await post('/api/sim/rogue/validate-raid',raid.initial);
+ if(!ready()||token!==generation||owner!==request||previous!==JSON.stringify(request.talents))return;
+ activateRogueRaid(raid);
+ restoreRogueSettings(roguePresetSettings(request));
+ $('duration').value=request.durationSeconds;$('targetHealth').value=request.targetMaximumHealth;
+ buildDirty=true;setRogueScope();renderTalents();renderMods();setBuildPreparing(false);
+ await checkBaseline();
+ if(token===generation)note('Rogue raid rotation active. Review weapon and target settings in Encounter.');
+}
+function roguePresetSettings(r){
+ return Object.fromEntries([...rogueNumericKeys,...rogueBooleanKeys,...roguePoisonKeys,...Object.keys(rogueFixedSettings),'tuning',
+  ...(r.useRaidRotation?['useRaidRotation']:[])].map(key=>[key,r[key]]));
+}
 async function loadPreset(token=generation){
  if(token!==generation)return;
  const c=$('classKey').value,s=$('spec').value,loadId=++presetLoadId;
  request=null;loadedClass=null;loadedSpec=null;$('run').disabled=true;note('Loading '+human(s)+' source-backed starting build…');
  try{
   const route=c==='priest'?'/api/sim/shadow-priest/defaults':c==='druid'?'/api/sim/balance-druid/defaults':c==='shaman'?'/api/sim/'+s+'-shaman/defaults':c==='hunter'?'/api/sim/'+s+'-hunter/defaults':'/api/sim/'+c+'/defaults?spec='+encodeURIComponent(s);
-  const initial=c==='druid'&&s==='feral'?feralDefaults():await api(route);
-  const preset=await api('/api/forever/talents/'+c+'/'+s+'/default-itemized');
+  const raid=c==='rogue'&&s==='subtlety'?await fetchRogueRaid(s):null;
+  const initial=raid?.initial??(c==='druid'&&s==='feral'?feralDefaults():await api(route));
+  const preset=raid?{ranks:initial.talents.ranks,totalRankedPoints:51}:await api('/api/forever/talents/'+c+'/'+s+'/default-itemized');
   if(token!==generation||loadId!==presetLoadId)return;
   request=initial;itemizedMode=true;if(isFeral()){cfg.equipment={items:[]};cfg.effects={buffs:[],consumables:[],targetDebuffs:[],targetDebuffMode:'maintained'};restoreFeralControls(initial);$('provisional').checked=false;invalidateFeralPreview();}
-  const talentData=await api('/api/forever/talents/'+c+'/'+s);
+  const talentData=raid||await api('/api/forever/talents/'+c+'/'+s);
   if(token!==generation||loadId!==presetLoadId)return;talentCatalog=talentData.talents;
-  await augmentItemizedCatalog();
+  if(raid)activateRogueRaid(raid);else await augmentItemizedCatalog();
   if(token!==generation||loadId!==presetLoadId)return;
-  if(!request.talents||!preset?.ranks||preset.totalRankedPoints!==(c==='rogue'?(s==='combat'?31:38):c==='priest'||c==='shaman'&&s==='enhancement'?36:c==='druid'?(s==='feral'?36:35):51)||
+  if(!request.talents||!preset?.ranks||!raid&&preset.totalRankedPoints!==(c==='rogue'?(s==='combat'?31:38):c==='priest'||c==='shaman'&&s==='enhancement'?36:c==='druid'?(s==='feral'?36:35):51)||
     Object.keys(preset.ranks).some(key=>!talentCatalog.some(t=>t.key===key)))
    throw Error('The source-backed ranked starting allocation does not match the known talent catalog.');
   request.talents.ranks=clone(preset.ranks);
@@ -360,15 +415,15 @@ async function loadPreset(token=generation){
   }
   if(['shaman','druid'].includes(c)&&s!=='feral'){if(s!=='enhancement')request.majorManaPotionCharges=0;request.combatItems.majorManaPotionCharges=0;}
   if(c==='shaman'&&s==='enhancement'){for(const key of Object.keys(request.combatItems))if(key.endsWith('Charges'))request.combatItems[key]=0;request.mainHandImbue=request.mainHandImbue??(request.useWindfuryWeapon?'windfury':'none');restoreEnhancementSettings(request);cfg.effects={buffs:[],consumables:[],targetDebuffs:[],targetDebuffMode:'maintained'};}
-  if(c==='rogue'){Object.assign(request,rogueSettingsFor(s));restoreRogueSettings(Object.fromEntries([...rogueNumericKeys,...rogueBooleanKeys,...roguePoisonKeys,...Object.keys(rogueFixedSettings),'tuning'].map(key=>[key,request[key]])));cfg.effects={buffs:[],consumables:[],targetDebuffs:[],targetDebuffMode:'maintained'};}
+  if(c==='rogue'){Object.assign(request,rogueSettingsFor(s));restoreRogueSettings(roguePresetSettings(request));cfg.effects={buffs:[],consumables:[],targetDebuffs:[],targetDebuffMode:'maintained'};}
   recalculateTalentTotals();
   await validateTalentSelection();
   if(token!==generation||loadId!==presetLoadId)return;
   $('seed').value=request.seed;$('duration').value=request.durationSeconds;$('targetHealth').value=request.targetMaximumHealth;
   $('timeline').checked=!!request.captureTimeline;
-  const capability=c==='rogue'||c==='druid'&&s==='feral'||c==='shaman'&&s==='enhancement'?await api('/api/forever/shared/capabilities/'+c+'?specialization='+s):classCapabilities.find(x=>x.classKey===c);
+  const capability=raid?{knownRestrictions:[$('classCapabilityNotes').textContent]}:c==='rogue'||c==='druid'&&s==='feral'||c==='shaman'&&s==='enhancement'?await api('/api/forever/shared/capabilities/'+c+'?specialization='+s):classCapabilities.find(x=>x.classKey===c);
   if(token!==generation||loadId!==presetLoadId)return;
-  if(!capability?.executesThroughCurrentUnifiedEndpoint)
+  if(!raid&&!capability?.executesThroughCurrentUnifiedEndpoint)
    throw Error('This class does not have a certified unified level-60 character adapter.');
   if(isFeral())feralCapabilityNotes=clone(capability.knownRestrictions||[]);
   if(isCombatRogue())combatCapabilityNotes=clone(capability.knownRestrictions||[]);
@@ -410,6 +465,7 @@ function recalculateTalentTotals(){
  if(isFeral()){talents.totalPoints=Object.values(ranks).reduce((a,b)=>a+b,0);talents.unspentPoints=51-talents.totalPoints;}
 }
 async function validateTalentSelection(){
+ if(request.useRaidRotation&&isRogue())return post('/api/sim/rogue/validate-raid',request);
  const endpoint='/api/forever/talents/'+$('classKey').value+'/'+$('spec').value;
  const selected=clone(request.talents),selectedCatalog=clone(talentCatalog),strict=itemizedMode;
  if(strict)await post(endpoint+'/validate-itemized',selected);
@@ -539,7 +595,7 @@ function renderTalents(){
    if((['warrior','mage','warlock','hunter'].includes($('classKey').value)) && t.sourceBuild){
     source.textContent='Forever '+t.sourceBuild+' · source-backed provisional';
    }
-   if(isFeral()){source.textContent=t.simulationStatus||'Historical provisional';node.title+='\n'+(Array.isArray(t.knownLimitations)?t.knownLimitations.join(' '):t.knownLimitations||'');}
+   if(isFeral()||isRaidRogue()){source.textContent=t.simulationStatus||'Historical provisional';node.title+='\n'+(Array.isArray(t.knownLimitations)?t.knownLimitations.join(' '):t.knownLimitations||'');}
    node.append(face,label,source);
    if(['warrior','mage','warlock','hunter'].includes($('classKey').value)){
     attachSourceIndicators(node,t);
@@ -638,7 +694,7 @@ function renderTalents(){
    if(!choices.length){const hint=document.createElement('p');hint.className='empty-hint';hint.textContent='No combat-connected talents are exposed here by the selected runner. Other class-tree options cannot yet be safely allocated.';section.append(hint);}
    root.append(section);
  }
- if(isCombatRogue())setRogueScope();
+ if(isRogue())setRogueScope();
  if(isFeral()){$('feralTalentLimitations').replaceChildren();for(const t of talentCatalog.filter(t=>t.simulationStatus)){const li=document.createElement('li');li.textContent=human(t.key)+': '+t.simulationStatus+'. '+(Array.isArray(t.knownLimitations)?t.knownLimitations.join(' '):t.knownLimitations||'');$('feralTalentLimitations').append(li);}$('feralFurorRank').value=String(ranks.furor||0);$('feralFurorRank').onchange=()=>{const t=talentCatalog.find(x=>x.key==='furor');setRank(t,Number($('feralFurorRank').value)-Number(ranks.furor||0));};}
  showTalentSummary();
 }
@@ -1384,7 +1440,10 @@ async function preview(refreshToken){
   character.talents={selections:Object.entries(request.talents.ranks)
    .filter(([,rank])=>rank>0).map(([talentKey,rank])=>({talentKey,rank}))};
  }
- const response=isRestrictedCaster()?await post('/api/forever/character/preview-'+typedKey($('classKey').value,$('spec').value),body()[typedKey($('classKey').value,$('spec').value)]):await post('/api/forever/character/generate-level60',{
+ const key=typedKey(previewClass,previewSpec),typed=isRestrictedCaster()?body()[key]:null;
+ const response=key==='rogue'&&typed?.useRaidRotation
+  ?(await post('/api/sim/rogue/validate-raid',typed)).preview
+  :typed?await post('/api/forever/character/preview-'+key,typed):await post('/api/forever/character/generate-level60',{
   character,modifiers:mods(),useReviewedBaseline:!validMode(),useProvisionalBaseline:validMode()
  });
  if(token!==statsRefreshId||previewGeneration!==generation||previewClass!==$('classKey').value||previewSpec!==$('spec').value||previewRace!==$('race').value||previewProvisional!==$('provisional').checked)return response;
@@ -1412,6 +1471,9 @@ async function preview(refreshToken){
  $('statStatus').textContent='Up to date';
  return response;
 }
+async function runRogueRaid(b){
+ return {classKey:b.classKey,specialization:b.specialization,level:60,sim:await post('/api/sim/rogue/run',b.rogue)};
+}
 async function simulate(){
  const b=body(),build=clone(saveConfig()),runGeneration=generation,runTalents=clone(request.talents||{}),runCatalog=clone(talentCatalog),runItemizedMode=itemizedMode;
  const ensureUnchanged=()=>{if(runGeneration!==generation||JSON.stringify(body())!==JSON.stringify(b)||JSON.stringify(saveConfig())!==JSON.stringify(build))throw Error('Build changed while simulation was pending; no mismatched report was published. Run again with the selected build.');};
@@ -1428,7 +1490,7 @@ async function simulate(){
  const batch=iterations>1?await post('/api/forever/shared/simulate-iterations',{
   configuration:b,iterations
  }):null;
- const response=batch?batch.representative:await post('/api/forever/character/simulate-level60',b);
+ const response=batch?batch.representative:b.rogue?.useRaidRotation?await runRogueRaid(b):await post('/api/forever/character/simulate-level60',b);
  ensureUnchanged();
  const data=response.sim||{};
  results={
@@ -1442,7 +1504,7 @@ async function simulate(){
    selected:runCatalog.filter(t=>Number(runTalents?.ranks?.[t.key]||0)>0)
     .map(t=>({key:t.key,name:t.name,tree:t.tree,rank:runTalents.ranks[t.key],
       maxRank:t.maxRank,row:t.row,column:t.column,modeled:t.modeled!==false,
-      ...(b.specialization==='feral'||b.classKey==='rogue'&&b.specialization==='combat'?{simulationStatus:t.simulationStatus||null,dataConfidence:t.dataConfidence||null,knownLimitations:clone(t.knownLimitations||null)}:{}),
+      ...(b.specialization==='feral'||b.classKey==='rogue'&&b.specialization==='combat'&&!b.rogue?.useRaidRotation?{simulationStatus:t.simulationStatus||null,dataConfidence:t.dataConfidence||null,knownLimitations:clone(t.knownLimitations||null)}:{}),
       provenance:t.visualSourceStatus||t.sourceStatus||t.iconStatus||'unresolved',
       sourceCommit:t.visualSourceCommit||null,sourceUrl:t.visualSourceUrl||null,
       historicalValidationSourceStatus:t.historicalValidationSourceStatus||null,
@@ -1453,10 +1515,10 @@ async function simulate(){
   },
   validatedLoadout:clone(gearValidation),
 
-  resolvedCharacter:clone(b.specialization==='feral'?response.preparation:b.classKey==='rogue'&&b.specialization==='combat'?response.preparation.preview:resolved),
+  resolvedCharacter:clone(b.specialization==='feral'?response.preparation:b.classKey==='rogue'&&b.specialization==='combat'&&!b.rogue?.useRaidRotation?response.preparation.preview:resolved),
   baselineProvenance:clone(response.baseline||resolved.baseline||null),
   ...(b.specialization==='feral'?{feralPreparation:clone(response.preparation),inputTiming:clone(response.inputTiming),capabilityNotes:clone(feralCapabilityNotes)}:{}),
-  ...(b.classKey==='rogue'&&b.specialization==='combat'?{combatPreparation:clone(response.preparation),inputTiming:clone(response.inputTiming),capabilityNotes:clone(combatCapabilityNotes)}:{}),
+  ...(b.classKey==='rogue'&&b.specialization==='combat'&&!b.rogue?.useRaidRotation?{combatPreparation:clone(response.preparation),inputTiming:clone(response.inputTiming),capabilityNotes:clone(combatCapabilityNotes)}:{}),
   combatSummary:{
     dps:data.dps??null,damageDone:data.damageDone??null,
     ownerDamage:data.hunterDamage??data.warlockDamage??(['mage','shaman','druid','priest','rogue'].includes(b.classKey)?data.damageDone:null),petDamage:data.petDamage??(['mage','rogue'].includes(b.classKey)?0:null),hawkDamage:data.hawkDamage??null,
@@ -1467,10 +1529,10 @@ async function simulate(){
     maximumHealth:data.maximumHealth??null,endingHealth:data.endingHealth??null,
     maximumEnergy:data.maximumEnergy??null,startingEnergy:data.run?.summary?.actorSummaries?.rogue?.startingResources?.energy??null,endingEnergy:data.endingEnergy??null,
     targetSemantics:b.specialization==='feral'?{level:63,mitigation:'physical-armor-bleeds-unmitigated',targetArmor:b.feral.targetArmor,targetCount:1,initialHealthPercent:100}:b.classKey==='rogue'?{level:63,mitigation:'physical-armor-nature-unmitigated',targetArmor:b.rogue.targetArmor,targetDodgePercent:b.rogue.targetDodgePercent,targetParryPercent:b.rogue.targetParryPercent,targetCount:1,initialHealthPercent:100}:b.classKey==='shaman'&&b.specialization==='enhancement'?{level:63,mitigation:'physical-armor-nature-unmitigated',targetArmor:b.enhancement.targetArmor,targetCount:1,initialHealthPercent:100}:['shaman','druid','priest'].includes(b.classKey)?{level:63,mitigation:'unmitigated',targetCount:b.classKey==='shaman'?b.elemental.targetCount:b.classKey==='druid'?1+b.balance.additionalTargets:1,initialHealthPercent:b.classKey==='priest'?b.shadow.targetInitialHealthPercent:100}:null,
-    ...(b.classKey==='rogue'&&b.specialization==='combat'?{attackPower:response.preparation.preview.attackPower,configuredRotation:clone(response.preparation.preview.rotation),inputTiming:clone(response.inputTiming)}:{}),
+    ...(b.classKey==='rogue'&&b.specialization==='combat'&&!b.rogue?.useRaidRotation?{attackPower:response.preparation.preview.attackPower,configuredRotation:clone(response.preparation.preview.rotation),inputTiming:clone(response.inputTiming)}:{}),
     ...(b.specialization==='feral'?feralCombatSummary(response):{})
   },
-  warnings:[...clone(metadata.notes||[]),...clone(response.talentModelingNotes||[]),...clone(data.modelingNotes||[]),...clone(response.preparation?.modelingNotes||[]),...clone(response.preparation?.preview?.modelingNotes||[]),...(response.specialization==='feral'?clone(feralCapabilityNotes):[]),...(response.classKey==='rogue'&&response.specialization==='combat'?clone(combatCapabilityNotes):[]),...(response.inputTiming?.note?[response.inputTiming.note]:[]),
+  warnings:[...clone(metadata.notes||[]),...clone(response.talentModelingNotes||[]),...clone(data.modelingNotes||[]),...clone(response.preparation?.modelingNotes||[]),...clone(response.preparation?.preview?.modelingNotes||[]),...(response.specialization==='feral'?clone(feralCapabilityNotes):[]),...(response.classKey==='rogue'&&response.specialization==='combat'&&!b.rogue?.useRaidRotation?clone(combatCapabilityNotes):[]),...(response.inputTiming?.note?[response.inputTiming.note]:[]),
     ...runCatalog.filter(t=>Number(runTalents?.ranks?.[t.key]||0)>0).flatMap(t=>t.knownLimitations||[]),
     ...runCatalog.filter(t=>t.modeled===false&&Number(runTalents?.ranks?.[t.key]||0)>0)
       .map(t=>'Unmodeled talent '+t.key+' spends points but has no executable combat effect ('+
@@ -1524,7 +1586,7 @@ async function simulate(){
  }finally{$('run').disabled=false;}
 }
 function replaySignature(result){
- if(result?.classKey==='rogue'&&result?.specialization==='combat')return SoloDpsCombatIdentity.signature(result);
+ if(result?.classKey==='rogue'&&result?.specialization==='combat'&&result.preparation)return SoloDpsCombatIdentity.signature(result);
  if(result?.specialization==='feral')return feralReplaySignature(result);
  const sim=result?.sim||{},r=sim.run||{};
  // Reuse the established Rogue refund acceptance projection: only fresh
@@ -1554,10 +1616,11 @@ async function replayLastResult(){
   note('Repeated seeded distribution matched every sample and representative seed.');
   return;
  }
- const repeated=await post('/api/forever/character/simulate-level60',results.originalSimulationRequest);
+ const original=results.originalSimulationRequest;
+ const repeated=original.rogue?.useRaidRotation?await runRogueRaid(original):await post('/api/forever/character/simulate-level60',original);
  if(replaySignature(repeated)!==replaySignature(results.rawServerResponse))
   throw Error('Replay differs from saved seed/configuration. Preserve both reports for investigation.');
- note(results.originalSimulationRequest.classKey==='rogue'&&results.originalSimulationRequest.specialization==='combat'?'Deterministic Combat replay matched every parsed response field, preparation, timing and ordered event with generated identity relationships preserved.':results.originalSimulationRequest.specialization==='feral'?'Deterministic Feral replay matched the complete preparation, timing, metrics and ordered events (generated IDs normalized).':'Deterministic replay matched damage, DPS, ability summary, pets and consumables.');
+ note(results.originalSimulationRequest.classKey==='rogue'&&results.originalSimulationRequest.specialization==='combat'&&!results.originalSimulationRequest.rogue?.useRaidRotation?'Deterministic Combat replay matched every parsed response field, preparation, timing and ordered event with generated identity relationships preserved.':results.originalSimulationRequest.specialization==='feral'?'Deterministic Feral replay matched the complete preparation, timing, metrics and ordered events (generated IDs normalized).':'Deterministic replay matched damage, DPS, ability summary, pets and consumables.');
 }
 // [request field, label, optional required talent, optional starting spec]
 const magePriorityOptions=[
@@ -1615,6 +1678,11 @@ async function applyConfig(data){
  if(![...$('race').options].some(x=>x.value===data.race))throw Error('Race is not eligible for this class.');
  $('race').value=data.race;$('provisional').checked=!!data.provisional;
  if(data.classKey==='shaman'&&data.specialization==='enhancement'){Object.assign(request,clone(data.encounter.enhancement));restoreEnhancementSettings(request);}
+ if(data.classKey==='rogue'&&data.encounter.rogue.useRaidRotation&&!isRaidRogue()){
+  activateRogueRaid(await fetchRogueRaid(data.specialization));
+  $('provisional').checked=data.provisional;
+  setRogueScope();
+ }
  if(data.classKey==='rogue'){validateRogueSettings(data.encounter.rogue,request.tuning,data.specialization);restoreRogueSettings(data.encounter.rogue,data.specialization);Object.assign(request,clone(data.encounter.rogue));}
  if(data.classKey==='priest'){$('shadowTargetInitialHealth').value=data.encounter?.shadowTargetInitialHealth??100;$('shadowPriestHealth').value=data.encounter?.shadowPriestHealth??3500;}
  cfg.equipment=clone(data.gear||{items:[]});
@@ -1717,7 +1785,7 @@ async function applyConfig(data){
    if(!['shaman','druid','priest'].includes(data.classKey))submitted[importedKey].priorityConditions=[];
    await post('/api/forever/rotation/preview',submitted);
  }
- if(data.classKey==='rogue')await post('/api/forever/character/preview-rogue',body().rogue);
+ if(data.classKey==='rogue')await post(isRaidRogue()?'/api/sim/rogue/validate-raid':'/api/forever/character/preview-rogue',body().rogue);
  if(data.classKey==='shaman'&&data.specialization==='enhancement')await post('/api/forever/character/preview-enhancement',body().enhancement);
  await validateGear();
  renderGear();renderMods();renderTalents();renderPriorityConditions();updateIdentity();buildDirty=false;await checkBaseline();queueStatRefresh();
@@ -2897,6 +2965,7 @@ loadPreset=async function(token=generation){
   const coverage=await api('/api/forever/talents/source-coverage');
   if(token!==generation||!request)return;
   const cls=$('classKey').value;
+  if(cls==='rogue'&&request.useRaidRotation)return;
   if(['shaman','druid','priest','rogue'].includes(cls)){
    const admitted=talentCatalog.filter(t=>t.historicalValidationSourceStatus);
    const trees=cls==='rogue'?['assassination','combat','subtlety']:cls==='priest'?['discipline','holy','shadow']:cls==='druid'?['balance','feral','restoration']:['elemental','enhancement','restoration'];
@@ -3452,10 +3521,10 @@ function validateRestrictedCasterImport(data){
  if(Number(enc.majorManaPotionCharges||0)!==0||enc.useMajorManaPotion)throw Error('Use the explicit shared combat-item selection for prepared caster potions.');
 }
 function validateRogueImport(data){
- const label=data.specialization==='combat'?'Combat':'Assassination';
+ const label=data.specialization==='subtlety'?'Subtlety':data.specialization==='combat'?'Combat':'Assassination';
  const top=['schema','version','itemizedMode','classKey','specialization','race','provisional','gear','modifiers','preparedCombatConsumables','racialActive','encounter','talents'];
  for(const key of Object.keys(data))if(!top.includes(key))throw Error('Unsupported '+label+' build field: '+key);
- if(!['assassination','combat'].includes(data.specialization)||data.itemizedMode!==true)throw Error('Only strict itemized Assassination or Combat is available.');
+ if(!['assassination','combat'].includes(data.specialization)&&!(data.specialization==='subtlety'&&data.encounter?.rogue?.useRaidRotation===true)||data.itemizedMode!==true)throw Error('Choose a supported itemized Rogue build.');
  if(!data.gear||!Array.isArray(data.gear.items)||data.gear.items.length||Object.keys(data.gear).some(key=>key!=='items'))throw Error(label+' catalog equipment and enchants are unavailable.');
  if(typeof data.provisional!=='boolean'||typeof data.race!=='string'||!data.race.trim())throw Error(label+' baseline mode and race must be explicit.');
  const talents=data.talents,fields=['assassinationPointsSpent','combatPointsSpent','subtletyPointsSpent','ranks'];
@@ -3515,7 +3584,7 @@ function setRestrictedPanels(){
 const beforeElementalImport=applyConfig;
 applyConfig=async function(data){
  validateRestrictedCasterImport(data);
- if(data.classKey==='warrior'||isFeral()||data.classKey==='druid'&&data.specialization==='feral'||isCombatRogue()||data.classKey==='rogue'&&data.specialization==='combat'){
+ if(data.classKey==='warrior'||isFeral()||data.classKey==='druid'&&data.specialization==='feral'||isCombatRogue()||request?.useRaidRotation&&isRogue()||data.classKey==='rogue'&&(data.specialization==='combat'||data.encounter?.rogue?.useRaidRotation)){
   const draft=importDraftBeforeLock||(request&&loadedClass?captureBuildDraft():null);
   try{return data.classKey==='druid'&&data.specialization==='feral'?await applyFeralConfig(data):await beforeElementalImport(data);}
   catch(error){if(draft)await restoreBuildDraft(draft);throw error;}
@@ -3529,7 +3598,7 @@ applyConfig=async function(data){
    const ids=[...rogueNumericKeys,...rogueBooleanKeys,...roguePoisonKeys,...rogueWeaponTuningKeys].map(key=>'rogue'+key[0].toUpperCase()+key.slice(1)).concat(['duration','seed','iterations','targetHealth','timeline','provisional']);
    rogueDraft={request:clone(request),controls:ids.map(id=>({id,value:$(id).value,checked:$(id).checked}))};
    try{
-    restoreRogueSettings(Object.fromEntries([...rogueNumericKeys,...rogueBooleanKeys,...roguePoisonKeys,...Object.keys(rogueFixedSettings),'tuning'].map(key=>[key,request[key]])));
+    restoreRogueSettings(roguePresetSettings(request));
     previous=clone(saveConfig());previous.provisional=true;
     previous.encounter.duration=String(request.durationSeconds);previous.encounter.seed=String(request.seed);previous.encounter.iterations='1';previous.encounter.targetHealth=String(request.targetMaximumHealth);previous.encounter.timeline=!!request.captureTimeline;
    }finally{for(const control of rogueDraft.controls){$(control.id).value=control.value;$(control.id).checked=control.checked;}}
@@ -3629,6 +3698,7 @@ function requirePreparedBuild(){
 function announcePreparedPreset(){
  const c=$('classKey').value,s=$('spec').value;
  if(isFeral()){note('Partial historical-provisional Feral 0/31/5: 36 allocated, 15 unspent. Enter manual pre-talent Cat AP in Encounter and explicitly select Historical baseline.');return;}
+ if(isRaidRogue()){note('Rogue raid build loaded with 51 points. Edit your allocation in Talents.');return;}
  if(c==='warrior'){
   note(s==='protection'?'Protection needs explicit setup in Encounter: enable tank mode, incoming boss attacks and the labelled manual shield / one-handed weapon assumptions. Allocate talents, including Shield Slam, in Talents.':'Warrior loaded with an empty tree. Open Talents for a 51-point raid build or allocate your own ranks.');
   return;
@@ -3655,11 +3725,12 @@ loadPreset=async function(token){
   if(!buildImportInFlight&&request&&loadedClass===$('classKey').value&&loadedSpec===$('spec').value){announcePreparedPreset();queueStatRefresh();}
  }}
 };
+$('applyRoguePreset').addEventListener('click',safe(applyRoguePreset));
 $('roguePreviewRotation').addEventListener('click',async()=>{
  try{
   if(isCombatRogue()){await previewCombatRogue();return;}
   const submitted=body(),identity=JSON.stringify(submitted),token=generation;
-  const preview=await post('/api/forever/rotation/preview',submitted);
+  const preview=isRaidRogue()?(await post('/api/sim/rogue/validate-raid',submitted.rogue)).preview.rotation:await post('/api/forever/rotation/preview',submitted);
   if(token!==generation||!isRogue()||identity!==JSON.stringify(body()))return;
   $('rogueRotationEntries').textContent=preview.entries.map(x=>human(x.abilityKey)).join(' > ');
  }catch(error){note(error.message);}
@@ -3708,7 +3779,7 @@ const beforePreparedImport=applyConfig;
 applyConfig=async function(data){
  if(buildPreparationPending||buildImportInFlight)throw Error('Wait for the current build to finish loading before importing.');
  validateImportedModifierDuplicates(data);
- importDraftBeforeLock=(data?.classKey==='warrior'||isFeral()||data?.classKey==='druid'&&data?.specialization==='feral'||isCombatRogue()||data?.classKey==='rogue'&&data?.specialization==='combat')&&request&&loadedClass?captureBuildDraft():null;
+ importDraftBeforeLock=(data?.classKey==='warrior'||isFeral()||data?.classKey==='druid'&&data?.specialization==='feral'||isCombatRogue()||request?.useRaidRotation&&isRogue()||data?.classKey==='rogue'&&(data.specialization==='combat'||data.encounter?.rogue?.useRaidRotation))&&request&&loadedClass?captureBuildDraft():null;
  buildImportInFlight=true;setBuildPreparing(false);
  try{return await beforePreparedImport(data);}
  finally{importDraftBeforeLock=null;buildImportInFlight=false;setBuildPreparing(false);if(isCombatRogue()? !combatPreviewMatches():!isFeral()||!feralPreviewMatches())queueStatRefresh();}

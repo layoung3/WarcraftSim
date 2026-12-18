@@ -44,7 +44,7 @@ function fixture(width,specialization){
  const find=id=>query(root,'#'+id)[0];const document={querySelectorAll:s=>query(root,s),querySelector:s=>query(root,s)[0]||null,createElement:tag=>element(tag)};
  document.querySelector('.topbar').getBoundingClientRect=()=>({bottom:header});
  find('classKey').value='rogue';find('spec').value=specialization;
- const context={document,$:find,isRogue:()=>true,isFeral:()=>false,isEnhancement:()=>false,isCombatRogue:()=>find('spec').value==='combat',talentCatalog:[],human:s=>s,
+ const context={document,$:find,isRogue:()=>true,isRaidRogue:()=>false,isFeral:()=>false,isEnhancement:()=>false,isCombatRogue:()=>find('spec').value==='combat',talentCatalog:[],human:s=>s,
   window:{innerWidth:width,innerHeight:height,get scrollY(){return scrollY;},scrollTo:position=>{scrollY=Math.max(0,position.top);}},requestAnimationFrame:resolve=>resolve()};vm.createContext(context);
  const displayStart=ui.indexOf('function capabilityNotesForDisplay(');if(displayStart>=0)vm.runInContext(ui.slice(displayStart,ui.indexOf('function setRogueScope(){')),context);
  const scope=ui.slice(ui.indexOf('function setRogueScope(){'),ui.indexOf('const enhancementNumericKeys='));assert.ok(scope.startsWith('function setRogueScope(){'));
@@ -93,7 +93,7 @@ async function run(){
  const capabilitySource=fs.readFileSync('WarcraftSim.Api/Simulation/ForeverClassSimulationCapabilities.cs','utf8').split('new("rogue",')[1].split('new("priest",')[0];
  const strings=[...capabilitySource.matchAll(/"(?:[^"\\]|\\.)*"/g)].map(x=>JSON.parse(x[0])),notes=strings.slice(strings.findIndex(x=>x.startsWith('Assassination only:')));assert.equal(notes.length,6);
  const display=ui.match(/  \$\('classCapabilityNotes'\)\.textContent=[\s\S]*?;/)?.[0];assert.ok(display,'Actual capability display assignment');
- const expectedFirst=notes[0].replace('Assassination only:','Selected Assassination preset:').replace('Combat and Subtlety are unavailable.','Combat is available as a separate partial historical-provisional preset; Subtlety remains unavailable.');
+ const expectedFirst=notes[0].replace('Assassination only:','Selected Assassination preset:').replace('Combat and Subtlety are unavailable.','Combat is available as a separate partial historical-provisional preset; Subtlety uses its separate raid preset.');
  const feral=fs.readFileSync('tools/solo-dps-feral-browser.test.cjs','utf8');for(const browser of [rogue,combat,feral])assert.match(browser,/require\(['"]\.\/solo-dps-rogue-capture\.cjs['"]\)/,'All three consumers keep the same strict capture helper');assert.ok(!feral.includes('#rogueSettings'),'Feral captures do not depend on changed Rogue scope ancestry');
  const selected=rogue.match(/captureRegion\('rogue-source-notes-mobile','([^']+)'\)/);assert.ok(selected,'Actual Assassination mobile source capture must be present');const selector=selected[1];
  for(const width of [1440,390]){

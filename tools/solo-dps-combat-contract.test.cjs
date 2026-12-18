@@ -19,7 +19,7 @@ function environment(){
  return {c,elements};
 }
 if(require.main===module)(async()=>{
- const {c,elements}=environment();assert.deepEqual(plain(vm.runInContext('specMap.rogue',c)),['assassination','combat']);
+ const {c,elements}=environment();assert.deepEqual(plain(vm.runInContext('specMap.rogue',c)),['assassination','combat','subtlety']);
  const before=plain(c.request),saved=plain(c.saveConfig()),built=plain(c.body());assert.deepEqual(saved.encounter.rogue,settings);assert.deepEqual(built.rogue.tuning,{...tuning,classWideMutilateBonusDamagePerHand:null});assert.deepEqual(built.itemizedTalentRanks,ranks);assert.deepEqual(built.rogue.talents.ranks,ranks);assert.deepEqual(c.request,before);
  assert.equal(built.rogue.character.specializationKey,'combat');assert.equal(built.rogue.mainHandWeaponType,'sword');assert.equal(built.rogue.bothWeaponsDaggers,false);
  for(const key of ['externalModifiers','rotationPolicy','customPriority','priorityConditions','soloEncounter','combatItems','useRacialActive'])assert.equal(Object.hasOwn(built.rogue,key),false,key);

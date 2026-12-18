@@ -11,6 +11,8 @@ public sealed class RogueSimRequest
 {
     // Opt-in current allocation/rules. False preserves exported legacy behavior.
     public bool UseClassWideTalents { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool UseRaidRotation { get; set; }
     public List<string>? CustomPriority { get; set; }
     public ForeverExternalModifierSelection Modifiers { get; set; } = new();
     public CombatUseItemsOptions CombatItems { get; set; } = new();

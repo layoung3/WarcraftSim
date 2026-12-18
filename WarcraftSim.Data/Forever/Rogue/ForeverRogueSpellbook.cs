@@ -12,6 +12,10 @@ public static class ForeverRogueSpellbook
     public static decimal EviscerateBase(ForeverRogueTuning tuning, decimal ap, int points) =>
         107m + points * ((tuning.ClassWideEviscerateDamagePerPoint ?? 168m) + .029m * 1.113m * ap);
 
+    // Rupture VI (11275). The AP share stops growing at three points (EV-0086).
+    public static decimal RuptureTick(decimal ap, int points) =>
+        41m + 5.58m * points + ap * .01m * Math.Min(points, 3) * 1.175m;
+
     public static IReadOnlyList<AbilityDefinition> Create(string spec, ForeverRogueTalentBuild talents,
         ForeverRogueTuning t, decimal attackPower, bool bothDaggers, bool behindTarget = true)
         // Compatibility callers have no independent hand identity. Preserve their
@@ -20,8 +24,11 @@ public static class ForeverRogueSpellbook
             mainHandIsDagger: bothDaggers);
 
     public static IReadOnlyList<AbilityDefinition> Create(string spec, ForeverRogueTalentBuild talents,
-        ForeverRogueTuning t, decimal attackPower, bool bothDaggers, bool behindTarget, bool mainHandIsDagger, bool useClassWideTalents = false)
+        ForeverRogueTuning t, decimal attackPower, bool bothDaggers, bool behindTarget, bool mainHandIsDagger,
+        bool useClassWideTalents = false, bool raid = false)
     {
+        if (raid && !useClassWideTalents)
+            throw new ArgumentException("Raid rotations require class-wide Rogue talents.");
         if (useClassWideTalents) ForeverRogueClassTalents.Validate(talents);
         else talents.Validate(60, spec);
         t.Validate();
@@ -76,13 +83,15 @@ public static class ForeverRogueSpellbook
                     ? EviscerateBase(t, 0, 1) * (1m + improvedEviscerate) * (1m + aggression)
                     : t.EviscerateDamagePerPoint * (1m + improvedEviscerate + aggression)))
         };
+        // Raid ticks use the stored combo point count and current AP in RogueCombatProcessor.
+        var ruptureBase = raid ? 1m : t.RuptureTickDamagePerPoint;
         var rupture = spell("rupture", "Rupture", 25m, new AbilityEffectDefinition
         {
             Key = "rupture-tick", EffectType = AbilityEffectTypes.PeriodicDamage,
             TargetType = AbilityTargetTypes.Enemy, ResolutionType = CombatResolutionTypes.Melee,
             SchoolKey = "physical", AuraKey = "rupture", CanMiss = true, CanCrit = true,
             DurationSeconds = 8m, TickIntervalSeconds = 2m, IncludeExpirationBoundaryTick = true,
-            MinimumValue = t.RuptureTickDamagePerPoint, MaximumValue = t.RuptureTickDamagePerPoint
+            MinimumValue = ruptureBase, MaximumValue = ruptureBase
         });
         // CP143: Stealth is an engine-enforced source aura, not a free opener flag.
         var ambush = spell("ambush", "Ambush", 60m,
@@ -106,6 +115,12 @@ public static class ForeverRogueSpellbook
             MinimumValue = garroteTick * (1m + opportunity),
             MaximumValue = garroteTick * (1m + opportunity)
         });
+        if (raid)
+        {
+            // Garrote VI (11290) follows the 71309 tick increase (EV-0086).
+            garrote.Effects[0].ScalingStatKey = "attack-power";
+            garrote.Effects[0].ScalingCoefficient = .0291m * 1.185m * (1m + opportunity);
+        }
         if (behindTarget || talents.Rank("dirty-deeds") > 0)
         {
             if (useClassWideTalents)
@@ -164,7 +179,7 @@ public static class ForeverRogueSpellbook
                     AuraKey = "premeditation-mark", DurationSeconds = 20m,
                     TargetType = AbilityTargetTypes.Self, ResolutionType = CombatResolutionTypes.AlwaysHits,
                     CanMiss = false, CanCrit = false });
-            premed.RequiredSourceAuraKeys.Add("rogue-stealth");
+            if (!raid) premed.RequiredSourceAuraKeys.Add("rogue-stealth");
             premed.CooldownSeconds = 120m; premed.IsOffGlobalCooldown = true;
             outList.Add(premed);
         }
@@ -212,9 +227,19 @@ public static class ForeverRogueSpellbook
                 hit("mutilate-off", ((useClassWideTalents ? 1m : .75m) * oh + mutilateBonus * (useClassWideTalents ? 2m * offMultiplier : 1m)) *
                     (1m + opportunity), WeaponHandKeys.OffHand)));
         if (outList.FirstOrDefault(a => a.Key == "mutilate") is { } mutilate)
+        {
+            if (raid)
+            {
+                // One initial avoidance roll gates both independently critting strikes.
+                var offHand = mutilate.Effects[1];
+                offHand.DependsOnEffectKey = "mutilate-main";
+                offHand.DependencyCondition = EffectDependencyConditions.Landed;
+                offHand.CanMiss = false;
+            }
             foreach (var effect in mutilate.Effects)
                 effect.BonusCriticalChancePercent =
                     talents.Rank("puncturing-wounds") * t.PuncturingWoundsMutilateCritPerRank;
+        }
         if (!useClassWideTalents && talents.Rank("venom") > 0)
             outList.Add(spell("venom", "Venom", 25m, new AbilityEffectDefinition
             {
@@ -238,7 +263,7 @@ public static class ForeverRogueSpellbook
                     ResolutionType = CombatResolutionTypes.AlwaysHits,
                     DurationSeconds = t.AdrenalineRushDurationSeconds, CanMiss = false, CanCrit = false });
             rush.CooldownSeconds = 300m;
-            rush.IsOffGlobalCooldown = true;
+            rush.IsOffGlobalCooldown = !raid;
             outList.Add(rush);
         }
         if (talents.Rank("blade-flurry") > 0)
@@ -290,7 +315,7 @@ public static class ForeverRogueSpellbook
         {
             var prep = utility("preparation", 0m, 600m,
                 "rogue-preparation-activated", 1m, self: true);
-            prep.IsOffGlobalCooldown = true;
+            prep.IsOffGlobalCooldown = !raid;
             outList.Add(prep);
         }
         var sap = utility("sap", useClassWideTalents ? 65m * (1m - .25m * talents.Rank("dirty-tricks")) : Math.Max(0m, 65m - talents.Rank("dirty-tricks") * 10m),
@@ -305,7 +330,15 @@ public static class ForeverRogueSpellbook
             shank.CooldownSeconds=10m-.4m*talents.Rank("flash-of-steel");
             outList.Add(shank);
             if(talents.Rank("death-mark")>0)
-                outList.Add(utility("death-mark",25m,10m,"rogue-death-mark",6m));
+            {
+                var mark = utility("death-mark", 25m, 10m, "rogue-death-mark", 6m);
+                if (raid)
+                {
+                    mark.Effects[0].ResolutionType = CombatResolutionTypes.Melee;
+                    mark.Effects[0].CanMiss = true;
+                }
+                outList.Add(mark);
+            }
             // Base values contain no AP in this mode. Every weapon effect consumes live
             // AP exactly once, including temporary gear/modifier changes and expiration.
             foreach(var ability in outList)
@@ -326,9 +359,10 @@ public static class ForeverRogueSpellbook
                 if(coefficient>0m)
                 {
                     effect.ScalingStatKey="attack-power";
-                    // These dagger attacks use normalized AP on each hand.
+                    // Ghostly Strike uses normalized main-hand AP in the raid rules.
                     var speed = ability.Key is "backstab" or "ambush" or "mutilate" ? 1.7m :
-                        ability.Key is "hemorrhage" or "sinister-strike" ? (mainHandIsDagger ? 1.7m : 2.4m) :
+                        ability.Key is "hemorrhage" or "sinister-strike" || (raid && ability.Key == "ghostly-strike")
+                            ? (mainHandIsDagger ? 1.7m : 2.4m) :
                         off ? t.OffHandSpeedSeconds : t.MainHandSpeedSeconds;
                     effect.ScalingCoefficient = coefficient * speed / 14m;
                 }

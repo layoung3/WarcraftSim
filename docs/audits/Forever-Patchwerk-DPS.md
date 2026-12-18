@@ -5,7 +5,7 @@ Each profile pairs WarcraftSim with WoWSims Forever v1.0.80 for 500 fights per e
 | Audit | Profiles | Range of mixed priority DPS gaps |
 | --- | --- | ---: |
 | [Warrior](Forever-Patchwerk-Warrior.md) | Arms, two-hand and dual-wield Fury, full builds with and without support | −0.67% to +0.97% |
-| [Rogue](Forever-Patchwerk-Rogue.md) | Assassination, Combat, Subtlety | −0.27% to +0.23% |
+| [Rogue](Forever-Patchwerk-Rogue.md) | Assassination, Combat and Subtlety, full builds with and without support and a Combat sword check | −0.20% to +0.27% |
 | [Hunter](Forever-Patchwerk-Hunter.md) | Beast Mastery, Marksmanship, ranged Survival | +0.01% to +0.41% |
 | [Feral and Enhancement](Forever-Patchwerk-FeralEnhancement.md) | Cat, Enhancement | −0.13% to +0.51% |
 | [Mage](Forever-Patchwerk-Mage.md) | Arcane, Fire, Frost | −1.56% to +0.85% |

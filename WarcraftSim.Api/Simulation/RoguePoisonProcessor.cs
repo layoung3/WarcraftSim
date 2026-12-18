@@ -9,8 +9,8 @@ namespace WarcraftSim.Api.Simulation;
 /// <summary>
 /// Weapon-local poison configuration and charges. Physical hits, not incoming attacks,
 /// trigger applications. Deadly ticks are independent of weapon swings and maintain
-/// per-target stacks and refreshable expiration. Numerical damage/proc parameters
-/// are provisional; the source-of-truth client values are not yet available.
+/// per-target stacks and refreshable expiration. Raid Instant Poison VI uses
+/// the WoWSims Forever spell table and its measured attack power share.
 /// </summary>
 public sealed class RoguePoisonProcessor : ICombatEventProcessor
 {
@@ -53,11 +53,20 @@ public sealed class RoguePoisonProcessor : ICombatEventProcessor
             Tick(ctx, tickTarget);
             return;
         }
-        if (ev.Type != CombatEventType.Damage || ev.Amount is not > 0m || ev.IsPeriodic ||
-            ev.WeaponHandKey is null || ev.TargetActorKey is null ||
-            ev.AbilityKey is "instant-poison" or "deadly-poison" ||
-            ev.AbilityKey is "blade-flurry-cleave") return;
-        var hand = ev.WeaponHandKey;
+        if (ev.TargetActorKey is null || ev.IsPeriodic) return;
+        // The landed melee application rolls a main-hand proc even when
+        // the first damage comes later. Death Mark (1325758) suppresses weapon procs
+        // via ATTR_EX_4_SUPPRESS_WEAPON_PROCS. Ticks and self buffs never roll.
+        var hand = ev.Type switch
+        {
+            CombatEventType.AuraApplied when _request.UseRaidRotation &&
+                ev.AbilityKey is "garrote" or "rupture" or "expose-armor"
+                => WeaponHandKeys.MainHand,
+            CombatEventType.Damage when ev.Amount > 0m &&
+                ev.AbilityKey is not ("instant-poison" or "deadly-poison" or "blade-flurry-cleave")
+                => ev.WeaponHandKey,
+            _ => null
+        };
         if (hand is not (WeaponHandKeys.MainHand or WeaponHandKeys.OffHand)) return;
         var poison = hand == WeaponHandKeys.MainHand ? _request.MainHandPoison : _request.OffHandPoison;
         if (poison == "none" || _remaining[hand] == 0) return;
@@ -77,14 +86,15 @@ public sealed class RoguePoisonProcessor : ICombatEventProcessor
         switch (poison)
         {
             case "instant":
+                var damage = _request.UseRaidRotation ? 106m : _request.Tuning.PoisonDamage;
                 _executor.ExecuteBackgroundDirectDamage(ctx, _rogue, target,
                     "instant-poison", "Instant Poison", new AbilityEffectDefinition {
                         Key = "poison-hit", EffectType = AbilityEffectTypes.DirectDamage,
                         TargetType = AbilityTargetTypes.Enemy, SchoolKey = "nature",
                         ResolutionType = CombatResolutionTypes.Spell, CanMiss = true, CanCrit = true,
-                        MinimumValue = _request.Tuning.PoisonDamage, MaximumValue = _request.Tuning.PoisonDamage,
+                        MinimumValue = damage, MaximumValue = damage,
                         ScalingStatKey=_request.UseClassWideTalents ? "attack-power" : null,
-                        ScalingCoefficient=_request.UseClassWideTalents ? .01m : 0m
+                        ScalingCoefficient = _request.UseRaidRotation ? .01205m : _request.UseClassWideTalents ? .01m : 0m
                     });
                 break;
             case "deadly":
@@ -105,6 +115,28 @@ public sealed class RoguePoisonProcessor : ICombatEventProcessor
                 break;
         }
     }
+
+    // Spell 11337, WoWSims sim/rogue/poisons.go (EV-0086, EV-0267).
+    // Level 60 vs 63, no innate Nature resistance. Malice affects spell
+    // crit too, but melee avoidance, Precision and Cold Blood do not apply.
+    internal static CombatRollResult RollInstant(SimulationContext context, SimulationActorState source,
+        RogueSimRequest request, decimal bonus)
+    {
+        var hit = 83m + source.Stats.Get("spell-hit-chance-percent") + source.Stats.Get("spell-hit-percent");
+        if ((decimal)context.Random.NextDouble() * 100m >= hit)
+            return CombatRollResult.Miss();
+        var crit = (decimal)context.Random.NextDouble() * 100m <
+            source.Stats.Get("spell-critical-chance-percent") + request.Talents.Rank("malice");
+        // One damage roll covers both the 106 base and the live AP contribution.
+        var roll = 1m + ((decimal)context.Random.NextDouble() - .5m) * .2769230902194977m;
+        return new CombatRollResult
+        {
+            Landed = true, IsCritical = crit,
+            ResultKey = crit ? CombatResultTypes.Critical : CombatResultTypes.Hit,
+            AmountMultiplier = bonus * roll * (crit ? 1.5m : 1m)
+        };
+    }
+
     /// <summary>One real enemy dispel attempt against this Rogue's live coating.
     /// The rank roll protects the aura; successful removal also cancels Deadly ticks.</summary>
     public bool TryDispel(SimulationContext context,SimulationActorState target,string poison)

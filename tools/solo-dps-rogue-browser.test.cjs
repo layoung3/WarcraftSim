@@ -410,10 +410,10 @@ async function main(){
  let start=await sequence();await setInput('#classKey','rogue');await presetReady('rogue','assassination',start);
  if(!await evaluate("document.querySelector('#provisional').checked"))await click('#provisional');
  await ready(start);await assertIdentity();
- assert.deepEqual(await evaluate("[...document.querySelector('#spec').options].map(x=>x.value)"),['assassination','combat']);
+ assert.deepEqual(await evaluate("[...document.querySelector('#spec').options].map(x=>x.value)"),['assassination','combat','subtlety']);
  const rawCapability=await evaluate("window.__rogueHttp.filter(x=>x.url==='/api/forever/shared/capabilities/rogue?specialization=assassination').at(-1).response");
  assert.equal(rawCapability.knownRestrictions.length,6);assert.ok(rawCapability.knownRestrictions[0].endsWith('Combat and Subtlety are unavailable.'),'Legacy raw capability contract is preserved');
- const displayedRestrictions=rawCapability.knownRestrictions.map((note,index)=>index===0?note.replace('Assassination only:','Selected Assassination preset:').replace('Combat and Subtlety are unavailable.','Combat is available as a separate partial historical-provisional preset; Subtlety remains unavailable.'):note);
+ const displayedRestrictions=rawCapability.knownRestrictions.map((note,index)=>index===0?note.replace('Assassination only:','Selected Assassination preset:').replace('Combat and Subtlety are unavailable.','Combat is available as a separate partial historical-provisional preset; Subtlety uses its separate raid preset.'):note);
  assert.ok((await text('#classCapabilityNotes')).startsWith(displayedRestrictions.join(' · ')),'Selected preset display retains all raw limitations and correct separate Combat/Subtlety availability');
  const preset=JSON.parse(fs.readFileSync(path.resolve(__dirname,'../WarcraftSim.Api/wwwroot/itemized-presets/rogue-assassination.json'),'utf8'));
  const baseline=await exportBuild('rogue-baseline');

@@ -25,8 +25,10 @@ function environment(){
    if(holds.has(url)){const gate=holds.get(url);holds.delete(url);gate.enter();await gate.pending;}
    if(failures.has(url))return {ok:false,json:async()=>({error:failures.get(url)})};
    const cls=elements.classKey.value,spec=elements.spec.value,preset=presets[cls+'-'+spec];let payload={};
+   const raidTalents=Array.from({length:17},(_,i)=>({tree:spec,key:'fixture-'+i,maxRank:3,implementedEffects:[]}));
    if(responses.has(url))payload=plain(typeof responses.get(url)==='function'?responses.get(url)(data):responses.get(url));
    else if(url.includes('/defaults'))payload={seed:42,durationSeconds:30,targetMaximumHealth:200000,captureTimeline:true,talents:{ranks:{}},combatItems:{majorManaPotionCharges:0,majorHealingPotionCharges:0},...(spec==='enhancement'?settings:cls==='rogue'?{character:{id:'22222222-2222-2222-2222-222222222222'},talents:{assassinationPointsSpent:spec==='combat'?0:38,combatPointsSpent:spec==='combat'?31:0,subtletyPointsSpent:0,ranks:{}},targetArmor:0,targetDodgePercent:0,targetParryPercent:0,rogueMaximumHealth:4000,startingEnergyPercent:100,poisonChargesPerWeapon:100,startInStealth:true,isBehindTarget:true,useExposeArmor:false,mainHandPoison:'instant',offHandPoison:'instant',tuning:{mainHandWeaponDamage:125,offHandWeaponDamage:80,mainHandSpeedSeconds:2.6,offHandSpeedSeconds:1.8}}:{})};
+   else if(url.endsWith('/class-builds/rogue/catalog'))payload={talents:raidTalents};
    else if(url.includes('/equipment/items?'))payload={items:[],total:0};
    else if(url.includes('/equipment/enchants?'))payload={enchants:[],total:0};
    else if(url==='/api/forever/character/modifiers')payload={modifiers:[]};
@@ -40,6 +42,7 @@ function environment(){
    else if(url.includes('/shared/rotation-actions/'))payload={actions:[]};
    else if(url.endsWith('/source-coverage'))payload={rows:[]};
    else if(/\/talents\/(mage|shaman|warlock|hunter|druid|priest|rogue)\/[a-z-]+$/.test(url))payload={talents:Object.keys(preset.ranks).map(key=>({key,modeled:true,...(cls==='rogue'?{tree:spec}:spec==='feral'?{tree:key==='furor'?'restoration':'feral',knownLimitations:'String from actual DTO',simulationStatus:'partial-provisional'}:{})}))};
+   if(url.endsWith('&raid=true'))Object.assign(payload,{specialization:spec,useRaidRotation:true,useClassWideTalents:true,talents:{ranks:Object.fromEntries(raidTalents.map(t=>[t.key,t.maxRank]))}});
    return {ok:true,json:async()=>payload};
   }};
  vm.createContext(c);
@@ -172,7 +175,7 @@ if(require.main===module)(async()=>{
  failedCatalog.elements.classKey.value='shaman';await failedCatalog.c.initClass();const readyStatus=failedCatalog.elements.status.textContent,readyBuild=plain(failedCatalog.c.saveConfig());
  failedPage.release();await Promise.all([oldInitialization,oldSpecWaiter]);
  assert.equal(failedCatalog.elements.status.textContent,readyStatus,'Stale catalog rejection cannot overwrite the current ready status');assert.equal(failedCatalog.elements.status.dataset.buildState,'ready');assert.deepEqual(plain(failedCatalog.c.saveConfig()),readyBuild);
- // All seventeen admitted class/spec routes use the same terminal boundary,
+ // All eighteen admitted class/spec routes use the same terminal boundary,
  // including Warrior's separate loader and the restricted late controls.
  const routes=vm.runInContext('specMap',c);let routesChecked=0;
  for(const [classKey,specs] of Object.entries(routes))for(const specialization of specs.filter(value=>value!=='feral'&&value!=='combat')){
@@ -215,8 +218,8 @@ if(require.main===module)(async()=>{
   await assert.rejects(()=>rogue.c.applyConfig(malformed));assert.equal(rogue.calls.length,callsBefore,'Required-field rejection happens before any load');assert.deepEqual(plain(rogue.c.saveConfig()),validRogue);assert.equal(rogue.c.buildDirty,true);
  }
  console.log('Actual Rogue import transactions passed: complete legacy tuning roundtrip, unknown-key rejection, required-field atomicity, rejected dirty drafts and valid recovery from invalid speed.');
- assert.equal(routesChecked,17);
- console.log('Actual delayed preset/import wrapper readiness passed: all 17 routes, blocked run/export/save, complete inactive-field dirty rollback, repeated dirty cancel/fresh export and confirmed switch, delayed catalog/baseline/source coverage, fast spec switches, stale Warrior/default/talent/equipment responses and failed loading.');
+ assert.equal(routesChecked,18);
+ console.log('Actual delayed preset/import wrapper readiness passed: all 18 routes, blocked run/export/save, complete inactive-field dirty rollback, repeated dirty cancel/fresh export and confirmed switch, delayed catalog/baseline/source coverage, fast spec switches, stale Warrior/default/talent/equipment responses and failed loading.');
 })().catch(error=>{console.error(error);process.exitCode=1;});
 
 module.exports={environment,part,plain,source};

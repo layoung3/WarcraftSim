@@ -21,17 +21,26 @@ public sealed class RogueClassWideMechanics
     private readonly HashSet<Guid> _shanks=[];
     private readonly Dictionary<string,Mark> _marks=new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string,(decimal Expires,int Initial)> _premeditation=new(StringComparer.OrdinalIgnoreCase);
-    private (Guid Execution, decimal Paid)? _eviscerate;
+    private (Guid Execution, decimal Paid)? _refundableCast;
+
+    // WoWSims 1328826 names neither Shank nor Death Mark in its class mask.
+    private bool UsesPoised(string key) => !_request.UseRaidRotation || key is not ("shank" or "death-mark");
+
+    private bool RefundsOnMiss(string key) => key == "eviscerate" ||
+        _request.UseRaidRotation && key is ("sinister-strike" or "backstab" or "mutilate" or "hemorrhage" or
+            "ghostly-strike" or "garrote" or "ambush" or "rupture" or "death-mark" or "expose-armor" or "kick" or "feint");
+
     private static bool IsFinisher(string key) => key is "slice-and-dice" or "kidney-shot" or
         "expose-armor" or "rupture" or "eviscerate" or "death-mark";
 
     private bool _inCombat;
     private bool _poised;
-    private sealed class Mark(Guid aura,decimal expires,decimal rate,decimal cap,decimal multiplier)
+    private sealed class Mark(Guid aura,decimal expires,int points,decimal cap,decimal multiplier)
     {
         public Guid Aura { get; }=aura;
         public decimal Expires { get; }=expires;
-        public decimal Rate { get; }=rate;
+        public int Points { get; } = points;
+        public decimal Rate => .12m * Points * Multiplier;
         public decimal Cap { get; }=cap;
         public decimal Multiplier { get; }=multiplier;
         public decimal Stored { get; set; }
@@ -79,7 +88,7 @@ public sealed class RogueClassWideMechanics
             if(!_actor.Abilities.TryGetValue(key,out var state))continue;
             var energy=state.Definition.ResourceCosts.FirstOrDefault(c=>c.ResourceKey=="energy");
             if (energy is not null)
-                energy.Amount = Math.Max(0m, cost - poisedDiscount - (bootKnife && IsFinisher(key) ? 10m : 0m));
+                energy.Amount = Math.Max(0m, cost - (UsesPoised(key) ? poisedDiscount : 0m) - (bootKnife && IsFinisher(key) ? 10m : 0m));
         }
         foreach(var (target,p) in _premeditation.ToArray())
             if(context.CurrentTimeSeconds>=p.Expires)
@@ -92,6 +101,8 @@ public sealed class RogueClassWideMechanics
     public void OnPointsAdded(string target)=>_premeditation.Remove(target);
     public void RegisterPremeditation(SimulationContext context,string target,int added)
     {
+        // WoWSims adds normal combo points, with no separate expiration timer.
+        if (_request.UseRaidRotation) return;
         _premeditation[target]=(context.CurrentTimeSeconds+20m,added);
         context.ScheduleEvent(new CombatEvent { Type=CombatEventType.RotationDecision,
             TimeSeconds=context.CurrentTimeSeconds+20m,SourceActorKey=_actor.Key,TargetActorKey=target,
@@ -181,9 +192,8 @@ public sealed class RogueClassWideMechanics
         {
             var cp=_points(markTarget);
             var bonus=1m+ForeverRogueClassTalents.CoupDeGraceFraction(Rank("coup-de-grace"));
-            var crit=Math.Clamp(_request.Tuning.PhysicalCritPercent+Rank("malice")+_actor.Stats.Get("attack-critical-chance-percent"),0m,100m);
-            var cap=(156m+245m*cp+.04m*Math.Max(0m,_actor.Stats.Get("attack-power"))*cp)*(1m+crit/100m);
-            _marks[markTarget]=new(markId,context.CurrentTimeSeconds+6m,.12m*cp*bonus,cap,bonus);
+            var cap = _request.UseRaidRotation ? 0m : DeathMarkCap(cp);
+            _marks[markTarget]=new(markId,context.CurrentTimeSeconds+6m,cp,cap,bonus);
             context.ScheduleEvent(new CombatEvent { Type=CombatEventType.RotationDecision,
                 TimeSeconds=context.CurrentTimeSeconds+6m,SourceActorKey=_actor.Key,TargetActorKey=markTarget,
                 AuraInstanceId=markId,EffectKey="rogue-death-mark-release",IsInternal=true });
@@ -192,11 +202,23 @@ public sealed class RogueClassWideMechanics
         {
             // EV-0263: the charge is spent on cast even if the finisher misses.
             // Preserve the discounted payment before Synchronize resets the spell.
-            if (ability == "eviscerate" && ev.AbilityExecutionId is Guid execution)
-                _eviscerate = (execution, _actor.Abilities[ability].Definition.ResourceCosts.Single().Amount);
+            if (RefundsOnMiss(ability) && ev.AbilityExecutionId is Guid execution)
+            {
+                var definition = _actor.Abilities[ability].Definition;
+                var paid = definition.ResourceCosts.Where(c => c.ResourceKey == "energy").Sum(c => c.Amount);
+                // The executor has resolved explicit auras by cast completion. A failed
+                // application has no later Damage event, so read its recorded outcome.
+                if (ability is "death-mark" or "expose-armor")
+                {
+                    if (context.TryGetAbilityEffectResult(execution, definition.Effects[0].Key,
+                            out var roll, ev.TargetActorKey) && roll is { Landed: false })
+                        GainEnergy(context, paid * .8m, ability + "-refund");
+                }
+                else _refundableCast = (execution, paid);
+            }
             if (IsFinisher(ability) && Has(context, "rogue-boot-knife"))
                 _auras.RemoveAuras(context, _actor, "rogue-boot-knife", _actor.Key, "finisher cast");
-            if(_poised && _baseCosts.GetValueOrDefault(ability)>0m)
+            if(_poised && UsesPoised(ability) && _baseCosts.GetValueOrDefault(ability)>0m)
             {
                 _poised=false;PoisedUses++;
                 _auras.RemoveAuras(context,_actor,"rogue-poised",_actor.Key,"energy ability spent");
@@ -226,12 +248,12 @@ public sealed class RogueClassWideMechanics
         }
         if(ev.Type==CombatEventType.Damage && !ev.IsPeriodic && ev.ResultKey is not ("miss" or "dodge" or "parry") &&
             ev.AbilityKey=="ghostly-strike")Apply(context,"rogue-ghostly-opener",7m,"ghostly-strike");
-        if (ev.Type == CombatEventType.Damage && ev.AbilityKey == "eviscerate" &&
-            _eviscerate is { } cast && cast.Execution == ev.AbilityExecutionId)
+        if (ev.Type == CombatEventType.Damage && !ev.IsPeriodic && ev.AbilityKey is { } skill && RefundsOnMiss(skill) &&
+            _refundableCast is { } cast && cast.Execution == ev.AbilityExecutionId)
         {
-            _eviscerate = null;
+            _refundableCast = null;
             if (ev.ResultKey is "miss" or "dodge" or "parry")
-                GainEnergy(context, cast.Paid * .8m, "eviscerate-refund");
+                GainEnergy(context, cast.Paid * .8m, skill + "-refund");
         }
         if(ev.Type==CombatEventType.Damage && !ev.IsPeriodic && ev.AbilityKey=="shank" &&
             ev.ResultKey is not ("miss" or "dodge" or "parry") && ev.AbilityExecutionId is Guid shankId && _shanks.Add(shankId))
@@ -246,19 +268,36 @@ public sealed class RogueClassWideMechanics
         }
         if(ev.Type==CombatEventType.Damage && ev.Amount>0m && ev.AbilityKey!="death-mark-damage" &&
             ev.TargetActorKey is {} storing && _marks.TryGetValue(storing,out var mark) && context.CurrentTimeSeconds<mark.Expires &&
-            (ev.SchoolKey=="physical" || ev.AbilityKey is "instant-poison" or "deadly-poison"))
+            (_request.UseRaidRotation
+                ? ev.SchoolKey == "physical" && ev.AbilityKey != "windfury-totem-extra"
+                : ev.SchoolKey=="physical" || ev.AbilityKey is "instant-poison" or "deadly-poison"))
         {
             var stored=ev.Amount.Value*mark.Rate*(ev.AbilityKey is "garrote" or "rupture"?2m:1m);
+            if (_request.UseRaidRotation)
+            {
+                // EV-0192 checks the live cap at each hit. Expiring buffs cannot shrink the existing pool.
+                var cap = DeathMarkCap(mark.Points) * mark.Multiplier * 1.5m;
+                stored = Math.Min(stored, Math.Max(0m, cap - mark.Stored));
+            }
             mark.Stored+=stored;DeathMarkStored+=stored;
         }
         Synchronize(context);
     }
+    private decimal DeathMarkCap(int points)
+    {
+        var crit = _request.Tuning.PhysicalCritPercent + Rank("malice") + _actor.Stats.Get("attack-critical-chance-percent");
+        // The raid hit table includes level-63 suppression. The cap uses character sheet crit.
+        crit = _request.UseRaidRotation ? Math.Max(0m, crit + 4.8m) : Math.Clamp(crit, 0m, 100m);
+        var ap = Math.Max(0m, _actor.Stats.Get("attack-power"));
+        return (156m + (245m + .04m * ap) * points) * (1m + crit / 100m);
+    }
+
     private void ReleaseMark(SimulationContext context,string targetKey,Guid? aura)
     {
         if(!_marks.TryGetValue(targetKey,out var mark) || mark.Aura!=aura || context.CurrentTimeSeconds<mark.Expires)return;
         _marks.Remove(targetKey);
         if(context.GetActor(targetKey) is not { IsAlive:true } target)return;
-        var damage=Math.Min(mark.Stored,mark.Cap)*mark.Multiplier;
+        var damage = _request.UseRaidRotation ? mark.Stored : Math.Min(mark.Stored,mark.Cap)*mark.Multiplier;
         DeathMarkDamage+=damage;
         _executor.ExecuteBackgroundDirectDamage(context,_actor,target,"death-mark-damage","Death Mark",
             new AbilityEffectDefinition { Key="death-mark-release",EffectType=AbilityEffectTypes.DirectDamage,

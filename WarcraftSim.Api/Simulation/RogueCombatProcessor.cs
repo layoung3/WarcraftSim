@@ -60,6 +60,7 @@ public sealed class RogueCombatProcessor : ICombatEventProcessor, IAbilityResour
     private readonly RogueThousandCutsState? _thousandCuts;
     public RogueClassWideMechanics? ClassWide { get; }
     public int ThousandCutsStacks => _thousandCuts?.Stacks ?? 0;
+    public int ComboPointsSpent { get; private set; }
     public int FinishersUsed { get; private set; }
     public int ComboPointsFor(string target) => _points.GetValueOrDefault(target);
     public int RuptureSnapshotPoints => _ruptureSnapshotPoints;
@@ -174,7 +175,9 @@ public sealed class RogueCombatProcessor : ICombatEventProcessor, IAbilityResour
         {
             // Reset only explicitly eligible Rogue cooldowns. Do not reset
             // Preparation itself, shared GCDs, resources or auras.
-            foreach (var key in _request.UseClassWideTalents ?
+            foreach (var key in _request.UseRaidRotation ?
+                new[] { "cold-blood", "premeditation", "vanish", "ghostly-strike", "blade-flurry", "adrenaline-rush", "riposte", "shank" } :
+                _request.UseClassWideTalents ?
                 _actor.Abilities.Values.Where(a=>a.Definition.ClassKey=="rogue" && a.Definition.Key!="preparation")
                     .Select(a=>a.Definition.Key).ToArray() :
                 new[] { "vanish", "evasion", "sprint", "blind", "cold-blood", "ghostly-strike" })
@@ -456,7 +459,11 @@ public sealed class RogueCombatProcessor : ICombatEventProcessor, IAbilityResour
             var buff = target.ActiveAuras.Any(a => a.Definition.Key == "hemorrhage-rupture" &&
                 string.Equals(a.SourceActorKey, _actor.Key, StringComparison.OrdinalIgnoreCase) &&
                 a.IsActiveAt(context.CurrentTimeSeconds));
-            var multiplier = conditional * Math.Max(1, _ruptureSnapshotPointsByTarget.GetValueOrDefault(target.Key)) *
+            var points = Math.Max(1, _ruptureSnapshotPointsByTarget.GetValueOrDefault(target.Key));
+            var tick = _request.UseRaidRotation
+                ? ForeverRogueSpellbook.RuptureTick(_actor.Stats.Get("attack-power"), points)
+                : points;
+            var multiplier = conditional * tick *
                 (buff ? (_request.UseClassWideTalents ? 1.40m : 1.15m) : 1m);
             // Historical 10/20/30% Rupture damage, once after the existing CP
             // and live owned mark factors; stacking is a provisional convention.
@@ -484,7 +491,14 @@ public sealed class RogueCombatProcessor : ICombatEventProcessor, IAbilityResour
     private void UpdateRotation(SimulationContext context)
     {
         var cp = ComboPointsFor("target");
-        var automatic = _request.UseClassWideTalents && _request.CustomPriority is null;
+        var raid = _request.UseRaidRotation && _request.CustomPriority is null;
+        var automatic = !raid && _request.UseClassWideTalents && _request.CustomPriority is null;
+        var now = context.CurrentTimeSeconds;
+        bool CoolingDown(string key) => _actor.Abilities.TryGetValue(key, out var state) && !state.IsReady(now);
+        bool Bleeding(string key) => context.GetActor("target")!.ActiveAuras.Any(a =>
+            a.Definition.Key == key && a.SourceActorKey == _actor.Key && a.IsActiveAt(now));
+        _actor.RefreshResources(now);
+        var energy = _actor.Resources["energy"].Current;
         var ending = context.Options.DurationSeconds - context.CurrentTimeSeconds <= 6m;
         var bleedBuild = _request.Talents.Rank("blood-splatter") > 0 || _request.Talents.Rank("hemorrhage") > 0;
         var useRupture = !ending && bleedBuild && _request.Talents.Rank("flawless-execution") == 0;
@@ -495,6 +509,14 @@ public sealed class RogueCombatProcessor : ICombatEventProcessor, IAbilityResour
         {
             entry.IsEnabled = entry.AbilityKey switch
             {
+                "preparation" when raid => CoolingDown("premeditation") && CoolingDown("ghostly-strike"),
+                "premeditation" when _request.UseRaidRotation => cp <= 3,
+                "shank" when raid => energy <= 60m && (_request.Talents.Rank("boot-knife") == 0 || cp <= 3),
+                "garrote" when raid => cp < 4 && !Bleeding("garrote") &&
+                    (HasAura(context, "rogue-stealth") || HasAura(context, "rogue-ghostly-opener")),
+                "adrenaline-rush" when raid => energy <= 50m && HasAura(context, "slice-and-dice"),
+                "cold-blood" when raid => cp >= 4,
+                "mutilate" or "sinister-strike" or "ghostly-strike" or "hemorrhage" when raid => cp < 4,
                 "slice-and-dice" => (automatic ? cp >= 1 && !ending : cp >= 2) && !HasAura(context, "slice-and-dice"),
                 "venom" => cp >= 3 && !HasAura(context, "venom"),
                 "rupture" => (automatic ? useRupture && cp >= (_request.Talents.Rank("death-mark") > 0 ? 4 : 3) : cp >= 4)
@@ -556,6 +578,7 @@ public sealed class RogueCombatProcessor : ICombatEventProcessor, IAbilityResour
         if (key == "expose-armor") ExposeArmorPoints = spent;
         _points[target] = 0;
         FinishersUsed++;
+        ComboPointsSpent += spent;
         ClassWide?.OnFinisher(context,target,spent);
         // Historical pinned source refunds 1/2 at ranks 1/2 after five spent.
         // Preserve an explicit legacy absolute override, including zero and five.
@@ -574,8 +597,27 @@ public sealed class RogueCombatProcessor : ICombatEventProcessor, IAbilityResour
     }
     private bool HasAura(SimulationContext context, string key) =>
         _actor.ActiveAuras.Any(a => a.Definition.Key == key && a.IsActiveAt(context.CurrentTimeSeconds));
+    private decimal _swingHaste;
+
+    internal static decimal RaidSwingHaste(SimulationActorState actor, decimal time, ForeverRogueTuning tuning)
+    {
+        bool Active(string key) => actor.ActiveAuras.Any(a => a.Definition.Key == key && a.IsActiveAt(time));
+        var slice = Active("slice-and-dice") ? 1m + tuning.SliceAndDiceHastePercent / 100m : 1m;
+        var flurry = Active("blade-flurry") ? 1.2m : 1m;
+        return 100m * (slice * flurry - 1m);
+    }
+
     private void UpdateRegen(SimulationContext context)
     {
+        if (_request.UseRaidRotation)
+        {
+            var haste = RaidSwingHaste(_actor, context.CurrentTimeSeconds, _request.Tuning);
+            if (_swingHaste != haste)
+            {
+                _auto.RescheduleForHasteChange(context, _actor.Key, _swingHaste, haste);
+                _swingHaste = haste;
+            }
+        }
         // Settle elapsed regeneration at the OLD rate before changing the
         // rate at an Adrenaline Rush aura boundary.
         _actor.RefreshResources(context.CurrentTimeSeconds);
@@ -606,10 +648,12 @@ public sealed class RogueCombatProcessor : ICombatEventProcessor, IAbilityResour
             _auto.Start(context, _actor.Key, target.Key, weapon);
     }
 
+    private decimal _nextHackAndSlash;
+
     private void TriggerHackAndSlash(SimulationContext context, CombatEvent ev)
     {
         var rank = _request.Talents.Rank("hack-and-slash");
-        if (rank <= 0 || ev.IsPeriodic || ev.SchoolKey != "physical" ||
+        if (rank <= 0 || context.CurrentTimeSeconds < _nextHackAndSlash || ev.IsPeriodic || ev.SchoolKey != "physical" ||
             ev.AbilityKey is null ||
             ev.AbilityKey is ("hack-and-slash-extra" or "blade-flurry-cleave" or
                 "instant-poison" or "deadly-poison") ||
@@ -623,7 +667,9 @@ public sealed class RogueCombatProcessor : ICombatEventProcessor, IAbilityResour
             return;
         var target = ev.TargetActorKey is null ? null : context.GetActor(ev.TargetActorKey);
         if (target is not { IsAlive: true }) return;
-        var hand = ev.WeaponHandKey;
+        // Both swords share a 200 ms cooldown and trigger a main-hand swing.
+        if (_request.UseRaidRotation) _nextHackAndSlash = context.CurrentTimeSeconds + .2m;
+        var hand = _request.UseRaidRotation ? WeaponHandKeys.MainHand : ev.WeaponHandKey;
         // An extra weapon attack must use the same AP-derived weapon damage and
         // off-hand damage modifiers as the normal swing, not only the weapon's
         // unscaled base damage. Resolve its own hit, crit and mitigation.
