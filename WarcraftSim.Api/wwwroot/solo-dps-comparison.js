@@ -652,6 +652,14 @@
       consistent(label+" player maximum Health",summary.maximumHealth,sim.maximumHealth);
     }
     consistent("Boss attacks",enc.warrior?.enableBossAutoAttacks,typed.enableBossAutoAttacks);
+    if(build.classKey==="hunter"&&(enc.hunterRaid||typed.useRaidRotation)){
+      if(enc.hunterRaid!==true||typed.useRaidRotation!==true)reject("Hunter raid mode differs from the submitted build.");
+      consistent("Pet family",enc.petFamily,typed.petFamily);
+      consistent("Companion",enc.companionEnabled,typed.petEnabled??typed.hasPet);
+      consistent("Pet delay",enc.classSettings?.hunterDelay,typed.petEngagementDelaySeconds,number);
+      consistent("Pet special",enc.classSettings?.hunterSpecial,typed.usePetSpecial);
+      for(const [key,value] of Object.entries(enc.hunterSurvival||{}))consistent("Hunter "+key,value,typed[key]);
+    }
     consistent("Scripted parries",enc.hunterParryEvery,typed.scriptedParryEverySeconds,number);
     for(const key of ["buffs","consumables","targetDebuffs"])
       consistent(key,mods[key],typed.externalModifiers?.[key],chosen);
@@ -822,7 +830,7 @@
     const lx=left.encounter||{},rx=right.encounter||{};
     for(const [label,path] of [["Rotation", "customPriority"],
       ["Rotation conditions","priorityRows"],["Companion", "companionEnabled"],
-      ["Pet family","petFamily"],["Demon","demonType"],["Combat inventory","combatItems"],
+      ["Pet family","petFamily"],["Hunter raid mode","hunterRaid"],["Hunter action settings","hunterSurvival"],["Demon","demonType"],["Combat inventory","combatItems"],
       ["Class combat settings","classSettings"],["Warrior combat settings","warrior"]]){
       if(!equal(lx[path],rx[path]))changes.push(label+" differs");
     }

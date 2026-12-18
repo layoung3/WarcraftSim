@@ -10,12 +10,13 @@ namespace WarcraftSim.Api.Simulation;
 /// </summary>
 public sealed class HunterAspectProcessor(
     SimulationActorState hunter, AuraManager auras,
-    bool primaryAttackPowerIsRanged=true) : ICombatEventProcessor
+    bool primaryAttackPowerIsRanged=true, bool raid=false) : ICombatEventProcessor
 {
     // Source exclusions are kept separately from total owner AP so unrelated
     // equipment/racial refreshes cannot make owner-only aspects inheritable.
     public const string OwnerOnlyRangedAttackPower = "hunter-owner-only-aspect-ranged-ap";
     public const string OwnerOnlyMeleeAttackPower = "hunter-owner-only-aspect-melee-ap";
+    private decimal HawkPower => raid ? HunterRaidShots.HawkPower : 120m;
     private bool _hawkActive;
     private bool _beastActive;
     private string HawkStatKey => primaryAttackPowerIsRanged ?
@@ -40,8 +41,8 @@ public sealed class HunterAspectProcessor(
             {
                 if(_hawkActive)return;
                 _hawkActive=true;HawkApplications++;
-                hunter.Stats.Set(HawkStatKey,hunter.Stats.Get(HawkStatKey)+120m);
-                hunter.Stats.Add(OwnerOnlyRangedAttackPower,120m);
+                hunter.Stats.Set(HawkStatKey,hunter.Stats.Get(HawkStatKey)+HawkPower);
+                hunter.Stats.Add(OwnerOnlyRangedAttackPower,HawkPower);
             }
             else
             {
@@ -55,8 +56,8 @@ public sealed class HunterAspectProcessor(
             ev.AbilityKey == "aspect-of-the-hawk" && _hawkActive)
         {
             _hawkActive = false;
-            hunter.Stats.Set(HawkStatKey,hunter.Stats.Get(HawkStatKey)-120m);
-            hunter.Stats.Add(OwnerOnlyRangedAttackPower,-120m);
+            hunter.Stats.Set(HawkStatKey,hunter.Stats.Get(HawkStatKey)-HawkPower);
+            hunter.Stats.Add(OwnerOnlyRangedAttackPower,-HawkPower);
         }
         else if (ev.Type==CombatEventType.AuraRemoved &&
             ev.AbilityKey=="aspect-of-the-beast" && _beastActive)

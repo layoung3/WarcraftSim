@@ -35,7 +35,7 @@
     if(i===0&&row.canInspect){
      const button=node('button',v,'spell-link');
      button.title='Inspect '+v+' in the timeline';
-     button.onclick=()=>inspectSpell(row.key);
+     button.onclick=()=>inspectSpell(row.key,row.actor);
      td.replaceChildren(button);
     }
     if(i===3)td.style.setProperty('--share',Math.min(100,v||0)+'%');
@@ -62,6 +62,21 @@
   link.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));link.click();
   setTimeout(()=>URL.revokeObjectURL(link.href),10000);
  };
+ function hunterMetrics(report,duration,multi){
+  if(report.build.classKey!=='hunter')return [];
+  const combat=report.combatSummary,run=report.rawServerResponse.sim.run;
+  const label=multi?'Sample ':'';
+  const metrics=[[label+'Hunter DPS',fmt(combat.ownerDamage/duration)]];
+  if(combat.petDamage>0)metrics.push([label+'Pet DPS',fmt(combat.petDamage/duration)]);
+  if(combat.hawkDamage>0)metrics.push([label+'Hawk DPS',fmt(combat.hawkDamage/duration)]);
+  if(run?.timeline?.length){
+   const spent=run.timeline.reduce((sum,e)=>e.type===8&&e.sourceActorKey==='hunter'&&
+    e.resourceKey==='mana'&&e.amount<0?sum-e.amount:sum,0);
+   metrics.push([label+'Mana spent',fmt(spent)]);
+  }
+  metrics.push([label+'Ending mana',fmt(combat.endingMana)]);
+  return metrics;
+ }
  function headline(report,duration,total){
   const batch=report.iterationStatistics, multi=batch?.iterations>1, root=$('runHeadline');
   const dps=report.combatSummary.dps;
@@ -69,7 +84,8 @@
   for(const [label,value] of [
    [multi?'Mean DPS':'DPS',fmt(multi?batch.dps.mean:dps)],
    ...(multi?[['P95 DPS',fmt(batch.dps.percentile95)],['Runs',batch.iterations]]:[]),
-   [multi?'Sample damage':'Damage',fmt(total,0)],['Fight length',fmt(duration,3)+' s']
+   [multi?'Sample damage':'Damage',fmt(total,0)],['Fight length',fmt(duration,3)+' s'],
+   ...hunterMetrics(report,duration,multi)
   ]){
    const card=node('div');card.append(node('span',label),node('strong',value));root.append(card);
   }
@@ -122,12 +138,16 @@
   inspectSpell=window.SoloDpsTimeline.render(timeline,sim,duration,bosses);
   const captured=new Set((sim.run?.timeline||[]).filter(e=>e.type===6).map(e=>e.abilityKey));
   rows=Object.entries(damage).map(([key,value])=>{
-   const a=combat.abilities?.[key]||summary.abilities?.[key]||{};
+   // BM prefixes all damage keys with actor names. Other Hunter runners
+   // prefix only pets and hawks. The timeline always records them separately.
+   const parts=report.build.classKey==='hunter'?key.split(':'):[key];
+   const spell=parts.pop(),actor=parts[0]==='pet'?'hunter-pet':parts[0];
+   const a=combat.abilityMetrics?.[key]||combat.abilities?.[key]||summary.abilities?.[key]||{};
    const n=a.damageOccurrenceCount,c=a.castStartedCount;
    const row=[human(key),value,value/duration,total?100*value/total:null,c,n,a.criticalDamageCount,
     n?100*a.criticalDamageCount/n:null,a.resultCounts?a.resultCounts.miss||0:null,
     c?value/c:null,n?value/n:null,c==null?null:60*c/duration,a.periodicOccurrenceCount,a.channelTickOccurrenceCount,a.castCancelledCount];
-   row.key=key;row.canInspect=!!inspectSpell&&captured.has(key);
+   row.key=spell;row.actor=actor;row.canInspect=!!inspectSpell&&captured.has(spell);
    return row;
   });
   $('spellNote').textContent=(report.iterationStatistics?.iterations>1?'Representative run · '+fmt(total/duration)+' DPS. ':'')+

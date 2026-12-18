@@ -9,7 +9,8 @@ namespace WarcraftSim.Api.Controllers;
 public sealed class SurvivalHunterSimController : ControllerBase
 {
     [HttpGet("defaults")]
-    public ActionResult<SurvivalHunterSimRequest> Defaults() => Ok(new SurvivalHunterSimRequest());
+    public ActionResult<SurvivalHunterSimRequest> Defaults([FromQuery] bool raid = false) =>
+        Ok(raid ? HunterRaidBuilds.Survival() : new SurvivalHunterSimRequest());
 
     [HttpPost("run")]
     public async Task<ActionResult<SurvivalHunterSimResponse>> Run(

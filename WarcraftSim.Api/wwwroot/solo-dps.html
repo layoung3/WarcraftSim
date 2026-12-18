@@ -128,6 +128,12 @@
         <p class="inline-note">The WoWSims Forever preset replaces talent ranks and sets manual weapons, Instant Poison on both hands, a 180-second fight with 3,500 target armor and a historical race baseline. Review weapon and target settings in Encounter.</p>
         <p class="inline-note" id="roguePresetStatus" role="status"></p>
       </div>
+      <div class="settings-group" id="hunterPresetPanel" hidden>
+        <div class="toolbar"><strong id="hunterPresetName"></strong>
+          <button type="button" id="applyHunterPreset">Apply talents and raid rotation</button></div>
+        <p class="inline-note">Apply the WoWSims Forever ranged build, including its pet, Aspect of the Hawk and a 12-yard starting range. This replaces your talent ranks and custom priority. Gear, buffs, consumables and fight length stay as selected.</p>
+        <p class="inline-note" id="hunterPresetStatus" role="status"></p>
+      </div>
       <div class="settings-group" id="warriorPresetPanel" hidden>
         <div class="toolbar"><label>WoWSims Forever build<select id="warriorPresetChoice"></select></label>
           <button type="button" id="applyWarriorPreset">Apply talents and raid rotation</button></div>
@@ -336,7 +342,7 @@
       <details class="settings-group" id="hunterSettings" hidden><summary>Hunter Aspect &amp; pet</summary><div class="settings-grid">
        <label>Starting Aspect<select id="hunterAspect"><option value="none">None</option><option value="hawk">Hawk</option><option value="beast">Beast</option><option value="monkey">Monkey (BM only)</option></select></label>
        <label class="check-row"><input id="hunterSpecial" type="checkbox"> Pet special ability</label>
-       <label>Pet engagement delay (s)<input id="hunterDelay" type="number" min="0" max="120" value="0"></label>
+       <label>Pet engagement delay (s)<input id="hunterDelay" type="number" min="0" max="120" step="any" value="0"></label>
       </div></details></div>
     </section>
     <section class="view" id="view-rotation" role="tabpanel" aria-labelledby="tab-rotation" hidden>

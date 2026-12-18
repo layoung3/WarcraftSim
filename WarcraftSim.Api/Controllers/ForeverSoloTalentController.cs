@@ -238,6 +238,13 @@ public sealed class ForeverSoloTalentController : ControllerBase
         var hunterCoverage=cls=="hunter"?Hunter70753TalentCoverageCatalog.Find(key):null;
         int? row=historicalCaster?.Row ?? warlockCoverage?.Row ?? hunterCoverage?.Row ?? (mageHotfix?corrected.Row:visual?.Row);
         int? column=historicalCaster?.Column ?? (mageHotfix?corrected.Column:visual?.Column);
+        if (hunterCoverage is not null)
+        {
+            // WoWSims Forever 7f10bcf hunter.json moved these two BM nodes
+            // relative to the historical visual export. Tier gates follow the live row.
+            column = key switch { "improved-revive-pet" => 3, "pathfinding" => 1, _ => column };
+            requiredEarlierPoints = (hunterCoverage.Row - 1) * 5;
+        }
         var known=EnginePrerequisites.TryGetValue(cls+":"+key,out var dependency);
         var mageCoverage=cls=="mage"?Mage70707TalentCoverageCatalog.Find(key):null;
         return new {

@@ -19,6 +19,7 @@ public sealed class SurvivalHunterSimRunner
     public SurvivalHunterSimResponse Run(SurvivalHunterSimRequest request, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
+        if (request.UseRaidRotation) HunterRaidBuilds.Validate(request);
         // Off-tree allocation normalization must not mutate the caller's
         // itemized build; reusing a seeded request must replay identically.
         request=System.Text.Json.JsonSerializer.Deserialize<SurvivalHunterSimRequest>(
@@ -89,6 +90,7 @@ public sealed class SurvivalHunterSimRunner
         // Strict unified selections must never silently gain inactive BM
         // effects. Preserve legacy typed pet-talent requests used by CP169
         // while allowing the frontend validation layer to fail closed.
+        if (request.UseRaidRotation) unsupportedSelectedFromUnified.Remove("deadly-aspects");
         if(unsupportedSelectedFromUnified.Count>0)
             throw new ArgumentException(
                 "Selected Beast Mastery talent has no Survival runtime implementation.");
@@ -96,8 +98,16 @@ public sealed class SurvivalHunterSimRunner
         var talents = request.Talents;
         var t = request.Tuning;
         var stats = new StatCollection();
-        SurvivalHunterAgilityStats.Initialize(stats,t,
-            talents.Rank("lightning-reflexes"));
+        if (request.UseRaidRotation)
+        {
+            var carefulAim = t.Intellect * .2m * mmTalents.Rank("careful-aim");
+            t.MeleeAttackPower += carefulAim;
+            t.RangedAttackPower += carefulAim;
+        }
+        SurvivalHunterAgilityStats.Initialize(stats, t, talents.Rank("lightning-reflexes"), request.UseRaidRotation);
+        var agilityAtPull = stats.Get("agility");
+        var agilityCritBonus = stats.Get("ranged-critical-chance-percent") - t.CriticalChancePercent;
+        var agilityDodgeBonus = stats.Get("hunter-dodge-chance-percent");
         if(lethalAttacksRank>0){
             stats.Set("ranged-critical-chance-percent",
                 stats.Get("ranged-critical-chance-percent")+lethalAttacksRank);
@@ -105,8 +115,7 @@ public sealed class SurvivalHunterSimRunner
                 stats.Get("melee-critical-chance-percent")+lethalAttacksRank);
         }
         stats.Set("armor",request.PetTuning.HunterArmor+
-            SurvivalHunterAgilityStats.TalentBonus(t.Agility,
-                talents.Rank("lightning-reflexes"))*
+            (agilityAtPull - t.Agility) *
                 ForeverPrimaryPhysicalStatProfiles.ArmorPerAgility);
         stats.Set("ranged-hit-bonus-percent",request.PetTuning.HunterRangedHitBonusPercent);
         stats.Set(ForeverCombatStatKeys.DodgeReductionPercent,request.PetTuning.HunterExpertisePercent);
@@ -121,7 +130,10 @@ public sealed class SurvivalHunterSimRunner
             MaximumHealth = t.MaximumHealth * (1m + .02m * talents.Rank("survivalist")), Stats = stats
         };
         hunter.InitializeHealth(hunter.MaximumHealth);
-        hunter.AddResource(new ResourceState("mana", t.MaximumMana, t.MaximumMana));
+        hunter.AddResource(new ResourceState("mana", t.MaximumMana, t.MaximumMana)
+        {
+            RegenerationTickSeconds = request.UseRaidRotation ? .1m : 0m
+        });
         ForeverRacialPassives.ApplyHunterStats(hunter,request.Race);
         ForeverRacialPassives.ApplyResourcePassives(hunter,request.Race,
             observedManaAlreadyContainsRacial:(request.Level60Baseline?.IncludesRacialPassives ??
@@ -214,14 +226,16 @@ public sealed class SurvivalHunterSimRunner
         var rolls = new SurvivalRolls(t, talents,request.PetTuning,request.PetTalents,mmTalents);
         var mitigator = new SurvivalArmor(t, talents, request.TargetIsTracked,family,
             request.PetTalents,mmTalents);
+        if (request.UseRaidRotation) HunterRaidShots.Configure(hunter);
         HunterProjectileTiming.Configure(hunter, request.ProjectileDistanceYards);
-        var executor = new AbilityExecutor(aura, rolls, mitigator);
+        var executor = new AbilityExecutor(aura, rolls, mitigator,
+            abilityTimingProvider: request.UseRaidRotation ? HunterRaidTiming.Instance : null);
         var combatItems=new CombatUseItemProcessor(request.CombatItems,executor,hunter,"target","hunter");
         var autos = new AutoAttackProcessor(executor, new ForeverAutoAttackTimingProvider());
         var scatter=new HunterScatterShotProcessor(aura,autos);
-        var aspects=new HunterAspectProcessor(hunter,aura,primaryAttackPowerIsRanged:false);
+        var aspects=new HunterAspectProcessor(hunter,aura,primaryAttackPowerIsRanged:false, raid:request.UseRaidRotation);
         var trueshot=new HunterTrueshotAuraProcessor(hunter,pet,request.PetTuning,
-            new ForeverMarksmanshipHunterTuning().TrueshotAttackPower,
+            request.UseRaidRotation ? 90m : new ForeverMarksmanshipHunterTuning().TrueshotAttackPower,
             rangedPrimary:false);
         var hawkRuntime=hawks.Count>0?
             new HunterSharedHawkRuntime(hunter,boss,hawks,aura,executor,autos,
@@ -281,10 +295,14 @@ public sealed class SurvivalHunterSimRunner
                 ScalingCoefficient=t.RangedWeaponSpeedSeconds/14m
             }
         };
-        var special = new SurvivalReactiveProcessor(request, context, hunter, boss, aura,
-            executor, autos, meleeAuto, offhandAuto, rangedAuto, talents, t);
         var regen = new FiveSecondManaRegenerationProcessor("hunter", t.SpiritRegenPerSecond,
-            t.ManaPerFiveSeconds,request.PetTalents.Rank("bestial-discipline")*.25m);
+            t.ManaPerFiveSeconds, request.PetTalents.Rank("bestial-discipline") * .25m,
+            additionalCastingSpiritFraction: request.UseRaidRotation
+                ? () => hunter.ActiveAuras.Any(a => a.Definition.Key == HunterResourcefulnessProcessor.AuraKey &&
+                    a.IsActiveAt(context.CurrentTimeSeconds)) ? .5m : 0m
+                : null);
+        var special = new SurvivalReactiveProcessor(request, context, hunter, boss, aura,
+            executor, autos, meleeAuto, offhandAuto, rangedAuto, talents, t, regen);
         var rotation=BuildRotation(request,hunter);
         SoloDpsPriorityConditionBridge.Apply(rotation,request.PriorityConditions,request.CustomPriority,context.Actors.Keys);
         if(pet is not null && request.UseRevivePet)
@@ -310,6 +328,12 @@ public sealed class SurvivalHunterSimRunner
             new SoloDpsAddLifecycleProcessor(request.SoloEncounter,"hunter"),executor,aura,combatItems,equipmentEffects,racialActive,externalDebuffs,aspects,autos,
             new ReactiveAbilityOpportunityProcessor(),special,scatter,trueshot,regen
         };
+        if (request.UseRaidRotation)
+        {
+            processors.Add(HunterRaidTiming.Instance);
+            processors.Add(new HunterRaidHaste(hunter, aura, autos, request.PetTalents.Rank("deadly-aspects")));
+            processors.Add(new HunterRaidMark(hunter, rangedPrimary: false));
+        }
         if(petRuntime is not null && pet is not null && family is not null)
         {
             processors.Add(petRuntime);
@@ -332,7 +356,9 @@ public sealed class SurvivalHunterSimRunner
                     Key="hunter-trueshot-aura",Name="Trueshot Aura",
                     DurationSeconds=3600m
                 },hunter.Key,"trueshot-aura","offtree-precast-aura");
-            if (request.ApplyHuntersMark)
+            if (request.ApplyHuntersMark && request.UseRaidRotation)
+                HunterRaidTiming.ApplyMark(started, aura, hunter, boss);
+            else if (request.ApplyHuntersMark)
                 aura.ApplyAura(started, boss, new AuraDefinition {
                     Key = "hunters-mark", Name = "Hunter's Mark", DurationSeconds = request.DurationSeconds
                 }, hunter.Key, "hunters-mark", "precast-mark");
@@ -392,17 +418,14 @@ public sealed class SurvivalHunterSimRunner
         run.CustomMetrics["survival-lacerating-bleed-ticks"] = special.BleedTicks;
         run.CustomMetrics["survival-offtree-lethal-attacks-crit-percent"] = lethalAttacksRank;
         run.CustomMetrics["survival-offtree-trueshot-applications"]=trueshot.Applications;
-        run.CustomMetrics["survival-effective-agility-at-pull"] =
-            t.Agility+SurvivalHunterAgilityStats.TalentBonus(t.Agility,
-                talents.Rank("lightning-reflexes"));
-        run.CustomMetrics["survival-lightning-agility-crit-bonus-percent"] =
-            SurvivalHunterAgilityStats.CritBonus(t.Agility,
-                talents.Rank("lightning-reflexes"));
-        run.CustomMetrics["survival-lightning-dodge-bonus-percent"] =
-            SurvivalHunterAgilityStats.DodgeBonus(t.Agility,
-                talents.Rank("lightning-reflexes"),t.AgilityPerDodgePercentAt60)??0m;
+        run.CustomMetrics["survival-effective-agility-at-pull"] = agilityAtPull;
+        run.CustomMetrics["survival-lightning-agility-crit-bonus-percent"] = agilityCritBonus;
+        run.CustomMetrics["survival-lightning-dodge-bonus-percent"] = agilityDodgeBonus;
         run.CustomMetrics["survival-resourcefulness-procs"] = special.ResourcefulnessProcs;
-        run.CustomMetrics["survival-resourcefulness-mana"] = special.ResourcefulnessMana;
+        if (request.UseRaidRotation)
+            run.CustomMetrics["survival-resourcefulness-seconds"] = special.ResourcefulnessSeconds;
+        else
+            run.CustomMetrics["survival-resourcefulness-mana"] = special.ResourcefulnessMana;
         run.CustomMetrics["survival-scripted-avoids"] = special.ScriptedAvoids;
         run.CustomMetrics["survival-weave-excursions"] = special.WeaveExcursions;
         run.CustomMetrics["survival-rapid-fire-casts"] = special.RapidFireCasts;
@@ -424,7 +447,9 @@ public sealed class SurvivalHunterSimRunner
             CombatItemDecisionReasons=combatItems.SelectionReasons.ToList(),
             Run=run,OwnerPriority=rotation.Entries.ToList(),
             ModelingNotes = [
-                "Forever Survival (client 1.60.1.70753). Scripted avoidance and melee-first cooldown weaving; no geometric player movement; optional shared-engine pet actor.",
+                request.UseRaidRotation
+                    ? "Survival raid mode uses Aspect of the Hawk VI, the trained Trueshot Aura bonus and whole-point Lightning Reflexes. A selected Hunter's Mark is precast 22 seconds before the pull. Resourcefulness modifies Spirit regeneration inside the five-second rule."
+                    : "Forever Survival (client 1.60.1.70753). Scripted avoidance and melee-first cooldown weaving; no geometric player movement; optional shared-engine pet actor.",
                 "All Fire and Frost traps use one shared 30-second cooldown category, reduced by Survivalist's Discipline. Configured proximity triggers remain deterministic.",
                 "Lightning Reflexes uses the approved level-60 Hunter 52.9 Agility/crit, 1 melee AP/Agility and 2 ranged AP/Agility; dodge per Agility is server-derived and remains optional/explicit rather than inferred.",
                 "Lacerating Strikes always replaces the same Hunter's prior target-specific bleed, including weaker reapplications; 40% of landed Mongoose Bite damage over 21 seconds, seven ticks. No rollover damage.",
@@ -519,9 +544,10 @@ public sealed class SurvivalHunterSimRunner
         add(true, "raptor-strike", melee:true);
         add(true, "lacerate", melee:true, targetMissing:"hunter-lacerate");
         add(req.UseWingClip, "wing-clip", melee:true, targetMissing:"hunter-wing-clip-slow");
-        add(req.UseMultiShot && req.AdditionalTargets > 0, "multi-shot");
+        add(!req.UseRaidRotation && req.UseMultiShot && req.AdditionalTargets > 0, "multi-shot");
         add(true, "serpent-sting", targetMissing:"serpent-sting");
         add(true, "arcane-shot");
+        add(req.UseRaidRotation && req.UseMultiShot, "multi-shot");
         add(req.UseAimedShot, "aimed-shot");
         if(req.CustomPriority is null)
             throw new ArgumentException("Survival custom priority cannot be null.");
@@ -654,7 +680,8 @@ public sealed class SurvivalHunterSimRunner
         SimulationActorState boss, AuraManager aura, AbilityExecutor executor,
         AutoAttackProcessor autos, AutoAttackDefinition meleeAuto,
         AutoAttackDefinition? offhandAuto, AutoAttackDefinition rangedAuto,
-        ForeverSurvivalHunterTalents talents, ForeverSurvivalHunterTuning t) : ICombatEventProcessor
+        ForeverSurvivalHunterTalents talents, ForeverSurvivalHunterTuning t,
+        FiveSecondManaRegenerationProcessor regen) : ICombatEventProcessor
     {
         private decimal _resourcefulExpires, _lastManaSpent = decimal.MinValue;
         private bool _resourceTickPending;
@@ -678,6 +705,7 @@ public sealed class SurvivalHunterSimRunner
         public int BleedTicks => Effects.BleedTicks;
         public int ResourcefulnessProcs { get; private set; }
         public int ScriptedAvoids { get; private set; }
+        public decimal ResourcefulnessSeconds { get; private set; }
         public decimal ResourcefulnessMana { get; private set; }
         private void schedule(decimal at, string effect, int? generation = null, string? target = null,
             decimal? amount = null)
@@ -750,13 +778,14 @@ public sealed class SurvivalHunterSimRunner
             if (ev.Type == CombatEventType.AuraApplied && ev.SourceActorKey == hunter.Key &&
                 ev.TargetActorKey == hunter.Key && ev.AbilityKey == "rapid-fire") {
                 RapidFireCasts++;
+                if (request.UseRaidRotation) return;
                 var hasteBefore = hunter.Stats.Get(ForeverCombatStatKeys.HastePercent);
                 _rapidEnds = now + 15m;
                 hunter.Stats.Set(ForeverCombatStatKeys.HastePercent, hasteBefore + 40m);
                 autos.RescheduleForHasteChange(ctx, hunter.Key, hasteBefore, hasteBefore + 40m);
             }
             if (ev.Type == CombatEventType.AuraRemoved && ev.SourceActorKey == hunter.Key &&
-                ev.TargetActorKey == hunter.Key && ev.AbilityKey == "rapid-fire" && now >= _rapidEnds) {
+                ev.TargetActorKey == hunter.Key && ev.AbilityKey == "rapid-fire" && !request.UseRaidRotation && now >= _rapidEnds) {
                 var hasteBefore = hunter.Stats.Get(ForeverCombatStatKeys.HastePercent);
                 var hasteAfter = Math.Max(0m, hasteBefore - 40m);
                 hunter.Stats.Set(ForeverCombatStatKeys.HastePercent, hasteAfter);
@@ -765,6 +794,9 @@ public sealed class SurvivalHunterSimRunner
             if (ev.Type == CombatEventType.ResourceChanged && ev.SourceActorKey == hunter.Key &&
                 ev.ResourceKey == "mana" && ev.Amount < 0m)
                 _lastManaSpent = now;
+            if (request.UseRaidRotation && ev.AbilityKey == "resourcefulness" &&
+                ev.Type is CombatEventType.AuraApplied or CombatEventType.AuraRemoved)
+                regen.RefreshRate(context);
             Effects.Process(context, ev);
             if (ev.Type == CombatEventType.Damage && ev.SourceActorKey == hunter.Key &&
                 ev.TargetActorKey is not null && ev.Amount > 0m) {
@@ -774,10 +806,13 @@ public sealed class SurvivalHunterSimRunner
                     ev.AbilityKey is not ("melee-auto" or "offhand-auto" or "auto-shot" or "explosive-trap" or
                         "immolation-trap" or "lacerating-strikes") &&
                     (decimal)ctx.Random.NextDouble()*100m < 50m*talents.Rank("resourcefulness")) {
-                    _resourcefulExpires = now + 30m;
+                    // A refresh extends the existing window without adding a second regen stream.
+                    var end = Math.Min(now + 30m, request.DurationSeconds);
+                    ResourcefulnessSeconds += end - Math.Max(now, _resourcefulExpires);
+                    _resourcefulExpires = end;
                     ResourcefulnessProcs++;
                     status(hunter, "hunter-resourcefulness", 30m, "resourcefulness");
-                    if (!_resourceTickPending) {
+                    if (!request.UseRaidRotation && !_resourceTickPending) {
                         _resourceTickPending = true;
                         schedule(now + 1m,"hunter-resourcefulness-regen");
                     }

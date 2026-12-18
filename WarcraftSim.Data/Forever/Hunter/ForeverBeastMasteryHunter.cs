@@ -95,6 +95,8 @@ public static class ForeverHunterPetFamilies
 
 public sealed class ForeverBeastMasteryHunterTuning
 {
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public decimal Intellect { get; set; }
     public decimal HunterHealth { get; set; }=3900m;
     public decimal HunterMana { get; set; }=4200m;
     // Base Mana is distinct from gear-increased maximum Mana.

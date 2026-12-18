@@ -469,6 +469,7 @@ async function validateTalentSelection(){
  const endpoint='/api/forever/talents/'+$('classKey').value+'/'+$('spec').value;
  const selected=clone(request.talents),selectedCatalog=clone(talentCatalog),strict=itemizedMode;
  if(strict)await post(endpoint+'/validate-itemized',selected);
+ if(request.useRaidRotation&&$('classKey').value==='hunter')return;
  const typed=clone(selected);
  if(strict)typed.ranks=Object.fromEntries(Object.entries(typed.ranks||{}).filter(([key])=>
    selectedCatalog.some(t=>t.key===key&&t.modeled!==false)));
@@ -501,6 +502,7 @@ async function applyMagePreset(choice){
 }
 function renderTalents(){
  renderWarriorPresets();
+ renderHunterPreset();
  if(typeof ForeverMagePresets!=='undefined')
   ForeverMagePresets.render(request && $('classKey').value==='mage' ? $('spec').value : null, applyMagePreset);
  queueStatRefresh();
@@ -1542,6 +1544,14 @@ async function simulate(){
   rawServerResponse:clone(response)
  };
  const sim=response.sim||{},summary=sim.run?.summary||{};
+ if(b.classKey==='hunter'){
+  for(const name of Object.keys(results.combatSummary.damageByAbility)){
+   if(!name.includes(':'))continue;
+   const [source,key]=name.split(':');
+   const ability=summary.actorSummaries?.[source==='pet'?'hunter-pet':source]?.abilities?.[key];
+   if(ability)results.combatSummary.abilityMetrics[name]=clone(ability);
+  }
+ }
  const distribution=$('distributionSummary');distribution.replaceChildren();
  distribution.hidden=!batch;
  $('distributionNotice').textContent=batch?
@@ -1577,7 +1587,7 @@ async function simulate(){
  for(const [name,value] of Object.entries(extras)){if(value==null)continue;const el=document.createElement('div');const label=document.createElement('span');label.textContent=name;const strong=document.createElement('strong');strong.textContent=typeof value==='object'?pretty(value):String(value);el.append(label,strong);$('metrics').append(el);}
  if(b.specialization==='feral')renderFeralResultMetrics(results.combatSummary);
  const damages=sim.damageByAbility||summary.damageDoneByAbility||{};
- for(const [name,damage] of Object.entries(damages).sort((a,b)=>b[1]-a[1])){const tr=document.createElement('tr');const a=summary.abilities?.[name]||{};for(const v of [name,a.castCompletedCount??'—',a.damageOccurrenceCount??'—',a.criticalDamageCount??'—',damage]){const td=document.createElement('td');td.textContent=String(v);tr.append(td);} $('abilities').append(tr);}
+ for(const [name,damage] of Object.entries(damages).sort((a,b)=>b[1]-a[1])){const tr=document.createElement('tr');const a=results.combatSummary.abilityMetrics[name]||{};for(const v of [name,a.castCompletedCount??'—',a.damageOccurrenceCount??'—',a.criticalDamageCount??'—',damage]){const td=document.createElement('td');td.textContent=String(v);tr.append(td);} $('abilities').append(tr);}
  $('raw').textContent=pretty(response);
  const timeline=sim.run?.timeline||[];
  $('eventLog').textContent=timeline.length?pretty(timeline.slice(0,200)):'No captured events. Enable timeline capture in Encounter.';
@@ -1665,6 +1675,7 @@ function saveConfig(){return {schema:'warcraftsim.solo-dps-build',version:1,item
  customPriority:clone(request?.customPriority||[]),priorityRows:clone(priorityRows),hunterMelee:!!request?.useMeleeAuto,
  hunterParryEvery:request?.scriptedParryEverySeconds??null,
  hunterSurvival:$('classKey').value==='hunter'?hunterSurvivalSelection():undefined,
+ ...($('classKey').value==='hunter'&&request?.useRaidRotation?{hunterRaid:true}:{}),
  rotationConditions:request?Object.fromEntries(['majorManaPotionBelowManaPercent','evocationBelowManaPercent','procReactionMilliseconds','lifeTapBelowManaPercent','lifeTapAboveHealthPercent'].filter(k=>k in request).map(k=>[k,request[k]])):{},combatItems:clone(request?.combatItems||{})},talents:request?.talents};}
 async function applyConfig(data){
  if(data?.schema==='warcraftsim.solo-dps-report')throw Error('A completed simulation report cannot be imported as a build; extract its embedded build first.');
@@ -1690,6 +1701,20 @@ async function applyConfig(data){
  cfg.effects.targetDebuffMode ||= 'maintained';
  if(['shaman','druid','priest'].includes(data.classKey))for(const key of [...cfg.effects.buffs,...cfg.effects.consumables]){const m=modifiers.find(x=>x.key===key);if(!m||m.modeled===false||!Object.keys(m.stats||{}).length)throw Error('Unsupported prepared caster static modifier: '+key);}
  if(data.itemizedMode!==true)throw Error('Legacy aggregate-point builds are not accepted in the level-60 builder. Load an itemized preset and export the ranked build.');
+ if(data.classKey==='hunter'&&data.encounter?.hunterRaid!==undefined){
+  const enc=data.encounter,settings=enc.classSettings;
+  if(enc.hunterRaid!==true||!data.talents?.ranks||typeof data.talents.ranks!=='object'||Array.isArray(data.talents.ranks))
+   throw Error('A Hunter raid build requires explicit ranked talents.');
+  if(typeof enc.companionEnabled!=='boolean'||!families.includes(enc.petFamily)||
+     typeof settings?.hunterSpecial!=='boolean'||!Number.isFinite(settings.hunterDelay)||
+     settings.hunterDelay<0||settings.hunterDelay>120||
+     !['none','hawk','beast',...(data.specialization==='beast-mastery'?['monkey']:[])].includes(settings.hunterAspect))
+   throw Error('Invalid Hunter companion or aspect settings.');
+  request=await fetchHunterRaid(data.specialization);
+  $('hunterAspect').value=settings.hunterAspect;
+  $('hunterSpecial').checked=settings.hunterSpecial;
+  $('hunterDelay').value=settings.hunterDelay;
+ }
  if(data.classKey==='warrior'&&data.encounter?.warrior?.useRaidRotation){
   if(!warriorRaidTalents.length)throw Error('Warrior raid talent catalog unavailable.');
   request.useRaidRotation=true;talentCatalog=warriorRaidTalents;
@@ -1791,6 +1816,11 @@ async function applyConfig(data){
  renderGear();renderMods();renderTalents();renderPriorityConditions();updateIdentity();buildDirty=false;await checkBaseline();queueStatRefresh();
 }
 const hunterSurvivalFlags=[
+ ['useRapidFire','Automatic Rapid Fire'],['useBestialWrath','Automatic Bestial Wrath'],
+ ['useSummonHawk','Automatic Summon Hawk'],['useSniperShot','Automatic Sniper Shot'],
+ ['useSerpentSting','Automatic Serpent Sting'],['useArcaneShot','Automatic Arcane Shot'],
+ ['useMultiShot','Automatic Multi-Shot'],['useAimedShot','Automatic Aimed Shot'],
+ ['usePetBite','Pet Bite'],['usePetClaw','Pet Claw'],
  ['applyHuntersMark',"Precast Hunter's Mark on the primary target"],
  ['useMeleeAuto','Engage in melee (required for Mongoose Bite and Wing Clip)'],
  ['useMongooseBite','Automatic Mongoose Bite when a real opportunity exists'],
@@ -1800,6 +1830,7 @@ const hunterSurvivalFlags=[
  ['bossImmuneToRoots','Primary target is immune to Entrapment roots']
 ];
 const hunterSurvivalNumbers=[
+ ['projectileDistanceYards','Distance to target (yards)',0,100,1],
  ['trapTriggerDelaySeconds','Trap trigger delay (seconds)',0,1200,.05],
  ['trapAttackPowerCoefficient','Trap AP coefficient (provisional)',0,10,.01],
  ['scriptedParryEverySeconds','Scripted incoming parry interval (blank disables)',0.01,120,.25]
@@ -2095,6 +2126,53 @@ body=function(){
 };
 const legacyLoadPreset=loadPreset;
 let warriorRaidTalents=[],warriorRaidPresets=[];
+function renderHunterPreset(){
+ const panel=$('hunterPresetPanel');
+ panel.hidden=!request||$('classKey').value!=='hunter';
+ if(panel.hidden)return;
+ $('hunterPresetName').textContent={
+  'beast-mastery':'Beast Mastery · 31/20/0 · Cat',
+  'marksmanship':'Marksmanship · 7/39/5 · Raptor',
+  'survival':'Ranged Survival · 3/19/29 · Lone Wolf'
+ }[$('spec').value];
+ $('hunterPresetStatus').textContent=request.useRaidRotation
+  ?'Raid build active. Edit ranks below, pet settings in Encounter and shot priorities in Rotation.'
+  :'Original build active.';
+}
+async function fetchHunterRaid(spec){
+ const initial=await api('/api/sim/'+spec+'-hunter/defaults?raid=true');
+ if(!initial.useRaidRotation||!initial.talents?.ranks||
+    Object.values(initial.talents.ranks).reduce((sum,n)=>sum+n,0)!==51)
+  throw Error('The Hunter raid build is unavailable.');
+ return initial;
+}
+function showHunterSettings(r){
+ $('hunterAspect').value=r.useAspectOfTheHawk?'hawk':r.useAspectOfTheBeast?'beast':r.useAspectOfTheMonkey?'monkey':'none';
+ $('hunterSpecial').checked=!!r.usePetSpecial;
+ $('hunterDelay').value=r.petEngagementDelaySeconds??0;
+}
+async function applyHunterPreset(){
+ requirePreparedBuild();
+ if(loadedClass!=='hunter')throw Error('Choose a Hunter specialization first.');
+ if(renderTalents.pending?.request===request)throw Error('Wait for the current talent edit to validate.');
+ const owner=request,spec=loadedSpec,token=generation,previous=JSON.stringify(request.talents);
+ const raid=await fetchHunterRaid(spec);
+ await post('/api/forever/talents/hunter/'+spec+'/validate-itemized',raid.talents);
+ if(owner!==request||token!==generation||previous!==JSON.stringify(request.talents))return;
+ requirePreparedBuild();
+ if(Object.keys(raid.talents.ranks).some(key=>!talentCatalog.some(t=>t.key===key)))
+  throw Error('The Hunter raid build and current talent catalog differ.');
+ raid.combatItems=request.combatItems;
+ request=raid;
+ $('companionEnabled').checked=spec==='beast-mastery'?request.petEnabled:request.hasPet;
+ $('petFamily').value=request.petFamily;
+ showHunterSettings(request);
+ priorityRows=[];syncPriorityText();drawPriorityRows();
+ $('priorityStatus').textContent='Automatic ranged raid priority selected. Preview to see the learned actions.';
+ buildDirty=true;
+ renderTalents();renderPriorityConditions();renderMods();
+ note('Hunter raid build applied. Review companion and rotation settings before running.');
+}
 function renderWarriorPresets(){
  const panel=$('warriorPresetPanel'),choice=$('warriorPresetChoice');
  const choices=request&&$('classKey').value==='warrior'
@@ -2510,10 +2588,7 @@ loadPreset=async function(token=generation){
  $('warlockSacrifice').value=request.prePullSacrificedDemon||'';
  $('warlockTemporary').checked=request.allowTemporaryDemon===true;
  $('warlockRitual').checked=request.allowDoomguardRitual===true;
- $('hunterAspect').value=request.useAspectOfTheHawk?'hawk':
-  request.useAspectOfTheBeast?'beast':request.useAspectOfTheMonkey?'monkey':'none';
- $('hunterSpecial').checked=!!request.usePetSpecial;
- $('hunterDelay').value=request.petEngagementDelaySeconds||0;
+ showHunterSettings(request);
  if($('classKey').value==='warlock'){
   request.assumeExternalHealingForLifeTap=false;
   $('warlockPurging').value=request.elementalPurgingPrePullSeconds||'';
@@ -2530,6 +2605,7 @@ for(const id of ['warriorStance','warriorRage','warriorDance','warriorIncoming',
  ...magePrepSpells.map(key=>'prep-'+key),'mageArmor','mageMissilesRank','magePrePullSpell','elementalPurgingPrePullSeconds','warlockLifeTap','warlockShards','warlockPurging',...SoloDpsAssumptions.warlockFlags.map(k=>'wl-'+k),'warlockSacrifice','warlockTemporary','warlockRitual','hunterAspect','hunterSpecial','hunterDelay']){
  $(id).addEventListener('change',()=>{buildDirty=true;queueStatRefresh();});
 }
+$('applyHunterPreset').addEventListener('click',safe(applyHunterPreset));
 $('applyWarriorPreset').addEventListener('click',applyWarriorPreset);
 $('warriorProtectionExample').addEventListener('click',()=>{
  if(cfg.equipment.items.some(x=>['main-hand','off-hand'].includes(x.slotKey))){
@@ -3584,7 +3660,7 @@ function setRestrictedPanels(){
 const beforeElementalImport=applyConfig;
 applyConfig=async function(data){
  validateRestrictedCasterImport(data);
- if(data.classKey==='warrior'||isFeral()||data.classKey==='druid'&&data.specialization==='feral'||isCombatRogue()||request?.useRaidRotation&&isRogue()||data.classKey==='rogue'&&(data.specialization==='combat'||data.encounter?.rogue?.useRaidRotation)){
+ if(data.classKey==='warrior'||data.encounter?.hunterRaid!==undefined||request?.useRaidRotation&&loadedClass==='hunter'||isFeral()||data.classKey==='druid'&&data.specialization==='feral'||isCombatRogue()||request?.useRaidRotation&&isRogue()||data.classKey==='rogue'&&(data.specialization==='combat'||data.encounter?.rogue?.useRaidRotation)){
   const draft=importDraftBeforeLock||(request&&loadedClass?captureBuildDraft():null);
   try{return data.classKey==='druid'&&data.specialization==='feral'?await applyFeralConfig(data):await beforeElementalImport(data);}
   catch(error){if(draft)await restoreBuildDraft(draft);throw error;}
@@ -3779,7 +3855,7 @@ const beforePreparedImport=applyConfig;
 applyConfig=async function(data){
  if(buildPreparationPending||buildImportInFlight)throw Error('Wait for the current build to finish loading before importing.');
  validateImportedModifierDuplicates(data);
- importDraftBeforeLock=(data?.classKey==='warrior'||isFeral()||data?.classKey==='druid'&&data?.specialization==='feral'||isCombatRogue()||request?.useRaidRotation&&isRogue()||data?.classKey==='rogue'&&(data.specialization==='combat'||data.encounter?.rogue?.useRaidRotation))&&request&&loadedClass?captureBuildDraft():null;
+ importDraftBeforeLock=(data?.classKey==='warrior'||data?.encounter?.hunterRaid!==undefined||request?.useRaidRotation&&loadedClass==='hunter'||isFeral()||data?.classKey==='druid'&&data?.specialization==='feral'||isCombatRogue()||request?.useRaidRotation&&isRogue()||data?.classKey==='rogue'&&(data.specialization==='combat'||data.encounter?.rogue?.useRaidRotation))&&request&&loadedClass?captureBuildDraft():null;
  buildImportInFlight=true;setBuildPreparing(false);
  try{return await beforePreparedImport(data);}
  finally{importDraftBeforeLock=null;buildImportInFlight=false;setBuildPreparing(false);if(isCombatRogue()? !combatPreviewMatches():!isFeral()||!feralPreviewMatches())queueStatRefresh();}

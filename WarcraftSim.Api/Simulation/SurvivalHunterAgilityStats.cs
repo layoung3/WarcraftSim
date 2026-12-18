@@ -35,9 +35,10 @@ public static class SurvivalHunterAgilityStats
         perPercent is >0m ? TalentBonus(agility,ranks)/perPercent : null;
 
     public static void Initialize(StatCollection stats,ForeverSurvivalHunterTuning tune,
-        int ranks)
+        int ranks, bool raid = false)
     {
         var extra=TalentBonus(tune.Agility,ranks);
+        if (raid) extra = decimal.Floor(extra);
         stats.Set("agility",tune.Agility+extra);
         stats.Set("hunter-effective-agility",tune.Agility+extra);
         stats.Set(ForeverCombatStatKeys.AttackPower,

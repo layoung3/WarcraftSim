@@ -45,6 +45,7 @@ public sealed class ForeverSurvivalHunterTuning
     public decimal MaximumMana { get; set; } = 4200m;
     public decimal MaximumHealth { get; set; } = 3900m;
     public decimal Agility { get; set; } = 220m;
+    public decimal Intellect { get; set; } = 65m;
     // Server-only Forever Agility->dodge value cannot be datamined. Null
     // disables numerical dodge conversion; a positive value is an explicit,
     // source-labelled encounter assumption, not a hidden universal constant.
@@ -79,7 +80,7 @@ public sealed class ForeverSurvivalHunterTuning
     public decimal TrapAttackPowerCoefficient { get; set; } = .10m; // provisional: client confirms AP scaling, not coefficient
     public void Validate()
     {
-        var all = new[] { BaseMana, MaximumMana, MaximumHealth, Agility, MeleeAttackPower,
+        var all = new[] { BaseMana, MaximumMana, MaximumHealth, Agility, Intellect, MeleeAttackPower,
             RangedAttackPower, MeleeWeaponMinDamage, MeleeWeaponMaxDamage, MeleeWeaponSpeedSeconds,
             OffhandWeaponMinDamage, OffhandWeaponMaxDamage, OffhandWeaponSpeedSeconds,
             RangedWeaponMinDamage, RangedWeaponMaxDamage, RangedWeaponSpeedSeconds, HitChancePercent,

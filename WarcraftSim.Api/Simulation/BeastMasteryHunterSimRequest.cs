@@ -7,6 +7,10 @@ namespace WarcraftSim.Api.Simulation;
 
 public sealed class BeastMasteryHunterSimRequest
 {
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool UseRaidRotation { get; set; }
+    // WoWSims summon_hawk.go uses 7 AP unarmed, or 14 AP per main-hand DPS.
+    internal decimal HawkWeaponAttackPower { get; set; } = 7m;
     public CharacterEquipmentLoadout Equipment { get; set; } = new();
     // Shared CP174 combat-item inventory. Explicit zero quantities do not create items.
     public CombatUseItemsOptions CombatItems { get; set; } = new();

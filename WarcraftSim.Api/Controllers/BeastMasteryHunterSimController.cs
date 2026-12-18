@@ -9,7 +9,8 @@ namespace WarcraftSim.Api.Controllers;
 public sealed class BeastMasteryHunterSimController : ControllerBase
 {
     [HttpGet("defaults")]
-    public ActionResult<BeastMasteryHunterSimRequest> Defaults() => Ok(new BeastMasteryHunterSimRequest());
+    public ActionResult<BeastMasteryHunterSimRequest> Defaults([FromQuery] bool raid = false) =>
+        Ok(raid ? HunterRaidBuilds.BeastMastery() : new BeastMasteryHunterSimRequest());
 
     [HttpPost("run")]
     public async Task<ActionResult<BeastMasteryHunterSimResponse>> Run(

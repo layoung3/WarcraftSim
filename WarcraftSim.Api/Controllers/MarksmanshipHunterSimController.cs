@@ -9,7 +9,8 @@ namespace WarcraftSim.Api.Controllers;
 public sealed class MarksmanshipHunterSimController : ControllerBase
 {
     [HttpGet("defaults")]
-    public ActionResult<MarksmanshipHunterSimRequest> Defaults() => Ok(new MarksmanshipHunterSimRequest());
+    public ActionResult<MarksmanshipHunterSimRequest> Defaults([FromQuery] bool raid = false) =>
+        Ok(raid ? HunterRaidBuilds.Marksmanship() : new MarksmanshipHunterSimRequest());
 
     [HttpPost("run")]
     public async Task<ActionResult<MarksmanshipHunterSimResponse>> Run(

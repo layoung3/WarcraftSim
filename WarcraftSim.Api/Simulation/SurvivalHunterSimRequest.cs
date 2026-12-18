@@ -7,6 +7,8 @@ namespace WarcraftSim.Api.Simulation;
 
 public sealed class SurvivalHunterSimRequest
 {
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool UseRaidRotation { get; set; }
     public CharacterEquipmentLoadout Equipment { get; set; } = new();
     // Shared CP174 combat-item inventory. Explicit zero quantities do not create items.
     public CombatUseItemsOptions CombatItems { get; set; } = new();

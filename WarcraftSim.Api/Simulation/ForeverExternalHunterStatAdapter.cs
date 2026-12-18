@@ -58,6 +58,7 @@ public static class ForeverExternalHunterStatAdapter
             d.GetValueOrDefault("melee-attack-power");
         t.RangedAttackPower+=ForeverEquipmentHunterDynamicStats.RangedAttackPowerDelta(d);
         t.Agility+=d.GetValueOrDefault("agility");
+        if (result.UseRaidRotation) t.Intellect += d.GetValueOrDefault("intellect");
         t.CriticalChancePercent+=d.GetValueOrDefault("attack-critical-chance-percent");
         t.HitChancePercent+=d.GetValueOrDefault("hit-chance-percent");
         t.MaximumHealth+=d.GetValueOrDefault("health")+10m*d.GetValueOrDefault("stamina");
@@ -88,6 +89,8 @@ public static class ForeverExternalHunterStatAdapter
         t.HunterHealth+=d.GetValueOrDefault("health")+10m*d.GetValueOrDefault("stamina");
         t.HunterMana+=d.GetValueOrDefault("mana")+15m*d.GetValueOrDefault("intellect");
         t.HunterArmor+=d.GetValueOrDefault("armor");
+        if (result.UseRaidRotation) t.Intellect += d.GetValueOrDefault("intellect");
+        result.HawkWeaponAttackPower = input.HawkWeaponAttackPower;
         t.HunterStamina+=d.GetValueOrDefault("stamina");
         t.HunterRangedHitBonusPercent+=d.GetValueOrDefault("hit-chance-percent");
         return result;

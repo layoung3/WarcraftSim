@@ -6,7 +6,7 @@ Each profile pairs WarcraftSim with WoWSims Forever v1.0.80 for 500 fights per e
 | --- | --- | ---: |
 | [Warrior](Forever-Patchwerk-Warrior.md) | Arms, two-hand and dual-wield Fury, full builds with and without support | −0.67% to +0.97% |
 | [Rogue](Forever-Patchwerk-Rogue.md) | Assassination, Combat and Subtlety, full builds with and without support and a Combat sword check | −0.20% to +0.27% |
-| [Hunter](Forever-Patchwerk-Hunter.md) | Beast Mastery, Marksmanship, ranged Survival | +0.01% to +0.41% |
+| [Hunter](Forever-Patchwerk-Hunter.md) | Beast Mastery, Marksmanship, ranged Survival, full builds with and without support and Multi-Shot checks | −0.25% to +0.23% |
 | [Feral and Enhancement](Forever-Patchwerk-FeralEnhancement.md) | Cat, Enhancement | −0.13% to +0.51% |
 | [Mage](Forever-Patchwerk-Mage.md) | Arcane, Fire, Frost | −1.56% to +0.85% |
 | [Warlock](Forever-Patchwerk-Warlock.md) | Affliction, Demonology, Destruction | −0.71% to +0.53% |

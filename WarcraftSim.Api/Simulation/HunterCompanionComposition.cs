@@ -16,6 +16,8 @@ namespace WarcraftSim.Api.Simulation;
 /// </summary>
 public static class HunterCompanionComposition
 {
+    internal const string RaidCompanion = "hunter-raid-companion";
+
     // EV-0280. Happy pets gain 25% on all attacks. Hunter Pet Scaling
     // 415429 reduces auto swings only, independently of the family bonus.
     internal static decimal PetDamageFactor(string abilityKey) =>
@@ -32,7 +34,7 @@ public static class HunterCompanionComposition
 
     public static SimulationActorState Create(SimulationContext context,
         SimulationActorState hunter,ForeverHunterPetFamily family,
-        ForeverBeastMasteryHunterTuning tuning,int enduranceRank=0,int disciplineRank=0)
+        ForeverBeastMasteryHunterTuning tuning,int enduranceRank=0,int disciplineRank=0,bool raid=false)
     {
         var (pet,_)=CompanionActorFactory.Create(context,hunter,new CompanionDefinition {
             Key="hunter-pet",Name=$"Hunter {family.Key}",OwnerKey=hunter.Key,
@@ -50,8 +52,31 @@ public static class HunterCompanionComposition
             hunter.Stats.Get("companion-attack-power"));
         pet.Stats.Set("hunter-owner-inherited-armor-snapshot",
             hunter.Stats.Get("armor"));
+        if (raid && family.Key is "cat" or "raptor")
+        {
+            pet.Stats.Set(RaidCompanion, 1m);
+            var focus = pet.Resources["focus"];
+            pet.Resources["focus"] = new ResourceState("focus", focus.Maximum, focus.Current,
+                focus.RegenerationPerSecond) { RegenerationTickSeconds = .1m };
+            pet.AddAbility(new AbilityDefinition
+            {
+                Key = "pet-dash", Name = "Dash", ClassKey = "pet", CooldownSeconds = 30m,
+                ResourceCosts = [new AbilityResourceCost { ResourceKey = "focus", Amount = 20m }]
+            });
+        }
         foreach(var ability in ForeverBeastMasteryHunterSpellbook.Pet(family,tuning))
         {
+            if (raid && ability.Key == "pet-savage-rend")
+            {
+                // Savage Rend V (1265069), limited to multi-target autocast.
+                ability.CooldownSeconds = 60m;
+                ability.ResourceCosts[0].Amount = 50m;
+                var bleed = ability.Effects[0];
+                bleed.DurationSeconds = 18m;
+                bleed.TickIntervalSeconds = 3m;
+                bleed.MinimumValue = bleed.MaximumValue = 26m;
+                bleed.MaxTargets = 4;
+            }
             if(ability.Key!="pet-prowl")ability.RequiredSourceAuraKeys.Add("pet-engaged");
             pet.AddAbility(ability);
         }
@@ -59,7 +84,7 @@ public static class HunterCompanionComposition
     }
 
     public static AutoAttackDefinition Melee(ForeverHunterPetFamily family,
-        ForeverBeastMasteryHunterTuning tuning)=>new() {
+        ForeverBeastMasteryHunterTuning tuning, bool raid=false)=>new() {
         Key="pet-melee",Name=$"{family.Key} melee",
         SwingIntervalSeconds=tuning.PetSwingSeconds,
         DamageEffect=new AbilityEffectDefinition {
@@ -68,7 +93,9 @@ public static class HunterCompanionComposition
             MitigationType=DamageMitigationTypes.Armor,
             ResolutionType=CombatResolutionTypes.Melee,
             CanMiss=true,CanCrit=true,CanBeDodged=true,CanBeParried=true,
-            MinimumValue=tuning.PetDamageMin,MaximumValue=tuning.PetDamageMax,
+            // Faster Attack II normalizes both the two-second weapon roll and AP.
+            MinimumValue=tuning.PetDamageMin * (raid && family.Key == "cat" ? tuning.PetSwingSeconds / 2m : 1m),
+            MaximumValue=tuning.PetDamageMax * (raid && family.Key == "cat" ? tuning.PetSwingSeconds / 2m : 1m),
             ScalingStatKey="attack-power",ScalingCoefficient=tuning.PetSwingSeconds/14m
         }
     };
@@ -133,7 +160,9 @@ public static class HunterCompanionComposition
         if(owner is null)return;
         var current=owner.Stats.Get("companion-attack-power");
         var previous=pet.Stats.Get("hunter-owner-inherited-ap-snapshot");
-        if(current!=previous)
+        // EV-0072 snapshots the permanent pet's AP on summon, including the
+        // owner's initial Trueshot Aura. Later equipment changes affect armor only.
+        if(current!=previous && (pet.Stats.Get(RaidCompanion) == 0m || context.CurrentTimeSeconds == 0m))
         {
             pet.Stats.Set("attack-power",Math.Max(0m,
                 pet.Stats.Get("attack-power")+
@@ -149,6 +178,29 @@ public static class HunterCompanionComposition
                     (armor-armorBefore)*tuning.PetOwnerArmorInheritance));
             pet.Stats.Set("hunter-owner-inherited-armor-snapshot",armor);
         }
+    }
+
+    // White swings against a level 63 boss use one shared combat table.
+    public static CombatRollResult RaidSwingResult(SimulationContext context, decimal crit, decimal miss, decimal dodge)
+    {
+        var roll = (decimal)context.Random.NextDouble() * 100m;
+        if (roll < miss) return CombatRollResult.Miss();
+        if (roll < miss + dodge) return CombatRollResult.Dodge();
+        if (roll < miss + dodge + 40m)
+            return CombatRollResult.Glancing(.55m + .20m * (decimal)context.Random.NextDouble());
+        return roll < miss + dodge + 40m + crit ? CombatRollResult.Critical(2m) : CombatRollResult.Hit();
+    }
+
+    public static ICombatEventProcessor Autocast(SimulationActorState pet, ForeverHunterPetFamily family,
+        bool useSpecial, bool useBite, bool useClaw, IReadOnlyList<string>? customPriority,
+        string target, AbilityExecutor executor, AutoAttackProcessor autos, bool raid)
+    {
+        var profile = Rotation(pet, family, useSpecial, useBite, useClaw, customPriority);
+        if (raid && family.Key is "cat" or "raptor")
+            return new HunterRaidPetAutocast(pet, target, executor, autos,
+                profile.Entries.Select(e => e.AbilityKey).ToArray(), customPriority is { Count: > 0 });
+        return new PriorityRotationExecutor(profile, pet.Key, target, executor,
+            reactToTargetStateChanges: true, autoAttackProcessor: autos);
     }
 
     /// <summary>Uses identical Hunter pet bonus-hit, Expertise and crit rules for
@@ -169,22 +221,26 @@ public static class HunterCompanionComposition
                     ForeverCompanionHitInheritance.CreatureMeleeBaseHit(pet.Level,target.Level),
                 magic?ForeverCompanionHitInheritance.HunterSpellBonus(hitBonus):
                     ForeverCompanionHitInheritance.HunterMeleeBonus(hitBonus));
+        var raid = pet.Stats.Get(RaidCompanion) > 0m;
+        var intimidation = owner?.Stats.Get("hunter-pet-intimidation-armed") is > 0m ||
+            raid && pet.ActiveAuras.Any(a => a.Definition.Key == "intimidation-next-hit" &&
+                a.IsActiveAt(context.CurrentTimeSeconds));
+        var crit = Math.Max(owner?.Stats.Get("ranged-critical-chance-percent") ?? tuning.HunterCriticalPercent,
+            owner?.Stats.Get("melee-critical-chance-percent") ?? tuning.HunterMeleeCriticalPercent) +
+            tuning.PetCriticalBonusPercent + 2m * ferocityRank + (intimidation ? 100m : 0m);
+        var expertiseDodge=owner?.Stats.Get(ForeverCombatStatKeys.DodgeReductionPercent) ?? 0m;
+        var dodge = Math.Max(0m, tuning.PetAvoidancePercent - expertiseDodge);
+        if (raid && effect.Key == "pet-melee-impact" && target.Level - pet.Level == 3 &&
+            tuning.PetAttacksFromBehind)
+            return RaidSwingResult(context, crit, 100m - hit, dodge);
         if(effect.CanMiss && (decimal)context.Random.NextDouble()*100m>=hit)
             return CombatRollResult.Miss();
-        var expertiseDodge=owner?.Stats.Get(ForeverCombatStatKeys.DodgeReductionPercent) ?? 0m;
         var expertiseParry=owner?.Stats.Get(ForeverCombatStatKeys.ParryReductionPercent) ?? 0m;
-        if(effect.CanBeDodged && (decimal)context.Random.NextDouble()*100m<
-            Math.Max(0m,tuning.PetAvoidancePercent-expertiseDodge))
+        if(effect.CanBeDodged && (decimal)context.Random.NextDouble()*100m < dodge)
             return CombatRollResult.Dodge();
         if(!tuning.PetAttacksFromBehind && effect.CanBeParried && (decimal)context.Random.NextDouble()*100m<
             Math.Max(0m,tuning.PetAvoidancePercent-expertiseParry))
             return CombatRollResult.Parry();
-        var crit=Math.Max(owner?.Stats.Get("ranged-critical-chance-percent") ??
-                tuning.HunterCriticalPercent,
-            owner?.Stats.Get("melee-critical-chance-percent") ??
-                tuning.HunterMeleeCriticalPercent)+tuning.PetCriticalBonusPercent+
-            2m*ferocityRank+
-            (owner?.Stats.Get("hunter-pet-intimidation-armed") is >0m ? 100m : 0m);
         if(effect.CanCrit && (decimal)context.Random.NextDouble()*100m<Math.Clamp(crit,0m,100m))
             return CombatRollResult.Critical(2m);
         return effect.Key == "pet-melee-impact"
@@ -302,7 +358,7 @@ public sealed class HunterSharedCompanionRuntime(
             if(ev.IsCritical && frenzyRank>0 &&
                (decimal)ctx.Random.NextDouble()<.20m*frenzyRank)
             {
-                if(now>=_frenzyEnd)
+                if(now>=_frenzyEnd && pet.Stats.Get(HunterCompanionComposition.RaidCompanion) == 0m)
                 {
                     var old=pet.Stats.Get("haste-percent");
                     pet.Stats.Set("haste-percent",old+30m);
@@ -465,7 +521,7 @@ public sealed class HunterSharedCompanionRuntime(
                 }
                 break;
             case "shared-frenzy-expire":
-                if(_frenzyEnd>0m && now>=_frenzyEnd && pet.IsAlive)
+                if(_frenzyEnd>0m && now>=_frenzyEnd && pet.IsAlive && pet.Stats.Get(HunterCompanionComposition.RaidCompanion) == 0m)
                 {
                     _frenzyEnd=0m;
                     var old=pet.Stats.Get("haste-percent");

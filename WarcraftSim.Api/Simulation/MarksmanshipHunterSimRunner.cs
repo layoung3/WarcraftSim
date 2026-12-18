@@ -20,6 +20,7 @@ public sealed class MarksmanshipHunterSimRunner
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
+        if (request.UseRaidRotation) HunterRaidBuilds.Validate(request);
         // The cross-tree normalizer moves ranked keys between typed tree owners.
         // Work on a request copy: callers must be able to replay the identical
         // build with the same seed without losing selected off-tree ranks.
@@ -124,7 +125,10 @@ public sealed class MarksmanshipHunterSimRunner
             MaximumHealth = t.MaximumHealth, Stats = stats
         };
         hunter.InitializeHealth(hunter.MaximumHealth);
-        hunter.AddResource(new ResourceState("mana", t.MaximumMana, t.MaximumMana));
+        hunter.AddResource(new ResourceState("mana", t.MaximumMana, t.MaximumMana)
+        {
+            RegenerationTickSeconds = request.UseRaidRotation ? .1m : 0m
+        });
         ForeverRacialPassives.ApplyHunterStats(hunter,request.Race);
         ForeverRacialPassives.ApplyResourcePassives(hunter,request.Race,
             observedManaAlreadyContainsRacial:(request.Level60Baseline?.IncludesRacialPassives ??
@@ -159,7 +163,7 @@ public sealed class MarksmanshipHunterSimRunner
         if(family is not null)
             pet=HunterCompanionComposition.Create(context,hunter,family,petTuning,
                 request.PetTalents.Rank("endurance-training"),
-                request.PetTalents.Rank("bestial-discipline"));
+                request.PetTalents.Rank("bestial-discipline"), request.UseRaidRotation);
         var hawks=request.PetTalents.Rank("summon-hawk")>0?
             HunterSharedHawkRuntime.Create(context,hunter):
             new List<SimulationActorState>();
@@ -201,14 +205,16 @@ public sealed class MarksmanshipHunterSimRunner
                     hunter.AddAbility(bmSpells.Single(a=>a.Key=="revive-pet"));
             }
         }
+        if (request.UseRaidRotation) HunterRaidShots.Configure(hunter);
         var aura = new AuraManager();
         var marksmanship = new HunterReactiveProcessor("hunter", hunter, t, talents,
-            request.PetTalents.Rank("deadly-aspects"),aura);
-        var aspects = new HunterAspectProcessor(hunter, aura);
+            request.PetTalents.Rank("deadly-aspects"), aura, request.UseRaidRotation);
+        var aspects = new HunterAspectProcessor(hunter, aura, raid: request.UseRaidRotation);
         HunterProjectileTiming.Configure(hunter, request.ProjectileDistanceYards);
         var executor = new AbilityExecutor(aura, new HunterRolls(t, talents, marksmanship, petTuning,request.PetTalents,request.SurvivalTalents),
             new HunterArmor(t.TargetArmor, marksmanship, talents, family,request.PetTalents,
-                request.TargetIsTracked,request.SurvivalTalents.Rank("improved-tracking")));
+                request.TargetIsTracked,request.SurvivalTalents.Rank("improved-tracking"), request.UseRaidRotation),
+            abilityTimingProvider: request.UseRaidRotation ? HunterRaidTiming.Instance : null);
         var combatItems=new CombatUseItemProcessor(request.CombatItems,executor,hunter,"target","hunter");
         var auto = new AutoAttackProcessor(executor, new ForeverAutoAttackTimingProvider());
         marksmanship.AttachAuto(auto);
@@ -223,7 +229,7 @@ public sealed class MarksmanshipHunterSimRunner
             hunter,pet,petTuning,t.TrueshotAttackPower);
         var petRuntime=pet is not null && family is not null ?
             new HunterSharedCompanionRuntime(hunter,pet,petTarget!,family,petTuning,
-                aura,auto,HunterCompanionComposition.Melee(family,petTuning),
+                aura,auto,HunterCompanionComposition.Melee(family,petTuning,request.UseRaidRotation),
                 request.DurationSeconds,request.UsePetSpecial,
                 request.PetEngagementDelaySeconds/
                     (request.PetTalents.Rank("bestial-swiftness")>0?1.3m:1m),
@@ -267,7 +273,9 @@ public sealed class MarksmanshipHunterSimRunner
             request.ScriptedParryEverySeconds??0m);
         var regen = new FiveSecondManaRegenerationProcessor("hunter",
             t.SpiritRegenPerSecond, t.ManaPerFiveSeconds,
-            request.PetTalents.Rank("bestial-discipline")*.25m);
+            request.PetTalents.Rank("bestial-discipline")*.25m,
+            additionalCastingSpiritFraction: request.UseRaidRotation ? () => marksmanship.CastingSpiritFraction : null);
+        if (request.UseRaidRotation) marksmanship.AttachRegen(regen);
         var resourcefulness=new HunterResourcefulnessProcessor(hunter,aura,
             request.SurvivalTalents.Rank("resourcefulness"),t.SpiritRegenPerSecond);
         var rotation = BuildRotation(request, hunter);
@@ -277,7 +285,10 @@ public sealed class MarksmanshipHunterSimRunner
                 Priority=-1,AbilityKey="revive-pet"
             });
         var priority = new PriorityRotationExecutor(rotation, "hunter", "target", executor,
-            autoAttackProcessor: auto, reactToTargetStateChanges: true);
+            autoAttackProcessor: auto, reactToTargetStateChanges: true)
+        {
+            PriorityQueueWindowSeconds = request.UseRaidRotation && request.CustomPriority.Count == 0 ? .4m : 0m
+        };
         // Owner and pet share the same executor, event clock, autos and auras.
         var equipmentEffects=new ForeverEquipmentEffectProcessor(
             request.Equipment,"hunter","target",aura,executor,request.Seed,auto,
@@ -295,15 +306,21 @@ public sealed class MarksmanshipHunterSimRunner
         var processors=new List<ICombatEventProcessor> {
             new SoloDpsAddLifecycleProcessor(request.SoloEncounter,"hunter"),executor,aura,combatItems,equipmentEffects,racialActive,externalDebuffs,aspects,auto,marksmanship,scatter,trueshot,new ReactiveAbilityOpportunityProcessor(),survivalEffects,parry,regen,resourcefulness
         };
+        HunterRaidHaste? raidHaste = null;
+        if (request.UseRaidRotation)
+        {
+            raidHaste = new HunterRaidHaste(hunter, aura, auto, request.PetTalents.Rank("deadly-aspects"));
+            processors.Add(raidHaste);
+            processors.Add(HunterRaidTiming.Instance);
+            processors.Add(new HunterRaidMark(hunter));
+        }
         if(hawkRuntime is not null)processors.Add(hawkRuntime);
         if(petRuntime is not null && pet is not null && family is not null)
         {
             processors.Add(petRuntime);
-            processors.Add(new PriorityRotationExecutor(
-                HunterCompanionComposition.Rotation(pet,family,request.UsePetSpecial,
-                    request.UsePetBite,request.UsePetClaw,request.PetAbilityPriority),
-                pet.Key,petTarget!.Key,executor,autoAttackProcessor:auto,
-                reactToTargetStateChanges:true));
+            processors.Add(HunterCompanionComposition.Autocast(pet, family, request.UsePetSpecial,
+                request.UsePetBite, request.UsePetClaw, request.PetAbilityPriority, petTarget!.Key,
+                executor, auto, request.UseRaidRotation));
         }
         processors.Add(new ThreatManager(request.HasPet || hawkRuntime is not null?
             new HunterOwnerAndPetThreatResolver() : new SoloDamageThreatResolver("hunter")));
@@ -311,7 +328,9 @@ public sealed class MarksmanshipHunterSimRunner
         var engine = new SimulationEngine(processors);
         regen.Initialize(context);
         var run = engine.Run(context, started => {
-            if(request.ApplyHuntersMark)
+            if (request.ApplyHuntersMark && request.UseRaidRotation)
+                HunterRaidTiming.ApplyMark(started, aura, hunter, boss);
+            else if(request.ApplyHuntersMark)
                 aura.ApplyAura(started,boss,new AuraDefinition {
                     Key="hunters-mark",Name="Hunter's Mark",DurationSeconds=request.DurationSeconds
                 },hunter.Key,"hunters-mark","precast-mark");
@@ -349,10 +368,12 @@ public sealed class MarksmanshipHunterSimRunner
         run.CustomMetrics["hunter-resourcefulness-procs"]=resourcefulness.Procs;
         run.CustomMetrics["hunter-resourcefulness-mana"]=resourcefulness.ManaRestored;
         run.CustomMetrics["hunter-hawk-summons"]=hawkRuntime?.Summons??0;
-        run.CustomMetrics["hunter-deadly-aspects-procs"] = marksmanship.DeadlyProcs;
+        run.CustomMetrics["hunter-deadly-aspects-procs"] = raidHaste?.DeadlyAspectsProcs ?? marksmanship.DeadlyProcs;
         run.CustomMetrics["hunter-serpent-sting-applications"] = marksmanship.SerpentApplications;
         run.CustomMetrics["hunter-rapid-fire-casts"] = marksmanship.RapidFireCasts;
-        run.CustomMetrics["hunter-rapid-recuperation-mana"] = marksmanship.RecuperationMana;
+        if (request.UseRaidRotation)
+            run.CustomMetrics["hunter-rapid-recuperation-uptime-seconds"] = marksmanship.RecuperationUptime(context.CurrentTimeSeconds);
+        else run.CustomMetrics["hunter-rapid-recuperation-mana"] = marksmanship.RecuperationMana;
         run.CustomMetrics["hunter-rapid-killing-procs"] = marksmanship.RapidKillingProcs;
         run.CustomMetrics["hunter-rapid-killing-consumes"] = marksmanship.RapidKillingConsumes;
         run.CustomMetrics["hunter-scatter-shot-auto-stops"]=scatter.AutoShotStops;
@@ -381,13 +402,15 @@ public sealed class MarksmanshipHunterSimRunner
             ModelingNotes = [
                 ..HunterOffTreeMeleeActions.UnsupportedTalentNotes(request.SurvivalTalents),
                 "CP169 optional shared-engine pet family, independent damage/focus/death; movement geometry is deferred.",
-                "CP167 Hawk: opt-in rank-7 +120 ranged Attack Power and 120 Mana via exclusive source aura. Volley: 6x Arcane area pulses on configured fixed enemies; 8-yard geometry remains unmodeled.",
+                request.UseRaidRotation
+                    ? "Raid mode uses trained Aspect of the Hawk VI (+110 ranged AP, 110 mana). The optional pre-pull Mark lasts 98 seconds, with 90 ranged AP excluded from pet inheritance."
+                    : "CP167 Hawk: opt-in rank-7 +120 ranged Attack Power and 120 Mana via exclusive source aura. Volley: 6x Arcane area pulses on configured fixed enemies; 8-yard geometry remains unmodeled.",
                 "Aimed Shot and Multi-Shot use the shared engine cooldown; Arcane Shot is independent.",
                 "Lone Wolf, Careful Aim, level-60 Trueshot Aura, improved stings, Barrage, Sniper Shot, Rapid Fire, Rapid Killing, and 15-second conditional recuperation are connected.",
-                "Rank defaults: Aimed Shot 2s/350 rank-6 bonus, Sniper Shot rank-3 590 bonus/365 Mana, Trueshot Aura rank-5 100 RAP, Arcane Shot rank-8 196 + 10.5% RAP (EV-0068) and Serpent Sting rank-9 135/tick + 5% RAP; dynamic coefficients and encounters still require live logs.",
+                $"Rank defaults: Aimed Shot 2s/350 rank-6 bonus, Sniper Shot rank-3 590 bonus/365 Mana, Trueshot Aura {t.TrueshotAttackPower} RAP, Arcane Shot rank-8 196 + 10.5% RAP (EV-0068) and Serpent Sting rank-9 135/tick + 5% RAP; dynamic coefficients and encounters still require live logs.",
                 "Rapid Killing is supported on eligible owner kills and source-owned Serpent Sting target deaths; raid-party kill attribution is encounter-limited.",
                 "Scatter Shot spell 19503: real weapon/AP damage, 8% base Mana, 30s cooldown, landed 4s damage-break disorient, Auto Shot stop. The 15-yard range and enemy disorientation AI are not simulated.",
-                "Trueshot Aura grants 100 live RAP by source-owned aura application, with clean reversal and pet inheritance; raid-wide distribution is not represented. Ammo, trap geometry and range remain deferred."
+                $"Trueshot Aura grants {t.TrueshotAttackPower} live RAP by source-owned aura application, with clean reversal and pet inheritance; raid-wide distribution is not represented. Ammo, trap geometry and range remain deferred."
             ]
         };
     }
@@ -411,7 +434,7 @@ public sealed class MarksmanshipHunterSimRunner
     private static RotationProfile BuildRotation(MarksmanshipHunterSimRequest req, SimulationActorState hunter)
     {
         var rotation = new RotationProfile {
-            Name = "CP157 Marksmanship stationary Lone Wolf",
+            Name = req.UseRaidRotation ? "Marksmanship raid" : "CP157 Marksmanship stationary Lone Wolf",
             ClassKey = "hunter", RulesetKey = "wow-forever", SimulationType = SimulationType.Dps
         };
         var order = 0;
@@ -466,7 +489,12 @@ public sealed class MarksmanshipHunterSimRunner
         add(req.UseAspectOfTheHawk, "aspect-of-the-hawk", new RotationConditionDefinition {
             ConditionType = RotationConditionTypes.SourceAuraMissing, Key = "hunter-aspect-hawk"
         });
-        add(req.UseRapidFire, "rapid-fire");
+        if (req.UseRaidRotation && req.UseAspectOfTheHawk)
+            add(req.UseRapidFire, "rapid-fire", new RotationConditionDefinition {
+                ConditionType = RotationConditionTypes.CurrentTimeSeconds,
+                ComparisonOperator = RotationComparisonOperators.GreaterThanOrEqual, Value = 1.5m
+            });
+        else add(req.UseRapidFire, "rapid-fire");
         add(req.UseFireTraps,req.FireTrapKind+"-trap");
         add(req.UseFrostTraps,req.FrostTrapKind+"-trap");
         if(req.UseMeleeAuto)
@@ -486,11 +514,12 @@ public sealed class MarksmanshipHunterSimRunner
         add(req.HasPet && req.PetTalents.Rank("bestial-wrath")>0,"bestial-wrath");
         add(req.HasPet && req.PetTalents.Rank("intimidation")>0,"intimidation");
         add(req.UseVolley && req.AdditionalTargets > 0, "volley");
-        add(req.UseMultiShot && req.AdditionalTargets > 0, "multi-shot");
+        add(!req.UseRaidRotation && req.UseMultiShot && req.AdditionalTargets > 0, "multi-shot");
         add(req.UseSerpentSting, "serpent-sting", new RotationConditionDefinition {
             ConditionType = RotationConditionTypes.TargetAuraMissing, Key = "serpent-sting"
         });
         add(req.UseArcaneShot, "arcane-shot");
+        add(req.UseRaidRotation && req.UseMultiShot, "multi-shot");
         add(req.UseAimedShot, "aimed-shot");
         add(req.UseSniperShot, "sniper-shot");
         return rotation;
@@ -540,7 +569,7 @@ public sealed class MarksmanshipHunterSimRunner
     private sealed class HunterArmor(decimal armor,HunterReactiveProcessor procs,
         ForeverMarksmanshipHunterTalents talents,ForeverHunterPetFamily? petFamily,
         ForeverBeastMasteryHunterTalents petTalents,
-        bool tracked,int improvedTrackingRank) : IDamageMitigationResolver
+        bool tracked,int improvedTrackingRank, bool raid) : IDamageMitigationResolver
     {
         public DamageMitigationResult Resolve(SimulationContext context,
             SimulationActorState source, SimulationActorState target,
@@ -582,10 +611,11 @@ public sealed class MarksmanshipHunterSimRunner
                 registered.Definition.ClassKey=="hunter" && !registered.Definition.IsPassive;
             if(source.Key=="hunter" && ownerClassAttack && !activePet && talents.Rank("lone-wolf")>0)
                 rawAmount*=1.15m;
-            // Ranged Weapon Specialization is a ranged-weapon damage modifier,
-            // not a blanket bonus to magical Stings, Arcane Shot or Volley.
+            // WoWSims applies Ranged Weapon Specialization to ranged specials,
+            // including the Arcane Shot impact and periodic Serpent Sting damage.
             if (effect.SchoolKey == "physical" &&
-                ability.Key is ("auto-shot" or "aimed-shot" or "multi-shot" or "sniper-shot" or "scatter-shot"))
+                ability.Key is ("auto-shot" or "aimed-shot" or "multi-shot" or "sniper-shot" or "scatter-shot")
+                || raid && ability.Key is ("arcane-shot" or "serpent-sting"))
                 rawAmount *= 1m + .01m*talents.Rank("ranged-weapon-specialization");
             if (effect.MitigationType != DamageMitigationTypes.Armor)
                 return DamageMitigationResult.Unmitigated(rawAmount);
@@ -603,14 +633,32 @@ public sealed class MarksmanshipHunterSimRunner
 
     private sealed class HunterReactiveProcessor(string hunterKey, SimulationActorState hunter,
         ForeverMarksmanshipHunterTuning t, ForeverMarksmanshipHunterTalents talents,
-        int deadlyAspectsRank,AuraManager auras) : ICombatEventProcessor
+        int deadlyAspectsRank,AuraManager auras, bool raid) : ICombatEventProcessor
     {
         private AutoAttackProcessor? _autos;
         public void AttachAuto(AutoAttackProcessor autos) => _autos = autos;
+        private FiveSecondManaRegenerationProcessor? _regen;
+        public void AttachRegen(FiveSecondManaRegenerationProcessor regen) => _regen = regen;
+        public decimal CastingSpiritFraction { get; private set; }
         private decimal _rapidEnds;
         private decimal _deadlyEnds;
         public int DeadlyProcs {get;private set;}
         private decimal _recuperationEnds;
+        private decimal _recuperationStart;
+        private decimal _recuperationElapsed;
+        public decimal RecuperationUptime(decimal at) =>
+            _recuperationElapsed + Math.Max(0m, Math.Min(at, _recuperationEnds) - _recuperationStart);
+
+        private void StartRecuperation(SimulationContext context, decimal fraction)
+        {
+            _recuperationElapsed = RecuperationUptime(context.CurrentTimeSeconds);
+            _recuperationStart = context.CurrentTimeSeconds;
+            _recuperationEnds = _recuperationStart + 15m;
+            CastingSpiritFraction = fraction;
+            _regen!.RefreshRate(context);
+            ScheduleRecuperation(context, _recuperationEnds);
+        }
+
         private decimal _recuperationEmpoweredEnds;
         private bool _recuperationTickScheduled;
         private decimal _lastManaSpendAt = decimal.MinValue;
@@ -640,7 +688,9 @@ public sealed class MarksmanshipHunterSimRunner
             _empoweredShotAt = ctx.CurrentTimeSeconds;
             _empoweredShotKey = key;
             RapidKillingConsumes++;
-            if (talents.Rank("rapid-recuperation") > 0 &&
+            if (raid && talents.Rank("rapid-recuperation") > 0)
+                StartRecuperation(ctx, .5m * talents.Rank("rapid-recuperation"));
+            else if (talents.Rank("rapid-recuperation") > 0 &&
                 _recuperationEnds > ctx.CurrentTimeSeconds)
                 _recuperationEmpoweredEnds = _recuperationEnds;
             ctx.EmitEvent(new CombatEvent {
@@ -664,7 +714,7 @@ public sealed class MarksmanshipHunterSimRunner
             // Legally learned off-tree Deadly Aspects uses real landed
             // Auto Shots under Aspect of the Hawk, with the existing aura
             // expiration processor and swing retiming (not a permanent haste).
-            if(deadlyAspectsRank>0 && ev.Type==CombatEventType.Damage &&
+            if(!raid && deadlyAspectsRank>0 && ev.Type==CombatEventType.Damage &&
                ev.SourceActorKey==hunterKey && ev.AbilityKey=="auto-shot" &&
                ev.Amount is >0m && ctx.CurrentTimeSeconds>=_deadlyEnds &&
                hunter.ActiveAuras.Any(a=>a.Definition.Key=="hunter-aspect-hawk" &&
@@ -680,7 +730,7 @@ public sealed class MarksmanshipHunterSimRunner
                     Key="deadly-aspects",Name="Deadly Aspects",DurationSeconds=12m
                 },hunterKey,"deadly-aspects","hunter-auto-haste");
             }
-            if(ev.Type==CombatEventType.AuraRemoved &&
+            if(!raid && ev.Type==CombatEventType.AuraRemoved &&
                ev.AbilityKey=="deadly-aspects" && ev.TargetActorKey==hunterKey &&
                ctx.CurrentTimeSeconds>=_deadlyEnds)
             {
@@ -694,13 +744,14 @@ public sealed class MarksmanshipHunterSimRunner
             if (ev.SourceActorKey == hunterKey && ev.Type == CombatEventType.AuraApplied &&
                 ev.AbilityKey == "rapid-fire") {
                 RapidFireCasts++;
+                if (raid) return;
                 _rapidEnds = ctx.CurrentTimeSeconds + t.RapidFireDurationSeconds;
                 var previous = hunter.Stats.Get(ForeverCombatStatKeys.HastePercent);
                 var updated = previous + t.RapidFireHastePercent;
                 hunter.Stats.Set(ForeverCombatStatKeys.HastePercent, updated);
                 _autos?.RescheduleForHasteChange(ctx, hunterKey, previous, updated);
             }
-            if (ev.SourceActorKey == hunterKey && ev.Type == CombatEventType.AuraRemoved &&
+            if (!raid && ev.SourceActorKey == hunterKey && ev.Type == CombatEventType.AuraRemoved &&
                 ev.AbilityKey == "rapid-fire" && ctx.CurrentTimeSeconds >= _rapidEnds)
             {
                 var previous = hunter.Stats.Get(ForeverCombatStatKeys.HastePercent);
@@ -726,6 +777,11 @@ public sealed class MarksmanshipHunterSimRunner
                 ev.AbilityKey == "serpent-sting" && ev.EffectKey == "serpent-sting-tick") {
                 SerpentApplications++;
                 if (talents.Rank("rapid-recuperation") > 0) {
+                    if (raid)
+                    {
+                        StartRecuperation(ctx, .25m * talents.Rank("rapid-recuperation"));
+                        return;
+                    }
                     _recuperationEnds = ctx.CurrentTimeSeconds + 15m;
                     // A new Sting refreshes the window without multiplying scheduled ticks.
                     _recuperationEmpoweredEnds = 0m;
@@ -737,6 +793,15 @@ public sealed class MarksmanshipHunterSimRunner
             }
             if (ev.Type == CombatEventType.RotationDecision && ev.IsInternal &&
                 ev.SourceActorKey == hunterKey && ev.EffectKey == "hunter-recuperation-tick") {
+                if (raid)
+                {
+                    if (ctx.CurrentTimeSeconds >= _recuperationEnds)
+                    {
+                        CastingSpiritFraction = 0m;
+                        _regen!.RefreshRate(ctx);
+                    }
+                    return;
+                }
                 _recuperationTickScheduled = false;
                 if (ctx.CurrentTimeSeconds >= _recuperationEnds) return;
                 // Spirit only continues inside the 5-second rule. FiveSecondManaRegenerationProcessor

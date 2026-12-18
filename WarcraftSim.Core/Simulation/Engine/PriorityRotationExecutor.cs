@@ -11,6 +11,10 @@ public sealed class PriorityRotationExecutor :
     // autonomous procs, cooldowns and regeneration keep their own clocks.
     public Func<decimal, decimal?>? ResumeRotationAt { get; init; }
 
+    // Wait for an affordable higher priority action within the queue window.
+    // Re-evaluate at readiness so an earlier priority can still supersede it.
+    public decimal PriorityQueueWindowSeconds { get; init; }
+
     private readonly RotationProfile _rotation;
     private readonly string _actorKey;
     private readonly string _defaultTargetKey;
@@ -454,6 +458,17 @@ public sealed class PriorityRotationExecutor :
                     ))
             {
                 continue;
+            }
+
+            if (PriorityQueueWindowSeconds > 0m)
+            {
+                var now = context.CurrentTimeSeconds;
+                var ability = abilityState.Definition;
+                var ready = Math.Max(abilityState.GetNextReadyTime(now),
+                    actor.GetSharedCooldownReadyAt(ability.SharedCooldownGroupKey, now));
+                if (ready > now && ready <= now + PriorityQueueWindowSeconds &&
+                    _abilityExecutor.GetNextAffordableTime(context, actor, ability) <= now)
+                    break;
             }
 
             var result =

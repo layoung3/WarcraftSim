@@ -21,6 +21,7 @@ public sealed class BeastMasteryHunterSimRunner
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
+        if (request.UseRaidRotation) HunterRaidBuilds.Validate(request);
         // Normalize off-tree ranks on a copy so a caller's seeded build can
         // be simulated or replayed repeatedly without losing its allocation.
         request=System.Text.Json.JsonSerializer.Deserialize<BeastMasteryHunterSimRequest>(
@@ -68,6 +69,12 @@ public sealed class BeastMasteryHunterSimRunner
         };
         mmTalents.Validate();
         var talent=request.Talents; var t=request.Tuning;
+        if (request.UseRaidRotation)
+        {
+            var carefulAim = t.Intellect * .20m * mmTalents.Rank("careful-aim");
+            t.RangedAttackPower += carefulAim;
+            t.MeleeAttackPower += carefulAim;
+        }
         var family=ForeverHunterPetFamilies.Get(request.PetFamily);
         var hunterStats=new StatCollection();
         hunterStats.Set("attack-power",t.RangedAttackPower);
@@ -125,10 +132,15 @@ public sealed class BeastMasteryHunterSimRunner
         SimulationActorState? pet=null;
         if(request.PetEnabled)
             pet=HunterCompanionComposition.Create(ctx,hunter,family,t,
-                talent.Rank("endurance-training"),talent.Rank("bestial-discipline"));
+                talent.Rank("endurance-training"),talent.Rank("bestial-discipline"), request.UseRaidRotation);
         foreach(var spell in ForeverBeastMasteryHunterSpellbook.Hunter(talent,t))
         {
             ForeverHunterSharedAbilities.ApplyShotTalents(spell, mmTalents);
+            if (request.UseRaidRotation && spell.Key == "bestial-wrath")
+            {
+                spell.IsOffGlobalCooldown = true;
+                spell.GlobalCooldownSeconds = 0m;
+            }
             hunter.AddAbility(spell);
         }
         var meleeTuning=new ForeverSurvivalHunterTuning {
@@ -153,6 +165,7 @@ public sealed class BeastMasteryHunterSimRunner
                 if(spell.Key is "sniper-shot" or "scatter-shot")
                     hunter.AddAbility(spell);
         }
+        if (request.UseRaidRotation) HunterRaidShots.Configure(hunter);
         var hawks=new List<SimulationActorState>();
         if(talent.Rank("summon-hawk")>0 && request.UseSummonHawk){
             for(int i=0;i<2;i++){
@@ -170,7 +183,8 @@ public sealed class BeastMasteryHunterSimRunner
         var state=new BeastState(request,ctx,hunter,pet,hawks,boss,family,aura,
             talent,t,trackingRank,mmTalents);
         HunterProjectileTiming.Configure(hunter, request.ProjectileDistanceYards);
-        var executor=new AbilityExecutor(aura,new BeastRolls(request,state,mmTalents,svTalents),new BeastMitigation(t,state,mmTalents));
+        var executor=new AbilityExecutor(aura,new BeastRolls(request,state,mmTalents,svTalents),new BeastMitigation(t,state,mmTalents),
+            abilityTimingProvider: request.UseRaidRotation ? HunterRaidTiming.Instance : null);
         var combatItems=new CombatUseItemProcessor(request.CombatItems,executor,hunter,"target","hunter");
         var auto=new AutoAttackProcessor(executor,new ForeverAutoAttackTimingProvider());
         var scatter=new HunterScatterShotProcessor(aura,auto);
@@ -180,9 +194,9 @@ public sealed class BeastMasteryHunterSimRunner
             rangedAttackPowerStat:"attack-power");
         var parry=new HunterScriptedParryProcessor("hunter","target",
             request.ScriptedParryEverySeconds??0m);
-        var aspect=new HunterAspectProcessor(hunter,aura);
+        var aspect=new HunterAspectProcessor(hunter,aura, raid: request.UseRaidRotation);
         var trueshot=new HunterTrueshotAuraProcessor(hunter,pet,t,
-            new ForeverMarksmanshipHunterTuning().TrueshotAttackPower);
+            request.UseRaidRotation ? 90m : new ForeverMarksmanshipHunterTuning().TrueshotAttackPower);
         state.AttachAuto(auto);
         state.AttachExecutor(executor);
         var rangedAttack=new AutoAttackDefinition{
@@ -211,30 +225,46 @@ public sealed class BeastMasteryHunterSimRunner
         AutoAttackDefinition? petAttack=null;
         if(pet is not null)
         {
-            petAttack=HunterCompanionComposition.Melee(family,t);
+            petAttack=HunterCompanionComposition.Melee(family,t,request.UseRaidRotation);
             state.AttachPetAuto(petAttack);
         }
+        // EV-0073 fits the hawk after 5/5 Unleashed Fury and 2/2 Focused Fire.
+        // Strip those modifiers here so the actual build applies them once.
+        const decimal hawkLogMultiplier = 1.15m * 1.02m;
+        var hawkBase = .125m * 72.54349517822266m * 2.5m / hawkLogMultiplier;
         state.AttachHawkAuto(new AutoAttackDefinition{
-            Key="hawk-auto",Name="Hawk Assault",SwingIntervalSeconds=t.HawkAttackInterval,
+            Key="hawk-auto",Name="Hawk Assault",SwingIntervalSeconds=request.UseRaidRotation ? 2.5m : t.HawkAttackInterval,
             DamageEffect=new AbilityEffectDefinition{
                 Key="hawk-impact",EffectType=AbilityEffectTypes.DirectDamage,
                 TargetType=AbilityTargetTypes.Enemy,SchoolKey="physical",
                 MitigationType=DamageMitigationTypes.Armor,ResolutionType=CombatResolutionTypes.Melee,
-                CanMiss=true,CanCrit=true,MinimumValue=t.HawkAttackDamage,
-                MaximumValue=t.HawkAttackDamage,ScalingStatKey="attack-power",
-                ScalingCoefficient=t.HawkAttackInterval/14m
+                CanMiss=true,CanCrit=true,
+                MinimumValue=request.UseRaidRotation ? hawkBase * .78m : t.HawkAttackDamage,
+                MaximumValue=request.UseRaidRotation ? hawkBase * 1.22m : t.HawkAttackDamage,
+                ScalingStatKey="attack-power",
+                ScalingCoefficient=request.UseRaidRotation ? 2.5m / (112m * hawkLogMultiplier) : t.HawkAttackInterval/14m
             }
         });
 
         var rotations=new List<ICombatEventProcessor>();
         var ownerRotation=HunterRotation(request,hunter);
         SoloDpsPriorityConditionBridge.Apply(ownerRotation,request.PriorityConditions,request.CustomPriority,ctx.Actors.Keys);
+        HunterRaidHaste? raidHaste = null;
+        if (request.UseRaidRotation)
+        {
+            raidHaste = new HunterRaidHaste(hunter, aura, auto, talent.Rank("deadly-aspects"));
+            rotations.Add(HunterRaidTiming.Instance);
+            rotations.Add(raidHaste);
+            rotations.Add(new HunterRaidMark(hunter));
+            if (request.CustomPriority.Count == 0)
+                rotations.Add(new BeastRaidPriority(ownerRotation, hunter));
+        }
         rotations.Add(new PriorityRotationExecutor(ownerRotation,hunter.Key,boss.Key,executor,
             reactToTargetStateChanges:true,autoAttackProcessor:auto));
         if(pet is not null){
-            rotations.Add(new PriorityRotationExecutor(HunterCompanionComposition.Rotation(pet,family,request.UsePetSpecial,
-                request.UsePetBite,request.UsePetClaw,request.PetAbilityPriority),pet.Key,boss.Key,executor,
-                reactToTargetStateChanges:true,autoAttackProcessor:auto));
+            rotations.Add(HunterCompanionComposition.Autocast(pet, family, request.UsePetSpecial,
+                request.UsePetBite, request.UsePetClaw, request.PetAbilityPriority, boss.Key, executor, auto,
+                request.UseRaidRotation));
         }
         var regen=new FiveSecondManaRegenerationProcessor(hunter.Key,t.HunterSpiritRegenPerSecond,
             t.HunterMp5,talent.Rank("bestial-discipline")*.25m);
@@ -257,7 +287,9 @@ public sealed class BeastMasteryHunterSimRunner
         var engine=new SimulationEngine(processors);
         regen.Initialize(ctx);
         var result=engine.Run(ctx,started=>{
-            if(request.ApplyHuntersMark)
+            if (request.ApplyHuntersMark && request.UseRaidRotation)
+                HunterRaidTiming.ApplyMark(started, aura, hunter, boss);
+            else if(request.ApplyHuntersMark)
                 aura.ApplyAura(started,boss,new AuraDefinition {
                     Key="hunters-mark",Name="Hunter's Mark",DurationSeconds=request.DurationSeconds
                 },hunter.Key,"hunters-mark","precast-mark");
@@ -317,7 +349,7 @@ public sealed class BeastMasteryHunterSimRunner
         result.CustomMetrics["beast-owner-damage"]=hunterDamage;
         result.CustomMetrics["beast-pet-uptime-seconds"]=state.PetActiveSeconds;
         result.CustomMetrics["beast-frenzy-procs"]=state.FrenzyProcs;
-        result.CustomMetrics["beast-deadly-aspects-procs"]=state.DeadlyAspectsProcs;
+        result.CustomMetrics["beast-deadly-aspects-procs"]=raidHaste?.DeadlyAspectsProcs ?? state.DeadlyAspectsProcs;
         result.CustomMetrics["beast-family-special-casts"]=state.FamilySpecialCasts;
         result.CustomMetrics["beast-hawk-summons"]=state.HawkSummons;
         result.CustomMetrics["beast-offtree-trueshot-applications"]=trueshot.Applications;
@@ -384,14 +416,20 @@ public sealed class BeastMasteryHunterSimRunner
             add(true,"counterattack");
             add(true,"strider-kick");
         }
-        add(req.UseRapidFire,"rapid-fire");
+        if (!req.UseRaidRotation) add(req.UseRapidFire,"rapid-fire");
         add(req.UseBestialWrath && req.PetEnabled,"bestial-wrath");
+        if (req.UseRaidRotation) add(req.UseRapidFire, "rapid-fire");
         add(req.UseIntimidation && req.PetEnabled,"intimidation");
-        add(req.UseSummonHawk,"summon-hawk");
-        add(req.UseMultiShot&&req.AdditionalTargets>0,"multi-shot");
+        if (!req.UseRaidRotation)
+        {
+            add(req.UseSummonHawk,"summon-hawk");
+            add(req.UseMultiShot&&req.AdditionalTargets>0,"multi-shot");
+        }
         add(req.UseSerpentSting,"serpent-sting",new RotationConditionDefinition{
             ConditionType=RotationConditionTypes.TargetAuraMissing,Key="serpent-sting"});
+        if (req.UseRaidRotation) add(req.UseSummonHawk, "summon-hawk");
         add(req.UseArcaneShot,"arcane-shot");
+        if (req.UseRaidRotation) add(req.UseMultiShot, "multi-shot");
         add(req.UseAimedShot,"aimed-shot");
         if(req.CustomPriority is null)
             throw new ArgumentException("Beast Mastery owner priority cannot be null.");
@@ -417,6 +455,45 @@ public sealed class BeastMasteryHunterSimRunner
         }
         return rotation;
     }
+    // The turret APL repeats Hawk, Hawk, Arcane. The two spells share one
+    // cooldown. Advance only after the chosen step has actually been cast.
+    private sealed class BeastRaidPriority(RotationProfile rotation, SimulationActorState hunter)
+        : ICombatEventProcessor
+    {
+        private readonly RotationEntry? _hawk = rotation.Entries.Find(e => e.AbilityKey == "summon-hawk");
+        private readonly RotationEntry? _arcane = rotation.Entries.Find(e => e.AbilityKey == "arcane-shot");
+        private int _step;
+
+        public void Process(SimulationContext context, CombatEvent ev)
+        {
+            if (ev.SourceActorKey != hunter.Key) return;
+            if (ev.Type == CombatEventType.AbilityCastCompleted && ev.AbilityKey is "summon-hawk" or "arcane-shot")
+            {
+                _step = (_step + 1) % 3;
+                // The next step can be a different spell. Wake on the shared
+                // timer even when that spell's personal cooldown is ready.
+                var shot = hunter.Abilities[ev.AbilityKey].Definition;
+                var ready = hunter.GetSharedCooldownReadyAt(shot.SharedCooldownGroupKey, ev.TimeSeconds);
+                if (ready > ev.TimeSeconds && ready < context.Options.DurationSeconds)
+                    context.ScheduleEvent(new CombatEvent
+                    {
+                        TimeSeconds = ready, Type = CombatEventType.RotationDecision,
+                        SourceActorKey = hunter.Key, TargetActorKey = "target",
+                        IsInternal = true, EffectKey = "hunter-arcane-hawk-ready"
+                    });
+            }
+            if (ev.Type != CombatEventType.RotationDecision) return;
+            if (_hawk is not null && _arcane is not null)
+            {
+                _hawk.IsEnabled = _step != 2;
+                _arcane.IsEnabled = _step == 2;
+            }
+            foreach (var entry in rotation.Entries)
+                if (entry.AbilityKey is "bestial-wrath" or "rapid-fire")
+                    entry.IsEnabled = hunter.IsGlobalCooldownReady(context.CurrentTimeSeconds);
+        }
+    }
+
     private sealed class CompanionThreat : IThreatGenerationResolver
     {
         public IReadOnlyList<ThreatGenerationContribution> Resolve(SimulationContext context, CombatEvent ev)
@@ -442,6 +519,8 @@ public sealed class BeastMasteryHunterSimRunner
             CombatEffectDeliveryType deliveryType)
         {
             var pet=source.Key=="hunter-pet";
+            if (pet && req.UseRaidRotation)
+                return HunterCompanionComposition.Resolve(ctx, source, target, effect, req.Tuning, req.Talents.Rank("ferocity"));
             if(pet)HunterCompanionComposition.RefreshOwnerStats(ctx,source,req.Tuning);
             var hawk=source.Key.StartsWith("hawk-",StringComparison.Ordinal);
             var owner=ctx.GetActor("hunter");
@@ -461,6 +540,17 @@ public sealed class BeastMasteryHunterSimRunner
                 : Math.Clamp(req.Tuning.HunterHitPercent+svTalents.Rank("surefooted")+
                     source.Stats.Get("hit-chance-percent")+
                     HunterSurvivalEffectProcessor.TrapHitBonus(ability.Key,svTalents),0m,100m);
+            if (req.UseRaidRotation && (hawk || ability.Key == "summon-hawk"))
+            {
+                var ranged = owner!.Stats.Get("ranged-critical-chance-percent");
+                if (ability.Key == "summon-hawk")
+                    return (decimal)ctx.Random.NextDouble() * 100m < ranged
+                        ? CombatRollResult.Critical(2m) : CombatRollResult.Hit();
+                var inheritedCrit = Math.Max(ranged, owner.Stats.Get("melee-critical-chance-percent"));
+                return HunterCompanionComposition.RaidSwingResult(ctx,
+                    inheritedCrit + 2m * req.Talents.Rank("ferocity"), 100m - hit,
+                    Math.Max(0m, req.Tuning.PetAvoidancePercent - req.Tuning.HunterExpertisePercent));
+            }
             if(effect.CanMiss && (decimal)ctx.Random.NextDouble()*100m >= hit)
                 return CombatRollResult.Miss();
             // Expertise reduces physical dodge/parry only, not a spell miss.
@@ -508,7 +598,7 @@ public sealed class BeastMasteryHunterSimRunner
         {
             if(ability.Key=="lacerating-strikes")
                 return DamageMitigationResult.Unmitigated(rawAmount);
-            rawAmount*=state.DamageMultiplier(source.Key,ctx.CurrentTimeSeconds);
+            rawAmount*=state.DamageMultiplier(source.Key,ctx.CurrentTimeSeconds,ability.Key);
             if (source.Key == "hunter-pet")
                 rawAmount *= HunterCompanionComposition.PetDamageFactor(ability.Key);
             if(source.Key=="hunter" && effect.SchoolKey=="physical" &&
@@ -574,10 +664,12 @@ public sealed class BeastMasteryHunterSimRunner
             aura.ApplyAura(ctx,who,new AuraDefinition {Key=key,Name=key,DurationSeconds=duration},
                 hunter.Key,key,"pet-talent");
         }
-        public decimal DamageMultiplier(string sourceKey,decimal now)
+        public decimal DamageMultiplier(string sourceKey,decimal now, string abilityKey)
         {
             var activePet=pet is not null && pet.IsAlive && _petEngagedAt>=0m &&
                 (_petDisengagedAt==0m || now<_petDisengagedAt);
+            if (req.UseRaidRotation && pet is { IsAlive: true } && _petDisengagedAt == 0m)
+                activePet = true;
             var focused=activePet?1m+.01m*talents.Rank("focused-fire"):1m;
             if(sourceKey==hunter.Key)
                 return focused*(req.TargetIsTracked?1m+.01m*trackingRank:1m)*
@@ -600,6 +692,7 @@ public sealed class BeastMasteryHunterSimRunner
             who.Stats.Set("haste-percent",value);
             _auto.RescheduleForHasteChange(ctx,who.Key,old,value);
         }
+        private decimal _diveDamage;
         private void SummonHawk(decimal now)
         {
             if(_auto is null || _hawkAuto is null || hawks.Count==0)return;
@@ -611,8 +704,14 @@ public sealed class BeastMasteryHunterSimRunner
             // The first swoop is a separate immediate strike. The summoned hawk
             // then attacks independently for the full 18-second duration.
             if(_executor is not null){
-                var dive=108m+.05m*t.RangedAttackPower;
-                _executor.ExecuteBackgroundDirectDamage(ctx,selected,boss,"summon-hawk",
+                var dive = req.UseRaidRotation ? _diveDamage : 108m + .05m * t.RangedAttackPower;
+                if (req.UseRaidRotation)
+                {
+                    var mark = boss.ActiveAuras.Any(a => a.Definition.Key == "hunters-mark" && a.IsActiveAt(now));
+                    var power = hunter.Stats.Get("attack-power") - (mark ? 90m : 0m);
+                    selected.Stats.Set("attack-power", .8m * (power + req.HawkWeaponAttackPower));
+                }
+                _executor.ExecuteBackgroundDirectDamage(ctx,req.UseRaidRotation ? hunter : selected,boss,"summon-hawk",
                     "summon-hawk",new AbilityEffectDefinition {
                     Key="hawk-dive-impact",EffectType=AbilityEffectTypes.DirectDamage,
                     TargetType=AbilityTargetTypes.Enemy,SchoolKey="physical",
@@ -632,14 +731,24 @@ public sealed class BeastMasteryHunterSimRunner
                 ev.SourceActorKey==pet.Key && ev.ResourceKey=="focus" && ev.Amount is < 0m)
                 _focusSpentSinceSample-=ev.Amount.Value;
             if(ev.Type==CombatEventType.AbilityCastCompleted && ev.SourceActorKey==hunter.Key){
-                if(ev.AbilityKey=="summon-hawk")SummonHawk(now);
+                if (ev.AbilityKey == "summon-hawk")
+                {
+                    if (req.UseRaidRotation)
+                    {
+                        // WoWSims 1293527 logs 160.2 base with 1355 effective RAP.
+                        _diveDamage = 106m + .04m * hunter.Stats.Get("attack-power");
+                        Schedule(ctx, now + Math.Max(1m, req.ProjectileDistanceYards / 35m), "hawk-arrive");
+                    }
+                    else SummonHawk(now);
+                }
                 if(ev.AbilityKey=="bestial-wrath" && pet is not null && pet.IsAlive && _petEngagedAt>=0m){
                     _wrathUntil=now+18m;Buff(pet,"bestial-wrath",18m);
                 }
                 if(ev.AbilityKey=="intimidation" && pet is not null && pet.IsAlive){
                     IntimidationArmed=true;
-                    _intimidationUntil=now+10m;
-                    Buff(pet,"intimidation-next-hit",10m);
+                    var duration = req.UseRaidRotation ? 15m : 10m;
+                    _intimidationUntil=now+duration;
+                    Buff(pet,"intimidation-next-hit",duration);
                     Schedule(ctx,_intimidationUntil,"intimidation-expire");
                 }
                 if(ev.AbilityKey=="mend-pet" && pet is not null && pet.IsAlive){
@@ -663,12 +772,12 @@ public sealed class BeastMasteryHunterSimRunner
                             "pet-incoming-hit");
                 }
             }
-            if(ev.Type==CombatEventType.AuraApplied && ev.AbilityKey=="rapid-fire" &&
+            if(!req.UseRaidRotation && ev.Type==CombatEventType.AuraApplied && ev.AbilityKey=="rapid-fire" &&
                 ev.SourceActorKey==hunter.Key && ev.TargetActorKey==hunter.Key){
                 _rapidUntil=now+15m;ApplyHaste(hunter,40m);
                 Schedule(ctx,now+15m,"rapid-expire");
             }
-            if(ev.Type==CombatEventType.Damage && ev.SourceActorKey==hunter.Key &&
+            if(!req.UseRaidRotation && ev.Type==CombatEventType.Damage && ev.SourceActorKey==hunter.Key &&
                 ev.Amount is >0m && talents.Rank("deadly-aspects")>0 &&
                 (ev.AbilityKey=="auto-shot" && hunter.ActiveAuras.Any(a=>
                     a.Definition.Key=="hunter-aspect-hawk" && a.IsActiveAt(now)) ||
@@ -693,7 +802,7 @@ public sealed class BeastMasteryHunterSimRunner
                     PetCrits++;
                     if(talents.Rank("frenzy")>0 &&
                        (decimal)ctx.Random.NextDouble() <.20m*talents.Rank("frenzy")){
-                        if(now>=_frenzyUntil)ApplyHaste(pet,30m);
+                        if(!req.UseRaidRotation && now>=_frenzyUntil)ApplyHaste(pet,30m);
                         _frenzyUntil=now+8m;FrenzyProcs++;
                         Buff(pet,"pet-frenzy",8m);
                         Schedule(ctx,now+8m,"frenzy-expire");
@@ -766,7 +875,7 @@ public sealed class BeastMasteryHunterSimRunner
                     IntimidationArmed=false;
                     _intimidationUntil=0m;
                     aura.RemoveAuras(ctx,pet,"intimidation-next-hit",hunter.Key,"pet-inactive");
-                    if(_frenzyUntil>now)ApplyHaste(pet,-30m);
+                    if(!req.UseRaidRotation && _frenzyUntil>now)ApplyHaste(pet,-30m);
                     if(_foxHasteUntil>now)ApplyHaste(pet,-30m);
                     _frenzyUntil=0m;
                     _foxHasteUntil=0m;
@@ -906,7 +1015,7 @@ public sealed class BeastMasteryHunterSimRunner
                 case "deadly-expire":if(now>=_deadlyUntil)ApplyHaste(hunter,-30m);break;
                 case "frenzy-expire":
                     if(pet is not null && _frenzyUntil>0m && now>=_frenzyUntil){
-                        ApplyHaste(pet,-30m);
+                        if (!req.UseRaidRotation) ApplyHaste(pet,-30m);
                         _frenzyUntil=0m;
                     }
                     break;
@@ -922,6 +1031,9 @@ public sealed class BeastMasteryHunterSimRunner
                             pet.Stats.Get("attack-power")-t.WolfHowlMeleeAttackPowerBonus));
                         _wolfHowlApplied=false;
                     }
+                    break;
+                case "hawk-arrive":
+                    SummonHawk(now);
                     break;
                 case "hawk-expire":
                     var hawk=hawks.FirstOrDefault(x=>x.Key==ev.SourceActorKey);

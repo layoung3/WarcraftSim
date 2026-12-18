@@ -8,6 +8,8 @@ namespace WarcraftSim.Api.Simulation;
 /// <summary>Fixed-position level-60 no-pet Marksmanship preview (no movement/raid buffs).</summary>
 public sealed class MarksmanshipHunterSimRequest
 {
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool UseRaidRotation { get; set; }
     public CharacterEquipmentLoadout Equipment { get; set; } = new();
     // Shared CP174 combat-item inventory. Explicit zero quantities do not create items.
     public CombatUseItemsOptions CombatItems { get; set; } = new();
@@ -60,8 +62,7 @@ public sealed class MarksmanshipHunterSimRequest
     // Existing Survival coefficient is source-uncertain, never Forever-verified.
     public decimal TrapAttackPowerCoefficient { get; set; } = .10m;
     public decimal? ScriptedParryEverySeconds { get; set; }
-    // Pet support will be added with Beast Mastery; reject it instead of silently
-    // awarding Lone Wolf with a fictional active pet.
+    // A living companion prevents Lone Wolf from applying.
     public bool HasPet { get; set; }
     public string PetFamily { get; set; } = "cat";
     // Existing explicit encounter actor ("target" or "add-N").

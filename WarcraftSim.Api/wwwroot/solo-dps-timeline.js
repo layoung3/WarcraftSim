@@ -168,8 +168,9 @@
    draw();
   };
   reset.onclick();
-  return key=>{
+  return (key,source)=>{
    reset.onclick();
+   if(source)actor.value=source;
    spell.value=key;
    draw();
    spell.focus({preventScroll:true});

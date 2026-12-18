@@ -70,6 +70,7 @@ public static class ForeverEquipmentStatBridge
         t.MeleeAttackPower+=totalAttack+stats.Get("melee-attack-power");
         t.RangedAttackPower+=result.RawStats.Get("attack-power")+stats.Get("ranged-attack-power");
         t.Agility+=stats.Get("agility");
+        if (request.UseRaidRotation) t.Intellect += stats.Get("intellect");
         t.CriticalChancePercent=Math.Min(100m,t.CriticalChancePercent+stats.Get("attack-critical-chance-percent"));
         t.HitChancePercent=Math.Min(100m,t.HitChancePercent+stats.Get("hit-chance-percent"));
         t.MaximumMana+=stats.Get("mana")+stats.Get("intellect")*15m;
@@ -110,6 +111,7 @@ public static class ForeverEquipmentStatBridge
         t.RangedAttackPower+=result.RawStats.Get("attack-power")+stats.Get("ranged-attack-power");
         t.MeleeAttackPower+=attack+stats.Get("melee-attack-power");
         t.Agility+=stats.Get("agility");
+        if (request.UseRaidRotation) t.Intellect += stats.Get("intellect");
         t.HunterStamina+=stats.Get("stamina");
         t.HunterArmor+=stats.Get("armor");
         t.HunterCriticalPercent=Math.Min(100m,t.HunterCriticalPercent+stats.Get("attack-critical-chance-percent"));
@@ -117,6 +119,8 @@ public static class ForeverEquipmentStatBridge
         t.HunterHitPercent=Math.Min(100m,t.HunterHitPercent+stats.Get("hit-chance-percent"));
         t.HunterMana+=stats.Get("mana")+stats.Get("intellect")*15m;
         t.HunterHealth+=stats.Get("health")+stats.Get("stamina")*10m;
+        if (request.UseRaidRotation && result.Weapons.TryGetValue("main-hand", out var main) && main.SpeedSeconds > 0)
+            request.HawkWeaponAttackPower = 14m * (main.MinimumDamage + main.MaximumDamage) / (2m * main.SpeedSeconds);
         if(result.Weapons.TryGetValue("ranged",out var weapon))
         {
             t.HunterWeaponMin=weapon.MinimumDamage;

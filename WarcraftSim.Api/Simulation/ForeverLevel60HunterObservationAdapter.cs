@@ -64,6 +64,7 @@ public static class ForeverLevel60HunterObservationAdapter
         if(b is null)return source;
         var r=Clone(source);
         r.Tuning.Agility=b.Agility;
+        if (r.UseRaidRotation) r.Tuning.Intellect = b.Intellect;
         r.Tuning.CriticalChancePercent=BaseAgilityCrit(b);
         r.Tuning.MeleeAttackPower=b.ObservedUnbuffedMeleeAttackPower!.Value;
         r.Tuning.RangedAttackPower=b.ObservedUnbuffedRangedAttackPower!.Value;
@@ -80,6 +81,7 @@ public static class ForeverLevel60HunterObservationAdapter
             source.UseProvisionalLevel60Baseline);
         if(b is null)return source;
         var r=Clone(source);
+        if (r.UseRaidRotation) r.Tuning.Intellect = b.Intellect;
         r.Tuning.MeleeAttackPower=b.ObservedUnbuffedMeleeAttackPower!.Value;
         r.Tuning.RangedAttackPower=b.ObservedUnbuffedRangedAttackPower!.Value;
         r.Tuning.Agility=b.Agility;

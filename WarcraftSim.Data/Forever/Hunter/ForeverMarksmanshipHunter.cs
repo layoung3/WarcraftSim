@@ -30,7 +30,7 @@ public sealed class ForeverMarksmanshipHunterTalents
         ["scatter-shot"] = 1
     };
     private static readonly IReadOnlyDictionary<string,int> EarlierPoints = new Dictionary<string,int>(StringComparer.OrdinalIgnoreCase){
-        ["lone-wolf"]=10,["trueshot-aura"]=20,["sniper-shot"]=30,
+        ["lone-wolf"]=10,["trueshot-aura"]=15,["sniper-shot"]=30,
         ["mortal-shots"]=15,["rapid-killing"]=10,["rapid-recuperation"]=20,
         ["ranged-weapon-specialization"]=25,["scatter-shot"]=20
     };
@@ -48,7 +48,7 @@ public sealed class ForeverMarksmanshipHunterTalents
                 throw new ArgumentException($"Unsupported Marksmanship talent {key}={rank}.");
         if (Ranks.Values.Sum() > MarksmanshipPointsSpent ||
             Rank("lone-wolf") > 0 && MarksmanshipPointsSpent < 11 ||
-            Rank("trueshot-aura") > 0 && MarksmanshipPointsSpent < 21 ||
+            Rank("trueshot-aura") > 0 && MarksmanshipPointsSpent < 16 ||
             Rank("sniper-shot") > 0 && (MarksmanshipPointsSpent < 31 || Rank("trueshot-aura") == 0) ||
             Rank("mortal-shots") > 0 && (MarksmanshipPointsSpent < 16 || Rank("careful-aim") < 5) ||
             Rank("rapid-killing") > 0 && MarksmanshipPointsSpent < 11 ||

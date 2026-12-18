@@ -1,0 +1,27 @@
+siml 1
+spec hunter
+talents "5320001505101251-00530502014"
+settings:
+  race night_elf
+  pet_type cat
+  pet_uptime 1
+  pet_attack_speed faster_attack_ii
+  distance_from_target 12
+  reaction_time 0ms
+gear:
+  ranged sniper_rifle
+  bonus_stats(stats(ranged_attack_power=630, hit_rating=100, crit_rating=140, mana=3611, mp5=100))
+sim: iterations 500
+encounter:
+  duration 180
+  targets(id=31146, name="Raid Target", level=63, stats(health=10000000, armor=3500))
+prepull:
+  -22s cast hunters_mark
+priority:
+  cast aspect_of_the_hawk if not aura(aspect_of_the_hawk).is_active
+  cast bestial_wrath
+  cast rapid_fire
+  cast serpent_sting_rank9 if not dot(serpent_sting_rank9).is_active
+  reset_sequence("HHA") if sequence("HHA").is_complete
+  sequence "HHA" [cast summon_hawk, cast summon_hawk, cast arcane_shot]
+  cast aimed_shot
