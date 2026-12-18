@@ -98,6 +98,12 @@ public sealed class PaladinSimRunner
         r.Talents.Validate(r.Character.Level);
         if (r.AdditionalManaPerFiveSeconds < 0 || r.ExecuteProportion is < 0 or > 1)
             throw new ArgumentException("Additional MP5 must be nonnegative and execute proportion between zero and one.");
+        if (r.RaidOptions is { } raid && (!r.UseRaidRotation ||
+            raid.FirstConsecrationSeconds < 0 || raid.FirstSwingSeconds < 0 ||
+            raid.SwingPauses is null || raid.SwingPauses.Count > 100 ||
+            raid.SwingPauses.Any(p => p is null || p.Start < 0 || p.End <= p.Start) ||
+            (raid.ShadowOil || raid.AbysswalkerGreathammer) && !r.UseManualWeaponInputs))
+            throw new ArgumentException("Invalid raid rotation, manual weapon effects or swing windows.");
         if (r.UseRaidRotation && (r.Seal != "command" || r.SecondarySeal != "righteousness" ||
             r.Talents.Rank("unsealed-wrath") == 0))
             throw new ArgumentException("The Retribution raid rotation requires Unsealed Wrath, Command and secondary Righteousness.");
@@ -112,7 +118,7 @@ public sealed class PaladinSimRunner
         var baseline=ForeverLevel60Baseline.Resolve(r.Level60Baseline,r.UseReviewedLevel60Baseline,
             r.Character.Race??"","paladin",r.UseProvisionalLevel60Baseline);
         var shared=ForeverSharedCharacterInputs.Prepare(r.Character,baseline,r.ExternalModifiers,r.DurationSeconds,
-            supportedTargetDebuffs:["faerie-fire-rank4"]);
+            supportedTargetDebuffs:["faerie-fire-rank4","curse-of-elements"]);
         r.Character=shared.Character;
         var catalogHands=r.Character.Equipment.Items.Where(x=>(x.SlotKey is "main-hand" or "off-hand")&&x.ItemId.HasValue).ToArray();
         if(r.UseManualWeaponInputs&&catalogHands.Length>0)
@@ -333,6 +339,11 @@ public sealed class PaladinSimRunner
                 else cond(RotationConditionTypes.SourceAuraMissing,"paladin-seal-"+key[8..]);
             }
             if(key is "judgement" or "swift-judgement")cond(RotationConditionTypes.SourceStatValue,"paladin-target-distance",10m);
+            if (automatic && r.RaidOptions is { FirstSwingSeconds: > 0 } opener && key == "holy-strike")
+                cond(RotationConditionTypes.CurrentTimeSeconds, value: opener.FirstSwingSeconds,
+                    op: RotationComparisonOperators.GreaterThanOrEqual);
+            if (automatic && r.RaidOptions?.HoldMeleeActionsDuringPauses == true && key is "holy-strike" or "consecration")
+                cond(RotationConditionTypes.SourceStatValue,"paladin-melee-paused",0m);
             if(key=="holy-strike")cond(RotationConditionTypes.SourceStatValue,"paladin-target-distance",5m);
             if(key=="consecration")cond(RotationConditionTypes.SourceStatValue,"paladin-target-distance",8m);
             if(key is "exorcism" or "hammer-of-wrath")cond(RotationConditionTypes.SourceStatValue,"paladin-target-distance",30m);
@@ -371,6 +382,9 @@ public sealed class PaladinSimRunner
                 // Preserve mana for seals and Judgement in automatic DPS mode.
                 if(!r.UseRighteousFury && key is "consecration" or "exorcism")
                     cond(RotationConditionTypes.SourceResourcePercent,"mana",10m,RotationComparisonOperators.GreaterThanOrEqual);
+                if (key == "consecration" && r.RaidOptions is { FirstConsecrationSeconds: > 0 } raid)
+                    cond(RotationConditionTypes.CurrentTimeSeconds, value: raid.FirstConsecrationSeconds,
+                        op: RotationComparisonOperators.GreaterThanOrEqual);
                 if(key=="consecration")cond(RotationConditionTypes.TargetAuraMissing,"paladin-consecration");
             }
             rotation.Entries.Add(e);

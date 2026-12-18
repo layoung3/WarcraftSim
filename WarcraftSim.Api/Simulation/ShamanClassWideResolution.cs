@@ -18,6 +18,14 @@ internal sealed class ShamanClassWideRolls(EnhancementShamanSimRequest request,
         CombatEffectDeliveryType deliveryType)
     {
         var melee=effect.WeaponHandKey is not null;
+        var bonusCrit = 0m;
+        if (request.RaidEvents is {} plan)
+        {
+            if (plan.BlackhandsBreadthAtSeconds is decimal at && context.CurrentTimeSeconds >= at &&
+                context.CurrentTimeSeconds < at + 20m && source.TeamKey != target.TeamKey) bonusCrit += 5m;
+            if (plan.WeaponSwap is {} swap && context.CurrentTimeSeconds >= swap.AtSeconds)
+                bonusCrit += swap.CritDeltaPercent;
+        }
         var healing=effect.EffectType is AbilityEffectTypes.DirectHealing or AbilityEffectTypes.PeriodicHealing;
         var dualWhite=request.DualWield&&ability.Key is "main-hand-auto" or "off-hand-auto";
         var hit=(melee?request.BaseMeleeHitPercent-(dualWhite?19m:0m):request.BaseSpellHitPercent)+
@@ -34,7 +42,7 @@ internal sealed class ShamanClassWideRolls(EnhancementShamanSimRequest request,
             var meleeCrit = (request.UseManualCombatAssumptions ? request.CriticalChancePercent :
                     source.Stats.Get(ForeverCombatStatKeys.AttackCriticalChancePercent)) +
                 request.Talents.Rank("thundering-strikes") + devastation.MeleeCriticalChanceBonus(source,context.CurrentTimeSeconds);
-            return roll < threshold + meleeCrit ? CombatRollResult.Critical(2m) : CombatRollResult.Hit();
+            return roll < threshold + meleeCrit + bonusCrit ? CombatRollResult.Critical(2m) : CombatRollResult.Hit();
         }
         if(effect.CanMiss&&(decimal)context.Random.NextDouble()*100m>=Math.Clamp(hit,0m,100m))return CombatRollResult.Miss();
         if(melee&&effect.CanBeDodged&&(decimal)context.Random.NextDouble()*100m<(request.UseRaidRotation ? 6.5m : 5m))return CombatRollResult.Dodge();
@@ -43,7 +51,7 @@ internal sealed class ShamanClassWideRolls(EnhancementShamanSimRequest request,
         var crit=(request.UseManualCombatAssumptions?
             (request.UseRaidRotation && !melee ? request.Tuning.SpellCritPercent ?? request.CriticalChancePercent : request.CriticalChancePercent):
             source.Stats.Get(melee?ForeverCombatStatKeys.AttackCriticalChancePercent:ForeverCombatStatKeys.SpellCriticalChancePercent))+
-            request.Talents.Rank("thundering-strikes")+effect.BonusCriticalChancePercent;
+            request.Talents.Rank("thundering-strikes")+effect.BonusCriticalChancePercent+bonusCrit;
         if(melee)crit+=devastation.MeleeCriticalChanceBonus(source,context.CurrentTimeSeconds);
         if(healing)crit+=request.Talents.Rank("tidal-mastery");
         var isCrit=effect.CanCrit&&(decimal)context.Random.NextDouble()*100m<Math.Clamp(crit,0m,100m);

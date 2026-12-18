@@ -255,10 +255,12 @@ public sealed class ForeverEnhancementShamanReactiveProcessor : ICombatEventProc
             _flurryCharges = 3;
             UpdateFlurry(context, actor);
         }
+        var speed = _raidRotation && actor.AutoAttacks.TryGetValue("main-hand-auto", out var mainHand)
+            ? mainHand.Definition.SwingIntervalSeconds : _mainHandSpeed;
         var maelstromRank = _talents.Rank("maelstrom-weapon");
         if (maelstromRank > 0 && _maelstromStacks < 5 &&
             (decimal)context.Random.NextDouble() * 100m <
-                (_classWide ? (5m+maelstromRank)*_mainHandSpeed/60m*100m :
+                (_classWide ? (5m+maelstromRank)*speed/60m*100m :
                     _tuning.MaelstromChancePerMeleePercentPerRank * maelstromRank))
         {
             _maelstromStacks++;

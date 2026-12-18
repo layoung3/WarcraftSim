@@ -4,7 +4,7 @@ using WarcraftSim.Core.Simulation.Engine;
 namespace WarcraftSim.Api.Simulation;
 
 // A forecast changes rotation eligibility only. The ordinary executor owns
-// cast locks, cooldowns, mana costs and all four Evocation ticks.
+// cast locks, cooldowns, mana costs and the selected Evocation ticks.
 internal sealed class MageWaveManaPlanner : ICombatEventProcessor
 {
     private sealed record Wave(decimal Start, decimal End, decimal Cost, int Adds);

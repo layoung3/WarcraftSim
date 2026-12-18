@@ -13,6 +13,7 @@ from hunter_raid import ACTIONS, AUTOS, SEED, SPECS, api
 
 CUTOFF = datetime(2026, 12, 15, tzinfo=timezone.utc).timestamp() * 1000
 SHOTS = {**ACTIONS, 75: 'auto-shot', 13555: 'serpent-sting', 14266: 'raptor-strike',
+         1310536: 'lacerating-strikes', 17407: 'wound', 27655: 'flame-lash', 1: 'melee-auto',
          14271: 'mongoose-bite', 14305: 'immolation-trap', 14301: 'immolation-trap'}
 
 
@@ -102,6 +103,39 @@ def profile(options, spec, log):
     return path + 'run', body
 
 
+def survival_weave(log, body):
+    # Precast Hawk VI. The two raid buffs are a sensitivity scenario, not
+    # confirmed by the sparse combatant aura list. 25782 / 20906.
+    info, start = log['info'], log['fight']['startTime']
+    events = [e for e in log['events'] if e.get('sourceID') == log['sourceID']]
+    def time_of(spell, kind):
+        event = next((e for e in events if e.get('abilityGameID') == spell and e['type'] == kind), None)
+        return (event['timestamp'] - start) / 1000 if event else None
+    spirit = info['spirit']
+    tuning = dict(body['tuning'])
+    tuning['spiritRegenPerSecond'] = min(spirit, 50) / 4 + max(0, spirit - 50) / 8
+    tuning['meleeAttackPower'] += 112
+    tuning['rangedAttackPower'] += 110 + 112 + 90
+    return dict(body, tuning=tuning, combatMode='weave', useLacerate=False, weaveStartRanged=True,
+                weaveRangedSeconds=7, weaveMinimumMeleeSeconds=1, weaveTravelSeconds=.5,
+                useAspectOfTheHawk=False, triggerRangedTraps=False, twoHandedMeleeWeapon=True,
+                blackhandsBreadthAtSeconds=time_of(1318944, 'cast'),
+                majorFrenzyRemainingSeconds=time_of(1251940, 'removebuff') or 0,
+                useMultiShot=True,
+                customPriority=['raptor-strike', 'mongoose-bite', 'immolation-trap', 'rapid-fire',
+                                'multi-shot', 'arcane-shot', 'aimed-shot', 'serpent-sting'],
+                priorityConditions=[
+                    dict(abilityKey='arcane-shot', conditions=[dict(conditionType='current-time-seconds', value=1)]),
+                    dict(abilityKey='rapid-fire', conditions=[dict(conditionType='current-time-seconds', value=2)]),
+                    dict(abilityKey='multi-shot', anyConditionGroups=[
+                        [dict(conditionType='current-time-seconds', value=13),
+                         dict(conditionType='current-time-seconds', comparisonOperator='less-than', value=18)],
+                        [dict(conditionType='encounter-time-remaining-seconds', comparisonOperator='less-than', value=4)]]),
+                    dict(abilityKey='serpent-sting', conditions=[
+                        dict(conditionType='target-aura-remaining-seconds', key='serpent-sting',
+                             comparisonOperator='less-than-or-equal', value=2)])])
+
+
 def observed(log, duration):
     owner = log['sourceID']
     pets = {a['id']: a['name'] for a in log['actors'] if a['petOwner'] == owner}
@@ -128,12 +162,14 @@ def observed(log, duration):
                 spellDps={k: round(v / duration, 2) for k, v in damage.items()})
 
 
-def simulate(options, path, body):
+def simulate(options, path, body, reference):
     damage, casts, mana = Counter(), Counter(), Counter()
-    dps = []
+    dps, ending = [], []
     for i in range(options.iterations):
         result = api(options.api, path, dict(body, seed=SEED + i))
         dps.append(result['dps'])
+        if 'endingMana' in result:
+            ending.append(result['endingMana'])
         for e in result['run']['timeline']:
             key = e['abilityKey']
             if e['type'] == 4 or e['type'] == 6 and key in AUTOS:
@@ -143,7 +179,11 @@ def simulate(options, path, body):
             if e['type'] == 8 and e['resourceKey'] == 'mana' and e['amount'] < 0:
                 mana[key] -= e['amount']
     return dict(dps=round(statistics.mean(dps), 2), sd=round(statistics.pstdev(dps), 2),
+                p95=sorted(dps)[(95*len(dps)+99)//100-1],
+                runsAtOrAboveLog=sum(value>=reference for value in dps),
                 spent=round(sum(mana.values()) / len(dps)),
+                endingMana=round(statistics.mean(ending)) if ending else None,
+                manaBySpell={k: round(v / len(dps), 2) for k, v in mana.items()},
                 casts={k: round(v / len(dps), 2) for k, v in casts.items()},
                 spellDps={k: round(v / len(dps) / body['durationSeconds'], 2) for k, v in damage.items()})
 
@@ -154,13 +194,17 @@ if __name__ == '__main__':
     parser.add_argument('wow', type=Path)
     parser.add_argument('snapshots', type=Path)
     parser.add_argument('--iterations', type=int, default=200)
+    parser.add_argument('--survival-only', action='store_true')
     args = parser.parse_args()
+    if args.iterations < 1:
+        parser.error("At least one iteration required")
     for spec, name in zip(SPECS, ['BeastMastery', 'Marksmanship', 'Survival']):
+        if args.survival_only and spec != 'sv':
+            continue
         log = read(args.snapshots / (name + '.json'))
         path, body = profile(args, spec, log)
         report = dict(spec=name, duration=body['durationSeconds'], iterations=args.iterations,
-                      log=observed(log, body['durationSeconds']), simulation=simulate(args, path, body))
+                      log=observed(log, body['durationSeconds']), simulation=simulate(args, path, body, log['player']['amount']))
         if spec == 'sv':
-            report['weave'] = simulate(args, path, dict(body, combatMode='weave', useLacerate=False, weaveRangedSeconds=7,
-                                                       weaveMinimumMeleeSeconds=1, weaveTravelSeconds=.5))
+            report['weave'] = simulate(args, path, survival_weave(log, body), log['player']['amount'])
         print(json.dumps(report), flush=True)

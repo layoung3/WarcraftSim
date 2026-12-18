@@ -53,7 +53,7 @@ public sealed class ShamanClassWideSimRunner
         var baseline=ForeverLevel60Baseline.Resolve(r.Level60Baseline,r.UseReviewedLevel60Baseline,
             r.Character.Race??"","shaman",r.UseProvisionalLevel60Baseline);
         var shared=ForeverSharedCharacterInputs.Prepare(r.Character,baseline,r.ExternalModifiers,r.DurationSeconds,
-            supportedTargetDebuffs:["faerie-fire-rank4"]);
+            supportedTargetDebuffs:["faerie-fire-rank4", "curse-of-elements"]);
         r.Character=shared.Character;
         if(shared.Weapons.TryGetValue("main-hand",out var main))
         {r.WeaponMinDamage=main.MinimumDamage;r.WeaponMaxDamage=main.MaximumDamage;r.WeaponSpeedSeconds=main.SpeedSeconds;}
@@ -69,6 +69,7 @@ public sealed class ShamanClassWideSimRunner
             !r.DualWield && r.OffHandImbue!="none")
             throw new ArgumentException("Invalid weapon-specific Shaman imbue configuration.");
         r.MainHandImbue=mainImbue;
+        r.RaidEvents?.Validate(r);
         var calculator=ForeverCharacterSimulationRuntimeCalculatorFactory.CreateStandard(_=>r.MaximumHealth,
             additionalStatContributors:[new TalentPrimaryStats(r.Talents)]);
         var stats=calculator.Calculate(r.Character).EffectiveStats;
@@ -106,6 +107,9 @@ public sealed class ShamanClassWideSimRunner
         foreach(var ability in abilities.Where(x=>!x.IsPassive&&x.Key is not ("ghost-wolf" or "cancel-ghost-wolf")))
             if(!ability.ForbiddenSourceAuraKeys.Contains("shaman-ghost-wolf"))ability.ForbiddenSourceAuraKeys.Add("shaman-ghost-wolf");
         if (r.UseRaidRotation) EnhancementRaidBuild.ConfigureSpells(abilities, r.Talents);
+        if (r.RaidEvents?.TotemOfRage == true)
+            foreach (var shock in abilities.Where(a => a.Key is "earth-shock" or "flame-shock" or "frost-shock"))
+                foreach (var effect in shock.Effects) effect.DamageMultiplier *= 1.02m;
         var rotation=BuildRotation(r,abilities);
         var notes=shared.Notes.ToList();
         notes.Add("One class-wide Shaman engine and conditional policy is selected only by effective talents, character inputs and encounter. Preset origin has no gameplay input. All 50 current talent nodes are legal editable allocations; mechanical coverage is reported independently.");
@@ -141,7 +145,7 @@ public sealed class ShamanClassWideSimRunner
         var actor=new SimulationActorState{Key="shaman",Name=r.Character.Name,TeamKey="raid",Level=60,
             MaximumHealth=p.Health,Stats=p.Stats};
         actor.InitializeHealth(p.Health);
-        actor.AddResource(new ResourceState("mana",p.Mana,p.Mana)
+        actor.AddResource(new ResourceState("mana",p.Mana,r.RaidEvents?.StartingMana ?? p.Mana)
         {
             RegenerationTickSeconds = r.UseRaidRotation ? .1m : 0m
         });
@@ -246,7 +250,9 @@ public sealed class ShamanClassWideSimRunner
         {
             PriorityQueueWindowSeconds = r.UseRaidRotation && r.ClassWideRotationPolicy != "custom" ? .4m : 0m
         };
+        var raidEvents = r.RaidEvents is null ? null : new EnhancementRaidEventProcessor(r.RaidEvents, actor, main, autos, executor);
         var engine=new SimulationEngine([
+            ..(raidEvents is null ? Array.Empty<ICombatEventProcessor>() : new ICombatEventProcessor[] { raidEvents }),
             executor,auras,elemental,reactive,devastation,slots,fire,imbues,shield,resto,pummeler,autos,utility,
             new ShamanClassWideIncomingDamage(r,mitigation,utility),equipment,debuffs,
             ..(weapon is null?Array.Empty<ICombatEventProcessor>():new ICombatEventProcessor[]{weapon}),
@@ -261,6 +267,7 @@ public sealed class ShamanClassWideSimRunner
                 autos.Start(ctx,actor.Key,"target",main,0m);
                 if(off is not null)autos.Start(ctx,actor.Key,"target",off,0m);
             }
+            raidEvents?.Schedule(ctx);
             if(r.IncomingBossHitDamage>0m)
                 for(var at=2m;at<r.DurationSeconds;at+=r.IncomingBossSwingSeconds)
                     ctx.ScheduleEvent(new CombatEvent

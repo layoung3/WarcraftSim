@@ -5,6 +5,31 @@ namespace WarcraftSim.Tests.Consolidated;
 
 public sealed class MageRaidLogTests
 {
+    [Fact]
+    public void ReadLeylineBoostsPassiveManaAndInnervateReplacesIt()
+    {
+        var r=MageSimRequest.CreatePreset("arcane");
+        r.Character.Race="high-order-skyborne";
+        r.ReadLeylineAtSeconds=0;
+        r.DurationSeconds=5;
+        r.Tuning.ManaRegenPerSecond=0;
+        r.Character.BaseStats.Values["mp5"]=100m;
+        r.CustomPriority=["frostbolt"];
+        var runner=new MageSimRunner();
+        var run=runner.Run(r);
+        Assert.Single(run.Run.Timeline,e=>e.Type==CombatEventType.AbilityCastCompleted && e.AbilityKey=="read-leyline");
+        Assert.Equal(30m,run.Run.CustomMetrics["mage-mana-regen-rate-end"]);
+        r.InnervateAtSeconds=[2];
+        var replaced=runner.Run(r);
+        Assert.Contains(replaced.Run.Timeline,e=>e.Type==CombatEventType.AuraRemoved &&
+            e.AbilityKey=="read-leyline" && e.TimeSeconds==2);
+        r.InnervateAtSeconds=[];
+        r.DurationSeconds=20;
+        Assert.Equal(20m,runner.Run(r).Run.CustomMetrics["mage-mana-regen-rate-end"]);
+        r.Character.Race="human";
+        Assert.Throws<ArgumentException>(()=>runner.Run(r));
+    }
+
     [Theory]
     [InlineData(10,260,397.6)]
     [InlineData(11,290,475)]
@@ -48,5 +73,131 @@ public sealed class MageRaidLogTests
         r.CustomPriority=[];
         r.RotationPolicy="legacy";
         Assert.Equal(0,runner.Run(r).ArcaneBlastCasts);
+    }
+
+    [Fact]
+    public void HeldBarrageRefreshesWithoutBankingAnotherChannel()
+    {
+        var r=MageSimRequest.CreatePreset("arcane");
+        r.Talents=new() { ArcanePointsSpent=17, Ranks=new() { ["missile-barrage"]=2 } };
+        r.BaseSpellHitPercent=100;
+        r.Tuning.MissileBarrageOtherChancePercent=100;
+        r.CustomPriority=["frostbolt"];
+        r.ProjectileMode="instant";
+        r.DurationSeconds=10;
+        r.UseEvocation=false;
+        var sim=new MageSimRunner().Run(r);
+        Assert.True(sim.MissileBarrageProcs>=2);
+        Assert.Equal(1m,sim.Run.CustomMetrics["mage-missile-barrage-active-at-end"]);
+        Assert.DoesNotContain(sim.Run.Timeline,e=>e.AbilityKey=="arcane-missiles");
+    }
+
+    [Fact]
+    public void BlinkRespectsCastLockGlobalCooldownAndMana()
+    {
+        var r=MageSimRequest.CreatePreset("arcane");
+        r.DurationSeconds=28m;
+        r.CustomPriority=["fireball"];
+        r.UseEvocation=false;
+        r.BlinkAtSeconds=[1m,17m];
+        r.Character.BaseStats.Set("intellect",1000);
+        var events=new MageSimRunner().Run(r).Run.Timeline;
+        var casts=events.Where(e=>e.Type==CombatEventType.AbilityCastStarted).ToList();
+        var blinks=casts.Where(e=>e.AbilityKey=="blink").ToList();
+        Assert.Equal(2,blinks.Count);
+        Assert.True(blinks[0].TimeSeconds>1m);
+        Assert.True(blinks[1].TimeSeconds>=17m && blinks[1].TimeSeconds-blinks[0].TimeSeconds>=15m);
+        foreach(var blink in blinks)
+            Assert.True(casts[casts.IndexOf(blink)+1].TimeSeconds-blink.TimeSeconds>=1.5m);
+        Assert.Equal(-850m,events.Where(e=>e.Type==CombatEventType.ResourceChanged &&
+            e.AbilityKey=="blink" && e.ResourceKey=="mana").Sum(e=>e.Amount));
+        r.BlinkAtSeconds=[2m,16m];
+        Assert.Throws<ArgumentException>(()=>new MageSimRunner().Run(r));
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(4)]
+    public void PlannedEvocationOnlyPaysForSelectedTicks(int ticks)
+    {
+        var r=MageSimRequest.CreatePreset("frost");
+        r.DurationSeconds=16;
+        r.StartingManaPercent=20;
+        r.Character.BaseStats.Set("intellect",1000);
+        r.UseEvocation=true;
+        r.EvocationAtSeconds=0;
+        r.EvocationTicks=ticks;
+        r.CustomPriority=["frostbolt"];
+        var sim=new MageSimRunner().Run(r);
+        var gains=sim.Run.Timeline.Where(e=>e.Type==CombatEventType.ResourceChanged &&
+            e.AbilityKey=="evocation" && e.Amount>0).ToList();
+        Assert.Equal(ticks,gains.Count);
+        Assert.Equal(ticks*2m,gains[^1].TimeSeconds);
+        Assert.Contains(sim.Run.Timeline,e=>e.AbilityKey=="frostbolt" &&
+            e.Type==CombatEventType.AbilityCastStarted && e.TimeSeconds>=ticks*2m && e.TimeSeconds<ticks*2m+1);
+        r.EvocationTicks=0;
+        Assert.Throws<ArgumentException>(()=>new MageSimRunner().Run(r));
+    }
+
+    [Fact]
+    public void TimedRobeCanBeDelayedOrDisabled()
+    {
+        var r=MageSimRequest.CreatePreset("fire");
+        r.Character.Equipment.Items.Add(new() { SlotKey="chest", ItemId=14152 });
+        r.DurationSeconds=45;
+        r.UseEvocation=false;
+        r.CustomPriority=["fireball"];
+        r.ArchmageRobeEarliestSeconds=15;
+        const string key="equipment-robe-of-archmage-mana@chest";
+        var runner=new MageSimRunner();
+        var gain=Assert.Single(runner.Run(r).Run.Timeline,e=>e.AbilityKey==key && e.Amount>0m);
+        Assert.True(gain.TimeSeconds>=15m);
+        r.UseArchmageRobe=false;
+        Assert.DoesNotContain(runner.Run(r).Run.Timeline,e=>e.AbilityKey==key && e.Amount>0m);
+    }
+
+    [Fact]
+    public void TimedTrinketDefersUntilSharedLockoutEnds()
+    {
+        var r=MageSimRequest.CreatePreset("fire");
+        r.DurationSeconds=65m;
+        r.Character.Equipment.Items.Add(new() { SlotKey="trinket1",ItemId=13968 });
+        r.Character.Equipment.Items.Add(new() { SlotKey="trinket2",ItemId=274615 });
+        r.Trinket1EarliestSeconds=6.15m;
+        r.Trinket2EarliestSeconds=9m;
+        var events=new MageSimRunner().Run(r).Run.Timeline;
+        Assert.Equal(6.15m,Assert.Single(events,e=>e.Type==CombatEventType.AuraApplied &&
+            e.EffectKey=="eye-of-the-beast@trinket1").TimeSeconds);
+        Assert.Equal(26.15m,Assert.Single(events,e=>e.Type==CombatEventType.AuraApplied &&
+            e.EffectKey=="heart-of-the-primeval@trinket2").TimeSeconds);
+    }
+
+    [Fact]
+    public void QueuedLanceCanShareTheLaunchBatchButSlowInputCannot()
+    {
+        var r=MageSimRequest.CreatePreset("frost");
+        r.DurationSeconds=75m;
+        r.BaseSpellHitPercent=100;
+        r.ProjectileMode="distance";
+        r.ProjectileDistanceYards=10;
+        r.Tuning.FingersOfFrostChancePercentPerRank=50;
+        r.Character.BaseStats.Set("intellect",1000);
+        r.FavorWintersChill=true;
+        r.UseConeOfCold=true;
+        r.UseColdSnap=false;
+        r.UseWintersChill=true;
+        r.Talents.Ranks["winters-chill"]=5;
+        r.Talents.Ranks["fingers-of-frost"]=2;
+        r.Talents.Ranks["ice-lance"]=1;
+        r.InputLatencyMs=1;
+        var runner=new MageSimRunner();
+        var fast=runner.Run(r);
+        Assert.True(fast.Run.CustomMetrics["mage-queued-frozen-lances"]>0);
+        var launches=fast.Run.Timeline.Where(e=>e.Type==CombatEventType.AbilityCastCompleted &&
+            e.AbilityKey=="frostbolt").Select(e=>e.TimeSeconds).ToArray();
+        Assert.Contains(fast.Run.Timeline,e=>e.Type==CombatEventType.AbilityCastStarted &&
+            e.AbilityKey=="ice-lance" && launches.Any(t=>e.TimeSeconds-t is >=0m and <.010m));
+        r.InputLatencyMs=15;
+        Assert.Equal(0m,runner.Run(r).Run.CustomMetrics["mage-queued-frozen-lances"]);
     }
 }

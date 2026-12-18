@@ -1,5 +1,7 @@
 # Mage · Chillhowl before EV-0304
 
+See the [updated five-spec Chillhowl replay](Forever-Chillhowl-Followup.md) for the latest simulation results. The original findings below are retained for comparison.
+
 The three selected kills leave clear rotation gaps. Fire is within the simulated upper tail. Arcane and Frost exceed the 95th percentile of their simulated runs. Each reference is one exceptional player kill, so the differences below cannot establish population balance or justify a damage multiplier.
 
 ## Barrow Deeps · encounter 3491

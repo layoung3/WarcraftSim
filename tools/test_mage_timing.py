@@ -50,7 +50,13 @@ def check_replay(page, base, manual):
                            if e["abilityExecutionId"] == cast["abilityExecutionId"])
                 assert isclose(hit["timeSeconds"] - cast["timeSeconds"], .75)
     gains = events(sim, 8, "major-mana-potion")
-    assert len(gains) == 1 and gains[0]["timeSeconds"] == (51.875 if manual else 11.375)
+    # The scheduled 35s use waits for the first eligible full potion deficit.
+    # This preset reaches it at the 48.75s Fireball completion on the base branch.
+    assert len(gains) == 1 and gains[0]["timeSeconds"] == (48.75 if manual else 11.375)
+    if manual:
+        debits = [e for e in events(sim, 8, "fireball") if e["amount"] < 0 and
+                  e["timeSeconds"] >= 35 and sim["maximumMana"]-e["resourceTotalAfter"] >= 2250]
+        assert debits[0]["timeSeconds"] == gains[0]["timeSeconds"]
     assert all(sim["maximumMana"] - (e["resourceTotalAfter"]-e["amount"]) >= 2250 for e in gains)
     assert mage["combatItems"]["majorManaPotionBelowManaPercent"] == 45
     if not manual:

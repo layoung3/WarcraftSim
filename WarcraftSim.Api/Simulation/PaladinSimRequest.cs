@@ -36,6 +36,8 @@ public sealed class PaladinSimRequest
     public decimal ExecuteProportion { get; set; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     public decimal AdditionalManaPerFiveSeconds { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public PaladinRaidOptions? RaidOptions { get; set; }
     public string Seal { get; set; } = "righteousness";
     public string? SecondarySeal { get; set; }
     public decimal? SealOfJusticeProcChancePercent { get; set; }
@@ -76,6 +78,23 @@ public sealed class PaladinSimRequest
     public List<string>? CustomPriority { get; set; }
     public PaladinUtilityScenario? UtilityScenario { get; set; }
 }
+
+/// <summary>Explicit raid assumptions for manual equipment and a seal cast before the pull.</summary>
+public sealed class PaladinRaidOptions
+{
+    public bool PrepullCrusader { get; set; }
+    public bool LibramOfFervor { get; set; }
+    public bool HeartOfWyrmthalak { get; set; }
+    public bool AbysswalkerGreathammer { get; set; }
+    public bool ShadowOil { get; set; }
+    public bool DragonbreathChili { get; set; }
+    public decimal FirstConsecrationSeconds { get; set; }
+    public bool HoldMeleeActionsDuringPauses { get; set; }
+    public decimal FirstSwingSeconds { get; set; }
+    public List<PaladinSwingPause> SwingPauses { get; set; } = [];
+}
+
+public sealed record PaladinSwingPause(decimal Start, decimal End);
 
 /// <summary>Bounded, explicit conditions for control, cleansing and movement consumers.</summary>
 public sealed class PaladinUtilityScenario

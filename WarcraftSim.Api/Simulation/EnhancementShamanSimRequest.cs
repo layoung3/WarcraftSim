@@ -15,6 +15,8 @@ public sealed class EnhancementShamanSimRequest
     [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)]
     public bool UseRaidRotation { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public EnhancementRaidEvents? RaidEvents { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public decimal? ManualCrowdPummelerAtSeconds { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool RaidWindfuryTotem { get; set; }

@@ -119,9 +119,16 @@ internal sealed class PaladinMitigation(PaladinSimRequest r,string weaponKind,Pa
         {
             // Current source puts Crusader's target bonus inside Righteousness's
             // proc base. Strike/Command apply theirs after done multipliers.
+            // Libram of Fervor (23203), spell 28852, second flat modifier.
+            var crusaderBonus = r.RaidOptions?.LibramOfFervor == true ? 194m : 161m;
+            // AbilityExecutor has already scaled raw damage. Apply the curse only
+            // to the flat Holy bonus added here after the core damage calculation.
+            if (target.ActiveAuras.Any(a => a.Definition.Key == "cp173-curse-of-elements" &&
+                a.SourceActorKey == "configured-external" && a.IsActiveAt(c.CurrentTimeSeconds)))
+                crusaderBonus *= 1m + target.Stats.Get("external-magic-vulnerability-percent") / 100m;
             var righteousness=a.Key is "seal-proc-righteousness" or "unsealed-righteousness";
             if(righteousness&&active(target,"paladin-judgement-crusader"))
-                amount+=161m*e.ScalingCoefficient*rolls.LastAmountMultiplier;
+                amount+=crusaderBonus*e.ScalingCoefficient*rolls.LastAmountMultiplier;
             if(e.SchoolKey is "physical" or "holy")
             {
                 if(weaponKind=="two-hand")amount*=1m+.02m*r.Talents.Rank("two-handed-weapon-specialization");
@@ -138,7 +145,7 @@ internal sealed class PaladinMitigation(PaladinSimRequest r,string weaponKind,Pa
             {
                 var coefficient=a.Key=="holy-strike"?ForeverPaladinSourceData.DirectHolySpellPower:
                     a.Key is "seal-proc-command" or "unsealed-command"?.29m:e.ScalingCoefficient;
-                amount+=161m*coefficient*rolls.LastAmountMultiplier;
+                amount+=crusaderBonus*coefficient*rolls.LastAmountMultiplier;
             }
         }
         if(target.TeamKey=="raid")

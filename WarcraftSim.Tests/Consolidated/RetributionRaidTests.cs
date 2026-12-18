@@ -100,4 +100,46 @@ public sealed class RetributionRaidTests
         request.AdditionalManaPerFiveSeconds = mp5;
         Assert.Throws<ArgumentException>(() => PaladinSimRunner.Preview(request));
     }
+
+    [Fact]
+    public void RaidOpenerJudgesPrecastCrusaderAndRespectsRecordedSwingWindows()
+    {
+        var r = Profile();
+        r.RaidOptions = new() { PrepullCrusader=true, LibramOfFervor=true,
+            FirstConsecrationSeconds=18m, FirstSwingSeconds=2.3m, SwingPauses=[new(10,20)] };
+        var timeline = new PaladinSimRunner().Run(r).Run.Timeline;
+        Assert.Contains(timeline, e => e.AbilityKey == "judgement-crusader" && e.Type == CombatEventType.AuraApplied);
+        Assert.DoesNotContain(timeline, e => e.AbilityKey == "seal-of-crusader" && e.Amount < 0);
+        var swings = timeline.Where(e => e.Type == CombatEventType.Damage && e.AbilityKey == "main-hand-auto").ToList();
+        Assert.Equal(2.3m, swings.First().TimeSeconds);
+        Assert.DoesNotContain(swings, e => e.TimeSeconds is >= 10 and < 20);
+        Assert.Contains(swings, e => e.TimeSeconds == 20);
+        Assert.True(timeline.First(e => e.AbilityKey == "consecration" && e.Type == CombatEventType.AbilityCastStarted).TimeSeconds >= 18);
+    }
+
+    [Fact]
+    public void RaidMagicVulnerabilityScalesHolyDamageOnceAndLeavesPhysicalDamageUnchanged()
+    {
+        var r = Profile();
+        var basic = new PaladinSimRunner().Run(r).DamageByAbility;
+        r.ExternalModifiers.TargetDebuffs = ["curse-of-elements"];
+        var cursed = new PaladinSimRunner().Run(r).DamageByAbility;
+        Assert.Equal(basic["main-hand-auto"], cursed["main-hand-auto"]);
+        Assert.Equal(basic["judgement-command"] * 1.1m, cursed["judgement-command"], 4);
+    }
+
+    [Fact]
+    public void OilAndChiliDamageRespectIndependentTenSecondCooldowns()
+    {
+        var r = Profile();
+        r.RaidOptions = new() { ShadowOil=true, DragonbreathChili=true };
+        var run = new PaladinSimRunner().Run(r).Run;
+        foreach (var key in new[] { "equipment-shadow-oil", "equipment-dragonbreath-chili" })
+        {
+            var times = run.Timeline.Where(e => e.Type == CombatEventType.Damage && e.AbilityKey == key)
+                .Select(e => e.TimeSeconds).ToArray();
+            Assert.True(times.Length >= 2);
+            Assert.All(times.Zip(times.Skip(1)), pair => Assert.True(pair.Second - pair.First >= 10));
+        }
+    }
 }

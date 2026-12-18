@@ -67,6 +67,13 @@ public sealed class MageSimRunner
             request.CombatItems.MajorManaPotionCharges=request.MajorManaPotionCharges;
             request.CombatItems.MajorManaPotionBelowManaPercent=request.MajorManaPotionBelowManaPercent;
         }
+        if (request.EvocationTicks is <1 or >4 || request.ArchmageRobeEarliestSeconds<0 ||
+            request.Trinket1EarliestSeconds<0 || request.Trinket2EarliestSeconds<0)
+            throw new ArgumentException("Choose 1–4 Evocation ticks and nonnegative equipment use times.");
+        if (request.BlinkAtSeconds is not { Count: <= 100 } blinks ||
+            blinks.Any(t=>t<0 || t>=request.DurationSeconds) ||
+            blinks.Zip(blinks.Skip(1)).Any(pair=>pair.Second-pair.First<15m))
+            throw new ArgumentException("Schedule Blinks in the fight, at least 15 seconds apart.");
         request.CombatItems.Validate("mage");
         request.Talents.Validate(request.Specialization);
         ValidateTuning(request.Tuning);
@@ -170,9 +177,25 @@ public sealed class MageSimRunner
         {
             if (ability.Key=="arcane-power" && stats.Get("mage-manaflare")>0)
                 ability.CooldownSeconds=Math.Max(0,ability.CooldownSeconds-60);
+            if (ability.Key=="evocation")
+                ability.ChannelDurationSeconds=request.EvocationTicks*ability.ChannelTickIntervalSeconds;
             if (ability.Key=="evocation" && stats.Get("mage-evocation-reduction")>0)
                 ability.CooldownSeconds=Math.Max(0,ability.CooldownSeconds-60);
             mage.AddAbility(ability);
+        }
+        // Spell 1953 consumes a GCD and mana. Boss position stays under encounter control.
+        if (blinks.Count>0)
+            mage.AddAbility(new AbilityDefinition { Key="blink",Name="Blink",ClassKey="mage",
+                CooldownSeconds=15m,GlobalCooldownSeconds=1.5m,
+                ResourceCosts=[new() { ResourceKey="mana",Amount=425m }] });
+        // High Order Skyborne, standard (unempowered) Read Leyline.
+        // WoWSims Forever sim/core/racials.go, spells 1259705 and 1270842.
+        if (request.ReadLeylineAtSeconds is decimal leyline)
+        {
+            if (request.Character.Race!="high-order-skyborne" || leyline<0 || leyline>=request.DurationSeconds)
+                throw new ArgumentException("Read Leyline requires a High Order Skyborne and a time within the fight.");
+            mage.AddAbility(new AbilityDefinition { Key="read-leyline",Name="Read Leyline",ClassKey="mage",
+                CooldownSeconds=120m,CastTimeSeconds=.5m,GlobalCooldownSeconds=1.5m });
         }
         var rotation = MageAdaptiveRotation.Build(request);
         SoloDpsPriorityConditionBridge.Apply(rotation,request.PriorityConditions,request.CustomPriority,context.Actors.Keys);
@@ -182,7 +205,8 @@ public sealed class MageSimRunner
         var externalDebuffs=new ForeverExternalTargetDebuffProcessor(
             request.ExternalModifiers,request.Character.Level,auraManager);
         var racialActive=new ForeverRacialActiveProcessor(
-            "mage",request.Character.Race,request.UseRacialActive,auraManager,
+            "mage",request.Character.Race,
+            request.UseRacialActive && request.ReadLeylineAtSeconds is null,auraManager,
             pairBloodFuryWithPower:MageAdaptiveRotation.BuildsChargesForPower(request));
         var scorchVulnerability = new MageImprovedScorchProcessor(mage,auraManager,
             request.Talents.Rank("improved-scorch"));
@@ -219,8 +243,9 @@ public sealed class MageSimRunner
             request.Character.Equipment.EnemyType);
         var priority = new PriorityRotationExecutor(rotation, "mage", "target", executor, true);
         var spiritRate = ForeverMageDpsSpellbook.SpiritManaPerSecond(spirit);
+        var initialMp5 = Math.Max(0m,stats.Get("mp5"));
         var regen = new FiveSecondManaRegenerationProcessor("mage",
-            request.Tuning.ManaRegenPerSecond ?? spiritRate, Math.Max(0m, stats.Get("mp5")),
+            request.Tuning.ManaRegenPerSecond ?? spiritRate, initialMp5,
             // Spell 18462 rank values, build 71427.
             request.Talents.Rank("arcane-meditation") switch { 1=>.17m,2=>.33m,3=>.50m,_=>0m },
             ()=>mage.ActiveAuras.Any(a=>a.Definition.Key=="mage-armor" &&
@@ -229,7 +254,11 @@ public sealed class MageSimRunner
             // Flat MP5 continues independently throughout the channel.
             spiritRegenMultiplier:()=>mage.CurrentCastAbilityKey=="evocation" ? 0m : 1m,
             additionalSpiritPerSecond:()=>request.Tuning.ManaRegenPerSecond.HasValue ? 0m :
-                ForeverMageDpsSpellbook.SpiritManaPerSecond(mage.Stats.Get("spirit"))-spiritRate);
+                ForeverMageDpsSpellbook.SpiritManaPerSecond(mage.Stats.Get("spirit"))-spiritRate)
+        {
+            ManaRegenMultiplier=()=>mage.ActiveAuras.Any(a=>a.Definition.Key=="energized" &&
+                a.IsActiveAt(context.CurrentTimeSeconds)) ? 1.5m : 1m
+        };
         state.Attach(auraManager,regen);
         var innervate = new MageInnervate(request, auraManager, mage, regen);
         var manaPlanner = new MageWaveManaPlanner(request, rotation, mage, waves, innervate);
@@ -237,7 +266,14 @@ public sealed class MageSimRunner
             mage,request.Talents.Rank("arcane-shielding"));
         var equipmentEffects=new ForeverEquipmentEffectProcessor(request.Character.Equipment,
             "mage","target",auraManager,executor,request.Seed,classKey:"mage",targetHasMana:request.TargetHasMana,
-            reserveManaForConsumables:items.ReserveManaForConsumables,
+            reserveManaForConsumables:(actor,now)=>!request.UseArchmageRobe ||
+                items.ReserveManaForConsumables(actor,now),
+            earliestUse:slot=>slot switch {
+                "trinket1"=>request.Trinket1EarliestSeconds,
+                "trinket2"=>request.Trinket2EarliestSeconds,
+                "chest"=>request.ArchmageRobeEarliestSeconds,
+                _=>0m
+            },
             onStatDelta:(ctx,actor,delta)=>
             {
                 ForeverEquipmentDynamicResourceCaps.Apply(ctx,actor,delta);
@@ -318,11 +354,13 @@ public sealed class MageSimRunner
         run.CustomMetrics["mage-armor-arcane-resistance"] = mage.Stats.Get("arcane-resistance");
         run.CustomMetrics["mage-mana-shield-absorbed"]=manaShield.TotalAbsorbed;
         run.CustomMetrics["mage-mana-shield-spent-mana"]=manaShield.TotalManaSpent;
+        run.CustomMetrics["mage-initial-mp5"] = initialMp5;
         run.CustomMetrics["mage-spirit-at-pull"] = spirit;
         run.CustomMetrics["mage-spirit-regen-per-second"] = request.Tuning.ManaRegenPerSecond ?? spiritRate;
         run.CustomMetrics["mage-mana-regen-rate-end"] = mage.Resources["mana"].RegenerationPerSecond;
         run.CustomMetrics["mage-missile-barrage-active-at-end"]=
             state.MissileBarrageActiveAt(request.DurationSeconds)?1m:0m;
+        run.CustomMetrics["mage-queued-frozen-lances"]=state.QueuedFrozenLances;
         run.CustomMetrics["mage-fingers-charges-granted"] = state.FingersChargesGranted;
         run.CustomMetrics["mage-fingers-charges-end"] = state.FingersChargesAt(request.DurationSeconds);
         run.CustomMetrics["mage-fingers-chill-triggers"] = state.ChillTriggers;
@@ -374,7 +412,7 @@ public sealed class MageSimRunner
                 "Frostfire Bolt is modeled as Fire damage with both Fire/Frost talent multipliers and a periodic effect; dual-school resistance selection and stacking require later validation.",
                 "Ignite uses source-owned 4-second two-tick rolling damage; its exact server rollover and final damage coefficients remain numerically provisional.",
                 "Talents include modeled subset with non-effective filler points; full 51-point tree prerequisites and final spell ranks are not verified.",
-                "CP132.1 adds cross-spec Evocation (8s/480s, Spirit-based restoration) and optional Major Mana Potion (1350-2250, 120s cooldown, configured inventory charge limit).",
+                "Evocation restores Spirit-based mana every two seconds for up to four ticks (480s base cooldown) and optional Major Mana Potion (1350-2250, 120s cooldown, configured inventory charge limit).",
                 "CP132.2 adds a reusable item catalog with Mana Ruby, Dark/Demonic Runes, Dense Dynamite, Goblin Sapper and Mighty Rage Potion. Their inventory, resource use, cooldown group and engineering requirements are modeled.",
                 "CP139 adaptive default: Arcane varies Blast release stacks by remaining duration and Mana; Fire limits proc Pyro use at the encounter end; Frost only uses Ice Lance with Fingers charges. CustomPriority overrides default spell decisions.",
                 "CP139.1 replaces old Arcane Blast release damage with timed Int-based Spell Damage, adds provisional Arcane Wrath and Frost Blast ranks, and applies the Fire/Frost changes from October 15. Remaining levels/consumes and crowd-control/AoE are provisional.",
@@ -723,7 +761,15 @@ public sealed class MageSimRunner
         private readonly MageImprovedScorchProcessor _scorch;
         private readonly bool _closeRangeCone;
         private bool _threeEnemies;
-        private decimal _fullWinterVisibleAt;
+        private int _nextBlink;
+        private bool _leylineUsed;
+        // Chillhowl 17.347s and 39.443s: Lance shared the final charge with
+        // the queued Frostbolt. WoWSims EV-0030 uses a 10 ms batch window.
+        private decimal _frozenBatchUntil = decimal.MinValue;
+        private bool TravelingBolt => _actor.Abilities.TryGetValue("frostbolt", out var spell) &&
+            spell.Definition.Effects.Any(e=>e.TravelTimeSeconds>0m);
+        public int QueuedFrozenLances { get; private set; }
+        private decimal _fourWinterVisibleAt, _fullWinterVisibleAt;
         public MageSpecializationProcessor(MageSimRequest r, RotationProfile rotation, SimulationActorState actor,
             MageImprovedScorchProcessor scorch)
         {
@@ -868,6 +914,10 @@ public sealed class MageSimRunner
                 // The channel already in progress retains its start snapshot.
                 RefreshMissilesCost();
             }
+            if (ev.Type==CombatEventType.AuraApplied && ev.AbilityKey=="innervate" && ev.TargetActorKey==_actor.Key)
+                _auras?.RemoveAuras(context,_actor,"energized",_actor.Key,"Innervate replaces Energized");
+            if (ev.AbilityKey=="read-leyline" && ev.Type is CombatEventType.AuraApplied or CombatEventType.AuraRemoved)
+                _regen?.RefreshRate(context);
             if (!string.Equals(ev.SourceActorKey, "mage", StringComparison.OrdinalIgnoreCase))
             {
                 if (ev.Type == CombatEventType.RotationDecision) RefreshRotation();
@@ -883,6 +933,7 @@ public sealed class MageSimRunner
                     if (ev.AbilityKey == "arcane-missiles") TryProcClearcasting(context, ev);
                     break;
                 case CombatEventType.AbilityCastStarted:
+                    if (ev.AbilityKey=="blink") _nextBlink++;
                     // Forever's November 2 notes: Barrage funds this channel
                     // without reserving or consuming an active Clearcasting.
                     // Capture it before the channel consumes the Barrage aura.
@@ -913,13 +964,17 @@ public sealed class MageSimRunner
                     if(ev.AbilityKey is not null &&
                         _actor.Abilities.TryGetValue(ev.AbilityKey,out var frozenCandidate) &&
                         !frozenCandidate.Definition.IsChanneled &&
-                        IsDamageSpell(frozenCandidate.Definition) && _fingers>0)
+                        IsDamageSpell(frozenCandidate.Definition) &&
+                        !(ev.AbilityKey=="frostbolt" && TravelingBolt) &&
+                        (_fingers>0 || ev.AbilityKey is ("ice-lance" or "cone-of-cold") && _currentTime<_frozenBatchUntil))
                     {
                         CurrentSpellFrozen = true;
                         _frozenSpellKey = ev.AbilityKey;
                         if(ev.AbilityExecutionId is { } frozenExecution)
                             _frozenExecutions[frozenExecution]=ev.AbilityKey;
-                        SpendFingersCharge(context);
+                        if (_fingers>0) SpendFingersCharge(context);
+                        else if (ev.AbilityKey=="ice-lance") QueuedFrozenLances++;
+                        _frozenBatchUntil=decimal.MinValue;
                         if(ev.AbilityKey=="ice-lance") FingersOfFrostIceLances++;
                     }
                     if (ev.AbilityKey == "arcane-missiles")
@@ -1008,6 +1063,26 @@ public sealed class MageSimRunner
                     RefreshRotation();
                     break;
                 case CombatEventType.AbilityCastCompleted:
+                    if (ev.AbilityKey=="read-leyline")
+                    {
+                        _leylineUsed=true;
+                        if (!_actor.ActiveAuras.Any(a=>a.Definition.Key=="druid-innervate" && a.IsActiveAt(_currentTime)))
+                            _auras?.ApplyAura(context,_actor,new AuraDefinition {
+                                Key="energized",Name="Energized",DurationSeconds=15m
+                            },_actor.Key,"read-leyline","energized");
+                        RefreshRotation();
+                        break;
+                    }
+                    // A previous projectile may grant Fingers during this cast.
+                    // Resolve at launch, before the projectile can proc for itself.
+                    if (ev.AbilityKey=="frostbolt" && TravelingBolt && _fingers>0 &&
+                        ev.AbilityExecutionId is Guid bolt)
+                    {
+                        _frozenExecutions[bolt]="frostbolt";
+                        if (_fingers==1 && _currentTime>=_fingersVisibleAt)
+                            _frozenBatchUntil=Math.Min(_fingersExpiresAt,_currentTime+.010m);
+                        SpendFingersCharge(context);
+                    }
                     // The executor reserves the charge on start. Wrath's six
                     // seconds run from completion, including actual haste,
                     // pushback and any instant Presence of Mind cast.
@@ -1214,6 +1289,8 @@ public sealed class MageSimRunner
                     {
                         if(ev.TargetActorKey is { } chilledTarget)
                         {
+                            if (_closeRangeCone && chilledTarget == _currentBoss && WintersChillStacks == 3)
+                                _fourWinterVisibleAt = ReactionAt;
                             if (_closeRangeCone && chilledTarget == _currentBoss && WintersChillStacks == 4)
                                 _fullWinterVisibleAt = ReactionAt;
                             _winterByTarget[chilledTarget]=(
@@ -1265,9 +1342,11 @@ public sealed class MageSimRunner
                         var chance=(ev.AbilityKey=="arcane-blast"?
                             _r.Tuning.MissileBarrageArcaneBlastChancePercent:
                             _r.Tuning.MissileBarrageOtherChancePercent)*rank/2m;
-                        if(!_barrage && (decimal)context.Random.NextDouble()*100m<chance)
+                        if((decimal)context.Random.NextDouble()*100m<chance)
                         {
-                            _barrageVisibleAt = ReactionAt;
+                            // Spell 400589 refreshes a held proc (Chillhowl, Frost).
+                            // The existing charge stays visible and cannot bank a second cast.
+                            if (!_barrage) _barrageVisibleAt = ReactionAt;
                             _barrage=true;_barrageExpiresAt=context.CurrentTimeSeconds+15m;
                             MissileBarrageProcs++;
                             _auras?.ApplyAura(context,_actor,new AuraDefinition {
@@ -1371,15 +1450,30 @@ public sealed class MageSimRunner
             var adaptive = _r.RotationPolicy=="adaptive" && _r.CustomPriority.Count==0;
             var barrage = _barrage && (!adaptive || _currentTime>=_barrageVisibleAt);
             var fingers = _fingers>0 && (!adaptive || _currentTime>=_fingersVisibleAt);
+            var queuedLance = _currentTime<_frozenBatchUntil;
             var arcaneFire=MageAdaptiveRotation.UsesArcaneFire(_r);
             var wrathReady=arcaneFire && _actor.Abilities.TryGetValue("arcane-wrath",out var arcaneWrath) &&
                 arcaneWrath.IsReady(_currentTime);
+            var blastFirst = arcaneFire && _r.FavorArcaneBlast && _r.Talents.Rank("arcane-blast")>0;
+            var frostFirst = _closeRangeCone && _r.FavorWintersChill &&
+                _r.UseWintersChill && _r.Talents.Rank("winters-chill")>0;
             var pairedWrath=_presenceOfMind && wrathReady;
-            // Ranked hybrids usually build two to four charges before the
-            // first Power. Bound the delay if early missiles displace Blast.
+            // Spend a free cast on a stacked Blast rather than a cheaper instant.
+            var freeBlast = blastFirst && _clearcasting && !barrage && _arcaneStacks>=2 &&
+                remaining>_actor.Abilities["arcane-blast"].Definition.CastTimeSeconds;
+            var lanceReady = frostFirst && (fingers || queuedLance) && _r.UseFingersOfFrost &&
+                _actor.Abilities.TryGetValue("ice-lance",out var iceLance) && iceLance.IsReady(_currentTime);
+            // With a queued instant, finish one more Frostbolt before spending
+            // the last charge. Longer input delays cannot share the spell batch.
+            var pairLance = lanceReady && !queuedLance && _fingers==1 && TravelingBolt &&
+                !_r.UseFrostfireBolt && _actor.InputDelaySeconds<.010m && !_threeEnemies &&
+                WintersChillStacks<4 && remaining>4m && _fingersExpiresAt-_currentTime>3m &&
+                mana>=_r.Tuning.FrostboltMana+_r.Tuning.IceLanceMana;
+            // Let Blast-first profiles open Power after the first charge.
+            // Keep the usual three-charge opening for other hybrids.
             var openingPower = arcaneFire && !_usedPower &&
                 MageAdaptiveRotation.BuildsChargesForPower(_r);
-            var holdPower = openingPower && _arcaneStacks<3 &&
+            var holdPower = openingPower && _arcaneStacks<(blastFirst ? 1 : 3) &&
                 _currentTime<12m && remaining>15m;
             var maintainBlast = adaptive && _r.Specialization is "fire" or "frost";
             var refreshArcaneBlast = maintainBlast &&
@@ -1396,19 +1490,34 @@ public sealed class MageSimRunner
             foreach (var entry in _rotation.Entries)
                 entry.IsEnabled = entry.AbilityKey switch
                 {
+                    "read-leyline" => !_leylineUsed && _currentTime>=_r.ReadLeylineAtSeconds &&
+                        !_actor.ActiveAuras.Any(a=>a.Definition.Key=="druid-innervate" && a.IsActiveAt(_currentTime)),
+                    "blink" => _nextBlink<_r.BlinkAtSeconds.Count && _currentTime>=_r.BlinkAtSeconds[_nextBlink],
                     // Keep the Presence → Wrath sequence intact if a proc
                     // becomes visible during the input delay between casts.
                     _ when pairedWrath => entry.AbilityKey=="arcane-wrath",
+                    "ice-lance" when queuedLance => true,
+                    "ice-lance" or "arcane-blast" when pairLance => false,
+                    "cone-of-cold" when queuedLance && lanceReady => false,
+                    "pyroblast" or "fire-blast" when freeBlast => false,
                     "pyroblast" when arcaneFire => _heatingUp==3 && _currentTime>=_threeHeatVisibleAt,
                     "arcane-power" when openingPower => !holdPower,
                     "presence-of-mind" when holdPower => false,
                     // Start a fresh pull with Wrath so its cooldown runs during
                     // the opening Fire Blast and Blast charge sequence.
+                    "fire-blast" when blastFirst && _arcaneStacks==0 && _currentTime<5m => false,
                     "fire-blast" when holdPower && wrathReady && _currentTime==0m &&
                         string.IsNullOrEmpty(_r.PrePullSpell) => false,
                     "arcane-power" when arcaneFire => barrage || wrathReady,
                     // WoWSims arcaneFireFill checks the fourth stack when
                     // no Blast is in progress. Our decisions run between casts.
+                    "arcane-wrath" when blastFirst => !barrage && (_currentTime==0m ||
+                        !_clearcasting && (_arcaneStacks>=4 || _arcaneStacks>=3 && manaPercent<35m) ||
+                        remaining<5m),
+                    "arcane-blast" when blastFirst => !barrage && (_arcaneStacks<3 ||
+                        _clearcasting || _arcaneExpires-_currentTime<1.5m ||
+                        _arcaneStacks==3 && (manaPercent>=35m || remaining<20m) ||
+                        manaPercent>=20m+1.3m*remaining || remaining<8m),
                     "arcane-blast" when arcaneFire => !barrage &&
                         (_arcaneStacks<4 || _arcaneExpires-_currentTime <
                             _actor.Abilities["arcane-blast"].Definition.CastTimeSeconds ||
@@ -1417,7 +1526,10 @@ public sealed class MageSimRunner
                     "scorch" when entry == _rotation.Entries[^1] &&
                         MageAdaptiveRotation.UsesScorchFiller(_r) => true,
                     "evocation" => _r.UseEvocation &&
-                        (_r.RotationPolicy=="legacy" || remaining>9m),
+                        (_r.RotationPolicy=="legacy" || remaining>2m*_r.EvocationTicks+1m),
+                    // A channel can consume Fingers charges and delay a ready Cone.
+                    "arcane-missiles" when frostFirst => barrage && !fingers && !queuedLance &&
+                        WintersChillStacks<4 && (manaPercent<25m || _barrageExpiresAt-_currentTime<1.5m),
                     "arcane-missiles" => _r.CustomPriority.Count>0 || barrage,
                     // WoWSims Arcane pairs Presence with Wrath. A precast
                     // Wrath may still be cooling down on the pull.
@@ -1427,6 +1539,8 @@ public sealed class MageSimRunner
                         wrath.Definition.ResourceCosts.All(c=>c.ResourceKey!="mana" || c.Amount<=mana+_actor.Stats.Get("mana-cost-reduction")),
                     // Fire and Frost hybrids keep the Blast buff without ramping
                     // expensive stacks. Recast as the fixed window closes.
+                    "arcane-blast" when frostFirst => _currentTime>0m && !fingers && refreshArcaneBlast &&
+                        WintersChillStacks<2 && remaining>10m,
                     "arcane-blast" when maintainBlast => refreshArcaneBlast,
                     "combustion" when adaptive && _r.Specialization=="fire" &&
                         _r.UseScorch && _r.Talents.Rank("improved-scorch")>0 =>
@@ -1451,6 +1565,8 @@ public sealed class MageSimRunner
                     // Forever Frost APL uses five Winter's Chill stacks on the boss.
                     // With three active enemies it also spends a Fingers charge on Cone.
                     "cone-of-cold" when _closeRangeCone =>
+                        frostFirst && !lanceReady && WintersChillStacks == 4 && _currentTime >= _fourWinterVisibleAt ||
+                        frostFirst && remaining<2.5m && WintersChillStacks>=3 ||
                         WintersChillStacks == 5 && _currentTime >= _fullWinterVisibleAt ||
                         _threeEnemies && fingers,
                     "cold-snap" when _closeRangeCone =>

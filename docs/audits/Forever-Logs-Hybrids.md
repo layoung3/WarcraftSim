@@ -1,5 +1,7 @@
 # Chillhowl melee hybrids before the December 15 hotfix
 
+See the [updated five-spec Chillhowl replay](Forever-Chillhowl-Followup.md) for the latest simulation results. The original findings below are retained for comparison.
+
 Three separate Barrow Deeps kills, each with a 99th-percentile ranking. These are individual case studies. They cannot establish the class ranking or a typical 99th-percentile gap. The comparison is provisional.
 
 ## Reproduction

@@ -40,6 +40,11 @@ public sealed class SurvivalHunterSimRequest
     // Explicit owner priority override; stance, cast and target gates remain intact.
     public List<string> CustomPriority { get; set; } = [];
     public decimal SwitchAtSeconds { get; set; } = 60m;
+    public bool WeaveStartRanged { get; set; }
+    // Raid log reconstruction. No equipment or pre-pull consumable inferred.
+    public bool TwoHandedMeleeWeapon { get; set; }
+    public decimal MajorFrenzyRemainingSeconds { get; set; }
+    public decimal? BlackhandsBreadthAtSeconds { get; set; }
     // Movement travel is applied in each direction; .75s = 1.5s round trip.
     public decimal WeaveTravelSeconds { get; set; } = .75m;
     public decimal WeaveMinimumMeleeSeconds { get; set; } = 18m;

@@ -21,6 +21,7 @@ public sealed partial class ForeverEquipmentEffectProcessor : ICombatEventProces
     private readonly string _enemyType;
     private readonly bool _targetHasMana;
     private readonly Func<SimulationActorState,decimal,bool>? _reserveManaForConsumables;
+    private readonly Func<string,decimal>? _earliestUse;
     private readonly List<Instance> _effects=[];
     private readonly Dictionary<string,Active> _active=new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string,decimal> _nextAvailable=new(StringComparer.OrdinalIgnoreCase);
@@ -51,7 +52,8 @@ public sealed partial class ForeverEquipmentEffectProcessor : ICombatEventProces
         string? classKey=null,
         Action<SimulationContext,SimulationActorState,IReadOnlyDictionary<string,decimal>>?
             onStatDelta=null, bool targetHasMana=false,
-        Func<SimulationActorState,decimal,bool>? reserveManaForConsumables=null)
+        Func<SimulationActorState,decimal,bool>? reserveManaForConsumables=null,
+        Func<string,decimal>? earliestUse=null)
     {
         ArgumentNullException.ThrowIfNull(loadout);
         ArgumentNullException.ThrowIfNull(loadout.Items);
@@ -59,6 +61,7 @@ public sealed partial class ForeverEquipmentEffectProcessor : ICombatEventProces
         _snowy=loadout.Biome?.Trim().ToLowerInvariant() is "snowy" or "snow";
         _targetHasMana=targetHasMana;
         _reserveManaForConsumables=reserveManaForConsumables;
+        _earliestUse=earliestUse;
         _actorKey=actorKey;_targetKey=targetKey;_auras=auras;_executor=executor;
         _seed=seed;_autoAttacks=autoAttacks;
         _classKey=classKey;_onStatDelta=onStatDelta;
@@ -127,7 +130,11 @@ public sealed partial class ForeverEquipmentEffectProcessor : ICombatEventProces
             // Deterministic solo-DPS auto-use policy: first usable moment and
             // thereafter on personal/shared cooldown, without ignoring resources.
             foreach(var effect in _effects.Where(x=>x.Effect.Kind=="on-use" && x.Effect.AutoUse))
-                TryActivate(context,effect);
+            {
+                var at=_earliestUse?.Invoke(effect.Slot) ?? 0m;
+                if (at>0m) Schedule(context,effect,at);
+                else TryActivate(context,effect);
+            }
             return;
         }
         if(ev.Type==CombatEventType.SimulationEnded)
@@ -142,7 +149,8 @@ public sealed partial class ForeverEquipmentEffectProcessor : ICombatEventProces
         {
             foreach(var pending in _effects.Where(x=>x.Effect.Kind=="on-use" &&
                 x.Effect.AutoUse && !string.IsNullOrEmpty(x.Effect.ResourceKey)))
-                TryActivate(context,pending);
+                if (context.CurrentTimeSeconds>=(_earliestUse?.Invoke(pending.Slot) ?? 0m))
+                    TryActivate(context,pending);
             return;
         }
         if(ev.Type==CombatEventType.EquipmentEffectActivation &&

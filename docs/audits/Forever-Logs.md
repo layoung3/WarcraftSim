@@ -1,5 +1,7 @@
 # WoW Forever • Raid DPS before the December boss nerfs
 
+See the [updated five-spec Chillhowl replay](Forever-Chillhowl-Followup.md) for the latest simulation results. The original findings below are retained for comparison.
+
 **Fire and Arcane were competitive on some bosses. Frost consistently trailed on the Barrow Deeps bosses with enough observations.** On Chillhowl, Fire placed fifth and Arcane seventh among 14 eligible specs. On Khalith they placed 14th and 11th among 15. Frost finished last on both, with just three and four observations respectively.
 
 Open **Raid DPS · 95+ logs** from the simulator or download [the standalone dashboard](../../WarcraftSim.Api/wwwroot/raid-logs.html) and open it locally. Choose a raid, then select a boss name to see all specs, quartiles, sample sizes, kill times and item levels. The matrix compares specs across bosses. Source kills link to individual reports. CSV exports the filtered raid including small groups below the chart minimum.

@@ -185,6 +185,10 @@ public static class MageAdaptiveRotation
                 Conditions=[new RotationConditionDefinition {ConditionType=RotationConditionTypes.SourceResourcePercent,
                     Key="mana",ComparisonOperator=RotationComparisonOperators.LessThanOrEqual,Value=threshold}] });
         }
+        if(r.ReadLeylineAtSeconds.HasValue)
+            result.Entries.Add(new RotationEntry { Priority=-109, AbilityKey="read-leyline", IsEnabled=false });
+        if(r.BlinkAtSeconds is {Count:>0})
+            result.Entries.Add(new RotationEntry { Priority=-110, AbilityKey="blink", IsEnabled=false });
         if(!arcaneFire)recovery("evocation",r.EvocationBelowManaPercent);
         foreach(var key in actions)
         {

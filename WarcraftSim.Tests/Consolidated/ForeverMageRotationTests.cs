@@ -21,6 +21,8 @@ public sealed class ForeverMageRotationTests
     public void AdaptiveFrostSpendsColdSnapOnASecondFrozenLance()
     {
         var r=Setup("frost");
+        // Isolate the two-charge reset from procs arriving during another hardcast.
+        r.ProjectileMode="instant";
         r.Tuning.FingersOfFrostChancePercentPerRank=50m;
         var sim=new MageSimRunner().Run(r);
         var snap=Assert.Single(sim.Run.Timeline,e=>e.Type==CombatEventType.AbilityCastCompleted &&

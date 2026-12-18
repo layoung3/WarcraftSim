@@ -1634,6 +1634,8 @@ async function replayLastResult(){
 }
 // [request field, label, optional required talent, optional starting spec]
 const magePriorityOptions=[
+ ['favorArcaneBlast','Build Blast charges before hard-casting Wrath (adaptive Arcane/Fire)','arcane-blast','arcane'],
+ ['favorWintersChill','Prioritize Ice Lance and Cone at 4+ stacks over Missiles (adaptive close range)',"winters-chill",'frost'],
  ['useArcaneExplosion','Arcane Explosion during adds'],
  ['useBlastWave','Blast Wave during adds','blast-wave','fire'],
  ['useFlamestrike','Flamestrike during adds'],
@@ -1652,6 +1654,22 @@ function validateInnervateTimes(times=[],duration){
  if(!Array.isArray(times)||times.length>20||times.some(t=>!Number.isFinite(t)||t<0||t>=duration))
   throw Error('Enter up to 20 comma-separated Innervate times from pull until before the fight ends.');
  return times;
+}
+function mageUtilityPlan(settings={},duration){
+ const {evocationTicks=4,readLeylineAtSeconds=null,blinkAtSeconds=[],useArchmageRobe=true,archmageRobeEarliestSeconds=0,
+   trinket1EarliestSeconds=0,trinket2EarliestSeconds=0}=settings;
+ if(!Number.isInteger(evocationTicks)||evocationTicks<1||evocationTicks>4)throw Error('Choose 1–4 Evocation ticks.');
+ if(!Array.isArray(blinkAtSeconds)||blinkAtSeconds.length>100||
+   blinkAtSeconds.some((t,i)=>!Number.isFinite(t)||t<0||t>=duration||(i>0&&t-blinkAtSeconds[i-1]<15)))
+  throw Error('Enter Blink times during the fight, at least 15 seconds apart.');
+ if(typeof useArchmageRobe!=='boolean'||!Number.isFinite(archmageRobeEarliestSeconds)||archmageRobeEarliestSeconds<0)
+  throw Error('Choose a nonnegative earliest robe time.');
+ if([trinket1EarliestSeconds,trinket2EarliestSeconds].some(t=>!Number.isFinite(t)||t<0))
+  throw Error('Choose nonnegative trinket timings.');
+ if(readLeylineAtSeconds!==null&&(!Number.isFinite(readLeylineAtSeconds)||readLeylineAtSeconds<0||readLeylineAtSeconds>=duration))
+  throw Error('Schedule Read Leyline within the fight.');
+ return {evocationTicks,readLeylineAtSeconds,blinkAtSeconds:[...blinkAtSeconds],useArchmageRobe,archmageRobeEarliestSeconds,
+   trinket1EarliestSeconds,trinket2EarliestSeconds};
 }
 function validateEvocationTime(time,duration,enabled){
  if(time==null)return null;
@@ -1766,6 +1784,7 @@ async function applyConfig(data){
   if(typeof planWaveMana!=='boolean')throw Error('Wave mana planning must be enabled or disabled.');
   request.planWaveMana=planWaveMana;
   const duration=Number(data.encounter?.duration??$('duration').value);
+  Object.assign(request,mageUtilityPlan(data.encounter?.classSettings,duration));
   request.evocationAtSeconds=validateEvocationTime(evocationAtSeconds,duration,request.useEvocation);
   request.innervateAtSeconds=validateInnervateTimes(innervateAtSeconds,duration);
   // Old exports contain no prepared Major Mana Potion selection; default OFF.
@@ -1949,7 +1968,50 @@ function renderPriorityConditions(){
   const help=document.createElement('p');help.className='inline-note';help.id='mageInnervateHint';
   help.textContent='Enter the seconds when a Druid gives you Innervate, separated by commas (e.g. 70, 131.78). Leave blank for no Innervate.';
   innervate.setAttribute('aria-describedby',help.id);
-  root.append(planLabel,timeLabel,hint,innervateLabel,help);
+  root.append(planLabel,timeLabel,hint);
+  const ticks=document.createElement('select'),tickLabel=document.createElement('label');
+  for(let n=1;n<=4;n++){
+   const option=document.createElement('option');option.value=String(n);
+   option.textContent=n+' · '+2*n+' seconds';ticks.append(option);
+  }
+  ticks.id='evocationTicks';ticks.value=String(request.evocationTicks??4);
+  ticks.addEventListener('change',()=>{request.evocationTicks=Number(ticks.value);buildDirty=true;});
+  tickLabel.append('Evocation ticks',ticks);
+  const blink=document.createElement('input'),blinkLabel=document.createElement('label');
+  blink.id='blinkAtSeconds';blink.placeholder='None';blink.value=(request.blinkAtSeconds??[]).join(', ');
+  blinkLabel.append('Blink times (s, comma separated)',blink);
+  blink.addEventListener('input',()=>{
+   request.blinkAtSeconds=blink.value.trim()?blink.value.split(',').map(t=>t.trim()?Number(t):NaN):[];
+   buildDirty=true;
+  });
+  const blinkHint=document.createElement('p');blinkHint.className='inline-note';
+  blinkHint.textContent='Blink costs 425 mana and a global cooldown. Space uses at least 15 seconds apart. Configured boss distance stays fixed.';
+  root.append(tickLabel,blinkLabel,blinkHint,innervateLabel,help);
+  const leyline=document.createElement('input'),leyLabel=document.createElement('label');
+  leyline.id='readLeylineAtSeconds';leyline.type='number';leyline.min='0';leyline.step='any';
+  leyline.placeholder='Off';leyline.value=request.readLeylineAtSeconds??'';
+  leyLabel.id='mageLeyline';leyLabel.hidden=$('race').value!=='high-order-skyborne';
+  leyLabel.append('Read Leyline · cast at (s)',leyline);
+  leyline.addEventListener('input',()=>{request.readLeylineAtSeconds=leyline.value===''?null:leyline.valueAsNumber;buildDirty=true;});
+  root.append(leyLabel);
+  for(const slot of [1,2]){
+   const key='trinket'+slot+'EarliestSeconds',at=document.createElement('input'),label=document.createElement('label');
+   at.id=key;at.type='number';at.min='0';at.step='any';at.value=request[key]??0;
+   label.append('Trinket '+slot+' · earliest on-use (s)',at);
+   at.addEventListener('input',()=>{request[key]=at.valueAsNumber;buildDirty=true;});
+   root.append(label);
+  }
+  if(cfg.equipment?.items?.some(i=>i.itemId===14152)){
+   const robe=document.createElement('input'),robeLabel=document.createElement('label');
+   robe.type='checkbox';robe.checked=request.useArchmageRobe!==false;
+   robeLabel.append(robe,' Use Robe of the Archmage');
+   const at=document.createElement('input'),atLabel=document.createElement('label');
+   at.type='number';at.min='0';at.step='any';at.value=request.archmageRobeEarliestSeconds??0;
+   at.disabled=!robe.checked;atLabel.append('Earliest robe use (s)',at);
+   robe.addEventListener('change',()=>{request.useArchmageRobe=robe.checked;at.disabled=!robe.checked;buildDirty=true;});
+   at.addEventListener('input',()=>{request.archmageRobeEarliestSeconds=at.valueAsNumber;buildDirty=true;});
+   root.append(robeLabel,atLabel);
+  }
  }
  for(const [key,label] of fields){
    if(!(key in request))continue;
@@ -2056,6 +2118,7 @@ body=function(){
     throw Error('Enter a distance from 0 to 60 yards.');
    if($('modifiers').querySelector('input:invalid'))throw Error('Check the highlighted consumable settings in Buffs & Consumables.');
    if(!$('mageLatency').checkValidity())throw Error('Enter an input delay from 0 to 1,000 ms.');
+   Object.assign(child,mageUtilityPlan(request,child.durationSeconds));
    child.innervateAtSeconds=validateInnervateTimes(request.innervateAtSeconds,child.durationSeconds);
    child.planWaveMana=request.planWaveMana!==false;
    child.evocationAtSeconds=validateEvocationTime(request.evocationAtSeconds,child.durationSeconds,request.useEvocation);
@@ -2368,6 +2431,7 @@ saveConfig=function(){
  };
  else if(!isRestrictedCaster())built.encounter.classSettings={
   ...($('classKey').value==='mage'?{mageMissilesRank:Number($('mageMissilesRank').value),
+   ...mageUtilityPlan(request,Number($('duration').value)),
    innervateAtSeconds:validateInnervateTimes(request.innervateAtSeconds,Number($('duration').value)),
    planWaveMana:request.planWaveMana!==false,
    evocationAtSeconds:validateEvocationTime(request.evocationAtSeconds,Number($('duration').value),request.useEvocation),
@@ -3886,7 +3950,12 @@ $('spec').addEventListener('change',safe(async()=>{
 }));
 $('cancelPreset').addEventListener('click',()=>{pendingPreset=null;$('presetDialog').close();});
 $('confirmPreset').addEventListener('click',safe(async()=>{const next=pendingPreset;pendingPreset=null;$('presetDialog').close();if(!next)return;$('spec').value=next;await loadPreset();}));
-$('race').addEventListener('change',safe(async()=>{buildDirty=true;await loadCatalog();await checkBaseline();queueStatRefresh();updateIdentity();}));
+$('race').addEventListener('change',safe(async()=>{
+ if($('classKey').value==='mage'&&$('mageLeyline')&&request){
+  $('mageLeyline').hidden=$('race').value!=='high-order-skyborne';
+  if($('mageLeyline').hidden){request.readLeylineAtSeconds=null;$('readLeylineAtSeconds').value='';}
+ }
+ buildDirty=true;await loadCatalog();await checkBaseline();queueStatRefresh();updateIdentity();}));
  $('provisional').addEventListener('change',safe(async()=>{await checkBaseline();queueStatRefresh();}));
 $('resetTalents').addEventListener('click',safe(loadPreset));
 $('clearTalents').addEventListener('click',()=>{if(!request?.talents)return;request.talents.ranks={};for(const key of Object.keys(request.talents))if(key.endsWith('PointsSpent'))request.talents[key]=0;recalculateTalentTotals();itemizedMode=true;buildDirty=true;renderTalents();note('All talent ranks cleared. Strict itemized mode active.');});$('showCatalogAll').addEventListener('change',()=>{

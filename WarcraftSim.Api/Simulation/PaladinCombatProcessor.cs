@@ -50,6 +50,8 @@ internal sealed class PaladinCombatProcessor : ICombatEventProcessor
 
     public void Initialize(SimulationContext c)
     {
+        if (_r.RaidOptions?.PrepullCrusader == true)
+            Apply(c, _actor, "paladin-seal-crusader", 30m, "prepull-crusader");
         if(_r.UtilityScenario?.Mounted==true)Apply(c,_actor,"paladin-mounted",_r.DurationSeconds+1m,"scenario-mounted-travel");
         RefreshAuras(c);RefreshPolicy(c);UpdateAutos(c);
         for(var at=2m;at<_r.DurationSeconds;at+=_r.IncomingBossSwingSeconds)
@@ -61,6 +63,14 @@ internal sealed class PaladinCombatProcessor : ICombatEventProcessor
         if(_r.UtilityScenario is { } s)
             for(var i=0;i<s.Effects.Count;i++)c.ScheduleEvent(new() {TimeSeconds=s.Effects[i].AtSeconds,Type=CombatEventType.EncounterDamagePatternOccurrence,
                 SourceActorKey="target",TargetActorKey=s.Effects[i].Target,EncounterEventKey="paladin-control",EncounterSequenceHitNumber=i,IsInternal=true});
+        if (_r.RaidOptions is { } raid)
+        {
+            // Wake the swing controller on the recorded boundaries even between maintenance ticks.
+            foreach (var at in raid.SwingPauses.SelectMany(p => new[] {p.Start, p.End}).Append(raid.FirstSwingSeconds))
+                if (at > 0 && at < _r.DurationSeconds)
+                    c.ScheduleEvent(new() { TimeSeconds=at, Type=CombatEventType.EncounterDamagePatternOccurrence,
+                        SourceActorKey="paladin", EncounterEventKey="paladin-swing-boundary", IsInternal=true });
+        }
         ScheduleTick(c,.25m);
     }
     private static void ScheduleTick(SimulationContext c,decimal at)
@@ -86,6 +96,9 @@ internal sealed class PaladinCombatProcessor : ICombatEventProcessor
             if (e.SourceActorKey == _actor.Key)
             {
                 OnOutgoingDamage(c, e);
+                if (_r.RaidOptions is { } raid && e.Amount > 0 &&
+                    (IsEligibleWeaponEvent(e) || e.AbilityKey is "judgement-command" or "seal-proc-command" or "unsealed-command"))
+                    RaidProcs(c, c.GetActor(e.TargetActorKey!)!, raid);
                 // EV-0224. A critical swing prices its seal hit before adding Vengeance.
                 if (e.Amount > 0 && e.IsCritical && !e.IsPeriodic && !e.IsChannelTick && Rank("vengeance") > 0)
                 {
@@ -99,6 +112,34 @@ internal sealed class PaladinCombatProcessor : ICombatEventProcessor
             e.AbilityKey is "holy-light" or "flash-of-light" or "holy-shock" or "holy-shock-heal")
             _auras.RemoveAuras(c,_actor,"paladin-divine-favor",_actor.Key,"consumed by the next qualifying spell");
         RefreshAuras(c);RefreshPolicy(c);UpdateAutos(c);
+    }
+
+    private decimal _oilReady, _chiliReady;
+    private void RaidProcs(SimulationContext c, SimulationActorState target, PaladinRaidOptions raid)
+    {
+        // WoWSims Forever 7f10bcf, spells_auto_gen.go and stat_bonus_procs_auto_gen.go.
+        // Spell 20424 is a melee special for weapon effects, as is Command’s dummy landing.
+        void Hit(string key, string school, decimal min, decimal max, decimal coefficient, SimulationActorState victim)
+        {
+            var effect = PaladinSpellbook.Damage(key, min, max, coefficient, school);
+            _executor.ExecuteBackgroundDirectDamage(c, _actor, victim, key, key, effect);
+        }
+        var perMinute = _r.WeaponSpeedSeconds * 100m / 60m;
+        if (raid.HeartOfWyrmthalak && Roll(c, 1.95m * perMinute))
+            Hit("equipment-flame-lash", "fire", 112, 168, 0, target);
+        if (raid.AbysswalkerGreathammer && Roll(c, 1.5m * perMinute))
+            Hit("equipment-light-in-the-dark", "holy", 151.2m, 184.8m, 0, target);
+        if (raid.ShadowOil && c.CurrentTimeSeconds >= _oilReady && Roll(c, 15))
+        {
+            _oilReady = c.CurrentTimeSeconds + 10;
+            Hit("equipment-shadow-oil", "shadow", 52, 60, .56m, target);
+        }
+        if (raid.DragonbreathChili && c.CurrentTimeSeconds < 600 && c.CurrentTimeSeconds >= _chiliReady && Roll(c, 5))
+        {
+            _chiliReady = c.CurrentTimeSeconds + 10;
+            foreach (var victim in c.Actors.Values.Where(x => x.TeamKey == "enemy" && x.IsAlive))
+                Hit("equipment-dragonbreath-chili", "fire", 61, 69, 1, victim);
+        }
     }
 
     private void OnCast(SimulationContext c,CombatEvent e)
@@ -310,6 +351,8 @@ internal sealed class PaladinCombatProcessor : ICombatEventProcessor
         var seal=ActiveSeal(c);if(seal is null)return;
         var effect=PaladinSpellbook.Damage("judgement-"+seal,0m,0m,0m,resolution:CombatResolutionTypes.Ranged);
         effect.CanBeDodged=false;effect.CanBeParried=false;effect.CanBeBlocked=false;effect.WeaponHandKey=null;
+        // Seal 20308's debuff has an always-hit outcome in the Forever implementation.
+        if (seal == "crusader") effect.CanMiss = effect.CanCrit = false;
         if(seal=="righteousness"){effect.MinimumValue=ForeverPaladinSourceData.JudgementOfRighteousnessMinimumAt60;effect.MaximumValue=ForeverPaladinSourceData.JudgementOfRighteousnessMaximumAt60;effect.ScalingCoefficient=ForeverPaladinSourceData.DirectHolySpellPower;}
         if(seal=="fury"){effect.MinimumValue=ForeverPaladinSourceData.JudgementOfFuryMinimumAt60;effect.MaximumValue=ForeverPaladinSourceData.JudgementOfFuryMaximumAt60;effect.ScalingCoefficient=ForeverPaladinSourceData.DirectHolySpellPower;}
         if(seal=="command")
@@ -504,7 +547,7 @@ internal sealed class PaladinCombatProcessor : ICombatEventProcessor
         }
         RefreshKings(c);
         var crusader=Active(c,_actor,"paladin-seal-crusader");
-        StatBonus(_actor,"attack-power","crusader",crusader?ForeverPaladinSourceData.SealCrusaderAttackPowerAt60:0m);
+        StatBonus(_actor,"attack-power","crusader",crusader?ForeverPaladinSourceData.SealCrusaderAttackPowerAt60+(_r.RaidOptions?.LibramOfFervor==true?48m:0m):0m);
         if(crusader!=_crusaderHaste)
         {
             var old=_actor.Stats.Get("haste-percent");var next=((1m+old/100m)*(crusader?1.4m:1m/1.4m)-1m)*100m;
@@ -576,6 +619,13 @@ internal sealed class PaladinCombatProcessor : ICombatEventProcessor
     {
         var running=_actor.AutoAttacks.GetValueOrDefault(_weapon.Key)?.IsActive==true;
         var wanted=CanMelee(c);
+        if (_r.RaidOptions is { } raid)
+        {
+            var paused = raid.SwingPauses.Any(p => p.Start <= c.CurrentTimeSeconds && c.CurrentTimeSeconds < p.End);
+            if (c.CurrentTimeSeconds < raid.FirstSwingSeconds || paused) wanted=false;
+            if (raid.HoldMeleeActionsDuringPauses)
+                _actor.Stats.Set("paladin-melee-paused", paused ? 1m : 0m);
+        }
         if(wanted&&!running)_autos.Start(c,_actor.Key,"target",_weapon,0m);
         else if(!wanted&&running)_autos.Stop(c,_actor.Key,_weapon.Key);
     }

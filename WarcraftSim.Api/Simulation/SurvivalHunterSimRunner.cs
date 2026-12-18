@@ -31,6 +31,9 @@ public sealed class SurvivalHunterSimRunner
             request.DurationSeconds is <= 0m or > 1200m ||
             request.TargetMaximumHealth <= 0m || request.AdditionalTargets is < 0 or > 8 ||
             request.CombatMode is not ("melee" or "ranged" or "hybrid" or "weave") ||
+            request.MajorFrenzyRemainingSeconds is < 0m or > 30m ||
+            request.BlackhandsBreadthAtSeconds < 0m || request.BlackhandsBreadthAtSeconds >= request.DurationSeconds ||
+            (request.TwoHandedMeleeWeapon && request.UseOffhandWeapon) ||
             request.FireTrapKind is not ("explosive" or "immolation") ||
             request.FrostTrapKind is not ("frost" or "freezing") ||
             request.CombatMode == "hybrid" && (request.SwitchAtSeconds <= 0m ||
@@ -180,6 +183,15 @@ public sealed class SurvivalHunterSimRunner
                 ability.IsOffGlobalCooldown = true;
                 ability.GlobalCooldownSeconds = 0m;
             }
+            // 14271 is a normalized weapon strike. Two-hand specials use
+            // 3.3 seconds for AP even when the equipped axe swings at 4.0.
+            if (request.UseRaidRotation && request.TwoHandedMeleeWeapon && ability.Key == "mongoose-bite")
+            {
+                var bite = ability.Effects.Single();
+                bite.MinimumValue = t.MeleeWeaponMinDamage + t.MongooseBiteBonusDamage;
+                bite.MaximumValue = t.MeleeWeaponMaxDamage + t.MongooseBiteBonusDamage;
+                bite.ScalingCoefficient = 3.3m / 14m;
+            }
             ForeverHunterSharedAbilities.ApplyShotTalents(ability, mmTalents);
             hunter.AddAbility(ability);
         }
@@ -235,7 +247,8 @@ public sealed class SurvivalHunterSimRunner
                 OpportunityKey = "hunter-counterattack-ready", AbilityKey = "counterattack", DodgeWindowSeconds = 5m
             });
         var aura = new AuraManager();
-        var rolls = new SurvivalRolls(t, talents,request.PetTuning,request.PetTalents,mmTalents);
+        var rolls = new SurvivalRolls(t, talents,request.PetTuning,request.PetTalents,mmTalents,
+            request.UseRaidRotation ? request.BlackhandsBreadthAtSeconds : null);
         var mitigator = new SurvivalArmor(t, talents, request.TargetIsTracked,family,
             request.PetTalents,mmTalents);
         if (request.UseRaidRotation) HunterRaidShots.Configure(hunter);
@@ -363,6 +376,8 @@ public sealed class SurvivalHunterSimRunner
         regen.Initialize(context);
         var run = engine.Run(context, started => {
             petRuntime?.Start(started,executor);
+            if (request.UseRaidRotation && request.MajorFrenzyRemainingSeconds > 0m)
+                special.StartFrenzy();
             if(mmTalents.Rank("trueshot-aura")>0)
                 aura.ApplyAura(started,hunter,new AuraDefinition {
                     Key="hunter-trueshot-aura",Name="Trueshot Aura",
@@ -374,7 +389,7 @@ public sealed class SurvivalHunterSimRunner
                 aura.ApplyAura(started, boss, new AuraDefinition {
                     Key = "hunters-mark", Name = "Hunter's Mark", DurationSeconds = request.DurationSeconds
                 }, hunter.Key, "hunters-mark", "precast-mark");
-            if (request.CombatMode != "ranged") {
+            if (request.CombatMode != "ranged" && !(request.CombatMode == "weave" && request.WeaveStartRanged)) {
                 aura.ApplyAura(started, hunter, new AuraDefinition {
                     Key = "hunter-melee-stance", Name = "Scripted melee engagement",
                     DurationSeconds = request.CombatMode == "hybrid" ? request.SwitchAtSeconds : request.DurationSeconds
@@ -389,6 +404,8 @@ public sealed class SurvivalHunterSimRunner
                 }, hunter.Key, "hunter-ranged-engage", "scripted-ranged-stance");
                 autos.Start(started, hunter.Key, boss.Key, rangedAuto, HunterProjectileTiming.FirstAutoImpact(request.ProjectileDistanceYards));
             }
+            if (request.CombatMode == "weave" && request.WeaveStartRanged)
+                special.OpenRanged();
             if (request.CombatMode == "weave")
                 started.ScheduleEvent(new CombatEvent { TimeSeconds = .5m,
                     Type = CombatEventType.RotationDecision, SourceActorKey = hunter.Key,
@@ -550,10 +567,12 @@ public sealed class SurvivalHunterSimRunner
                 });
         trap(req.UseFireTraps, req.FireTrapKind + "-trap");
         trap(req.UseFrostTraps, req.FrostTrapKind + "-trap");
+        if (req.UseRaidRotation && req.CombatMode == "weave")
+            add(true, "raptor-strike", melee:true);
         add(true, "mongoose-bite", melee:true);
         add(true, "counterattack", melee:true);
         add(true, "strider-kick", melee:true);
-        add(true, "raptor-strike", melee:true);
+        add(!(req.UseRaidRotation && req.CombatMode == "weave"), "raptor-strike", melee:true);
         add(req.UseLacerate, "lacerate", melee:true, targetMissing:"hunter-lacerate");
         add(req.UseWingClip, "wing-clip", melee:true, targetMissing:"hunter-wing-clip-slow");
         add(!req.UseRaidRotation && req.UseMultiShot && req.AdditionalTargets > 0, "multi-shot");
@@ -590,7 +609,7 @@ public sealed class SurvivalHunterSimRunner
     private sealed class SurvivalRolls(ForeverSurvivalHunterTuning t,
         ForeverSurvivalHunterTalents talents,ForeverBeastMasteryHunterTuning petTuning,
         ForeverBeastMasteryHunterTalents petTalents,
-        ForeverMarksmanshipHunterTalents mmTalents) : ICombatRollResolver
+        ForeverMarksmanshipHunterTalents mmTalents, decimal? breadthAt) : ICombatRollResolver
     {
         public CombatRollResult Resolve(SimulationContext context, SimulationActorState source,
             SimulationActorState target, AbilityDefinition ability, AbilityEffectDefinition effect) =>
@@ -618,6 +637,10 @@ public sealed class SurvivalHunterSimRunner
             decimal crit = source.Stats.Get(melee?
                     "melee-critical-chance-percent":"ranged-critical-chance-percent") +
                 (meleeAbility ? 2m * talents.Rank("savage-strikes") : 0m);
+            // 1318944 marks only the selected enemy for the owner.
+            if (breadthAt is decimal start && target.Key == "target" && source.Key == "hunter" &&
+                context.CurrentTimeSeconds >= start && context.CurrentTimeSeconds < start + 20m)
+                crit += 5m;
             if ((decimal)context.Random.NextDouble()*100m >= crit)
                 return CombatRollResult.Hit();
             decimal bonus = meleeAbility ? .06m * talents.Rank("predators-edge") : 0m;
@@ -701,6 +724,35 @@ public sealed class SurvivalHunterSimRunner
         private bool _resourceTickPending;
         private bool _weaveInTransit;
         private decimal _weaveLastReturned;
+        private decimal _mainHandReadyAt;
+
+        public void StartFrenzy()
+        {
+            hunter.Stats.Add("hunter-ranged-attack-power", 80m);
+            hunter.Stats.Add(ForeverCombatStatKeys.AttackPower, 80m);
+            schedule(request.MajorFrenzyRemainingSeconds, "hunter-frenzy-end");
+        }
+
+        public void OpenRanged()
+        {
+            _weaveInTransit = true;
+            schedule(request.WeaveRangedSeconds, "hunter-weave-return");
+        }
+
+        private void ArriveMelee(decimal now)
+        {
+            ApplyStance("hunter-melee-stance", now);
+            // A weapon continues to cool down while out of reach. Do not
+            // restart an entire four-second swing on each short melee visit.
+            // Leave one input step to queue a ready Raptor before the swing.
+            decimal? delay = request.UseRaidRotation
+                ? Math.Max(.1m, _mainHandReadyAt - now)
+                : null;
+            autos.Start(ctx, hunter.Key, boss.Key, meleeAuto, delay);
+            if (offhandAuto is not null) autos.Start(ctx, hunter.Key, boss.Key, offhandAuto);
+            _weaveLastReturned = now;
+            _weaveInTransit = false;
+        }
         private decimal _rapidEnds;
         // Some same-timestamp casts are dispatched after a melee-to-ranged
         // transition even though the player started them while still in melee.
@@ -746,6 +798,8 @@ public sealed class SurvivalHunterSimRunner
         {
             if (request.CombatMode == "weave" || IsMelee(now))
                 _lastMeleeDepartureAt = now;
+            if (hunter.AutoAttacks.TryGetValue("melee-auto", out var swing))
+                _mainHandReadyAt = swing.NextSwingAtSeconds ?? now;
             autos.Stop(ctx, hunter.Key, "melee-auto");
             autos.Stop(ctx, hunter.Key, "offhand-auto");
             aura.RemoveAuras(ctx, hunter, "hunter-melee-stance", hunter.Key, "ranged excursion");
@@ -759,11 +813,7 @@ public sealed class SurvivalHunterSimRunner
             autos.Stop(ctx, hunter.Key, "auto-shot");
             aura.RemoveAuras(ctx, hunter, "hunter-ranged-stance", hunter.Key, "returning to melee");
             if (request.WeaveTravelSeconds <= 0m) {
-                ApplyStance("hunter-melee-stance", now);
-                autos.Start(ctx, hunter.Key, boss.Key, meleeAuto);
-                if (offhandAuto is not null) autos.Start(ctx, hunter.Key, boss.Key, offhandAuto);
-                _weaveLastReturned = now;
-                _weaveInTransit = false;
+                ArriveMelee(now);
             } else schedule(now + request.WeaveTravelSeconds, "hunter-weave-arrive-melee");
         }
         public void Process(SimulationContext context, CombatEvent ev)
@@ -834,6 +884,11 @@ public sealed class SurvivalHunterSimRunner
             }
             if (ev.Type != CombatEventType.RotationDecision || !ev.IsInternal || ev.SourceActorKey != hunter.Key)
                 return;
+            if (ev.EffectKey == "hunter-frenzy-end") {
+                hunter.Stats.Add("hunter-ranged-attack-power", -80m);
+                hunter.Stats.Add(ForeverCombatStatKeys.AttackPower, -80m);
+                return;
+            }
             if (ev.EffectKey == "hunter-phase-ranged") {
                 SwitchToRanged(now);
                 return;
@@ -869,15 +924,16 @@ public sealed class SurvivalHunterSimRunner
                 return;
             }
             if (ev.EffectKey == "hunter-weave-return") {
+                if (request.UseRaidRotation && !hunter.IsCastReady(now))
+                {
+                    schedule(now + .1m, "hunter-weave-return");
+                    return;
+                }
                 SwitchToMelee(now);
                 return;
             }
             if (ev.EffectKey == "hunter-weave-arrive-melee") {
-                ApplyStance("hunter-melee-stance", now);
-                autos.Start(ctx, hunter.Key, boss.Key, meleeAuto);
-                if (offhandAuto is not null) autos.Start(ctx, hunter.Key, boss.Key, offhandAuto);
-                _weaveLastReturned = now;
-                _weaveInTransit = false;
+                ArriveMelee(now);
                 return;
             }
             if (ev.EffectKey == "hunter-scripted-avoidance") {

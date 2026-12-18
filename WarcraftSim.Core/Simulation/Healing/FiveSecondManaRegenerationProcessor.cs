@@ -27,6 +27,8 @@ public sealed class FiveSecondManaRegenerationProcessor : ICombatEventProcessor
     // WoWSims Forever buffs_auto_gen.go, 29166 AllManaRegen. Older profiles
     // retain their Spirit-only multiplier.
     public bool InnervateIncludesMp5 { get; init; }
+    // Energized affects both MP5 and Spirit and is replaced by Innervate.
+    public Func<decimal>? ManaRegenMultiplier { get; init; }
     private decimal InnervatedMp5PerSecond => _mp5PerSecond * (InnervateIncludesMp5 ? 5m : 1m);
     private Guid? _paidChannel;
     private string? _lastPaidAbility;
@@ -81,7 +83,7 @@ public sealed class FiveSecondManaRegenerationProcessor : ICombatEventProcessor
             a.IsActiveAt(context.CurrentTimeSeconds)) == true;
         var spirit = Math.Max(0m, _spiritPerSecond + (_additionalSpiritPerSecond?.Invoke() ?? 0m));
         var multiplier = Math.Max(0m, _spiritRegenMultiplier?.Invoke() ?? 1m);
-        NormalRate = _mp5PerSecond + spirit * fraction * multiplier;
+        NormalRate = (_mp5PerSecond + spirit * fraction * multiplier) * (ManaRegenMultiplier?.Invoke() ?? 1m);
         InnervatedRate = InnervatedMp5PerSecond + spirit * 5m * multiplier;
         var rate = innervate ? InnervatedRate : NormalRate;
         if (rate != mana.RegenerationPerSecond)

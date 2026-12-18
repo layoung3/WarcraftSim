@@ -18,7 +18,8 @@ import ret_raid
 SPECS = {
     "Feral": ("druid", "feral-druid", {**feral_raid.SPELLS, 1: "feral-auto"}),
     "Enhancement": ("shaman", "enhancement-shaman",
-                    {**enh_raid.NAMES, 1: "main-hand-auto", 408428: "fire-nova", 10581: "magma-totem"}),
+                    {**enh_raid.NAMES, 27655: "flame-lash", 15851: "dragonbreath-chili",
+                     350026: "shadow-oil", 1238640: "ghost-wolf", 1: "main-hand-auto", 408428: "fire-nova", 10581: "magma-totem"}),
     "Retribution": ("paladin", "retribution-paladin",
                     {**ret_raid.NAMES, 1: "main-hand-auto", 20966: "judgement-command"}),
 }
@@ -127,6 +128,34 @@ def profile(base, spec, d, seconds, b, ranks, totals):
                               meleeHitPercent=min(93.5, 84.5 + b["hit"] / 10),
                               weaponDps=(b["low"] + b["high"]) / 2 / b["speed"])
     elif spec == "Enhancement":
+        own = [e for e in d["events"] if e.get("sourceID") == d["sourceID"]]
+        def elapsed(e):
+            return (e["timestamp"] - d["fight"]["startTime"]) / 1000
+
+        times = lambda spell, kind: [elapsed(e) for e in own if e["type"] == kind and e["abilityGameID"] == spell]
+        # The post-Pummeler stun (23454) belongs to The Unstoppable Force.
+        swap, = times(13494, "removebuff")
+        if not times(23454, "damage") or min(times(23454, "damage")) <= swap:
+            raise ValueError("Missing weapon swap evidence")
+        powers = [(elapsed(e), e["attackPower"]) for e in own if e.get("resourceActor") == 1 and e.get("classResources")]
+        b["attackPower"] = mean(ap for t, ap in powers if t < swap)
+        delta = mean(ap for t, ap in powers if t >= swap) - b["attackPower"]
+        ids = {i["id"] for i in info["gear"]}
+        swings = times(1, "damage")
+        starts = [0] + times(1238640, "applybuff")
+        movement = [dict(startSeconds=start, castResumeSeconds=end, meleeResumeSeconds=next(t for t in swings if t >= end),
+                         ghostWolf=start > 0) for start, end in zip(starts, times(1238640, "removebuff"), strict=True)]
+        owner = [e for e in own if e.get("resourceActor") == 1 and e.get("classResources")]
+        b["lastObservedMana"] = owner[-1]["classResources"][0]["amount"]
+        body["raidEvents"] = dict(startingMana=owner[0]["classResources"][0]["amount"],
+                                  shadowOil=info["gear"][15].get("temporaryEnchant") == 25,
+                                  movement=movement, totemOfRage=22395 in ids, heartOfWyrmthalak=22321 in ids,
+                                  dragonbreathChili=bool(times(15851, "damage")),
+                                  blackhandsBreadthAtSeconds=times(1318944, "cast")[0],
+                                  weaponSwap=dict(atSeconds=swap, speedSeconds=3.6, minimum=152, maximum=255,
+                                                  attackPowerDelta=delta, critDeltaPercent=28/14))
+        b["raidEvents"] = body["raidEvents"]
+        body["externalModifiers"] = {"targetDebuffs": ["curse-of-elements"]}
         body.update(**args, **weapon, useManualCombatAssumptions=True, baseMeleeHitPercent=min(100, 91 + b["hit"] / 10),
                     baseSpellHitPercent=min(99, 83 + b["hit"] / 10),
                     criticalChancePercent=1.7 + agi * .0508 + crit / 14 - 4.8)
@@ -134,7 +163,12 @@ def profile(base, spec, d, seconds, b, ranks, totals):
                                enhancementPointsSpent=totals[1], restorationPointsSpent=totals[2])
         body["tuning"].update(spellCritPercent=2.3 + intellect * .0169 + crit / 14,
                               manaRegenPerSecond=6.25 + info["spirit"] / 8)
-        stats = body["character"]["baseStats"]["values"] = {"intellect": intellect / 1.06, "mp5": b["mp5"]}
+        # 391 pull SP equals gear (143), set (23), flask (150), elixir (35) and Shadow Power (40).
+        # This field omits Mental Quickness. Keep Shadow Power restricted to shadow attacks.
+        shadow = 40 if any(a["ability"] == 11474 for a in info["auras"]) else 0
+        b["spellPower"] += intellect * .15 * ranks.get("mental-quickness", 0) - shadow
+        stats = body["character"]["baseStats"]["values"] = {
+            "intellect": intellect / 1.06, "mp5": b["mp5"] + 8, "shadow-damage": shadow}
     else:
         path = "/api/forever/shared/class-builds/simulate"
         body["acceptPartialCoverage"] = True
@@ -142,7 +176,42 @@ def profile(base, spec, d, seconds, b, ranks, totals):
         p.update(itemizedTalents=ranks, baselineMode="historical-provisional")
         encounter = p["encounter"]
         encounter.update(**args)
-        p["classSettings"].update(**weapon, useWindfuryTotem=windfury, useManualWeaponInputs=True, additionalManaPerFiveSeconds=b["mp5"])
+        p["classSettings"].update(**weapon, useWindfuryTotem=windfury, useManualWeaponInputs=True)
+        # Use observed swing cadence, gaps and the opening debuff. The database
+        # damage range is still a proxy when it has only the level-70 version.
+        own = [e for e in d["events"] if e.get("sourceID") == d["sourceID"]]
+        def elapsed(e):
+            return (e["timestamp"] - d["fight"]["startTime"]) / 1000
+
+        swings = [elapsed(e) for e in own if e["type"] == "cast" and e["abilityGameID"] == 1]
+        from statistics import median
+        gaps = list(zip(swings, swings[1:]))
+        speed = round(median(y-x for x, y in gaps), 1)
+        b["observedSpeed"] = speed
+        ids = {i["id"] for i in info["gear"]}
+        # Curse of the Elements inferred from the common 10% magic damage taken
+        # modifier on Flame Lash, Shadow Bolt and Light in the Dark.
+        p["modifiers"] = dict(targetDebuffs=["curse-of-elements"])
+        # Soulforge Armor (1673) grants 8 MP5 at three pieces, spell 18378.
+        soulforge = len(ids.intersection(range(226968, 226976))) >= 3
+        p["classSettings"].update(weaponSpeedSeconds=speed, additionalManaPerFiveSeconds=b["mp5"] + (8 if soulforge else 0), raidOptions=dict(
+            holdMeleeActionsDuringPauses=True,
+            prepullCrusader=any(e["type"] == "applydebuff" and e["abilityGameID"] == 20303
+                                and elapsed(e) < 2 for e in own),
+            libramOfFervor=23203 in ids, heartOfWyrmthalak=22321 in ids,
+            abysswalkerGreathammer=280206 in ids,
+            shadowOil=info["gear"][15].get("temporaryEnchant") == 25,
+            dragonbreathChili=any(e.get("abilityGameID") == 15851 for e in own),
+            firstSwingSeconds=swings[0],
+            swingPauses=[dict(start=x + speed / 2, end=y) for x, y in gaps if y-x > 1.5*speed],
+            firstConsecrationSeconds=next(elapsed(e) for e in own
+                                          if e["type"] == "cast" and e["abilityGameID"] == 20924)))
+        # The owner's WCL field appears to omit Champion (see the spell-by-spell
+        # cross-check in Forever-Logs-Retribution.md). Retain the talent when
+        # subtracting the provisional runner's intrinsic stats below.
+        b["ownerSpellPower"] = b["spellPower"]
+        b["championContribution"] = intellect * .12 * ranks.get("champion-of-the-light", 0)
+        b["spellPower"] += b["championContribution"]
         # Human provisional base in forever-cp173-level60-baselines.json.
         stats = {"hit-rating": b["hit"], "critical-strike-rating": crit,
                  "agility": agi - 65, "intellect": intellect / 1.1 - 70}
@@ -212,10 +281,12 @@ def observed(d, spec, seconds):
     return m.summarize(seconds)
 
 
-def simulated(run, seconds, iterations):
-    m, totals = Metrics(), []
+def simulated(run, seconds, iterations, reference):
+    m, totals, mana = Metrics(), [], []
     for seed in range(SEED, SEED + iterations):
         result = run(seed)
+        if result.get("endingMana") is not None:
+            mana.append(result["endingMana"])
         totals.append(sum(result["damageByAbility"].values()) / seconds)
         for e in result["run"]["timeline"]:
             key = (e["abilityKey"] or "unattributed").replace("unsealed-", "seal-proc-")
@@ -225,7 +296,12 @@ def simulated(run, seconds, iterations):
                 m.hit(key, e["amount"], e["resultKey"] == "hit", e["isPeriodic"])
             if e["type"] == 8 and e["resourceKey"] in ("mana", "energy") and e["amount"] < 0:
                 m.paid[key] -= e["amount"]
-    return m.summarize(seconds, iterations), round(mean(totals), 2), round(stdev(totals), 2)
+    summary = m.summarize(seconds, iterations)
+    summary["p95"] = sorted(totals)[(95*iterations+99)//100-1]
+    summary["runsAtOrAboveLog"] = sum(value >= reference for value in totals)
+    if mana:
+        summary["endingMana"] = round(mean(mana), 2)
+    return summary, round(mean(totals), 2), round(stdev(totals), 2)
 
 
 def main():
@@ -234,18 +310,21 @@ def main():
     parser.add_argument("snapshots", type=Path)
     parser.add_argument("wowsims", type=Path)
     parser.add_argument("--iterations", type=int, default=50)
+    parser.add_argument("--spec", action="append", choices=tuple(SPECS))
     args = parser.parse_args()
     if args.iterations < 2:
         parser.error("At least two iterations required")
     db = json.loads((args.wowsims / "assets/database/db.json").read_text())
     for spec, (cls, _, _) in SPECS.items():
+        if args.spec and spec not in args.spec:
+            continue
         d = json.loads((args.snapshots / (spec + ".json")).read_text())
         seconds = validate(d, spec)
         log = observed(d, spec, seconds)
         b = budget(d, db, seconds)
         ranks, totals = allocation(cls, d["info"], args.wowsims)
         run = profile(args.api, spec, d, seconds, b, ranks, totals)
-        sim, avg, sd = simulated(run, seconds, args.iterations)
+        sim, avg, sd = simulated(run, seconds, args.iterations, d["player"]["amount"])
         print(json.dumps(dict(spec=spec, duration=seconds, percentile=d["player"]["rankPercent"],
                               raidDps=d["player"]["amount"], simDps=avg, simSd=sd, iterations=args.iterations,
                               trees=totals, budget=b, auras=[a["name"] for a in d["info"]["auras"]],
