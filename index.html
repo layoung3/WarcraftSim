@@ -107,7 +107,7 @@ th button.sort:hover,th button.sort:focus-visible{text-decoration:underline;text
 <div class="note" id="sortBar"><span>Sort by</span>
 <button class="pre" data-period="0" aria-pressed="false">Before</button>
 <button class="post" data-period="1" aria-pressed="true">After</button>
-<span>Click a column heading to sort. Click again to reverse.</span></div>
+<span>Click a heading to sort. Click again to reverse, then again to switch periods.</span></div>
 <div class="scroll" id="chart"></div>
 <details id="daily"><summary>Daily sample coverage · UTC</summary>
 <div class="intro"><h3 id="scope"></h3><label>Daily bars<select id="dailyMetric"><option value="parses">Parses</option><option value="characters">Characters</option><option value="reports">Reports</option><option value="kills">Fights</option></select></label><label>Count for<select id="cohort"></select></label></div>
@@ -6391,6 +6391,9 @@ $('chart').addEventListener('click',event=>{
     const mode=view+'/'+$('group').value,old=sortState.get(mode);
     const col=+button.dataset.col,phase=+button.dataset.phase;
     const dir=old?.col===col&&old.phase===phase?-old.dir:col===0?1:-1;
+    if(view!=='all' && phase>=0 && old?.col===col && old.dir===1){
+        sortPeriod=1-phase;
+    }
     sortState.set(mode,{col,phase,dir});
     const left=$('chart').scrollLeft;
     render();
