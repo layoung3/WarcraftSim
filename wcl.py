@@ -8,6 +8,10 @@ import sys
 from urllib.request import Request, build_opener, HTTPRedirectHandler
 
 
+class DatabaseLimit(Exception):
+    pass
+
+
 class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, *args):
         return None
@@ -48,6 +52,8 @@ def client():
         body = json.dumps({"query": "{" + selection + "}"}).encode()
         response = post("api/v2/client", "Bearer " + token, body, "application/json")
         if response.get("errors"):
+            if any("no database points remaining" in e["message"].lower() for e in response["errors"]):
+                raise DatabaseLimit()
             raise ValueError("Warcraft Logs rejected the query. Check the report and its visibility.")
         return response["data"]
     return query

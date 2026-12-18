@@ -1,15 +1,15 @@
 """Collect public report rankings into a private, resumable cache."""
 import argparse
-from collections import defaultdict
+from collections import Counter, defaultdict
 import json
 from pathlib import Path
 import re
 import time
-from urllib.error import HTTPError
+from urllib.error import HTTPError, URLError
 
 import periods
 from periods import BOSSES, PRE_START, PRE_END, POST_START, ROOT, REPORT, TAG
-from wcl import client
+from wcl import client, DatabaseLimit
 
 DAY = 86400000
 EXCLUDED = {"Vx4PXprktN3AnQ2w"}  # second upload of the same kills
@@ -66,7 +66,7 @@ def discover(query, cache, end):
             stop = min(end, start + DAY)
             path = cache / f"zone-{zone}-{start}.json"
             old = json.loads(path.read_text()) if path.exists() else {}
-            if old.get("end") == stop and old.get("complete") and stop < end - DAY:
+            if old.get("end") == stop and old.get("complete") and (stop < end - DAY or stop == end):
                 continue
             codes = set(old.get("codes", []))
             page = 1 if old.get("end") != stop or old.get("complete") else old["next"]
@@ -83,7 +83,100 @@ def discover(query, cache, end):
             print(zone, start, len(codes), "reports", flush=True)
 
 
-def download(query, cache, end, audit):
+class Quota(Exception):
+    pass
+
+
+def resilient(query, wait):
+    def run(fields):
+        retries = 0
+        db_delay = 60
+        while True:
+            try:
+                return query(fields)
+            except DatabaseLimit:
+                if not wait:
+                    raise Quota(db_delay) from None
+                delay = db_delay
+                if db_delay >= 480:
+                    rate = query("rateLimitData{pointsResetIn}")["rateLimitData"]
+                    delay = max(60, int(rate["pointsResetIn"]) + 3)
+                print("Database quota exhausted. Waiting", delay, "seconds", flush=True)
+                time.sleep(delay)
+                db_delay = min(480, db_delay*2)
+            except HTTPError as error:
+                if error.code == 429:
+                    delay = int(error.headers.get("Retry-After") or 3600) + 2
+                    if not wait:
+                        raise Quota(delay) from None
+                    print("Rate limited. Waiting", delay, "seconds", flush=True)
+                    time.sleep(delay)
+                    continue
+                if error.code < 500 or retries >= 4:
+                    raise
+            except (TimeoutError, URLError):
+                if retries >= 4:
+                    raise
+            retries += 1
+            time.sleep(2**retries)
+    return run
+
+
+def audit_summary(cache):
+    leads = json.loads((ROOT / "bandalar.json").read_text())
+    ranks, checked, qualifying = Counter(), set(), set()
+    for code, fight in leads:
+        for folder in ("full", "partial"):
+            path = cache / folder / (code + ".json")
+            if not path.exists():
+                continue
+            report = json.loads(path.read_text())
+            match = next((r for r in report["rankings"]["data"]
+                          if r["fightID"] == fight and r["kill"] and r["encounter"]["id"] == 3337), None)
+            if match is None:
+                continue
+            checked.add((code, fight))
+            for player in match["roles"]["dps"]["characters"]:
+                if player["spec"] == "Arcane" and player["class"] == "Mage":
+                    rank = player.get("rankPercent")
+                    ranks[str(rank)] += 1
+                    if rank is not None and 95 <= rank <= 100:
+                        qualifying.add((code, fight))
+            break
+    print(len(checked), "of", len(leads), "ranked fights checked,", len(qualifying),
+          "with 95+ Arcane. All Arcane DPS percentiles in those fights:", dict(sorted(ranks.items())))
+    return len(checked) == len(leads)
+
+
+def board_reports(query, cache, end, pages):
+    """Scan the same depth for each boss, then share reports across bosses."""
+    directory = cache / "leaderboards"
+    directory.mkdir(exist_ok=True)
+    codes = set()
+    finished = set()
+    for page in range(1, pages + 1):
+        for boss in sorted(BOSSES - finished):
+            path = directory / f"{end}-{boss}-{page}.json"
+            if not path.exists():
+                result = query(f"worldData{{encounter(id:{boss}){{fightRankings(page:{page})}}}}")
+                listing = result["worldData"]["encounter"]["fightRankings"]
+                if "rankings" not in listing:
+                    raise ValueError(f"Unexpected leaderboard response for {boss} page {page}")
+                save(path, listing)
+            listing = json.loads(path.read_text())
+            for entry in listing["rankings"]:
+                code = entry["report"]["code"]
+                if valid(code) and PRE_START <= entry["startTime"] < end:
+                    codes.add(code)
+            if not listing["hasMorePages"]:
+                finished.add(boss)
+        print("Leaderboard depth", page, len(codes), "reports,", len(finished), "bosses exhausted", flush=True)
+        if len(finished) == len(BOSSES):
+            break
+    return codes
+
+
+def download(query, cache, end, audit, wait=False, pages=0):
     wanted = defaultdict(set)
     archives, latest = set(), set()
     if audit:
@@ -97,24 +190,38 @@ def download(query, cache, end, audit):
                 wanted[code] = set()
                 if int(path.stem.split("-")[-1]) >= end - DAY:
                     latest.add(code)
-        # Restore additional qualifying fights from the previous public release.
+        # Request all fights once per report. Apply spec, time and rank filters offline.
         snapshot = json.loads(REPORT.read_text().split(TAG)[1].split("</script>")[0])
-        for r in snapshot:
-            if r[13]:
+        for r in snapshot + periods.baseline():
+            if r[7] not in wanted and r[13]:
                 archives.add(r[7])
-            if r[7] not in wanted or wanted[r[7]]:
-                wanted[r[7]].add(r[8])
+            wanted[r[7]] = set()
+        for code, _ in json.loads((ROOT / "bandalar.json").read_text()):
+            if code not in wanted:
+                archives.add(code)
+                wanted[code] = set()
+        if pages:
+            for code in sorted(board_reports(query, cache, end, pages)):
+                archives.discard(code)
+                wanted[code] = set()
+        print(len(wanted), "distinct reports requested", flush=True)
     done = 0
     for code, ids in wanted.items():
         if not valid(code):
             continue
         full = cache / "full" / (code + ".json")
         partial = cache / "partial" / (code + ".json")
-        if full.exists() and (ids or full.stat().st_mtime * 1000 > end - 3600000 or code not in latest):
-            continue
+        if full.exists():
+            if ids:
+                known = {r["fightID"] for r in json.loads(full.read_text())["rankings"]["data"]}
+                ids = ids - known
+                if not ids:
+                    continue
+            elif full.stat().st_mtime * 1000 > end - 3600000 or code not in latest:
+                continue
         if partial.exists() and ids:
             old = json.loads(partial.read_text())
-            known = {f["id"] for f in old["fights"]}
+            known = {r["fightID"] for r in old["rankings"]["data"]}
             if ids <= known:
                 continue
             ids = ids | known
@@ -123,43 +230,54 @@ def download(query, cache, end, audit):
             remaining = rate["limitPerHour"] - rate["pointsSpentThisHour"]
             print(done, "fetched,", remaining, "points left", flush=True)
             if remaining < 35:
-                print("Resume after", rate["pointsResetIn"], "seconds")
-                return
+                delay = int(rate["pointsResetIn"]) + 2
+                if not wait:
+                    raise Quota(delay)
+                print("Waiting", delay, "seconds for quota", flush=True)
+                time.sleep(delay)
         try:
             report = fetch(query, code, ids)
         except ValueError as error:
             print(code, error)
             continue
         if report and report.get("rankings"):
-            report["archive"] = bool(ids and code in archives)
+            report["archive"] = code in archives
             save(partial if ids else full, report)
         else:
             print(code, "no rankings")
         done += 1
 
 
-def build(cache, end):
+def build(cache, end, interim=False):
     people, results, checked = {}, [], set()
-    paths = {p.stem:p for d in ("partial", "full") for p in sorted((cache / d).glob("*.json"))}
-    seen = defaultdict(list)
-    for code, path in sorted(paths.items(), key=lambda item: (item[1].parent.name, item[0])):
+    seen = set()
+    # Prefer full downloads and retain any additional fights fetched individually.
+    for path in [p for d in ("full", "partial") for p in sorted((cache / d).glob("*.json"))]:
+        code = path.stem
         if not valid(code):
             continue
         report = json.loads(path.read_text())
+        rankings = report["rankings"]
+        rankings["data"] = [r for r in rankings["data"] if (code, r["fightID"]) not in checked]
         checked.update((code, r["fightID"]) for r in report["rankings"]["data"])
         for row in rows(code, report, people, report.get("archive", False), end):
-            times = seen[row[0], row[5]]
-            if any(abs(row[10]-t) < 120000 for t in times):
+            key = code, row[8], row[5]
+            if key in seen:
                 continue
-            times.append(row[10])
+            seen.add(key)
             results.append(row)
     periods.POST_END = end
-    periods.validate(results)
     old = json.loads(REPORT.read_text().split(TAG)[1].split("</script>")[0])
     missing = {(r[7],r[8]) for r in old if r[10]>=PRE_START} - checked
-    if missing:
+    previous = periods.baseline()
+    missing |= {(r[7], r[8]) for r in previous} - checked
+    if missing and not interim:
         raise ValueError(f"Still missing {len(missing)} previously published fights. Resume collection.")
-    save(cache / "combined.json", dict(end=end, rows=results))
+    periods.validate(results)
+    if missing:
+        print(len(missing), "previous fights pending")
+    save(cache / "combined.json", dict(end=end, rows=results, pending=len(missing),
+                                     full=len(list((cache / "full").glob("*.json")))))
     audit = {tuple(pair) for pair in json.loads((ROOT / "bandalar.json").read_text())}
     print(len(checked & audit), "of", len(audit), "Bandalar audit fights checked")
     for after in (False, True):
@@ -174,6 +292,11 @@ if __name__ == "__main__":
     parser.add_argument("cache", type=Path)
     parser.add_argument("--fetch", action="store_true")
     parser.add_argument("--audit", action="store_true", help="verify the original Arcane Bandalar leads")
+    parser.add_argument("--wait", action="store_true", help="resume automatically after quota resets")
+    parser.add_argument("--end", type=int, help="fixed exclusive UTC snapshot end in epoch milliseconds")
+    parser.add_argument("--pages", type=int, choices=range(21), default=0,
+                        help="additional fight leaderboard pages per boss, up to the API cap of 20")
+    parser.add_argument("--interim", action="store_true", help="retain prior snapshot while publishing progress")
     args = parser.parse_args()
     cache = args.cache.resolve()
     if cache.is_relative_to(ROOT):
@@ -181,12 +304,20 @@ if __name__ == "__main__":
     cache.mkdir(mode=0o700, parents=True, exist_ok=True)
     for folder in ("partial", "full"):
         (cache / folder).mkdir(exist_ok=True)
-    end = int(time.time()*1000)
+    now = int(time.time()*1000)
+    end = args.end or now
+    if not POST_START < end <= now:
+        parser.error("Snapshot must end after the transition and no later than now")
     if args.fetch or args.audit:
         try:
-            download(client(), cache, end, args.audit)
-        except HTTPError as error:
-            if error.code != 429:
-                raise
-            print("Warcraft Logs quota exhausted. Resume later with the same cache.")
-    build(cache, end)
+            query = resilient(client(), args.wait)
+            if args.audit:
+                download(query, cache, end, True, args.wait)
+                complete = audit_summary(cache)
+                if not args.fetch:
+                    raise SystemExit(0 if complete else 1)
+            download(query, cache, end, False, args.wait, args.pages)
+        except Quota as error:
+            print("Resume in", error.args[0], "seconds with the same cache.")
+            raise SystemExit(2)
+    build(cache, end, args.interim)

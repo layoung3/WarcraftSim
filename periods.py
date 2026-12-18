@@ -24,6 +24,14 @@ TAG = '<script type="application/json" id="snapshot">'
 BOSSES = set(range(3337, 3350)) | set(range(3483, 3492))
 
 
+BASE = '<script type="application/json" id="previous">'
+
+
+def baseline():
+    html = REPORT.read_text()
+    return json.loads(html.split(BASE)[1].split("</script>")[0]) if BASE in html else []
+
+
 def validate(rows):
     """Reject mixed windows, duplicate parses and unsafe or identifying fields."""
     seen = set()
@@ -57,14 +65,26 @@ def check_export(rows, exported, group):
     assert len(exported) == len(BOSSES) * (20 if group == 1 else 9) * 2
     names = json.loads(re.search(r'const bosses=(.*?);', REPORT.read_text())[1])
     ids = {name: int(i) for i, name in names.items()}
+    bests = {}
+    for key, sample in grouped.items():
+        values = bests[key] = {}
+        for r in sample:
+            values[r[5]] = max(values.get(r[5], 0), r[3])
     for result in exported:
         unit = result['spec'] if group == 1 else result['class']
         selected = grouped.pop((ids[result['boss']], unit, result['period']), [])
         assert None not in result and None not in result.values()
         assert int(result["parses"]) == len(selected)
-        best = {}
-        for r in selected:
-            best[r[5]] = max(best.get(r[5], 0), r[3])
+        assert int(result['reports']) == len({r[7] for r in selected})
+        before, after = [bests.get((ids[result['boss']], unit, phase), {}) for phase in ('before', 'after')]
+        best = before if result['period'] == 'before' else after
+        common = before.keys() & after.keys()
+        assert int(result['paired_characters']) == len(common)
+        if len(common) >= 3:
+            change = median(100*(after[i]/before[i]-1) for i in common)
+            assert abs(float(result['paired_median_change_pct'])-change) < .006
+        else:
+            assert not result['paired_median_change_pct']
         assert int(result["characters"]) == len(best)
         if not best:
             assert not result['median_dps'] and not result['peak_report']
@@ -98,6 +118,13 @@ def check(page_html, rows):
             count = sum(r[0] == 3337 and r[1] == 'Arcane' and start <= r[10] < start+86400000 for r in rows)
             assert int(value.replace(',', '')) == count
         assert len(observed) == math.ceil((POST_END-PRE_START)/86400000)
+        for metric, fields in [('characters', (5,)), ('reports', (7,)), ('kills', (7, 8))]:
+            page.select_option('#dailyMetric', metric)
+            for day, value in enumerate(page.locator('#days b').all_text_contents()):
+                start = PRE_START + day * 86400000
+                keys = {tuple(r[i] for i in fields) for r in rows
+                        if r[0] == 3337 and r[1] == 'Arcane' and start <= r[10] < start+86400000}
+                assert int(value.replace(',', '')) == len(keys)
         for group, index in [('spec', 1), ('class', 2)]:
             page.select_option('#group', group)
             with page.expect_download() as event:
@@ -152,6 +179,19 @@ def main():
         batch = json.loads(args.input.read_text())
         POST_END = int(batch["end"])
         rows = batch["rows"]
+        pending = int(batch.get("pending", 0))
+        previous = baseline()
+        if BASE in head:
+            head = head.split(BASE)[0]
+        if pending:
+            previous = previous or json.loads(payload)
+            validate(previous)
+            head += BASE + json.dumps(previous, separators=(',', ':')) + '</script>\n'
+        status = f'{int(batch["full"]):,} full reports downloaded. ' if "full" in batch else ""
+        if pending:
+            status += (f'Interim refresh with {pending:,} earlier fights still pending. '
+                       'Only rechecked data is shown. Counts may fall during recovery.')
+        head = re.sub(r'<p id="progress">.*?</p>', '<p id="progress">'+status+'</p>', head)
         tail = re.sub(r"const snapshotEnd=\d+;", f"const snapshotEnd={POST_END};", tail)
     else:
         rows = json.loads(payload)
