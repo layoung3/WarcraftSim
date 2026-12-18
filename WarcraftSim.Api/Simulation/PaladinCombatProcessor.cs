@@ -83,7 +83,16 @@ internal sealed class PaladinCombatProcessor : ICombatEventProcessor
         if(e.Type==CombatEventType.Damage)
         {
             if(e.TargetActorKey==_actor.Key)OnIncomingDamage(c,e);
-            if(e.SourceActorKey==_actor.Key)OnOutgoingDamage(c,e);
+            if (e.SourceActorKey == _actor.Key)
+            {
+                OnOutgoingDamage(c, e);
+                // EV-0224. A critical swing prices its seal hit before adding Vengeance.
+                if (e.Amount > 0 && e.IsCritical && !e.IsPeriodic && !e.IsChannelTick && Rank("vengeance") > 0)
+                {
+                    Apply(c, _actor, "paladin-vengeance", 30m, "vengeance", 5);
+                    Count("vengeance-triggers");
+                }
+            }
         }
         if(e.Type==CombatEventType.Healing&&e.SourceActorKey==_actor.Key)OnHealing(c,e);
         if(e.Type is CombatEventType.Damage or CombatEventType.Healing&&e.SourceActorKey==_actor.Key&&
@@ -173,8 +182,6 @@ internal sealed class PaladinCombatProcessor : ICombatEventProcessor
         {
             if(Active(c,target,"paladin-incapacitated"))_auras.RemoveAuras(c,target,"paladin-incapacitated",null,"broken by damage");
             if(Active(c,target,"paladin-turned"))_auras.RemoveAuras(c,target,"paladin-turned",null,"bounded scenario: damage breaks Turn Undead");
-            if(e.IsCritical&&!e.IsPeriodic&&!e.IsChannelTick&&Rank("vengeance")>0)
-            {Apply(c,_actor,"paladin-vengeance",30m,"vengeance",5);Count("vengeance-triggers");}
         }
         if(e.AbilityKey=="holy-strike"&&Rank("shieldsworn")>0&&_shield)Apply(c,_actor,"paladin-spell-block",6m,"shieldsworn");
         if(e.AbilityKey=="holy-strike"&&Rank("iron-creed")>0&&Active(c,_actor,"paladin-righteous-fury"))
@@ -307,6 +314,8 @@ internal sealed class PaladinCombatProcessor : ICombatEventProcessor
         if(seal=="fury"){effect.MinimumValue=ForeverPaladinSourceData.JudgementOfFuryMinimumAt60;effect.MaximumValue=ForeverPaladinSourceData.JudgementOfFuryMaximumAt60;effect.ScalingCoefficient=ForeverPaladinSourceData.DirectHolySpellPower;}
         if(seal=="command")
         {
+            // Command is a melee special without active defenses, unlike Righteousness.
+            effect.ResolutionType = CombatResolutionTypes.Melee;
             var controlled=Active(c,target,"paladin-stunned")||Active(c,target,"paladin-incapacitated");
             effect.MinimumValue=controlled?339m:169.5m;effect.MaximumValue=controlled?373m:186.5m;effect.ScalingCoefficient=.429m;
         }
@@ -538,6 +547,22 @@ internal sealed class PaladinCombatProcessor : ICombatEventProcessor
     {
         var desired=_r.SecondarySeal is not null&&(int)(c.CurrentTimeSeconds/_r.SealSwitchIntervalSeconds)%2==1?_r.SecondarySeal:_r.Seal;
         var current=ActiveSeal(c);
+        if (_r.UseRaidRotation)
+        {
+            // Switch to Righteousness only if the next swing and the GCD to
+            // restore Command both fit before Judgement becomes available.
+            var now = c.CurrentTimeSeconds;
+            var swing = _actor.AutoAttacks.GetValueOrDefault(_weapon.Key)?.NextSwingAtSeconds;
+            var judgement = _actor.Abilities["judgement"].GetNextReadyTime(now);
+            var canTwist = swing.HasValue && judgement >= swing.Value + 1.5m;
+            desired = current switch
+            {
+                "command" when _storedSeal == "command" && _storedStacks >= 3 && canTwist => "righteousness",
+                "righteousness" when _storedSeal != "righteousness" => "righteousness",
+                null when _storedSeal == "command" && _storedStacks >= 3 => "righteousness",
+                _ => "command"
+            };
+        }
         _actor.Stats.Set("paladin-primary-seal-needed",desired==_r.Seal&&current!=desired?1m:0m);
         _actor.Stats.Set("paladin-secondary-seal-needed",_r.SecondarySeal is not null&&desired==_r.SecondarySeal&&current!=desired?1m:0m);
         if(c.GetActor(HealTargetKey) is { } friendly)

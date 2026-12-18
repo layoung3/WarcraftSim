@@ -21,7 +21,7 @@ public sealed class BalanceDruidSimRunner
             (prepared.Context,prepared.Actor,prepared.Target,prepared.SpellPower,
              prepared.MaximumMana,prepared.Baseline,prepared.Notes,prepared.Rotation);
         var t=request.Tuning;
-        var state=new BalanceState(request,rotation,actor,sp,baseline is not null);
+
         var aura=new AuraManager();
         var raidDebuffs=new ForeverExternalTargetDebuffProcessor(new ForeverExternalModifierSelection {
             TargetDebuffs=request.MaintainCurseOfElements ? ["curse-of-elements"] : [],
@@ -32,7 +32,13 @@ public sealed class BalanceDruidSimRunner
         var roll=new ForeverCasterSoloSupport.SpellRolls(
             prepared.SpellHitPercent,prepared.SpellCritPercent,
             1.5m+request.Talents.Rank("vengeance")*.1m, revelation);
-        var executor=new AbilityExecutor(aura,new CasterSpellPiercing(roll, request.DamageWindows),new ForeverCasterSoloSupport.Unmitigated(),
+        var wrathRolls = new BalanceWrathRolls(roll);
+        var state = new BalanceState(request, rotation, actor, sp, baseline is not null)
+        {
+            ProjectileRolls = request.ProjectileDistanceYards > 0m ? wrathRolls : null,
+            HitCapped = prepared.SpellHitPercent + actor.Stats.Get("spell-hit-percent") >= 100m
+        };
+        var executor=new AbilityExecutor(aura,new CasterSpellPiercing(wrathRolls, request.DamageWindows),new ForeverCasterSoloSupport.Unmitigated(),
             abilityTimingProvider:baseline is null ? state : new ForeverEquipmentCastHasteTimingProvider(state),
             // A simultaneous decision must see the spent Eclipse stack and mana debit.
             completionOrderedAbilityKeys: request.Talents.UseBuild71427
@@ -60,10 +66,13 @@ public sealed class BalanceDruidSimRunner
         var thorns=new FeralThornsProcessor("druid",request.UseThorns,thornsDamage);
         var absorbs=new AbsorbManager();
         var regen=new FiveSecondManaRegenerationProcessor("druid",t.ManaRegenPerSecond,
-            Math.Max(0m,actor.Stats.Get("mp5")),request.Talents.CastingRegenFraction());
+            Math.Max(0m,actor.Stats.Get("mp5")),request.Talents.CastingRegenFraction())
+        {
+            InnervateIncludesMp5 = request.Talents.UseBuild71427
+        };
         var engine=new SimulationEngine([
             new SoloDpsAddLifecycleProcessor(new() { Enabled = request.AddWindows.Count > 0, AddWindows = request.AddWindows }, "druid"),
-            revelation,executor,aura,absorbs,raidDebuffs,
+            revelation,wrathRolls,executor,aura,absorbs,raidDebuffs,
             new ScriptedEncounterDamageProcessor(new ForeverCasterSoloSupport.Unmitigated(),absorbs,
                 modifyRawDamage: (context, defender, ev, raw) =>
                     ev.SchoolKey == "physical" && defender.ActiveAuras.Any(a =>
@@ -113,7 +122,7 @@ public sealed class BalanceDruidSimRunner
                 ..ForeverCasterSoloSupport.BaselineModelingNotes(baseline,"druid"),
                 ..preparationNotes,
                 request.MaintainCurseOfElements ? "Curse of the Elements is maintained on the primary target." : "No external curse assumed.",
-                "Level 60 defaults use 97 base damage for Wrath, 533 for book Starfire VII, 139.6 plus 60 per tick for Moonfire and 31 per tick for Insect Swarm.",
+                $"Base damage uses {t.WrathDamage} for Wrath, {t.StarfireDamage} for Starfire, {t.MoonfireDirectDamage} plus {t.MoonfireTickDamage} per tick for Moonfire and {t.InsectSwarmTickDamage} per tick for Insect Swarm.",
                 request.Talents.UseBuild71427
                     ? "Build 71427 Balance ranks. Only Starlight Wrath reduces both cast times. Improved Starfire stuns, Roots, Dreamstate on allies and pushback protection have no effect in this solo scenario."
                     : request.Talents.Rank("starlight-wrath") > 0
@@ -126,7 +135,7 @@ public sealed class BalanceDruidSimRunner
                     ? "Clearcasting arrives 10ms after a proc and is consumed at payment. Omen scales its 1.5s reference chance by base cast time. Moonkin doubles the chance and halves the 10s cooldown. Clearcasting lasts 15s and excludes Wrath."
                     : "Omen uses a configurable chance and 10s cooldown. Wrath cannot consume it.",
                 request.Talents.UseBuild71427
-                    ? "Eclipse grants two charges per landed Wrath for 15 seconds, capped at four. Fixed rank timings supersede the legacy per-rank setting."
+                    ? "Eclipse grants two charges per landed Wrath at release for 15 seconds, capped at four. Wrath travels at 20 yards/s. Self Innervate scales Spirit and MP5."
                     : "Eclipse grants two charges on completed Wrath, capped at four, for 15s. Each empowered Starfire consumes one charge.",
                 "Default priority maintains DoTs only when enough time remains and considers Eclipse, free-cast procs, expected throughput, Mana and encounter length. CustomPriority overrides it.",
                 baseline is null
@@ -151,6 +160,10 @@ public sealed class BalanceDruidSimRunner
         RotationPause.Validate(request.RotationPauses, request.DurationSeconds);
         BossDamageWindow.Validate(request.DamageWindows, request.DurationSeconds);
         request.Talents.Validate();request.CombatItems.Validate("druid");
+        if (request.ProjectileDistanceYards is < 0m or > 100m)
+            throw new ArgumentException("Balance projectile distance must be between 0 and 100 yards.");
+        if (request.UseRaidRotation && !request.Talents.UseBuild71427)
+            throw new ArgumentException("The Balance raid priority requires current talents.");
         if(request.MajorManaPotionCharges is <0 or >20 ||
             request.MajorManaPotionBelowManaPercent is <0m or >100m)
             throw new ArgumentException("Invalid Mana Potion charges or threshold.");
@@ -201,6 +214,8 @@ public sealed class BalanceDruidSimRunner
         {
             if (request.Talents.UseBuild71427 && !request.UseEclipse && spell.Key == "wrath")
                 spell.Effects[0].BonusCriticalChancePercent = 0m;
+            if (spell.Key == "wrath")
+                spell.Effects[0].TravelTimeSeconds = request.ProjectileDistanceYards / 20m;
             // Swarming Idol (1291061) adds a tick independently of Nature's Splendor.
             if (spell.Key == "insect-swarm" && request.Character.Equipment.Items.Any(item =>
                 item.ItemId == 272430 && item.SlotKey is "ranged" or "relic"))
@@ -236,6 +251,9 @@ public sealed class BalanceDruidSimRunner
     private sealed class BalanceState(BalanceDruidSimRequest r,RotationProfile rotation,
         SimulationActorState actor,decimal spellPower,bool preparedCombatItems):ICombatEventProcessor,IAbilityTimingProvider
     {
+        public BalanceWrathRolls? ProjectileRolls { get; init; }
+        public bool HitCapped { get; init; }
+
         private static readonly HashSet<string> CombatItemKeys=ForeverCombatItemCatalog.CreateAll()
             .Select(item=>item.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string,decimal> _baseCosts=actor.Abilities
@@ -246,9 +264,11 @@ public sealed class BalanceDruidSimRunner
             : r.Tuning.EclipseCastReductionPerRank * r.Talents.Rank("eclipse");
         private int _charges;
         private decimal _expires;
+        private decimal? _queuedBeforeEclipse;
         private decimal _graceStarts;
         private decimal _graceExpires;
         private Guid? _empoweredCast;
+        private Guid? _lastEmpoweredStarfire;
         private decimal _nextOmenEligible;
         private bool _omen;
         private decimal _omenExpires;
@@ -256,13 +276,20 @@ public sealed class BalanceDruidSimRunner
             ? key is "moonfire" or "starfire" or "insect-swarm" or "hurricane"
             : key != "wrath";
 
-        private void TryOmen(SimulationContext ctx, string key, int rolls = 1)
+        private void TryOmen(SimulationContext ctx, string key, int rolls = 1, Guid? execution = null)
         {
-            if (!r.UseOmenOfClarity || _omen || ctx.CurrentTimeSeconds < _nextOmenEligible) return;
+            if (!r.UseOmenOfClarity || (_omen && !r.Talents.UseBuild71427) || ctx.CurrentTimeSeconds < _nextOmenEligible) return;
             var moonkin = r.Talents.Rank("moonkin-form") > 0;
             var chance = r.OmenProcChancePercent * (moonkin ? 2m : 1m);
             if (r.Talents.UseBuild71427 && actor.Abilities[key].Definition.CastTimeSeconds > 0)
-                chance *= actor.Abilities[key].Definition.CastTimeSeconds / 1.5m;
+            {
+                // WoWSims omenSpeed reads the flat-adjusted, pre-haste cast
+                // time. Eclipse shortens that time even on the last charge.
+                var cast = actor.Abilities[key].Definition.CastTimeSeconds;
+                if (key == "starfire" && execution.HasValue && _lastEmpoweredStarfire == execution)
+                    cast -= _eclipseReduction;
+                chance *= cast / 1.5m;
+            }
             for (var i = 0; i < rolls; i++)
             {
                 if ((decimal)ctx.Random.NextDouble() * 100m >= chance) continue;
@@ -313,7 +340,7 @@ public sealed class BalanceDruidSimRunner
             if(grace)
             {
                 cast=r.Talents.UseBuild71427 ? cast/1.10m : cast*.90m;
-                gcd*=.90m;
+                if (!r.Talents.UseBuild71427 || ability.Key != "innervate") gcd*=.90m;
                 if(r.Talents.UseBuild71427)gcd/=1.10m;
             }
             return new AbilityTimingSnapshot
@@ -357,6 +384,10 @@ public sealed class BalanceDruidSimRunner
             if(r.StarfireOnlyWithEclipse && (!r.UseEclipse||r.Talents.Rank("eclipse")==0||stacks==0))
                 return false;
             if(r.RotationPolicy=="legacy")return CanAffordStarfireOverRemainingFight(ctx);
+            // The reference queues during Wrath before the result is known.
+            // Only a hit-capped caster can anticipate newly granted charges.
+            if (r.UseRaidRotation && _queuedBeforeEclipse == ctx.CurrentTimeSeconds)
+                return false;
             if(!CanAffordStarfireOverRemainingFight(ctx))return false;
             var wrathDamage=(r.Tuning.WrathDamage+(spellPower+actor.Stats.Get("nature-power")+actor.Stats.Get("nature-spell-power"))*.571m);
             var starfireDamage=(r.Tuning.StarfireDamage+spellPower+actor.Stats.Get("arcane-power")+actor.Stats.Get("arcane-spell-power"));
@@ -450,10 +481,17 @@ public sealed class BalanceDruidSimRunner
                         // spends a charge even if its hit roll subsequently misses.
                         if (_charges>0) _charges--;
                         EmpoweredStarfires++;
+                        _lastEmpoweredStarfire = ev.AbilityExecutionId;
                         _empoweredCast=null;
                     }
-                    if (!r.Talents.UseBuild71427 && ev.AbilityKey == "wrath")
-                        GrantEclipse(ctx);
+                    if (ev.AbilityKey == "wrath")
+                    {
+                        if (!HitCapped && _charges == 0)
+                            _queuedBeforeEclipse = ctx.CurrentTimeSeconds;
+                        var landed = ProjectileRolls?.Launch(ctx, actor, ev) == true;
+                        if (!r.Talents.UseBuild71427 || landed)
+                            GrantEclipse(ctx);
+                    }
                     // The executor debits mana on completion. A batch during
                     // a hardcast discounts that cast and consumes the proc once.
                     if (r.Talents.UseBuild71427 && _omen && ev.AbilityKey is { } key && CanConsumeOmen(key))
@@ -471,7 +509,7 @@ public sealed class BalanceDruidSimRunner
                     ev.AbilityKey!="hurricane-secondary"&&
                     (ev.ResultKey is "hit" or "critical"))
                 {
-                    if (r.Talents.UseBuild71427 && ev.AbilityKey == "wrath")
+                    if (r.Talents.UseBuild71427 && ev.AbilityKey == "wrath" && r.ProjectileDistanceYards == 0m)
                     {
                         GrantEclipse(ctx);
                         RefreshRotation(ctx);
@@ -484,12 +522,12 @@ public sealed class BalanceDruidSimRunner
                         NaturesGraceProcs++;
                     }
                     if (ev.AbilityKey is "wrath" or "starfire" or "moonfire")
-                        TryOmen(ctx, ev.AbilityKey);
+                        TryOmen(ctx, ev.AbilityKey, execution: ev.AbilityExecutionId);
                 }
                 if (r.Talents.UseBuild71427)
                 {
                     if (ev.Type == CombatEventType.AuraApplied && ev.AbilityKey is "insect-swarm" or "faerie-fire")
-                        TryOmen(ctx, ev.AbilityKey);
+                        TryOmen(ctx, ev.AbilityKey, execution: ev.AbilityExecutionId);
                     if (ev.Type == CombatEventType.AbilityCastCompleted && ev.AbilityKey == "innervate" &&
                         r.Talents.Rank("moonkin-form") > 0)
                         TryOmen(ctx, "innervate");

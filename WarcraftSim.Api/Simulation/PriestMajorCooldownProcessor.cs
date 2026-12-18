@@ -16,6 +16,7 @@ public sealed class PriestMajorCooldownProcessor : ICombatEventProcessor
     private Guid? _reserved;
     private string? _reservedKey;
     private bool _focused;
+    public bool FocusMindFlayChannel { get; init; }
     public int InnerFocusConsumed { get; private set; }
 
     public PriestMajorCooldownProcessor(SimulationActorState priest, AuraManager auras)
@@ -67,19 +68,27 @@ public sealed class PriestMajorCooldownProcessor : ICombatEventProcessor
             _reserved = id;
             _reservedKey = key;
         }
-        if (ev.Type == CombatEventType.AbilityCastCancelled &&
+        var focusedChannel = FocusMindFlayChannel && ev.AbilityKey == "mind-flay";
+        if ((ev.Type == CombatEventType.AbilityCastCancelled ||
+             focusedChannel && ev.Type == CombatEventType.AbilityChannelCancelled) &&
             ev.AbilityExecutionId == _reserved)
         {
             _reserved = null;
             _reservedKey = null;
         }
-        if (ev.Type == CombatEventType.AbilityCastCompleted &&
-            ev.AbilityExecutionId == _reserved)
+        if (ev.Type == (focusedChannel ? CombatEventType.AbilityChannelCompleted : CombatEventType.AbilityCastCompleted) &&
+            _reserved.HasValue && ev.AbilityExecutionId == _reserved)
         {
             _reserved = null;
             _reservedKey = null;
             _focused = false;
             InnerFocusConsumed++;
+            // WoWSims starts the 180-second recovery when the charge is consumed.
+            if (FocusMindFlayChannel && _priest.Abilities.TryGetValue("inner-focus", out var focus))
+            {
+                focus.ResetCooldown(ctx.CurrentTimeSeconds);
+                focus.ConsumeCharge(ctx.CurrentTimeSeconds);
+            }
             // The executor has resolved and paid the completed cast before
             // this event reaches downstream processors.
             _auras.RemoveAuras(ctx, _priest, "priest-inner-focus", _priest.Key,

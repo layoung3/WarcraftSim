@@ -1,0 +1,21 @@
+siml 1
+spec mage
+talents "050205223101311531-5500003-003"
+settings:
+  race troll
+  distance_from_target 0
+  reaction_time 0ms
+gear:
+  bonus_stats(stats(spell_damage=700, intellect=148, spirit=79, mana=143, mp5=600, hit_rating=100, crit_rating=42))
+debuffs: curse_of_elements
+sim: iterations 10
+encounter:
+  duration 180
+  targets(id=31146, name="Raid Target", level=63, stats(health=10000000))
+priority:
+  cast evocation if current_mana_percent <= 30% and remaining_time > 9s
+  cast arcane_power if remaining_time > 0s
+  cast presence_of_mind if remaining_time > 0s
+  cast arcane_wrath
+  cast fire_blast
+  cast arcane_blast

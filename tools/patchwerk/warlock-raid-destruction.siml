@@ -1,0 +1,20 @@
+siml 1
+spec warlock
+talents "2550002013--0050355103101351"
+settings:
+  race orc
+  distance_from_target 0
+  reaction_time 0ms
+gear:
+  bonus_stats(stats(spell_damage=700, intellect=223, spirit=82, mana=-17, health=40000, mp5=100, hit_rating=100, crit_rating=42))
+debuffs: curse_of_elements
+sim: iterations 10
+encounter:
+  duration 180
+  targets(id=31146, name="Raid Target", level=63, stats(health=10000000))
+priority:
+  cast life_tap if current_mana_percent <= 30%
+  cast shadowburn
+  cast immolate if not dot(immolate).is_active
+  cast conflagrate if dot(immolate).is_active
+  cast incinerate

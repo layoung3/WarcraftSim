@@ -279,6 +279,16 @@ public sealed class WarlockAdaptivePriorityProcessor(WarlockSimRequest request,R
     {
         if(ev.Type!=CombatEventType.RotationDecision)return;
         var now = context.CurrentTimeSeconds;
+        if (request.SpellQueueWindowMs > 0 && ev.SourceActorKey == actor.Key)
+        {
+            // Conflagrate needs this caster's Immolate at queue time. When the
+            // DoT lands at the end of the current cast, the filler is already queued.
+            var queuedAt = now - request.SpellQueueWindowMs / 1000m;
+            foreach (var entry in rotation.Entries.Where(e => e.AbilityKey == "conflagrate"))
+                entry.IsEnabled = context.GetActor(entry.Target.ActorKey ?? context.DefaultBossKey)?
+                    .ActiveAuras.Any(a => a.Definition.Key == "immolate" && a.SourceActorKey == actor.Key &&
+                        a.IsActiveAt(queuedAt)) == true;
+        }
         if(request.RotationPolicy!="adaptive"||request.CustomPriority.Count>0)return;
         actor.Resources.TryGetValue("mana", out var resource);
         resource?.AdvanceTo(now);
@@ -318,6 +328,7 @@ public sealed class WarlockAdaptivePriorityProcessor(WarlockSimRequest request,R
                 "drain-mana" => remaining>=1m && HasTargetMana(context),
                 "hellfire" => remaining>=5m,
                 "rain-of-fire" => remaining>=8m,
+                "conflagrate" when request.SpellQueueWindowMs > 0 => entry.IsEnabled,
                 "shadowburn" => remaining>=1.5m,
                 "soul-fire" when request.UseSearingPain && request.Talents.Rank("decimation") > 0 =>
                     actor.ActiveAuras.Any(a => a.Definition.Key == "warlock-decimation" && a.IsActiveAt(now)) &&

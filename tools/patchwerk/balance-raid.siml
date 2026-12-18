@@ -1,0 +1,21 @@
+siml 1
+spec balance_druid
+talents "5532220115001321--5553"
+settings:
+  race night_elf
+  distance_from_target 20
+  reaction_time 0ms
+gear:
+  bonus_stats(stats(spell_damage=700, intellect=200, spirit=90, mana=112, mp5=100, hit_rating=100, crit_rating=42))
+debuffs: curse_of_elements
+sim: iterations 500
+encounter:
+  duration 180
+  targets(id=31146, name="Raid Target", level=63, stats(health=10000000))
+priority:
+  cast innervate if current_mana_percent < 40%
+  cast moonfire if remaining_time <= 2.5s
+  cast moonfire if remaining_time > 8s and not dot(moonfire).is_active
+  cast insect_swarm if remaining_time > 8s and not dot(insect_swarm).is_active
+  cast starfire if (aura(eclipse).num_stacks >= 1 and not spell(starfire).is_casting) or (aura(eclipse).num_stacks >= 2 and spell(starfire).is_casting) or (spell(wrath).is_hit_capped and spell(wrath).is_casting)
+  cast wrath

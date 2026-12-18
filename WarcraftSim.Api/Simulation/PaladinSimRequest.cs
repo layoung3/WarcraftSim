@@ -30,6 +30,12 @@ public sealed class PaladinSimRequest
     public decimal InitialManaPercent { get; set; } = 100m;
     // An explicit regeneration observation/assumption. No unverified Spirit formula is invented.
     public decimal ManaRegenPerSecond { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool UseRaidRotation { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public decimal ExecuteProportion { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public decimal AdditionalManaPerFiveSeconds { get; set; }
     public string Seal { get; set; } = "righteousness";
     public string? SecondarySeal { get; set; }
     public decimal? SealOfJusticeProcChancePercent { get; set; }

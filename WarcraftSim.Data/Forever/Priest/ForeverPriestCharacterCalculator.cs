@@ -17,7 +17,7 @@ public static class ForeverPriestCharacterCalculator
         CharacterProfile profile, ForeverPriestStatAssumptions? assumptions = null,
         int mentalStrengthRanks = 0, int spiritualGuidanceRanks = 0,
         decimal? observedNakedMaximumMana = null, decimal? nakedIntellect = null,
-        bool useShadowSpiritCurve = false)
+        bool useShadowSpiritCurve = false, bool floorIntellect = false)
     {
         ArgumentNullException.ThrowIfNull(profile);
         assumptions ??= new ForeverPriestStatAssumptions();
@@ -45,6 +45,7 @@ public static class ForeverPriestCharacterCalculator
         // from items must not be multiplied by this talent.
         decimal intellect = Math.Max(0m, stats.Get(ForeverCombatStatKeys.Intellect)) *
             (1m + mentalStrengthRanks * .02m);
+        if (floorIntellect) intellect = decimal.Floor(intellect);
         stats.Set(ForeverCombatStatKeys.Intellect, intellect);
         decimal spirit = Math.Max(0m, stats.Get("spirit"));
         decimal IntellectMana(decimal value) => Math.Min(20m, Math.Max(0m, value)) +

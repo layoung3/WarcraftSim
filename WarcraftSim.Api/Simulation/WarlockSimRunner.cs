@@ -57,6 +57,7 @@ public sealed class WarlockSimRunner
             request.CombatItems is null || request.DemonTuning is null ||
             request.Tuning.PetSwingSeconds <= 0m || request.Tuning.PetBaseDamage < 0m ||
             request.Tuning.LifeTapHealthCost < 0m || request.Tuning.LifeTapMana < 0m ||
+            request.SpellQueueWindowMs is < 0 or > 400 ||
             request.StartingSoulShards is < 0 or > 20 ||
             request.DrainSoulShardChancePercent is < 0m or > 100m ||
             request.TargetInitialHealthPercent is <= 0m or > 100m ||

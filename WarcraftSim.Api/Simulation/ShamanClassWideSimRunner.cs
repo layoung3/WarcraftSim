@@ -38,7 +38,9 @@ public sealed class ShamanClassWideSimRunner
             r.TargetDistanceYards is <0m or >100m ||
             r.ClassWideRotationPolicy is not (null or "automatic" or "custom") ||
             r.BaseMeleeHitPercent is <0m or >100m || r.BaseSpellHitPercent is <0m or >100m ||
-            r.CriticalChancePercent is <0m or >100m)
+            r.CriticalChancePercent is <0m or >100m ||
+            r.UseRaidRotation && (r.Tuning.SpellCritPercent is <0m or >100m ||
+                r.ProvisionalGlancingChancePercent is <0m or >100m))
             throw new ArgumentException("Invalid bounded class-wide Shaman setup.");
         ForeverShamanClassTalents.Validate(r.Talents.Ranks,r.Talents.ElementalPointsSpent,
             r.Talents.EnhancementPointsSpent,r.Talents.RestorationPointsSpent,r.Character.Level);
@@ -102,12 +104,15 @@ public sealed class ShamanClassWideSimRunner
         abilities.Add(ForeverShamanTotemCalls.Recall());
         foreach(var ability in abilities.Where(x=>!x.IsPassive&&x.Key is not ("ghost-wolf" or "cancel-ghost-wolf")))
             if(!ability.ForbiddenSourceAuraKeys.Contains("shaman-ghost-wolf"))ability.ForbiddenSourceAuraKeys.Add("shaman-ghost-wolf");
+        if (r.UseRaidRotation) EnhancementRaidBuild.ConfigureSpells(abilities, r.Talents);
         var rotation=BuildRotation(r,abilities);
         var notes=shared.Notes.ToList();
         notes.Add("One class-wide Shaman engine and conditional policy is selected only by effective talents, character inputs and encounter. Preset origin has no gameplay input. All 50 current talent nodes are legal editable allocations; mechanical coverage is reported independently.");
         notes.Add("Client talent topology build 1.60.1.70888 is mirrored by https://theforeverera.com/en/talents/shaman/ (reviewed 2026-11-12); official November 2/10 notes supersede stale tooltip values for renamed talents, Stormstrike, Flurry, Overload, Maelstrom, Mental Dexterity and Riptide. This is provisional source confidence, not server certification.");
         notes.Add("Mana uses client class base Mana plus Intellect or supplied naked observed Mana plus deltas. Authored health is the naked scenario cap unless a baseline observation supplies it; Stamina, flat Health and Improved Reincarnation apply once. Manual weapon budgets remain explicit when catalog eligibility evidence is pending.");
-        notes.Add("Current70888 client spellbook mirror https://theforeverera.com/en/spells/shaman/ supplies Bolt334–372, EarthShock517–545, FrostShock492–520, FlameShock292+320/12s/410Mana and base Riptide805/15s/230Mana. Build 71427 sets Riptide cooldown to 8s, Chain Heal bonus to 50% and Mana Tide to 363 per pulse. Chain Lightning at level 60 averages 523.2 before spell power. Current FireNova226–252 midpoint239 takes precedence over historical upstream232–258 midpoint245. Magma73base every2s and20s duration gains10s/rank Trial. Historical SP coefficients remain independently provisional; client mirror evidence is not server attestation.");
+        if (r.UseRaidRotation)
+            notes.Add("Enhancement uses the WoWSims Forever 7f10bcf single-target priorities and level 60 trainer ranks. Flame Shock V costs 345 mana before talents. Five-stack Lightning Bolt gains 75% damage. Fire Nova damage does not trigger Elemental Devastation. Set Windfury Weapon and review main-hand stats and range for melee.");
+        else notes.Add("Current70888 client spellbook mirror https://theforeverera.com/en/spells/shaman/ supplies Bolt334–372, EarthShock517–545, FrostShock492–520, FlameShock292+320/12s/410Mana and base Riptide805/15s/230Mana. Build 71427 sets Riptide cooldown to 8s, Chain Heal bonus to 50% and Mana Tide to 363 per pulse. Chain Lightning at level 60 averages 523.2 before spell power. Current FireNova226–252 midpoint239 takes precedence over historical upstream232–258 midpoint245. Magma73base every2s and20s duration gains10s/rank Trial. Historical SP coefficients remain independently provisional; client mirror evidence is not server attestation.");
         notes.Add("Current mechanics: Maelstrom6–10PPM by rank with main-hand speed, every rank20% cost/time per stack; Flurry6% attack speed/rank for3swings; Lightning Overload10%/rank, half damage and zero threat; Stormstrike100% normalized weapon damage/8s and next eligible Nature spell +20%; Windfury Weapon and Totem coexist. Cast haste formula and shield internal cooldowns remain provisional.");
         notes.Add("Focused utility scenarios use explicit one-dimensional player/target speeds, controllable-target flags, incoming melee/ranged/spell categories and opt-in Reincarnation. Boss control immunity remains the default. They execute Earthbind/root radius, Stoneclaw health/redirection, Ghost Wolf travel/indoor gates, Windwall/Grounding and totem relocation. Ghost Wolf weapon attacks, full group geometry and raid tank/healer workflows are outside this bounded scenario. Spirit regeneration remains the explicit configurable per-second input; no unsupported Spirit formula is inferred.");
         return new(r,stats,ap,sp,mana,health,baseline,shared,restoration,abilities,rotation,notes);
@@ -134,7 +139,11 @@ public sealed class ShamanClassWideSimRunner
         });
         var actor=new SimulationActorState{Key="shaman",Name=r.Character.Name,TeamKey="raid",Level=60,
             MaximumHealth=p.Health,Stats=p.Stats};
-        actor.InitializeHealth(p.Health);actor.AddResource(new ResourceState("mana",p.Mana,p.Mana));
+        actor.InitializeHealth(p.Health);
+        actor.AddResource(new ResourceState("mana",p.Mana,p.Mana)
+        {
+            RegenerationTickSeconds = r.UseRaidRotation ? .1m : 0m
+        });
         var healCrit=(r.UseManualCombatAssumptions?r.CriticalChancePercent:actor.Stats.Get(ForeverCombatStatKeys.SpellCriticalChancePercent))+
             r.Talents.Rank("thundering-strikes");
         actor.Stats.Set("shaman-healing-critical-percent",healCrit);
@@ -149,7 +158,8 @@ public sealed class ShamanClassWideSimRunner
         }
         foreach(var ability in p.Abilities)actor.AddAbility(ability);
         var auras=new AuraManager();
-        var devastation=new ShamanElementalDevastationProcessor(actor,auras,r.Talents.Rank("elemental-devastation"),classWide:true);
+        var devastation=new ShamanElementalDevastationProcessor(actor,auras,r.Talents.Rank("elemental-devastation"),
+            classWide:true, fireNovaTriggers:!r.UseRaidRotation);
         ForeverEnhancementShamanReactiveProcessor? reactive=null;
         ShamanClassWideCombatProcessor? elemental=null;
         var mitigation=new ShamanClassWideMitigation(r.Talents);
@@ -181,7 +191,7 @@ public sealed class ShamanClassWideSimRunner
         var shield=new ShamanLightningShieldProcessor(actor,auras,executor,r.LightningShieldInternalCooldownSeconds,
             damageMultiplier:1m+.05m*r.Talents.Rank("improved-lightning-shield"));
         reactive=new ForeverEnhancementShamanReactiveProcessor(actor.Key,autos,auras,r.Talents,r.Tuning,
-            classWide:true,mainHandSpeed:r.WeaponSpeedSeconds);
+            classWide:true,mainHandSpeed:r.WeaponSpeedSeconds, raidRotation:r.UseRaidRotation);
         elemental=new ShamanClassWideCombatProcessor(actor,auras,executor,r.Talents,reactive);
         var resto=new RestorationShamanCombatProcessor(actor.Key,p.Restoration,auras,
             ForeverShamanClassSpellbook.RestorationTalents(r.Talents),classWide:true);
@@ -230,7 +240,10 @@ public sealed class ShamanClassWideSimRunner
             });
         var debuffs=new ForeverExternalTargetDebuffProcessor(r.ExternalModifiers!,60,auras);
         var threat=new ThreatManager(new ShamanClassWideThreat(r,imbues));
-        var rotation=new PriorityRotationExecutor(p.Rotation,actor.Key,"target",executor,autoAttackProcessor:autos);
+        var rotation=new PriorityRotationExecutor(p.Rotation,actor.Key,"target",executor,autoAttackProcessor:autos)
+        {
+            PriorityQueueWindowSeconds = r.UseRaidRotation && r.ClassWideRotationPolicy != "custom" ? .4m : 0m
+        };
         var engine=new SimulationEngine([
             executor,auras,elemental,reactive,devastation,slots,fire,imbues,shield,resto,autos,utility,
             new ShamanClassWideIncomingDamage(r,mitigation,utility),equipment,debuffs,
@@ -319,6 +332,9 @@ public sealed class ShamanClassWideSimRunner
             "strength-of-earth-totem","lightning-mastery","rage-of-the-farseer",
             "magma-totem","searing-totem","fire-nova","flame-shock","stormstrike","maelstrom-lightning-bolt","chain-lightning","earth-shock","lightning-bolt"
         }:request.CustomPriority??throw new ArgumentException("Custom class-wide policy requires a priority list.");
+        if (automatic && request.UseRaidRotation)
+            keys = ["magma-totem", "rage-of-the-farseer", "flame-shock", "stormstrike",
+                    "maelstrom-lightning-bolt", "earth-shock", "fire-nova"];
         if(keys.Count is <1 or >64 || keys.Count!=keys.Distinct(StringComparer.OrdinalIgnoreCase).Count())
             throw new ArgumentException("Class-wide priority must contain 1–64 unique actions.");
         void condition(RotationEntry entry,string type,string? key=null,decimal? value=null,string? op=null)
@@ -401,9 +417,17 @@ public sealed class ShamanClassWideSimRunner
                 }
                 if(key=="windfury-totem")condition(entry,RotationConditionTypes.SourceAuraMissing,"shaman-windfury-totem");
                 if(key=="magma-totem")
-                {if((request.ClassWideTargetCount??1)<2)continue;condition(entry,RotationConditionTypes.SourceAuraMissing,"shaman-fire-totem-active");}
+                {
+                    if(request.UseRaidRotation)
+                        condition(entry,RotationConditionTypes.SourceAuraRemainingSeconds,"shaman-fire-totem-active",2m);
+                    else
+                    {
+                        if((request.ClassWideTargetCount??1)<2)continue;
+                        condition(entry,RotationConditionTypes.SourceAuraMissing,"shaman-fire-totem-active");
+                    }
+                }
                 if(key=="searing-totem")condition(entry,RotationConditionTypes.SourceAuraMissing,"shaman-fire-totem-active");
-                if(key=="fire-nova" && (request.ClassWideTargetCount??1)<2)continue;
+                if(key=="fire-nova" && !request.UseRaidRotation && (request.ClassWideTargetCount??1)<2)continue;
                 if(key=="flame-shock")condition(entry,RotationConditionTypes.TargetAuraMissing,"flame-shock");
                 if(key=="chain-lightning" && (request.ClassWideTargetCount??1)<2)continue;
                 if(key=="earth-shock" && request.Talents.Rank("stormstrike")==0)continue;

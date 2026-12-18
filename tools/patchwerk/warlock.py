@@ -1,19 +1,20 @@
 """Compare level 60 Warlock trainer ranks on a single raid target."""
 import json
 from collections import Counter
-from paired import args, api, parse, reference, ROOT, SEED, DURATION
+from paired import validate_raid_talents, args, api, parse, reference, ROOT, SEED, DURATION
 
 TREES = [
     "improved-life-tap suppression improved-corruption grim-reach soul-harvest improved-drains improved-bane-of-agony fel-concentration amplify-curse pandemic malevolence nightfall curse-of-exhaustion siphon-life soul-siphon shadow-mastery wrack",
     "improved-health-funnel improved-imp demonic-embrace unholy-power demonic-aegis improved-voidwalker fel-vitality demonic-energies improved-sayaad demonic-sacrifice master-summoner decimation fel-domination demonic-brand improved-felhunter soul-link demonic-knowledge master-demonologist demonic-pact",
     "destructive-reach improved-shadow-bolt bane molten-skin cataclysm aftermath ruin shadowburn intensity agonizing-flames conflagrate pyroclasm bane-of-havoc fire-and-brimstone shadow-and-flame incinerate"
 ]
-SPELLS = {11689:'life-tap',11672:'corruption',11713:'bane-of-agony',18881:'siphon-life',1316697:'wrack',11668:'immolate',
+SPELLS = {17924:'soul-fire',18871:'shadowburn',11689:'life-tap',11672:'corruption',11713:'bane-of-agony',18881:'siphon-life',1316697:'wrack',11668:'immolate',
           17923:'searing-pain',18932:'conflagrate',1293813:'incinerate',11763:'demon-firebolt',1293698:'demonic-brand-fire'}
 
 
-def setup(opts, spec):
-    cfg = parse(opts.cli, ROOT / f'warlock-{spec}.siml')
+def setup(opts, spec, raid=False):
+    prefix = 'warlock-raid' if raid else 'warlock'
+    cfg = parse(opts.cli, ROOT / f'{prefix}-{spec}.siml')
     player = cfg['player']
     imp = spec == 'demonology'
     player['warlock']['options']['classOptions'] = dict(curseOptions='NoCurse', summon='Imp' if imp else 'NoSummon')
@@ -26,6 +27,8 @@ def setup(opts, spec):
     stats = {'intellect':330,'spirit':200,'spell-power':700,'mp5':100,'hit-rating':100,'critical-strike-rating':42,
              'mana':-903.9 if talents['ranks'].get('fel-vitality') else 0}
     priorities = [SPELLS[x['action']['castSpell']['spellId']['spellId']] for x in player['rotation']['priorityList']]
+    # /api/sim middleware defaults to 80 ms even for classes without a
+    # latency property on the request DTO. Explicit zero matches the CLI.
     req = dict(specialization=spec, durationSeconds=DURATION, inputLatencyMs=0, targetMaximumHealth=10000000,
                warlockMaximumHealth=42000, spellCritPercent=1.7, talents=talents, customPriority=priorities[1:],
                character=dict(classKey='warlock', specializationKey=spec, level=60, race='orc', rulesetKey='wow-forever', baseStats=dict(values=stats)),
@@ -33,11 +36,22 @@ def setup(opts, spec):
                externalModifiers=dict(targetDebuffs=['curse-of-elements'],targetDebuffMode='maintained'),
                demonTuning=dict(baseMana=1896/1.3, manaRegenPerSecond=19.8, demonEngagementDelaySeconds=0),
                assumeExternalHealingForLifeTap=False,enablePet=imp,petType='imp')
+    if raid:
+        ranks = validate_raid_talents(opts.api, "warlock", spec, TREES, player["talentsString"])
+        if ranks != talents["ranks"]:
+            raise ValueError("Warlock combat talents differ from the validated allocation")
+        options = player['warlock']['options']['classOptions']
+        options['soulShards'] = req['startingSoulShards'] = 20
+        req['spellQueueWindowMs'] = 400
+        if spec in ('affliction', 'demonology'):
+            sacrifice = 'Imp' if spec == 'affliction' else 'Succubus'
+            options['sacrificedDemon'] = sacrifice
+            req['prePullSacrificedDemon'] = sacrifice.lower()
     return cfg, req
 
 
-def measure(opts, spec, mp5):
-    cfg, req = setup(opts, spec)
+def measure(opts, spec, mp5, raid=False):
+    cfg, req = setup(opts, spec, raid)
     req['character']['baseStats']['values']['mp5'] = mp5
     cfg['player']['bonusStats']['stats'][31] = mp5
     n = opts.iterations
@@ -82,6 +96,14 @@ def measure(opts, spec, mp5):
                     label = key + ('-tick' if event['isPeriodic'] or event['isChannelTick'] else '')
                     counts[label] += 1
                     hits[label] += event['amount']
+    if raid:
+        if n >= 100 and ref_cost.keys() != local_cost.keys():
+            raise ValueError(f"{spec}: paid spell sets differ")
+        for name in ref_cost.keys() & local_cost.keys():
+            expected = ref_cost[name] / ref_cast[name]
+            actual = local_cost[name] / local_cast[name]
+            if abs(actual - expected) > .001:
+                raise ValueError(f"{name}: mana per cast {actual} vs {expected}")
     for totals, value in [(damage,dps),(ref_damage,actor['dps']['avg'])]:
         if abs(sum(totals.values())-value)>.01:
             raise ValueError('DPS breakdown mismatch')

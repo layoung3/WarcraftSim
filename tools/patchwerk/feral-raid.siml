@@ -1,0 +1,31 @@
+siml 1
+spec feral_cat_druid
+var ${Bite window} = current_combo_points >= 4 and dot(rip).remaining_time >= 4s
+var ${Bite funded} = aura(clearcasting).is_active and current_energy >= 45 or not aura(clearcasting).is_active and (current_energy >= 65 or current_combo_points >= 5 and current_energy >= 60)
+var ${Another builder} = remaining_time >= 9s and spell(shred).can_cast and current_energy + 10 >= spell(shred).current_cost + spell(rip).current_cost
+
+talents "050021-53200032123012125001-055"
+settings:
+  race night_elf
+  distance_from_target 0
+  reaction_time 0ms
+gear:
+  main_hand the_unstoppable_force
+  bonus_stats(stats(attack_power=800, hit_rating=100, crit_rating=140))
+sim: iterations 500
+encounter:
+  duration 180
+  targets(id=31146, name="Raid Target", level=63, stats(health=10000000, armor=3500))
+
+priority:
+  cast cat_form if not aura(cat_form).is_active
+  cast faerie_fire if target.aura(faerie_fire).should_refresh(max_overlap=0s)
+  cast ferocious_bite if remaining_time <= 1s and current_combo_points >= 2
+  cast ferocious_bite if $bite_window and $bite_funded
+  cast shifting_power if current_energy <= 53
+  cast ferocious_bite if current_combo_points >= 5 and remaining_time < 8s
+  cast shred if aura(clearcasting).is_active
+  cast rip if current_combo_points >= 4 and (current_combo_points >= 5 or not $another_builder) and target.aura(rip).is_inactive and remaining_time >= 8s
+  cast rake if target.aura(rake).is_inactive and remaining_time > 3s
+  cast shred if current_energy >= spell(shred).current_cost and not ($bite_window and not $bite_funded) and (current_combo_points < 4 or current_energy >= 60)
+  cast innervate if current_mana < 1400 and current_energy <= 30 and not aura(clearcasting).is_active and remaining_time >= 15s

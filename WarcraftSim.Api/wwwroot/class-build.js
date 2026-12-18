@@ -39,6 +39,8 @@
   for(const el of document.querySelectorAll(".talent"))el.classList.toggle("selected",(build.character.itemizedTalents[el.dataset.key]||0)>0);
  }
  function renderPresets(){
+  $("enhancementRaid").hidden=build.character.classKey!=="shaman";
+  $("retRaid").hidden=build.character.classKey!=="paladin";
   $("preset").replaceChildren(...catalog.presets.map(x=>{const o=element("option",x.name);o.value=x.key;return o;}));if(catalog.presets.some(x=>x.key===build.presetOrigin))$("preset").value=build.presetOrigin;renderPresetSource();
  }
  function renderPresetSource(){const p=catalog.presets.find(x=>x.key===$("preset").value);$("presetSource").replaceChildren();if(!p)return;$("presetSource").append(document.createTextNode(p.scenario+" "+p.provenance+" Reviewed "+p.reviewedAt+" · "));const link=element("a","Talent source · "+p.sourceBuild);link.href=p.sourceUrl;link.target="_blank";link.rel="noopener";$("presetSource").append(link);}
@@ -69,6 +71,7 @@
  function groupClassControls(label,open=false){const details=element("details",undefined,"settings-group"),fields=element("div",undefined,"fields");details.open=open;fields.append(...$("classControls").querySelectorAll(":scope > label"));details.append(element("summary",label),fields);$("classControls").append(details);}
  function renderClassControls(){
   $("classControls").replaceChildren();$("classScenarioNote").textContent="";if(build.character.classKey==="shaman"){
+   settingControl("useRaidRotation","Enhancement single-target raid rotation and trainer ranks","checkbox",false);
    settingControl("incomingBossHitDamage","Incoming hit damage (0 disables)","number",0);settingControl("incomingBossSwingSeconds","Incoming interval (seconds)","number",4);settingControl("incomingDamageSchool","Incoming school","text","physical",[["physical","Physical"],["fire","Fire"],["frost","Frost"],["nature","Nature"]]);settingControl("classWideTargetCount","Target count","number",1);settingControl("targetDistanceYards","Target distance (yards)","number",3);settingControl("dualWield","Assume manual dual wield","checkbox",false);settingControl("useManualCombatAssumptions","Use manual hit/critical assumptions","checkbox",false);
    settingControl("mainHandImbue","Main-hand imbue","text","windfury",[["none","None"],["windfury","Windfury"],["flametongue","Flametongue"],["frostbrand","Frostbrand"],["rockbiter","Rockbiter"]]);
    settingControl("weaponMinDamage","Manual main-hand minimum damage","number",250);settingControl("weaponMaxDamage","Manual main-hand maximum damage","number",390);settingControl("weaponSpeedSeconds","Manual main-hand speed (seconds)","number",3.6);
@@ -77,6 +80,9 @@
    for(const hand of ["mainHand","offHand"]){settingControl(hand+"WeaponType",title(hand==="mainHand"?"main-hand":"off-hand")+" manual weapon","text","dagger",[["dagger","Dagger"],["sword","Sword"],["axe","Axe"],["mace","Mace"],["fist","Fist"],["other","Other manual weapon"]]);settingControl(hand+"Poison",title(hand==="mainHand"?"main-hand":"off-hand")+" poison","text","instant",[["none","None"],["instant","Instant"],["deadly","Deadly"],["wound","Wound"]]);}
   }else if(build.character.classKey==="paladin"){
    $("classScenarioNote").textContent="Holy, Protection and Retribution share one engine. Friendly healing and incoming attacks are explicit bounded scenarios. Manual weapons and hit assumptions require opt-in; catalog equipment uses the shared eligibility gate. Full raid healing and tank assignment workflows are separate.";
+   settingControl("useRaidRotation","Unsealed Wrath raid rotation · requires Command and secondary Righteousness","checkbox",false);
+   settingControl("executeProportion","Hammer execute fraction (0 uses target health, 0.2 uses final 20%)","number",0);
+   settingControl("additionalManaPerFiveSeconds","Additional mana per 5 seconds","number",0);
    const seals=[["righteousness","Righteousness"],["command","Command · requires talent"],["fury","Fury"],["light","Light"],["wisdom","Wisdom"],["justice","Justice"],["crusader","Crusader"],["none","No seal"]];
    settingControl("seal","Seal","text","righteousness",seals);settingControl("secondarySeal","Alternating seal","text",null,[["","No alternating seal"],...seals]);settingControl("sealSwitchIntervalSeconds","Seal switching interval (seconds)","number",9);settingControl("sealOfJusticeProcChancePercent","Justice seal proc chance % · explicit observation, blank unknown","number",null);
    settingControl("aura","Aura","text","devotion",[["devotion","Devotion"],["retribution","Retribution"],["concentration","Concentration"],["resistance-fire","Fire resistance"],["resistance-frost","Frost resistance"],["resistance-shadow","Shadow resistance"],["none","No aura"]]);settingControl("useRighteousFury","Righteous Fury threat","checkbox",false);settingControl("useAutoAttacks","Enable auto attacks","checkbox",true);
@@ -130,6 +136,36 @@
  function renderCoverage(data){$("classCoverage").replaceChildren();for(const c of data.classes){const card=element("article",undefined,"coverage-card");card.append(element("h3",title(c.classKey)+" · "+c.trees.map(title).join(" / ")),element("p","All-tree completion: not certified","badge"));const dl=element("dl");for(const[label,value]of [["Engine",c.engine],["Unified workflows",c.unifiedWorkflows.join(", ")||"None"],["Gear / enchants",c.gearAndEnchants],["Modifiers",c.modifiers],["Combat items",c.combatItems],["Rotations",c.rotations],["Seeded batches",c.batches?"Implemented within documented adapters":"Not connected"],["Missing code",c.missingCode.join("; ")||"No missing node effect recorded in the bounded current adapter; wider evidence remains outstanding"],["Missing integration",c.missingIntegration.join("; ")],["Missing evidence",c.missingEvidence.join("; ")],["Source confidence",c.sourceConfidence]])dl.append(element("dt",label),element("dd",value));card.append(dl);for(const tree of c.treeCoverage||[]){const detail=element("details");detail.append(element("summary",title(tree.tree)+" · execution and backlog"),element("p",tree.engine),element("p",tree.sharedIntegration),element("p",tree.sourceReview,"muted"));const backlog=element("ul");backlog.append(...tree.completionBacklog.map(x=>element("li",x)));detail.append(backlog);card.append(detail);}$("classCoverage").append(card);}}
  document.querySelectorAll("[data-panel]").forEach(x=>x.addEventListener("click",()=>showPanel(x.dataset.panel)));
  $("classKey").addEventListener("change",()=>loadClass($("classKey").value));$("race").addEventListener("change",()=>{build.character.race=$("race").value;renderBaselineNotice();markChanged();});$("preset").addEventListener("change",renderPresetSource);
+ $("applyEnhancementRaid").addEventListener("click",()=>transaction(async signal=>{
+  const response=await fetch("/api/sim/enhancement-shaman/defaults?raid=true",{signal});
+  if(!response.ok)throw Error("Could not load the Enhancement raid build.");
+  const preset=await response.json(),next=C.clone(build),player=next.character;
+  if(player.classKey!=="shaman"||!preset.useRaidRotation)throw Error("Select Shaman first.");
+  next.presetOrigin=null;
+  player.itemizedTalents=preset.talents.ranks;
+  player.rotation={mode:"automatic",priority:[]};
+  const {useRaidRotation,mainHandImbue,offHandImbue,dualWield,provisionalGlancingChancePercent}=preset;
+  Object.assign(player.classSettings,{useRaidRotation,mainHandImbue,offHandImbue,dualWield,provisionalGlancingChancePercent});
+  const result=await api("/validate",next,signal);
+  if(!result.isLegal)throw Error(result.legalityErrors.join(" "));
+  build=next;validation=result;comparison=null;renderComparison();renderForm();renderValidation();
+  status("Enhancement raid rotation applied. Review your weapon, distance and baseline.",validation.canExecute?"ready":"blocked");
+ }));
+ $("applyRetRaid").addEventListener("click",()=>transaction(async signal=>{
+  const response=await fetch("/api/sim/retribution-paladin/defaults?raid=true",{signal});
+  if(!response.ok)throw Error("Could not load the Retribution raid build.");
+  const preset=await response.json(),next=C.clone(build),player=next.character;
+  if(player.classKey!=="paladin"||preset.character.classKey!=="paladin")throw Error("Select Paladin first.");
+  next.presetOrigin=null;
+  player.itemizedTalents=preset.character.itemizedTalents;
+  player.rotation=preset.character.rotation;
+  const {manaRegenPerSecond,...settings}=preset.character.classSettings;
+  player.classSettings={manaRegenPerSecond,...player.classSettings,...settings};
+  const result=await api("/validate",next,signal);
+  if(!result.isLegal)throw Error(result.legalityErrors.join(" "));
+  build=next;validation=result;comparison=null;renderComparison();renderForm();renderValidation();
+  status("Retribution raid rotation applied. Review your weapon and baseline.",validation.canExecute?"ready":"blocked");
+ }));
  $("applyPreset").addEventListener("click",()=>transaction(async signal=>{const result=await api("/apply-talent-preset",{build,presetKey:$("preset").value},signal);build=C.applyTalentPreset(build,result.build);validation=result.validation;comparison=null;renderComparison();renderForm();renderValidation();status("Talent preset applied; all other character inputs and custom priority preserved.",validation.canExecute?"ready":"blocked");}));
  $("resetBuild").addEventListener("click",()=>{if(confirm("Reset the entire character, including race, gear, inventory, encounter and policy?"))loadClass(build.character.classKey);});
  $("clearTalents").addEventListener("click",()=>{build.character.itemizedTalents={};build.presetOrigin=null;renderTalents();markChanged();});

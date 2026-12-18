@@ -10,9 +10,11 @@ namespace WarcraftSim.Api.Controllers;
 public sealed class BalanceDruidSimController : ControllerBase
 {
     [HttpGet("defaults")]
-    public ActionResult<BalanceDruidSimRequest> Defaults([FromQuery] bool build71427 = false, [FromQuery] bool raidBuild = false)
+    public ActionResult<BalanceDruidSimRequest> Defaults([FromQuery] bool build71427 = false, [FromQuery] bool raidBuild = false,
+        [FromQuery] bool raid = false)
     {
         var request = new BalanceDruidSimRequest();
+        raidBuild |= raid;
         if (build71427 || raidBuild)
         {
             request.Talents = BalanceTalentTree71427.CreatePreset();
@@ -30,6 +32,10 @@ public sealed class BalanceDruidSimController : ControllerBase
             request.Talents.Ranks["reflection"] = 3;
             request.Tuning.StarfireMana = 315m;
             request.Tuning.StarfireDamage = 477.4m;
+            request.UseRaidRotation = true;
+            request.ProjectileDistanceYards = 20m;
+            request.DurationSeconds = 180m;
+            request.TargetMaximumHealth = 10_000_000m;
         }
         return Ok(request);
     }

@@ -116,6 +116,9 @@ public sealed class WarlockSimRequest
     // Explicit secondary enemy for source-owned Bane of Havoc in 2+ target fights.
     public bool UseBaneOfHavoc { get; set; }
     public string? BaneOfHavocTargetKey { get; set; }
+    // A queued follow-up cannot see an Immolate that has yet to land.
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public int SpellQueueWindowMs { get; set; }
     public int StartingSoulShards { get; set; } = 3;
     public bool TargetYieldsSoulShard { get; set; }
     public bool UseCorruption { get; set; } = true;

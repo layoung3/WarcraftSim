@@ -24,6 +24,10 @@ public sealed class FiveSecondManaRegenerationProcessor : ICombatEventProcessor
     private readonly Func<decimal>? _spiritRegenMultiplier;
     // Opt-in for classes whose paid channels retain the casting rate past 5s.
     public bool SuppressDuringPaidChannels { get; init; }
+    // WoWSims Forever buffs_auto_gen.go, 29166 AllManaRegen. Older profiles
+    // retain their Spirit-only multiplier.
+    public bool InnervateIncludesMp5 { get; init; }
+    private decimal InnervatedMp5PerSecond => _mp5PerSecond * (InnervateIncludesMp5 ? 5m : 1m);
     private Guid? _paidChannel;
     private string? _lastPaidAbility;
     private decimal _lastSpendAt = decimal.MinValue;
@@ -58,7 +62,7 @@ public sealed class FiveSecondManaRegenerationProcessor : ICombatEventProcessor
     {
         var mana = context.GetActor(_actorKey)?.Resources.GetValueOrDefault("mana");
         if (mana is not null) mana.RegenerationPerSecond = NormalRate = _mp5PerSecond + _spiritPerSecond;
-        InnervatedRate = _mp5PerSecond + 5m * _spiritPerSecond;
+        InnervatedRate = InnervatedMp5PerSecond + 5m * _spiritPerSecond;
     }
 
     public void RefreshRate(SimulationContext context)
@@ -71,15 +75,14 @@ public sealed class FiveSecondManaRegenerationProcessor : ICombatEventProcessor
             ? Math.Clamp(_castingSpiritFraction +
                 (_additionalCastingSpiritFraction?.Invoke() ?? 0m), 0m, 1m)
             : 1m;
-        // Innervate affects spirit-based Mana regeneration, not flat MP5.
-        // Its aura overrides the five-second rule and raises that portion by 400%.
+        // Innervate also overrides the five-second rule.
         var innervate = context.GetActor(_actorKey)?.ActiveAuras.Any(a =>
             a.Definition.Key == "druid-innervate" &&
             a.IsActiveAt(context.CurrentTimeSeconds)) == true;
         var spirit = Math.Max(0m, _spiritPerSecond + (_additionalSpiritPerSecond?.Invoke() ?? 0m));
         var multiplier = Math.Max(0m, _spiritRegenMultiplier?.Invoke() ?? 1m);
         NormalRate = _mp5PerSecond + spirit * fraction * multiplier;
-        InnervatedRate = _mp5PerSecond + spirit * 5m * multiplier;
+        InnervatedRate = InnervatedMp5PerSecond + spirit * 5m * multiplier;
         var rate = innervate ? InnervatedRate : NormalRate;
         if (rate != mana.RegenerationPerSecond)
         {

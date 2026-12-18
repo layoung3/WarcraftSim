@@ -9,7 +9,8 @@ namespace WarcraftSim.Api.Controllers;
 public sealed class FeralDruidSimController : ControllerBase
 {
     [HttpGet("defaults")]
-    public ActionResult<FeralDruidSimRequest> Defaults([FromQuery] string role = "cat") =>
+    public ActionResult<FeralDruidSimRequest> Defaults([FromQuery] string role = "cat", [FromQuery] bool raid = false) =>
+        raid && role == "cat" ? Ok(FeralCatRaidBuild.Create()) :
         Ok(new FeralDruidSimRequest {
             Role = role, Tuning = role == "cat"
                 ? WarcraftSim.Data.Forever.Druid.ForeverFeralDruidTuning.CurrentCat() : new()

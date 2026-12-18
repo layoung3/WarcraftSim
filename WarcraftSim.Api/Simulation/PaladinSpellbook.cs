@@ -58,8 +58,11 @@ public static class PaladinSpellbook
             var wrath=Damage("holy-wrath-impact",490m,576m,ForeverPaladinSourceData.HolyWrathSpellPower);wrath.MaxTargets=9;
             action("holy-wrath",805m,60m*(1m-purifying),2m,[wrath]);
         }
-        action("hammer-of-wrath",425m,6m,Math.Max(0m,1m-.2m*rank("champion-of-the-light")),
-            [Damage("hammer-of-wrath-impact",474m,522m,ForeverPaladinSourceData.DirectHolySpellPower)]).MaximumTargetHealthPercent=20m;
+        var hammer = action("hammer-of-wrath",425m,6m,Math.Max(0m,1m-.2m*rank("champion-of-the-light")),
+            [Damage("hammer-of-wrath-impact",474m,522m,ForeverPaladinSourceData.DirectHolySpellPower,
+                resolution:CombatResolutionTypes.Ranged)]);
+        hammer.GlobalCooldownSeconds = 1m;
+        if (r.ExecuteProportion == 0) hammer.MaximumTargetHealthPercent = 20m;
         var light=1m+.04m*rank("healing-light");
         action("holy-light",660m,cast:2.5m,effects:[Heal("holy-light-heal",1495m*light,1665m*light,ForeverPaladinSourceData.HolyLightSpellPower*light)]);
         action("flash-of-light",140m,cast:1.5m,effects:[Heal("flash-of-light-heal",ForeverPaladinSourceData.FlashOfLightMinimumAt60*light,ForeverPaladinSourceData.FlashOfLightMaximumAt60*light,ForeverPaladinSourceData.DirectHolySpellPower*light)]);
@@ -126,7 +129,8 @@ public static class PaladinSpellbook
         {
             if(a.Key is "consecration" or "holy-wrath" or "exorcism" or "hammer-of-wrath")
                 foreach(var c in a.ResourceCosts)c.Amount*=1m-.2m*rank("holy-conduit");
-            if(a.CastTimeSeconds==0m)foreach(var c in a.ResourceCosts)c.Amount*=1m-.02m*rank("benediction");
+            // Benediction applies to intrinsically instant spells. Hammer has a base cast time even at 5/5 Champion.
+            if(a.CastTimeSeconds==0m && a.Key != "hammer-of-wrath")foreach(var c in a.ResourceCosts)c.Amount*=1m-.02m*rank("benediction");
             // Physical abilities are restricted during physical protection; every spell observes control/silence.
             a.ForbiddenSourceAuraKeys.Add("paladin-mounted");
             a.ForbiddenSourceAuraKeys.AddRange(["paladin-control-stun","paladin-control-charm","paladin-control-fear","paladin-control-disorient"]);

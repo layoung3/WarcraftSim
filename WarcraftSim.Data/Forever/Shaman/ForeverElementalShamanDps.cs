@@ -34,6 +34,8 @@ public sealed class ForeverElementalShamanTalents
         ["thundering-strikes"] = ("enhancement", 5), ["ancestral-knowledge"] = ("enhancement", 5),
         ["improved-ghost-wolf"] = ("enhancement", 2),
         ["shamanistic-focus"] = ("enhancement", 1),
+        ["earthbound"] = ("elemental", 1), ["water-shield"] = ("restoration", 1),
+        ["mana-tide-totem"] = ("restoration", 1),
         ["elemental-warding"] = ("elemental", 3), ["eye-of-the-storm"] = ("elemental", 3),
         ["elemental-reach"] = ("elemental", 2), ["trial-by-fire"] = ("elemental", 2)
     };
@@ -100,7 +102,7 @@ public static class ForeverElementalShamanSpellbook
 {
     public static IReadOnlyList<AbilityDefinition> Create(ForeverElementalShamanTalents t,
         ForeverElementalShamanTuning v, decimal spellPower, bool totemOfTheStorm = false,
-        decimal natureBonus = 0m, decimal fireBonus = 0m)
+        decimal natureBonus = 0m, decimal fireBonus = 0m, bool raid = false)
     {
         ArgumentNullException.ThrowIfNull(t); ArgumentNullException.ThrowIfNull(v);
         if (spellPower < 0m) throw new ArgumentException("Spell power cannot be negative.");
@@ -234,6 +236,46 @@ public static class ForeverElementalShamanSpellbook
         var windfuryTotem=ForeverShamanSharedAbilities.CreateWindfuryTotem();
         List<AbilityDefinition> book = [bolt,rank7,chain,flameShock,earthShock,searing,nova,
             extraBolt,extraRank7,extraChain,manaSpring,shield,earthTotem,stoneskinTotem,windfuryTotem];
+        if (raid)
+        {
+            // Spell 10392 caps at 49. The level gain is 5 x 1.5 with the full .714 coefficient.
+            var damage = (247.5m + stormBonus + naturePower * .714m) * nature;
+            var rank8 = spell("lightning-bolt-rank8", "Lightning Bolt Rank 8", 160m * convection,
+                bolt.CastTimeSeconds, 0m, impact("rank8-impact", "nature", damage));
+            var extra = spell("lightning-overload-bolt-rank8", "Lightning Overload: Lightning Bolt Rank 8",
+                0m, 0m, 0m, impact("overload-rank8-impact", "nature", damage * .5m));
+            extra.IsOffGlobalCooldown = true;
+            extra.GlobalCooldownSeconds = 0m;
+            if (t.Rank("call-of-thunder") > 0)
+            {
+                rank8.ResourceCosts[0].Amount *= .5m;
+                rank8.Effects[0].BonusCriticalChancePercent = extra.Effects[0].BonusCriticalChancePercent = 5m;
+            }
+            book.Add(rank8);
+            book.Add(extra);
+
+            // Use the default trained Strength rank (10442). Fire attacks and water
+            // regeneration are driven by their slot auras in ElementalRaidTotems.
+            var discount = 1m - .05m * t.Rank("totemic-focus");
+            earthTotem.ResourceCosts[0].Amount = 225m;
+            searing.GlobalCooldownSeconds = manaSpring.GlobalCooldownSeconds = 1m;
+            searing.Effects[0] = aura("searing-totem-tick", "searing-totem", 55m, AbilityTargetTypes.Enemy);
+            manaSpring.Effects[0] = aura("mana-spring-totem-tick", "mana-spring-totem", 300m);
+            if (t.Rank("mana-tide-totem") > 0)
+            {
+                var tide = spell("mana-tide-totem", "Mana Tide Totem", 60m * discount, 0m, 300m,
+                    aura("mana-tide-aura", "mana-tide-active", 13m));
+                tide.GlobalCooldownSeconds = 1m;
+                book.Add(tide);
+            }
+            if (t.Rank("water-shield") > 0)
+                book.Add(spell("water-shield", "Water Shield", 0m, 0m, 0m, aura("water-shield-aura", "water-shield", 600m)));
+
+            static AbilityEffectDefinition aura(string key, string name, decimal duration, string target = AbilityTargetTypes.Self) =>
+                new() { Key = key, EffectType = AbilityEffectTypes.ApplyAura, TargetType = target,
+                    AuraKey = name, DurationSeconds = duration, ResolutionType = CombatResolutionTypes.AlwaysHits,
+                    CanMiss = false, CanCrit = false };
+        }
         if (t.Rank("lava-burst") > 0) book.Add(lava);
         if (t.Rank("lava-burst") > 0 || t.Rank("elemental-mastery") > 0) book.Add(mastery);
         return book;

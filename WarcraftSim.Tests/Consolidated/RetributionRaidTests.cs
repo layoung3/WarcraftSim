@@ -1,0 +1,103 @@
+using System.Text.Json;
+using WarcraftSim.Api.Controllers;
+using WarcraftSim.Api.Simulation;
+using WarcraftSim.Core.Simulation.Engine;
+using WarcraftSim.Data.Forever.Paladin;
+
+namespace WarcraftSim.Tests.Consolidated;
+
+public sealed class RetributionRaidTests
+{
+    private static PaladinSimRequest Profile()
+    {
+        var player = new RetributionPaladinSimController().Defaults(true).Character;
+        var request = player.ClassSettings.Deserialize<PaladinSimRequest>(ForeverClassBuildJson.Options)!;
+        request.Talents = ForeverPaladinClassTalents.FromRanks(player.ItemizedTalents);
+        request.UseProvisionalLevel60Baseline = true;
+        request.UseManualWeaponInputs = true;
+        request.WeaponMinDamage = 92;
+        request.WeaponMaxDamage = 139;
+        request.WeaponSpeedSeconds = 3.7m;
+        request.DurationSeconds = 180;
+        request.TargetArmor = 240;
+        request.TargetMaximumHealth = 10_000_000;
+        request.AdditionalManaPerFiveSeconds = 600;
+        request.Seed = 41001;
+        return request;
+    }
+
+    [Fact]
+    public void UnsealedWrathAllocationPreservesBaselineConsentAndChecksItsPrerequisites()
+    {
+        var build = new RetributionPaladinSimController().Defaults(true);
+        Assert.Equal("strict-reviewed", build.Character.BaselineMode);
+        var validation = ForeverClassBuildService.Validate(build, false);
+        Assert.True(validation.IsLegal);
+        Assert.Equal(12, validation.TreePoints["holy"]);
+        Assert.Equal(8, validation.TreePoints["protection"]);
+        Assert.Equal(31, validation.TreePoints["retribution"]);
+        build.Character.ItemizedTalents.Remove("repentance");
+        Assert.False(ForeverClassBuildService.Validate(build, false).IsLegal);
+        var request = Profile();
+        request.Talents.Ranks.Remove("unsealed-wrath");
+        Assert.Throws<ArgumentException>(() => PaladinSimRunner.Preview(request));
+    }
+
+    [Fact]
+    public void TwistsAfterThreeLandedSwingsAndJudgesCommandOffTheGlobalCooldown()
+    {
+        var result = new PaladinSimRunner().Run(Profile());
+        var casts = result.Run.Timeline.Where(e => e.Type == CombatEventType.AbilityCastStarted).ToArray();
+        Assert.Equal(new (decimal, string)[]
+        {
+            (0, "holy-strike"), (1.5m, "seal-of-command"), (1.5m, "judgement"), (3, "consecration"),
+            (9.5m, "judgement"), (10, "holy-strike"), (11.5m, "seal-of-righteousness"),
+            (13, "consecration"), (14.8m, "seal-of-command")
+        }, casts.Take(9).Select(e => (e.TimeSeconds, e.AbilityKey!)));
+        Assert.True(result.DamageByAbility["unsealed-righteousness"] > 0);
+        Assert.True(result.DamageByAbility["unsealed-command"] > 0);
+        Assert.Equal(23, casts.Count(e => e.AbilityKey == "judgement"));
+    }
+
+    [Fact]
+    public void HammerUsesOneSecondGlobalCooldownAndHolyConduitButNoBenediction()
+    {
+        var timeline = new PaladinSimRunner().Run(Profile()).Run.Timeline;
+        var payments = timeline.Where(e => e.Type == CombatEventType.ResourceChanged &&
+            e.AbilityKey == "hammer-of-wrath" && e.Amount < 0).ToArray();
+        Assert.Equal(6, payments.Length);
+        Assert.All(payments, e => Assert.Equal(-255m, e.Amount));
+        Assert.Equal(144m, payments.First().TimeSeconds);
+        Assert.Contains(timeline, e => e.AbilityKey == "holy-strike" &&
+            e.Type == CombatEventType.AbilityCastStarted && e.TimeSeconds == 145m);
+    }
+
+    [Fact]
+    public void CriticalSwingDoesNotApplyItsNewVengeanceStackToTheSameSealHit()
+    {
+        var request = Profile();
+        request.UseRaidRotation = false;
+        request.Seal = "righteousness";
+        request.SecondarySeal = null;
+        request.UseManualCombatAssumptions = true;
+        request.BaseMeleeHitPercent = request.CriticalChancePercent = 100;
+        request.CustomPriority = ["holy-strike", "seal-of-righteousness"];
+        request.DurationSeconds = 5;
+        var result = new PaladinSimRunner().Run(request);
+        // Opening auto and Holy Strike give two stacks before the second swing.
+        var seal = 18.8m * 1.2m * 3.7m + result.SpellPower * .12m;
+        Assert.Equal(seal * 1.06m * 1.15m * 1.06m * 2, result.DamageByAbility["seal-proc-righteousness"]);
+    }
+
+    [Theory]
+    [InlineData(-.1, 0)]
+    [InlineData(1.01, 0)]
+    [InlineData(.2, -1)]
+    public void RejectsInvalidEncounterBudgets(decimal execute, decimal mp5)
+    {
+        var request = Profile();
+        request.ExecuteProportion = execute;
+        request.AdditionalManaPerFiveSeconds = mp5;
+        Assert.Throws<ArgumentException>(() => PaladinSimRunner.Preview(request));
+    }
+}

@@ -7,6 +7,8 @@ namespace WarcraftSim.Api.Simulation;
 
 public sealed class ElementalShamanSimRequest
 {
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool UseRaidRotation { get; set; }
     // Optional observed or explicitly provisional naked level-60 preparation.
     // No baseline selection preserves the historical direct-preview resources.
     public ForeverLevel60BaselineObservation? Level60Baseline {get;set;}

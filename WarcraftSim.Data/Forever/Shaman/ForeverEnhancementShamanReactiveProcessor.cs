@@ -18,6 +18,10 @@ public sealed class ForeverEnhancementShamanReactiveProcessor : ICombatEventProc
     private readonly bool _classWide;
     private readonly decimal _mainHandSpeed;
     public bool ExternalLightningCostManagement { get; set; }
+    private readonly bool _raidRotation;
+    private decimal _nextChargeSpend;
+    private decimal _flurryGainedAt;
+    private bool _gainedByWindfury;
     private int _flurryCharges;
     private int _maelstromStacks;
     private decimal _maelstromExpiresAt;
@@ -41,10 +45,11 @@ public sealed class ForeverEnhancementShamanReactiveProcessor : ICombatEventProc
     public ForeverEnhancementShamanReactiveProcessor(string actorKey,
         AutoAttackProcessor autos, AuraManager auras,
         ForeverEnhancementShamanTalents talents, ForeverEnhancementShamanTuning tuning,
-        bool classWide = false, decimal mainHandSpeed = 3.6m)
+        bool classWide = false, decimal mainHandSpeed = 3.6m, bool raidRotation = false)
     {
         _actorKey = actorKey; _autos = autos; _auras = auras;
         _talents = talents; _tuning = tuning;
+        _raidRotation = raidRotation;
         _classWide=classWide; _mainHandSpeed=mainHandSpeed;
     }
     public void Process(SimulationContext context, CombatEvent e)
@@ -200,7 +205,17 @@ public sealed class ForeverEnhancementShamanReactiveProcessor : ICombatEventProc
                 RefreshLightningCost(actor);
             }
         }
-        if (e.Type == CombatEventType.AutoAttackSwing && e.SourceActorKey == _actorKey &&
+        // WoWSims EV-0010. Charge use follows actual swings including avoided
+        // swings. A haste change leaves a stale swing callback in the queue.
+        if (_raidRotation && _flurryCharges > 0 && e.Type == CombatEventType.Damage &&
+            e.SourceActorKey == _actorKey && !e.IsCritical && context.CurrentTimeSeconds >= _nextChargeSpend &&
+            e.AbilityKey is "main-hand-auto" or "off-hand-auto" or "windfury-weapon-extra" &&
+            (context.CurrentTimeSeconds != _flurryGainedAt || e.AbilityKey == "windfury-weapon-extra" && !_gainedByWindfury))
+        {
+            _nextChargeSpend = context.CurrentTimeSeconds + .5m;
+            if (--_flurryCharges == 0) UpdateFlurry(context, actor);
+        }
+        if (!_raidRotation && e.Type == CombatEventType.AutoAttackSwing && e.SourceActorKey == _actorKey &&
             e.AbilityKey is ("main-hand-auto" or "off-hand-auto") && _flurryCharges > 0)
         {
             _flurryCharges--;
@@ -235,6 +250,8 @@ public sealed class ForeverEnhancementShamanReactiveProcessor : ICombatEventProc
         var flurryRank = _talents.Rank("flurry");
         if (flurryRank > 0 && e.IsCritical)
         {
+            _flurryGainedAt = context.CurrentTimeSeconds;
+            _gainedByWindfury = e.AbilityKey == "windfury-weapon-extra";
             _flurryCharges = 3;
             UpdateFlurry(context, actor);
         }

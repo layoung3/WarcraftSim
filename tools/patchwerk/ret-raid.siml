@@ -1,0 +1,22 @@
+siml 1
+spec retribution_paladin
+talents "050050002-503-05233011201301351"
+settings:
+  race human
+  distance_from_target 0
+  reaction_time 0ms
+gear:
+  main_hand `{"id":1640}`
+  bonus_stats(stats(attack_power=-159, mana=-20, mp5=100))
+sim: iterations 500
+encounter:
+  duration 180
+  execute_proportion_20 0.2
+  targets(id=31146, name="Raid Target", level=63, stats(health=10000000, armor=3500))
+priority:
+  cast judgement
+  cast hammer_of_wrath
+  cast holy_strike
+  cast seal_of_command if aura(seal_of_command_20920).is_inactive and (aura(echo_of_righteousness).num_stacks >= 1 or (aura(seal_of_righteousness_20293).is_inactive and aura(echo_of_command).num_stacks < 3))
+  cast seal_of_righteousness if aura(seal_of_righteousness_20293).is_inactive and aura(echo_of_command).num_stacks >= 3 and (aura(seal_of_command_20920).is_inactive or spell(judgement).time_to_ready >= auto_time_to_next(main_hand_auto) + spell(seal_of_righteousness).gcd_hasted_duration)
+  cast consecration if current_mana_percent >= 10%

@@ -18,11 +18,12 @@ public sealed class ShamanElementalDevastationProcessor : ICombatEventProcessor
     private readonly AuraManager _auras;
     private readonly int _rank;
     private readonly bool _classWide;
+    private readonly bool _fireNovaTriggers;
 
     public int Procs { get; private set; }
 
     public ShamanElementalDevastationProcessor(SimulationActorState owner,
-        AuraManager auras, int rank, bool classWide = false)
+        AuraManager auras, int rank, bool classWide = false, bool fireNovaTriggers = true)
     {
         ArgumentNullException.ThrowIfNull(owner);
         ArgumentNullException.ThrowIfNull(auras);
@@ -32,6 +33,7 @@ public sealed class ShamanElementalDevastationProcessor : ICombatEventProcessor
         _auras = auras;
         _rank = rank;
         _classWide=classWide;
+        _fireNovaTriggers = fireNovaTriggers;
     }
 
     // Read the live, owned aura at the roll. Do not modify the base character
@@ -51,7 +53,9 @@ public sealed class ShamanElementalDevastationProcessor : ICombatEventProcessor
             e.ResolutionType != CombatResolutionTypes.Spell || e.WeaponHandKey is not null ||
             !(e.AbilityKey is ("lightning-bolt" or "lightning-bolt-rank7" or
                 "maelstrom-lightning-bolt" or "chain-lightning" or "earth-shock" or
-                "flame-shock" or "lava-burst") || _classWide && e.AbilityKey is ("frost-shock" or "fire-nova")))
+                "flame-shock" or "lava-burst") || _classWide && (e.AbilityKey == "frost-shock" ||
+                // WoWSims fire_totems.go reports Nova damage as a triggered hit (tag 1).
+                _fireNovaTriggers && e.AbilityKey == "fire-nova")))
             return;
 
         // This explicit set covers the two existing Shaman spellbooks. It

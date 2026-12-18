@@ -9,7 +9,7 @@ namespace WarcraftSim.Api.Controllers;
 public sealed class EnhancementShamanSimController : ControllerBase
 {
     [HttpGet("defaults")]
-    public ActionResult<EnhancementShamanSimRequest> Defaults() => Ok(new EnhancementShamanSimRequest {
+    public ActionResult<EnhancementShamanSimRequest> Defaults([FromQuery] bool raid = false) => Ok(raid ? EnhancementRaidBuild.Create() : new EnhancementShamanSimRequest {
         Tuning = WarcraftSim.Data.Forever.Shaman.ForeverEnhancementShamanTuning.Current(),
         ProvisionalGlancingChancePercent = 40m
     });

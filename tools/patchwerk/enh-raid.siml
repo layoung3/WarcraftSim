@@ -1,0 +1,23 @@
+siml 1
+spec enhancement_shaman
+talents "053303102-055030110051212151-01"
+settings:
+  race orc
+  imbue_mh windfury_weapon
+  distance_from_target 0
+  reaction_time 0ms
+gear:
+  main_hand the_unstoppable_force
+  bonus_stats(stats(attack_power=800, hit_rating=100, crit_rating=140, intellect=246, mana=-164, mp5=100, spell_damage=700))
+sim: iterations 500
+encounter:
+  duration 180
+  targets(id=31146, name="Raid Target", level=63, stats(health=10000000, armor=3500))
+priority:
+  cast magma_totem if totem_remaining_time(fire) <= 2s
+  cast rage_of_the_farseer
+  multidot(flame_shock, max_dots=1, max_overlap=0ms)
+  cast stormstrike
+  cast lightning_bolt if aura(maelstrom_weapon).num_stacks == 5
+  cast earth_shock
+  cast fire_nova

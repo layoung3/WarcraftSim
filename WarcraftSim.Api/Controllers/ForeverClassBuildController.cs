@@ -291,7 +291,7 @@ public sealed class ForeverClassBuildController : ControllerBase
         }
         if(a.Character.ClassKey=="paladin")
         {
-            var assumptions=new List<string>{"manaRegenPerSecond"};
+            var assumptions=new List<string>{"manaRegenPerSecond","additionalManaPerFiveSeconds","executeProportion"};
             if(preparedA.GetProperty("useManualCombatAssumptions").GetBoolean())
                 assumptions.Add("criticalChancePercent");
             if(preparedA.GetProperty("useWindfuryTotem").GetBoolean() ||

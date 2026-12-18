@@ -1,0 +1,20 @@
+siml 1
+spec warlock
+talents "25500020135201351-0050203001-05"
+settings:
+  race orc
+  distance_from_target 0
+  reaction_time 0ms
+gear:
+  bonus_stats(stats(spell_damage=700, intellect=223, spirit=82, mana=-803, health=40000, mp5=100, hit_rating=100, crit_rating=42))
+debuffs: curse_of_elements
+sim: iterations 10
+encounter:
+  duration 180
+  targets(id=31146, name="Raid Target", level=63, stats(health=10000000))
+priority:
+  cast life_tap if current_mana_percent <= 30%
+  cast corruption if not dot(corruption).is_active
+  cast bane_of_agony if not dot(bane_of_agony).is_active
+  cast siphon_life if not dot(siphon_life).is_active
+  cast wrack

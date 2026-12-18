@@ -23,11 +23,25 @@ internal sealed class ShamanClassWideRolls(EnhancementShamanSimRequest request,
         var hit=(melee?request.BaseMeleeHitPercent-(dualWhite?19m:0m):request.BaseSpellHitPercent)+
             source.Stats.Get(melee?ForeverCombatStatKeys.HitChancePercent:ForeverCombatStatKeys.SpellHitChancePercent)+
             request.Talents.Rank("tidal-focus");
+        if (request.UseRaidRotation && !melee && request.Talents.Rank("maelstrom-weapon") > 0) hit += 9m;
+        if (request.UseRaidRotation && melee && effect.CanGlance && ability.Key != "windfury-weapon-extra")
+        {
+            var roll = (decimal)context.Random.NextDouble() * 100m;
+            var threshold = Math.Clamp(100m-hit,0m,100m);
+            if (roll < threshold) return CombatRollResult.Miss();
+            if (roll < (threshold += 6.5m)) return CombatRollResult.Dodge();
+            if (roll < (threshold += request.ProvisionalGlancingChancePercent)) return CombatRollResult.Glancing(.65m);
+            var meleeCrit = (request.UseManualCombatAssumptions ? request.CriticalChancePercent :
+                    source.Stats.Get(ForeverCombatStatKeys.AttackCriticalChancePercent)) +
+                request.Talents.Rank("thundering-strikes") + devastation.MeleeCriticalChanceBonus(source,context.CurrentTimeSeconds);
+            return roll < threshold + meleeCrit ? CombatRollResult.Critical(2m) : CombatRollResult.Hit();
+        }
         if(effect.CanMiss&&(decimal)context.Random.NextDouble()*100m>=Math.Clamp(hit,0m,100m))return CombatRollResult.Miss();
-        if(melee&&effect.CanBeDodged&&(decimal)context.Random.NextDouble()*100m<5m)return CombatRollResult.Dodge();
-        if(melee&&effect.CanGlance&&(decimal)context.Random.NextDouble()*100m<request.ProvisionalGlancingChancePercent)
+        if(melee&&effect.CanBeDodged&&(decimal)context.Random.NextDouble()*100m<(request.UseRaidRotation ? 6.5m : 5m))return CombatRollResult.Dodge();
+        if(!request.UseRaidRotation&&melee&&effect.CanGlance&&(decimal)context.Random.NextDouble()*100m<request.ProvisionalGlancingChancePercent)
             return CombatRollResult.Glancing(.7m);
-        var crit=(request.UseManualCombatAssumptions?request.CriticalChancePercent:
+        var crit=(request.UseManualCombatAssumptions?
+            (request.UseRaidRotation && !melee ? request.Tuning.SpellCritPercent ?? request.CriticalChancePercent : request.CriticalChancePercent):
             source.Stats.Get(melee?ForeverCombatStatKeys.AttackCriticalChancePercent:ForeverCombatStatKeys.SpellCriticalChancePercent))+
             request.Talents.Rank("thundering-strikes")+effect.BonusCriticalChancePercent;
         if(melee)crit+=devastation.MeleeCriticalChanceBonus(source,context.CurrentTimeSeconds);

@@ -16,6 +16,14 @@
 <section id="panel-talents">
 <div class="section-head"><div><h2>Class-wide allocation</h2><p id="allocation" class="accent">Checking ranks…</p></div><button id="clearTalents">Clear talent ranks</button></div>
 <div class="preset"><label>Reviewed talent starter<select id="preset"></select></label><button id="applyPreset">Apply talent preset</button><button id="resetBuild">Reset entire character</button></div>
+<div id="enhancementRaid" hidden>
+<button id="applyEnhancementRaid">Apply Enhancement talents and raid rotation</button>
+<p class="muted">17/33/1 uses a two-handed Windfury weapon, Magma Totem, Flame Shock and five-stack Lightning Bolt. This replaces your talents, imbues and priority. Your equipment, modifiers and encounter stay in place.</p>
+</div>
+<div id="retRaid" hidden>
+<button id="applyRetRaid">Apply Retribution talents and raid rotation</button>
+<p class="muted">Unsealed Wrath (12/8/31) uses Command and Righteousness with Hammer of Wrath in the final 20%. Choose a weapon and baseline before running. This replaces your talents, seals and rotation.</p>
+</div>
 <p id="presetSource" class="muted"></p><p class="muted">Apply preserves race, equipment, enchants, inventory, modifiers, encounter and custom priority. Automatic priority is regenerated from the resulting build. Tier and parent requirements are enforced; unspent points are allowed.</p>
 <div id="trees" class="trees"></div>
 </section>

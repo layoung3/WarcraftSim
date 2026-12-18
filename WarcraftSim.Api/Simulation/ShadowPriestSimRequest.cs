@@ -7,6 +7,8 @@ namespace WarcraftSim.Api.Simulation;
 
 public sealed class ShadowPriestSimRequest
 {
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool UseRaidRotation { get; set; }
     // Optional naked baseline; absent selection preserves the legacy Priest calculation.
     public ForeverLevel60BaselineObservation? Level60Baseline { get; set; }
     public bool UseReviewedLevel60Baseline { get; set; }

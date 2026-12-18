@@ -22,13 +22,15 @@ public sealed class ShadowPriestSimRunner
              prepared.Derived.MaximumMana,prepared.SpellPower,prepared.Crit,prepared.Baseline,
              prepared.Form,prepared.BaseDamageBonus);
         var auraManager = new AuraManager();
-        var majorCooldowns = new PriestMajorCooldownProcessor(priest, auraManager);
+        var majorCooldowns = new PriestMajorCooldownProcessor(priest, auraManager)
+        { FocusMindFlayChannel = request.UseRaidRotation };
         var legacyTicks = request.Tuning.LegacyPerTickHitAndWeaving;
         var roll = new ShadowPriestRollResolver(
             SpellHitPercent(prepared),
             // The magic critical bonus is 50%, doubled by active Shadowform.
             Math.Clamp(crit, 0m, 100m), form ? 2m : 1.5m, majorCooldowns) { LegacyTicks = legacyTicks };
-        var executor = new AbilityExecutor(auraManager, roll, new ShadowPriestNoMitigation());
+        var executor = new AbilityExecutor(auraManager, roll, new ShadowPriestNoMitigation(),
+            abilityTimingProvider: request.UseRaidRotation ? new ShadowPriestRaidTiming() : null);
         var rotation = prepared.Rotation;
         var priority = new PriorityRotationExecutor(rotation, "priest", "target", executor,
             reactToTargetStateChanges: true);
@@ -40,7 +42,9 @@ public sealed class ShadowPriestSimRunner
         var castingFraction = Math.Min(1m, request.ManaRegenerationWhileCastingFraction + meditation);
         var regen = new FiveSecondManaRegenerationProcessor("priest",
             derived.SpiritRegenerationPerSecond, derived.ManaPerFiveSeconds,
-            castingFraction);
+            castingFraction, additionalSpiritPerSecond: request.UseRaidRotation
+                ? () => ShadowPriestRaidProcessor.BonusRegen(request, priest, context, derived.SpiritRegenerationPerSecond)
+                : null);
         var reactive = new ForeverPriestShadowReactiveProcessor("priest", auraManager,
             request.Talents, request.Tuning, baseDamageBonus);
         // Must precede AbilityExecutor so each channel tick uses its own growth
@@ -49,8 +53,10 @@ public sealed class ShadowPriestSimRunner
             priest, request.Talents.Rank("improved-mind-flay"), request.Tuning.ImprovedMindFlayGrowthPercent);
         var flayApplication = new MindFlayApplication(SpellHitPercent(prepared), executor, reactive);
         var processors = new List<ICombatEventProcessor> { progressiveFlay, executor, auraManager,
-            majorCooldowns, reactive, regen, new ThreatManager(new PriestShadowDamageThreat()), priority };
+            majorCooldowns, reactive, regen, new ThreatManager(new PriestShadowDamageThreat(request.Talents.Rank("silent-resolve"))), priority };
         if (!legacyTicks) processors.Insert(0, flayApplication);
+        if (request.UseRaidRotation)
+            processors.Insert(0, new ShadowPriestRaidProcessor(request, priest, executor, auraManager, regen));
         var engine = new SimulationEngine(processors);
         regen.Initialize(context);
         var run = engine.Run(context);
@@ -106,7 +112,8 @@ public sealed class ShadowPriestSimRunner
             throw new ArgumentException("SW:D maximum-health backlash fraction must be 0–1.");
         if (request.Character.Level != 60 || request.Character.SpecializationKey != "shadow")
             throw new ArgumentException("CP129 supports a level-60 Shadow Priest character.");
-        request.Talents.Validate(request.Character.Level);
+        if (request.UseRaidRotation) ShadowPriestRaidBuild.Validate(request.Talents);
+        else request.Talents.Validate(request.Character.Level);
 
         var baseline = ForeverLevel60Baseline.Resolve(request.Level60Baseline,
             request.UseReviewedLevel60Baseline, request.Character.Race ?? "", "priest",
@@ -119,10 +126,10 @@ public sealed class ShadowPriestSimRunner
             request.Character = CasterSimulationRequestSnapshot.GenerateBaseline(request.Character, baseline);
         }
         var derived = ForeverPriestCharacterCalculator.Calculate(request.Character,
-            request.StatAssumptions,
+            request.StatAssumptions, mentalStrengthRanks: request.Talents.Rank("mental-strength"),
             observedNakedMaximumMana: baseline?.ObservedUnbuffedMaximumMana,
             nakedIntellect: baseline?.ObservedUnbuffedMaximumMana.HasValue == true ? baseline.Intellect : null,
-            useShadowSpiritCurve: true);
+            useShadowSpiritCurve: true, floorIntellect: request.UseRaidRotation);
         var maximumMana = derived.MaximumMana;
         var maximumHealth = request.PriestMaximumHealth;
         if (baseline is not null)
@@ -139,9 +146,12 @@ public sealed class ShadowPriestSimRunner
         // The healing sheet includes healing-only critical chance. Rebuild the
         // damage chance from its shared components before applying any caps.
         var stats = derived.EffectiveStats;
+        // WoWSims level-60 Priest base crit and Human racial passive.
+        var baseCrit = .8m + (string.Equals(request.Character.Race, "human", StringComparison.OrdinalIgnoreCase) ? 1m : 0m);
         var crit = request.SpellCritOverridePercent >= 0m ? request.SpellCritOverridePercent :
-            Math.Clamp(stats.GetValueOrDefault(ForeverCombatStatKeys.Intellect) /
-                request.StatAssumptions.IntellectPerSpellCritPercent +
+            Math.Clamp((request.UseRaidRotation
+                ? baseCrit + stats.GetValueOrDefault(ForeverCombatStatKeys.Intellect) * .0168m
+                : stats.GetValueOrDefault(ForeverCombatStatKeys.Intellect) / request.StatAssumptions.IntellectPerSpellCritPercent) +
                 stats.GetValueOrDefault(ForeverCombatStatKeys.SpellCriticalChancePercent) +
                 stats.GetValueOrDefault(ForeverCombatStatKeys.CriticalStrikeRating) /
                 request.StatAssumptions.CriticalRatingPerPercent, 0m, 100m);
@@ -159,7 +169,8 @@ public sealed class ShadowPriestSimRunner
                 derived.EffectiveStats, StringComparer.OrdinalIgnoreCase) }
         };
         priest.InitializeHealth(priest.MaximumHealth);
-        priest.AddResource(new ResourceState("mana", maximumMana, maximumMana));
+        priest.AddResource(new ResourceState("mana", maximumMana, maximumMana)
+        { RegenerationTickSeconds = request.UseRaidRotation ? .1m : 0m });
         var boss = new SimulationActorState
         {
             Key = "target", Name = "Level 63 target (Shadow preview)", TeamKey = "enemy",
@@ -180,7 +191,15 @@ public sealed class ShadowPriestSimRunner
         }
         priest.Stats.Set("shadow-damage-bonus-percent", baseDamageBonus);
         foreach (var ability in ForeverPriestShadowSpellbook.Create(request.Tuning,
-            request.Talents, spellPower)) priest.AddAbility(ability);
+            request.Talents, spellPower))
+        {
+            // Twin Disciplines also covers the channel and both periodic effects.
+            if (request.Talents.Rank("twin-disciplines") > 0 &&
+                ability.Key is "shadow-word-pain" or "devouring-plague" or "mind-flay" or "shadow-word-death")
+                foreach (var effect in ability.Effects)
+                    effect.DamageMultiplier *= 1m + .01m * request.Talents.Rank("twin-disciplines");
+            priest.AddAbility(ability);
+        }
         if (request.Talents.Rank("inner-focus") > 0)
             priest.AddAbility(ForeverPriestMajorCooldowns.InnerFocus());
         if (request.Talents.Rank("power-infusion") > 0)
@@ -255,7 +274,7 @@ public sealed class ShadowPriestSimRunner
         // Preserve isolated DoT rotations used to measure mana and cooldowns.
         void addDot(int priority, string key)
         {
-            if (!request.UseMindBlast && !(request.UseMindFlay && priest.Abilities.ContainsKey("mind-flay")))
+            if (request.UseRaidRotation || !request.UseMindBlast && !(request.UseMindFlay && priest.Abilities.ContainsKey("mind-flay")))
             {
                 add(priority, key, missing(key));
                 return;
@@ -267,7 +286,7 @@ public sealed class ShadowPriestSimRunner
                 Value = priest.Abilities[key].Definition.Effects.Single().TickIntervalSeconds
             });
         }
-        if (request.UseInnerFocus) add(-2, "inner-focus");
+        if (request.UseInnerFocus && !request.UseRaidRotation) add(-2, "inner-focus");
         if (request.UsePowerInfusion) add(-1, "power-infusion");
         if (request.UseVampiricEmbrace)
             add(0, "vampiric-embrace", missing("vampiric-embrace"));
@@ -289,7 +308,9 @@ public sealed class ShadowPriestSimRunner
                 ComparisonOperator = RotationComparisonOperators.LessThanOrEqual, Value = 20m
             });
         if (request.UseMindBlast && !request.UseShadowWordDeathOnCooldown) add(4, "mind-blast");
-        if (request.UseMindFlay) add(5, "mind-flay");
+        if (request.UseRaidRotation && request.UseInnerFocus && request.UseMindFlay && priest.Abilities.ContainsKey("mind-flay"))
+            add(5, "inner-focus");
+        if (request.UseMindFlay) add(request.UseRaidRotation ? 6 : 5, "mind-flay");
         return rotation;
     }
 
@@ -317,7 +338,7 @@ public sealed class ShadowPriestSimRunner
         }
     }
 
-    private sealed class PriestShadowDamageThreat : IThreatGenerationResolver
+    private sealed class PriestShadowDamageThreat(int silentResolve) : IThreatGenerationResolver
     {
         public IReadOnlyList<ThreatGenerationContribution> Resolve(
             SimulationContext context, CombatEvent e)
@@ -326,12 +347,11 @@ public sealed class ShadowPriestSimRunner
                 e.TargetActorKey is null || e.Amount is not > 0m ||
                 context.GetActor(e.TargetActorKey) is not { TeamKey: "enemy" })
                 return [];
-            // Current Forever removed Shadow Affinity, so use ordinary
-            // damage-based threat. SW:D self-backlash is not enemy threat.
+            // Silent Resolve (14523) affects Holy and Shadow threat. Exclude backlash.
             return [new ThreatGenerationContribution {
                 ThreatOwnerActorKey = e.TargetActorKey,
                 ThreatSourceActorKey = "priest",
-                Amount = e.Amount.Value
+                Amount = silentResolve == 0 ? e.Amount.Value : e.Amount.Value * (1m - .1m * silentResolve)
             }];
         }
     }
@@ -353,6 +373,9 @@ public sealed class ShadowPriestSimRunner
             if (!effect.CanCrit) return new CombatRollResult {
                 Landed=true, ResultKey=CombatResultTypes.Hit, AmountMultiplier=power };
             var bonus = effect.BonusCriticalChancePercent;
+            if (deliveryType == CombatEffectDeliveryType.ChannelTick && ability.Key == "mind-flay" &&
+                major.FocusMindFlayChannel && major.IsInnerFocusEmpowering(ability))
+                bonus += 25m;
             if (deliveryType == CombatEffectDeliveryType.Direct &&
                 ability.Key == "mind-blast" &&
                 major.IsInnerFocusEmpowering(ability) &&

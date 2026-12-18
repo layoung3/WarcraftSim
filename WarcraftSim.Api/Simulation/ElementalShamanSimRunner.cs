@@ -55,12 +55,15 @@ public sealed class ElementalShamanSimRunner
             Math.Max(0m,actor.Stats.Get("mp5")),
             // Historical source uses exact ranks, not linear thirds of 50%.
             request.Talents.Rank("mindfulness") switch {1=>.17m,2=>.33m,3=>.5m,_=>0m});
+        var raidTotems = request.UseRaidRotation
+            ? new ElementalRaidTotems(actor, aura, executor, regen, request.Talents, sp + actor.Stats.Get("fire-spell-power"))
+            : null;
         // Lightning Overload triggered copies cause damage but no threat.
         // Natural Grace reduces the threat of Shaman spells by 5% per rank.
         var threat=new ThreatManager(new SoloDamageThreatResolver("shaman",
             ev => 1m-.05m*request.Talents.Rank("natural-grace"),
             ev => ev.AbilityKey is not
-                ("lightning-overload-bolt" or "lightning-overload-bolt-rank7" or "lightning-overload-chain")));
+                ("lightning-overload-bolt" or "lightning-overload-bolt-rank7" or "lightning-overload-bolt-rank8" or "lightning-overload-chain")));
         var engine=new SimulationEngine([
             new SoloDpsAddLifecycleProcessor(new() { Enabled = request.AddWindows.Count > 0, AddWindows = request.AddWindows }, "shaman"),
             revelation,executor,aura,raidDebuffs,totemSlots,fireTotem,shield,
@@ -69,7 +72,7 @@ public sealed class ElementalShamanSimRunner
                     defender.Key==actor.Key && ev.SchoolKey=="physical" &&
                     defender.ActiveAuras.Any(a=>a.Definition.Key=="shaman-stoneskin-totem" &&
                         a.IsActiveAt(context.CurrentTimeSeconds)) ? Math.Max(0m,raw-30m):raw),
-            regen,state,devastation,items,..(potion is null ? Array.Empty<ICombatEventProcessor>() : [potion]),threat,priority]);
+            regen,..(raidTotems is null ? Array.Empty<ICombatEventProcessor>() : [raidTotems]),state,devastation,items,..(potion is null ? Array.Empty<ICombatEventProcessor>() : [potion]),threat,priority]);
         regen.Initialize(ctx);
         var run=engine.Run(ctx,started=> {
             if(request.IncomingBossHitDamage>0m)
@@ -110,6 +113,7 @@ public sealed class ElementalShamanSimRunner
             ModelingNotes=[
                 ..ForeverCasterSoloSupport.BaselineModelingNotes(baseline,"shaman"),
                 ..preparationNotes,
+                request.UseRaidRotation ? "WoWSims Elemental raid rotation with trainer ranks, single-target Mastery and mana-aware Lightning Bolt VIII." :
                 "Build 71427 defaults use Chain Lightning R4 523.2/495 and Flame Shock R6 292+320/12 sec for 410 mana. Lightning Bolt R10 uses 361.4 at level 60. Lava Burst remains provisional.",
                 "Elemental Focus clearcasting, Tidal Focus hit, Mindfulness five-second-rule regen, Thundering Strikes crit, Lightning Mastery timing (legacy key elemental-mastery) and Searing Totem now modeled.",
                 "Historical-provisional Trial by Fire adds 10% Fire Nova damage and reduces its cooldown by 2 seconds per rank, separately from Call of Flame. Nova still requires an owned active Fire totem; Magma Totem lasts 10 seconds longer per rank. Mindfulness retains exactly 0/17/33/50% of Spirit regeneration within the existing continuous five-second-rule model; MP5 is independent. These source-backed values are not current-client certification.",
@@ -136,6 +140,7 @@ public sealed class ElementalShamanSimRunner
         RotationPause.Validate(request.RotationPauses, request.DurationSeconds);
         BossDamageWindow.Validate(request.DamageWindows, request.DurationSeconds);
         request.Talents.Validate();request.CombatItems.Validate("shaman");
+        if (request.UseRaidRotation) ElementalRaidBuild.Validate(request.Talents);
         if(request.MajorManaPotionCharges is <0 or >20 ||
             request.MajorManaPotionBelowManaPercent is <0m or >100m)
             throw new ArgumentException("Invalid Mana Potion charges or threshold.");
@@ -189,7 +194,7 @@ public sealed class ElementalShamanSimRunner
             (item.ItemId is null && item.SlotKey == "relic" && item.Name == "Totem of the Storm"));
         var natureBonus = actor.Stats.Get("nature-power") + actor.Stats.Get("nature-spell-power");
         var fireBonus = actor.Stats.Get("fire-spell-power");
-        var spells = ForeverElementalShamanSpellbook.Create(request.Talents,t,sp,stormRelic,natureBonus,fireBonus);
+        var spells = ForeverElementalShamanSpellbook.Create(request.Talents,t,sp,stormRelic,natureBonus,fireBonus,request.UseRaidRotation);
         foreach (var ability in spells)
             actor.AddAbility(ability);
         // A single periodic aura drives pulses. Resolve the nearby targets on each
@@ -281,7 +286,7 @@ public sealed class ElementalShamanSimRunner
     private sealed class ElementalState(ElementalShamanSimRequest request,
         SimulationActorState actor, AbilityExecutor executor, RotationProfile rotation) : ICombatEventProcessor
     {
-        private readonly RotationEntry? _singleChain=!request.HasCleaveTargets && request.RotationPolicy=="adaptive"
+        private readonly RotationEntry? _singleChain=!request.UseRaidRotation && !request.HasCleaveTargets && request.RotationPolicy=="adaptive"
             && request.CustomPriority.Count==0 ? rotation.Entries.Find(e=>e.AbilityKey=="chain-lightning") : null;
         private readonly Dictionary<string,decimal> _baseCosts=actor.Abilities
             .Where(p=>p.Value.Definition.ResourceCosts.Count>0)
@@ -351,18 +356,8 @@ public sealed class ElementalShamanSimRunner
             // EV-0137: Focus rolls once at launch, even on a miss. An
             // overload may grant a charge but cannot consume one.
             if (ev.Type == CombatEventType.AbilityCastCompleted && ev.AbilityKey is { } keyUsed &&
-                (ConsumesFocus(keyUsed) || keyUsed is "lightning-overload-bolt" or "lightning-overload-bolt-rank7" or "lightning-overload-chain") &&
-                request.Talents.Rank("elemental-focus") > 0 && !_clearcast)
-            {
-                FocusRolls++;
-                if (ctx.Random.NextDouble() < .10)
-                {
-                    _clearcast=true;
-                    _focusExpires=ctx.CurrentTimeSeconds+15m;
-                    ClearcastingProcs++;
-                    DiscountCosts();
-                }
-            }
+                (ConsumesFocus(keyUsed) || keyUsed.StartsWith("lightning-overload-", StringComparison.Ordinal)))
+                RollFocus(ctx);
             if (ev.Type == CombatEventType.Damage && ev.AbilityKey == "magma-totem" &&
                 ev.IsPeriodic && ev.TargetActorKey == "target" && ctx.GetActor("target") is { } boss)
             {
@@ -383,7 +378,7 @@ public sealed class ElementalShamanSimRunner
             if (ev.Type!=CombatEventType.Damage || ev.ResultKey is not ("hit" or "critical") ||
                 ev.IsPeriodic || ev.IsChannelTick || ev.TargetActorKey is null) return;
             if (!request.UseLightningOverload || request.Talents.Rank("lightning-overload")==0 ||
-                ev.AbilityKey is not ("lightning-bolt" or "lightning-bolt-rank7" or "chain-lightning")) return;
+                ev.AbilityKey is not ("lightning-bolt" or "lightning-bolt-rank7" or "lightning-bolt-rank8" or "chain-lightning")) return;
             var chance=request.Talents.Rank("lightning-overload") switch
             {
                 1=>request.Tuning.LightningOverloadChancePercentRank1,
@@ -396,12 +391,34 @@ public sealed class ElementalShamanSimRunner
             {
                 "lightning-bolt"=>"lightning-overload-bolt",
                 "lightning-bolt-rank7"=>"lightning-overload-bolt-rank7",
+                "lightning-bolt-rank8"=>"lightning-overload-bolt-rank8",
                 _=>"lightning-overload-chain"
             };
-            if (executor.TryStartAbility(ctx,"shaman",ev.TargetActorKey,key).Success) LightningOverloadProcs++;
+            // A triggered copy does not compete with the next hardcast or the
+            // player's input lock. Preserve the engine's target selection for chains.
+            if (request.UseRaidRotation && (key != "lightning-overload-chain" || !request.HasCleaveTargets) &&
+                ctx.GetActor(ev.TargetActorKey) is { IsAlive: true } victim)
+            {
+                var copy = actor.Abilities[key].Definition;
+                executor.ExecuteBackgroundDirectDamage(ctx, actor, victim, key, copy.Name, copy.Effects[0]);
+                LightningOverloadProcs++;
+                RollFocus(ctx);
+            }
+            else if (executor.TryStartAbility(ctx,"shaman",ev.TargetActorKey,key).Success) LightningOverloadProcs++;
+        }
+
+        private void RollFocus(SimulationContext ctx)
+        {
+            if (request.Talents.Rank("elemental-focus") == 0 || _clearcast) return;
+            FocusRolls++;
+            if (ctx.Random.NextDouble() >= .10) return;
+            _clearcast = true;
+            _focusExpires = ctx.CurrentTimeSeconds + 15m;
+            ClearcastingProcs++;
+            DiscountCosts();
         }
         private static bool ConsumesFocus(string key) => key is "lightning-bolt" or
-            "lightning-bolt-rank7" or "chain-lightning" or "lava-burst" or "flame-shock" or
+            "lightning-bolt-rank7" or "lightning-bolt-rank8" or "chain-lightning" or "lava-burst" or "flame-shock" or
             "earth-shock" or "fire-nova";
 
         private void DiscountCosts()
@@ -421,7 +438,7 @@ public sealed class ElementalShamanSimRunner
         {
             if (_mastery==enabled) return;
             _mastery=enabled;
-            foreach (var key in new[]{"lightning-bolt","lightning-bolt-rank7","lava-burst"})
+            foreach (var key in new[]{"lightning-bolt","lightning-bolt-rank7","lightning-bolt-rank8","lava-burst"})
                 if (actor.Abilities.TryGetValue(key,out var a))
                     a.Definition.CastTimeSeconds+=enabled?-.5m:.5m;
             if (actor.Abilities.TryGetValue("chain-lightning",out var chain))

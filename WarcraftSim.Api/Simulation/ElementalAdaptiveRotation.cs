@@ -48,6 +48,7 @@ public static class ElementalAdaptiveRotation
                 if (!keys.Contains(key,StringComparer.OrdinalIgnoreCase)) keys.Add(key);
             }
         }
+        else if (request.UseRaidRotation) ElementalRaidBuild.Priorities(request, keys);
         else
         {
             if (request.UseStoneskinTotem) keys.Add("stoneskin-totem");
@@ -78,6 +79,8 @@ public static class ElementalAdaptiveRotation
         foreach (var key in keys)
         {
             var entry=new RotationEntry {Priority=order++,AbilityKey=key};
+            if (request.UseRaidRotation && request.CustomPriority.Count == 0)
+                ElementalRaidBuild.Conditions(entry, !request.HasCleaveTargets && keys.Contains("flame-shock"));
             if (key is "call-of-elements" or "call-of-ancestors" or "call-of-spirits")
                 entry.Conditions.Add(new RotationConditionDefinition
                 {ConditionType=RotationConditionTypes.SourceAuraMissing,

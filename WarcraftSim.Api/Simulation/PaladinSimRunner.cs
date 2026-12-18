@@ -96,6 +96,11 @@ public sealed class PaladinSimRunner
             r.SecondarySeal is not null&&(r.Seal=="none"||r.SecondarySeal==r.Seal))
             throw new ArgumentException("Choose supported, distinct Paladin seals and a supported aura.");
         r.Talents.Validate(r.Character.Level);
+        if (r.AdditionalManaPerFiveSeconds < 0 || r.ExecuteProportion is < 0 or > 1)
+            throw new ArgumentException("Additional MP5 must be nonnegative and execute proportion between zero and one.");
+        if (r.UseRaidRotation && (r.Seal != "command" || r.SecondarySeal != "righteousness" ||
+            r.Talents.Rank("unsealed-wrath") == 0))
+            throw new ArgumentException("The Retribution raid rotation requires Unsealed Wrath, Command and secondary Righteousness.");
         if((r.Seal=="command"||r.SecondarySeal=="command")&&r.Talents.Rank("seal-of-command")==0)
             throw new ArgumentException("Seal of Command requires its allocated talent; the saved allocation remains editable.");
         if(r.SealOfJusticeProcChancePercent is <0m or >100m)throw new ArgumentException("Explicit Seal of Justice chance must be 0–100%.");
@@ -125,6 +130,7 @@ public sealed class PaladinSimRunner
         var calculator=ForeverCharacterSimulationRuntimeCalculatorFactory.CreateStandard(_=>r.MaximumHealth,
             additionalStatContributors:[new TalentPrimaryStats(r.Talents)]);
         var stats=calculator.Calculate(r.Character).EffectiveStats;
+        if (r.AdditionalManaPerFiveSeconds > 0) stats.Add("mp5", r.AdditionalManaPerFiveSeconds);
         stats.Set("attack-power",Math.Max(0m,stats.Get("attack-power")+stats.Get("melee-attack-power")));
         stats.Set("spell-power",Math.Max(0m,stats.Get("spell-power")+.12m*r.Talents.Rank("champion-of-the-light")*stats.Get("intellect")));
         stats.Set("healing-power",Math.Max(0m,stats.Get("healing-power")+stats.Get("spell-power")-
@@ -292,6 +298,9 @@ public sealed class PaladinSimRunner
             r.SecondarySeal is null?"":"seal-of-"+r.SecondarySeal,
             "judgement","swift-judgement","hammer-of-wrath","holy-strike","holy-shock","holy-wrath","consecration","exorcism"
         }:new List<string>(r.CustomPriority!);
+        if (automatic && r.UseRaidRotation)
+            keys = ["judgement", "hammer-of-wrath", "holy-strike", "seal-of-command",
+                    "seal-of-righteousness", "consecration", "exorcism"];
         if(!automatic&&(keys.Count is <1 or >64||keys.Count!=keys.Distinct(StringComparer.Ordinal).Count()))
             throw new ArgumentException("Custom Paladin priority requires 1–64 distinct action keys.");
         var rotation=new RotationProfile {Name="Paladin rank/equipment/condition priority",ClassKey="paladin",RulesetKey="wow-forever",SimulationType=SimulationType.Dps};
@@ -327,6 +336,9 @@ public sealed class PaladinSimRunner
             if(key=="holy-strike")cond(RotationConditionTypes.SourceStatValue,"paladin-target-distance",5m);
             if(key=="consecration")cond(RotationConditionTypes.SourceStatValue,"paladin-target-distance",8m);
             if(key is "exorcism" or "hammer-of-wrath")cond(RotationConditionTypes.SourceStatValue,"paladin-target-distance",30m);
+            if (key == "hammer-of-wrath" && r.ExecuteProportion > 0)
+                cond(RotationConditionTypes.CurrentTimeSeconds, value: r.DurationSeconds * (1 - r.ExecuteProportion),
+                    op: RotationComparisonOperators.GreaterThanOrEqual);
             if(key=="holy-shock")cond(RotationConditionTypes.SourceStatValue,"paladin-target-distance",ForeverPaladinSourceData.HolyShockDamageRangeYards);
             if(key=="holy-wrath")cond(RotationConditionTypes.SourceStatValue,"paladin-target-distance",ForeverPaladinSourceData.HolyWrathRadiusYards);
             if(key=="hammer-of-justice")cond(RotationConditionTypes.SourceStatValue,"paladin-target-distance",10m);

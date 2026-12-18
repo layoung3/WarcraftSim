@@ -28,11 +28,13 @@ public sealed class ForeverDruidFormState
     private decimal _lastTransitionAtSeconds;
     private static readonly ForeverDruidFormShiftResult Failed = new(false,
         Array.Empty<ForeverDruidResourceChange>());
-    public ForeverDruidFormState(int furorRank = 0, decimal shiftManaCost = 250m)
+    private readonly decimal _shiftLockout;
+    public ForeverDruidFormState(int furorRank = 0, decimal shiftManaCost = 250m, decimal shiftLockout = 6m)
     {
-        if (furorRank is < 0 or > 5 || shiftManaCost < 0m)
+        if (furorRank is < 0 or > 5 || shiftManaCost < 0m || shiftLockout < 0m)
             throw new ArgumentException("Invalid Druid form configuration.");
         FurorRank = furorRank;
+        _shiftLockout = shiftLockout;
         ShiftManaCost = shiftManaCost;
     }
     public static string AuraKey(ForeverDruidForm form) => form switch
@@ -143,7 +145,7 @@ public sealed class ForeverDruidFormState
                 ? 10m : 0m;
         Form = next;
         _lastTransitionAtSeconds = now;
-        NextShiftAvailableAtSeconds = now + 6m;
+        NextShiftAvailableAtSeconds = now + _shiftLockout;
         Shifts++;
     }
 }

@@ -9,7 +9,8 @@ namespace WarcraftSim.Api.Controllers;
 public sealed class ElementalShamanSimController : ControllerBase
 {
     [HttpGet("defaults")]
-    public ActionResult<ElementalShamanSimRequest> Defaults() => Ok(new ElementalShamanSimRequest());
+    public ActionResult<ElementalShamanSimRequest> Defaults([FromQuery] bool raid = false) =>
+        Ok(raid ? ElementalRaidBuild.Create() : new ElementalShamanSimRequest());
 
     [HttpPost("run")]
     public async Task<ActionResult<ElementalShamanSimResponse>> Run([FromBody] ElementalShamanSimRequest request,

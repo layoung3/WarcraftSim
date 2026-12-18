@@ -53,8 +53,8 @@ public sealed class Cp167BqMageIgniteMultipleTargets
         });
         var ticks=run.Timeline.Where(e=>e.Type==CombatEventType.Damage &&
             e.AbilityKey=="mage-ignite" && e.IsPeriodic).ToArray();
-        Assert.Equal(2,ticks.Count(x=>x.TargetActorKey=="target"));
-        Assert.Equal(2,ticks.Count(x=>x.TargetActorKey=="target-1"));
+        Assert.Equal(new[] { 2.3m, 4.3m }, ticks.Where(x => x.TargetActorKey == "target").Select(x => x.TimeSeconds));
+        Assert.Equal(new[] { 2.2m, 4.2m }, ticks.Where(x => x.TargetActorKey == "target-1").Select(x => x.TimeSeconds));
         Assert.Equal(160m,ticks.Where(x=>x.TargetActorKey=="target").Sum(x=>x.Amount??0m));
         Assert.Equal(80m,ticks.Where(x=>x.TargetActorKey=="target-1").Sum(x=>x.Amount??0m));
         Assert.Equal(240m,run.Summary.ActorSummaries["mage"].DamageDoneByAbility["mage-ignite"]);

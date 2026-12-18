@@ -45,6 +45,10 @@ public sealed class BalanceDruidSimRequest
     public int HurricaneSecondaryTargetLimit {get;set;}=8;
     public decimal IncomingBossHitDamage {get;set;}=0m;
     public decimal BossSwingIntervalSeconds {get;set;}=3m;
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool UseRaidRotation { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public decimal ProjectileDistanceYards { get; set; }
     public bool UseEclipse {get;set;}=true;
     public bool StarfireOnlyWithEclipse {get;set;}=true;
     // Compare true/false with the same seed. Preserve Wrath Mana across long encounters.

@@ -12,6 +12,8 @@ public sealed class EnhancementShamanSimRequest
     // Omitted defaults preserve the existing typed/strict compatibility payload.
     [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)]
     public bool UseClassWideTalents { get; set; }
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)]
+    public bool UseRaidRotation { get; set; }
     [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]
     public string? ClassWideRotationPolicy { get; set; }
     [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]

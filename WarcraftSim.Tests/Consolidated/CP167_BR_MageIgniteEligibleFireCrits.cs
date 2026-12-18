@@ -34,13 +34,19 @@ public sealed class Cp167BrMageIgniteEligibleFireCrits
     [Fact]
     public void ScorchDirectFireCritActuallyTriggersIgniteDamage()
     {
-        var run=new MageSimRunner().Run(Setup("scorch",0));
+        var request = Setup("scorch", 0);
+        // At 100% crit a 1.5 s Scorch chain refreshes Ignite before its
+        // first tick. Leave a gap between casts to observe the payout.
+        request.InputLatencyMs = 750m;
+        var run = new MageSimRunner().Run(request);
         var scorch=run.Run.Timeline.Where(e=>e.Type==CombatEventType.Damage &&
             e.AbilityKey=="scorch" && e.IsCritical && e.Amount is >0m).ToArray();
         Assert.NotEmpty(scorch);
         var ignite=run.Run.Timeline.Where(e=>e.Type==CombatEventType.Damage &&
             e.AbilityKey=="mage-ignite" && e.IsPeriodic && e.Amount is >0m).ToArray();
         Assert.NotEmpty(ignite);
+        Assert.Equal(scorch[0].TimeSeconds + 2m, ignite[0].TimeSeconds);
+        Assert.Equal(scorch[0].Amount!.Value * .2m, ignite[0].Amount!.Value, 6);
         Assert.All(ignite,e=>Assert.Equal("target",e.TargetActorKey));
         Assert.InRange(Math.Abs(run.DamageDone-run.DamageByAbility.Values.Sum()),
             0m,.000001m);

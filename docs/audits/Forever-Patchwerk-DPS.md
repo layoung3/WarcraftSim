@@ -1,20 +1,30 @@
 # Patchwerk comparisons by DPS specialization
 
-Each profile pairs WarcraftSim with WoWSims Forever v1.0.80 for 500 fights per engine, with one stationary level 63 target, 180 seconds and no added input delay. The gap is WarcraftSim relative to WoWSims. Match settings **within** each pair. Weapons, armor, stats, talent depth and priorities vary between profiles, so the DPS numbers cannot rank classes. The linked audits cover individual attacks, resource use, rotation choices and remaining gaps. [Elemental and Balance](Forever-Patchwerk.md) were measured in the preceding pass.
+Each profile pairs WarcraftSim with WoWSims Forever v1.0.80 for 500 fights per engine, with one stationary level 63 target, 180 seconds and no added input delay. The gap is WarcraftSim relative to WoWSims. Match settings **within** each pair. Weapons, armor, stats, talent depth and priorities vary between profiles, so the DPS numbers cannot rank classes. The linked audits cover individual attacks, resource use, rotation choices and remaining gaps.
 
 | Audit | Profiles | Range of mixed priority DPS gaps |
 | --- | --- | ---: |
 | [Warrior](Forever-Patchwerk-Warrior.md) | Arms, two-hand and dual-wield Fury, full builds with and without support | −0.67% to +0.97% |
 | [Rogue](Forever-Patchwerk-Rogue.md) | Assassination, Combat and Subtlety, full builds with and without support and a Combat sword check | −0.20% to +0.27% |
 | [Hunter](Forever-Patchwerk-Hunter.md) | Beast Mastery, Marksmanship, ranged Survival, full builds with and without support and Multi-Shot checks | −0.25% to +0.23% |
-| [Feral and Enhancement](Forever-Patchwerk-FeralEnhancement.md) | Cat, Enhancement | −0.13% to +0.51% |
-| [Mage](Forever-Patchwerk-Mage.md) | Arcane, Fire, Frost | −1.56% to +0.85% |
-| [Warlock](Forever-Patchwerk-Warlock.md) | Affliction, Demonology, Destruction | −0.71% to +0.53% |
-| Shadow and Retribution | See below | −1.03% to +0.09% |
+| [Feral](Forever-Patchwerk-FeralRaid.md) | Cat 8/33/10 | −0.21% to −0.08% |
+| [Balance](Forever-Patchwerk-BalRaid.md) | Wrath and Eclipse Starfire 33/0/18 | −0.36% to −0.34% |
+| [Enhancement](Forever-Patchwerk-EnhRaid.md) | Two-handed Windfury 17/33/1 | −0.41% to +0.18% |
+| [Elemental](Forever-Patchwerk-EleRaid.md) | Lightning Bolt and totems 31/4/16 | +0.37% to +0.73% |
+| [Shadow](Forever-Patchwerk-ShadowRaid.md) | 14/3/34, aligned fight cutoff | −0.41% to −0.35% |
+| [Retribution](Forever-Patchwerk-RetRaid.md) | Unsealed Wrath 12/8/31 | −0.66% to +0.50% |
+| [Mage](Forever-Patchwerk-CasterRaid.md) | Arcane, Fire and Frost with cooldowns and Evocation | −1.62% to +0.96% |
+| [Warlock](Forever-Patchwerk-CasterRaid.md) | Affliction, Demonology and Destruction with Life Tap, sacrifices where talented and shard spenders | +0.08% to +1.49% |
 
-The controls isolate common actions. Some use partial talent allocations, fixed combat probabilities or reduced priorities. The Warrior follow-up uses full 51-point builds with stance changes, Heroic Strike queues and Execute. Damage agreement alone cannot prove the same cast order, proc use or performance in raids.
+## Interpreting the raid builds
 
-## Shadow and Retribution
+Each linked raid profile uses all 51 talent points. The comparisons isolate single-target rotations at controlled stat budgets. Supported runs use the specific mana, attack power, spell power, crit or armor changes listed in each report. They do not measure real raid buffs, trinkets, consumables, movement or add waves. The [Shadow report](Forever-Patchwerk-ShadowRaid.md) includes the original WoWSims cutoff as well. Including events exactly at 180 seconds gives gaps of −1.17% and −1.06%.
+
+The reproduction scripts live in [tools/patchwerk](../../tools/patchwerk/). Run them against the specialty endpoints with the server and WoWSims Forever CLI paths given in each report. Use `--iterations 10` for a quick check. Class Build includes raid preset buttons for Enhancement and Retribution. The Druid, Elemental and Shadow reports describe their direct API presets separately from the older Solo DPS forms.
+
+Earlier controls are available for [Feral and Enhancement](Forever-Patchwerk-FeralEnhancement.md), [Elemental and Balance](Forever-Patchwerk.md), [Mage](Forever-Patchwerk-Mage.md) and [Warlock](Forever-Patchwerk-Warlock.md).
+
+## Earlier Shadow and Retribution controls
 
 Run `python3 tools/patchwerk/holy_shadow.py http://localhost:5419 /path/to/wowsimcli` from the repository root with the API listening at the supplied URL. The [profiles](../../tools/patchwerk/) start at seed 41001. They omit consumables, external mana support, movement and incoming boss damage. Spending is gross mana per fight before regeneration and refunds.
 

@@ -275,6 +275,8 @@ public static class ForeverWarlockDpsSpellbook
             Math.Max(1m, 6m - .4m * talents.Rank("bane")),
             hit("soul-fire-impact", "fire", tuning.SoulFireDamage + spellPower * 1.0m));
         soulFire.CooldownSeconds = 60m * (1m - .45m * talents.Rank("decimation"));
+        // The recharge starts when the cast completes, including a Decimation cast.
+        soulFire.CooldownOnCastCompletion = true;
         soulFire.ResourceCosts.Add(new AbilityResourceCost {
             ResourceKey = "soul-shard", Amount = 1m
         });

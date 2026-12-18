@@ -38,13 +38,18 @@ def parse(cli, path):
     return json.loads(subprocess.check_output([cli, "siml", "parse", "-json", path]))
 
 
-def reference(cli, config, iterations=500):
+def reference(cli, config, iterations=500, *, end_exclusive=False):
     """Accept parsed SIML or its path. Return the complete CLI response."""
     if not isinstance(config, dict):
         config = parse(cli, config)
     encounter = config["encounter"]
     if encounter["duration"] != DURATION or len(encounter["targets"]) != 1:
         raise ValueError("Expected one target for 180 seconds")
+    # WarcraftSim runs [0, duration). WoWSims accepts casts on the exact
+    # boundary. A one-microsecond cutoff excludes them without changing the
+    # caller's SIML configuration or any existing comparison by default.
+    if end_exclusive:
+        encounter = dict(encounter, duration=encounter["duration"] - 1e-6)
     raid = dict(parties=[dict(players=[config["player"]])], debuffs=config.get("debuffs", {}))
     payload = dict(raid=raid, encounter=encounter,
                    simOptions=dict(iterations=iterations, randomSeed=SEED, debugFirstIteration=True))
@@ -55,3 +60,17 @@ def reference(cli, config, iterations=500):
     if result["error"] or result["iterationsDone"] != iterations:
         raise RuntimeError(result["error"] or "Incomplete reference run")
     return result
+
+
+def validate_raid_talents(base, class_key, spec, trees, code):
+    """Check the SIML ranks against the same itemized validator as Solo DPS."""
+    ranks = {}
+    for tree, digits in zip(trees, code.split("-"), strict=True):
+        keys = tree.split()
+        if len(digits) > len(keys):
+            raise ValueError(f"Unexpected talent position in {code}")
+        ranks.update({k: int(v) for k, v in zip(keys, digits) if v != "0"})
+    result = api(base, f"api/forever/talents/{class_key}/{spec}/validate-itemized", {"ranks": ranks})
+    if not result["valid"] or result["pointsSpent"] != 51 or result["remaining"]:
+        raise ValueError(f"Incomplete {spec} raid build")
+    return ranks

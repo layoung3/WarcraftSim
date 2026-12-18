@@ -753,10 +753,12 @@ public sealed class PriorityRotationExecutor :
                 continue;
             }
 
-            var nextAbilityReadyTime =
-                abilityState.GetNextReadyTime(
-                    context.CurrentTimeSeconds
-                );
+            // A grouped ability can be personally ready while another ability
+            // keeps it locked. Wake when both cooldowns permit the cast.
+            var nextAbilityReadyTime = Math.Max(
+                abilityState.GetNextReadyTime(context.CurrentTimeSeconds),
+                actor.GetSharedCooldownReadyAt(abilityState.Definition.SharedCooldownGroupKey,
+                    context.CurrentTimeSeconds));
 
             if (
                 nextAbilityReadyTime >
