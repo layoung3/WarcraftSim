@@ -65,6 +65,8 @@ public sealed class MageSimRequest
     public bool UseIgnite { get; set; } = true;
     public bool UseHeatingUp { get; set; } = true;
     // Optional adaptive hybrid priorities. Explicit rotations retain their own order.
+    public List<MageManaReturn> RaidManaReturns { get; set; } = [];
+    public bool UseRankOneFireball { get; set; }
     public bool FavorArcaneBlast { get; set; }
     public bool FavorWintersChill { get; set; }
     public bool UseMissileBarrage { get; set; } = true;
@@ -88,6 +90,8 @@ public sealed class MageSimRequest
     public bool PlanWaveMana { get; set; } = true;
     public List<decimal> InnervateAtSeconds { get; set; } = [];
     public int EvocationTicks { get; set; } = 4;
+    public decimal BerserkingAtSeconds { get; set; }
+    public decimal ArcanePowerEarliestSeconds { get; set; }
     public decimal? ReadLeylineAtSeconds { get; set; }
     public List<decimal> BlinkAtSeconds { get; set; } = [];
     // The default reserves the robe for automatic use, false disables it for a replay.

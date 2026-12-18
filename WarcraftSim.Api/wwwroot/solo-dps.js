@@ -1634,6 +1634,7 @@ async function replayLastResult(){
 }
 // [request field, label, optional required talent, optional starting spec]
 const magePriorityOptions=[
+ ['useRankOneFireball','Use Rank 1 Fireball (30 mana) for Fireball casts and as adaptive Arcane/Fire filler','arcane-blast','arcane'],
  ['favorArcaneBlast','Build Blast charges before hard-casting Wrath (adaptive Arcane/Fire)','arcane-blast','arcane'],
  ['favorWintersChill','Prioritize Ice Lance and Cone at 4+ stacks over Missiles (adaptive close range)',"winters-chill",'frost'],
  ['useArcaneExplosion','Arcane Explosion during adds'],
@@ -1656,7 +1657,7 @@ function validateInnervateTimes(times=[],duration){
  return times;
 }
 function mageUtilityPlan(settings={},duration){
- const {evocationTicks=4,readLeylineAtSeconds=null,blinkAtSeconds=[],useArchmageRobe=true,archmageRobeEarliestSeconds=0,
+ const {evocationTicks=4,berserkingAtSeconds=0,arcanePowerEarliestSeconds=0,readLeylineAtSeconds=null,blinkAtSeconds=[],useArchmageRobe=true,archmageRobeEarliestSeconds=0,
    trinket1EarliestSeconds=0,trinket2EarliestSeconds=0}=settings;
  if(!Number.isInteger(evocationTicks)||evocationTicks<1||evocationTicks>4)throw Error('Choose 1–4 Evocation ticks.');
  if(!Array.isArray(blinkAtSeconds)||blinkAtSeconds.length>100||
@@ -1668,7 +1669,9 @@ function mageUtilityPlan(settings={},duration){
   throw Error('Choose nonnegative trinket timings.');
  if(readLeylineAtSeconds!==null&&(!Number.isFinite(readLeylineAtSeconds)||readLeylineAtSeconds<0||readLeylineAtSeconds>=duration))
   throw Error('Schedule Read Leyline within the fight.');
- return {evocationTicks,readLeylineAtSeconds,blinkAtSeconds:[...blinkAtSeconds],useArchmageRobe,archmageRobeEarliestSeconds,
+ if([berserkingAtSeconds,arcanePowerEarliestSeconds].some(t=>!Number.isFinite(t)||t<0))
+  throw Error('Choose nonnegative cooldown timings.');
+ return {evocationTicks,berserkingAtSeconds,arcanePowerEarliestSeconds,readLeylineAtSeconds,blinkAtSeconds:[...blinkAtSeconds],useArchmageRobe,archmageRobeEarliestSeconds,
    trinket1EarliestSeconds,trinket2EarliestSeconds};
 }
 function validateEvocationTime(time,duration,enabled){
@@ -1994,6 +1997,14 @@ function renderPriorityConditions(){
   leyLabel.append('Read Leyline · cast at (s)',leyline);
   leyline.addEventListener('input',()=>{request.readLeylineAtSeconds=leyline.value===''?null:leyline.valueAsNumber;buildDirty=true;});
   root.append(leyLabel);
+  for(const [key,name] of [['berserkingAtSeconds','Troll Berserking · first use (s)'],['arcanePowerEarliestSeconds','Arcane Power · earliest use (s)']]){
+   if(key==='arcanePowerEarliestSeconds'&&!request.talents?.ranks?.['arcane-power'])continue;
+   const input=document.createElement('input'),label=document.createElement('label');
+   input.type='number';input.min='0';input.step='any';input.id=key;input.value=request[key]??0;
+   input.addEventListener('input',()=>{request[key]=input.valueAsNumber;buildDirty=true;});
+   if(key==='berserkingAtSeconds'){label.id='mageBerserking';label.hidden=$('race').value!=='troll';}
+   label.append(name,input);root.append(label);
+  }
   for(const slot of [1,2]){
    const key='trinket'+slot+'EarliestSeconds',at=document.createElement('input'),label=document.createElement('label');
    at.id=key;at.type='number';at.min='0';at.step='any';at.value=request[key]??0;
@@ -3952,6 +3963,7 @@ $('cancelPreset').addEventListener('click',()=>{pendingPreset=null;$('presetDial
 $('confirmPreset').addEventListener('click',safe(async()=>{const next=pendingPreset;pendingPreset=null;$('presetDialog').close();if(!next)return;$('spec').value=next;await loadPreset();}));
 $('race').addEventListener('change',safe(async()=>{
  if($('classKey').value==='mage'&&$('mageLeyline')&&request){
+  if($('mageBerserking'))$('mageBerserking').hidden=$('race').value!=='troll';
   $('mageLeyline').hidden=$('race').value!=='high-order-skyborne';
   if($('mageLeyline').hidden){request.readLeylineAtSeconds=null;$('readLeylineAtSeconds').value='';}
  }

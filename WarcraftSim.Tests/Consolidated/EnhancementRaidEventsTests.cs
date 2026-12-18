@@ -58,4 +58,38 @@ public class EnhancementRaidEventsTests
             if (key != "flame-lash") Assert.All(hits.Zip(hits.Skip(1)), pair => Assert.True(pair.Second - pair.First >= 10m));
         }
     }
+
+    [Fact]
+    public void TimedRaidManaClipsAndDoesNotDoubleCountOrChangeTheRequest()
+    {
+        var r = EnhancementRaidBuild.Create();
+        r.DurationSeconds = 10m;
+        r.RaidEvents = new() { ManaReturns = [new(.1m, "judgement-of-wisdom", 59m),
+            new(2.1m, "mana-spring", 10000m)] };
+        var result = new EnhancementShamanSimRunner().Run(r);
+        var returns = result.Run.Timeline.Where(e => e.Type == CombatEventType.ResourceChanged &&
+            e.AbilityKey is "judgement-of-wisdom" or "mana-spring").ToArray();
+        Assert.Equal(2, returns.Length);
+        Assert.Equal(.1m, returns[0].TimeSeconds);
+        Assert.InRange(returns[0].Amount!.Value, 0m, 59m);
+        Assert.Equal(result.MaximumMana, returns[1].ResourceTotalAfter);
+        Assert.Equal(10000m, r.RaidEvents.ManaReturns[1].Amount);
+    }
+
+    [Fact]
+    public void PrepullShieldReadsLiveFuriousStormAndHonorsChargeLimit()
+    {
+        var r = EnhancementRaidBuild.Create();
+        r.RaidEvents = new() { FuriousStormAtSeconds = [5m], PrepullShieldDischargesAtSeconds = [1m, 6m, 16m] };
+        var runner = new EnhancementShamanSimRunner();
+        var result = runner.Run(r);
+        Assert.Equal(3m, result.Run.CustomMetrics["shaman-lightning-shield-triggers"]);
+        var hits = result.Run.Timeline.Where(e => e.Type == CombatEventType.Damage &&
+            e.AbilityKey == "lightning-shield").ToArray();
+        Assert.Equal(3, hits.Length);
+        Assert.Equal(65m * .267m, hits[1].Amount - hits[0].Amount);
+        Assert.Equal(hits[0].Amount, hits[2].Amount);
+        r.RaidEvents.PrepullShieldDischargesAtSeconds.Add(30m);
+        Assert.Throws<ArgumentException>(() => runner.Run(r));
+    }
 }

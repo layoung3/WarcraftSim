@@ -24,6 +24,7 @@ public sealed class ForeverRacialActiveProcessor : ICombatEventProcessor
     private readonly Dictionary<string,decimal> _active=new(StringComparer.OrdinalIgnoreCase);
     private Guid? _instance;
     private decimal _started,_uptime;
+    public decimal FirstActivationSeconds { get; init; }
     public int Activations { get; private set; }
 
     public ForeverRacialActiveProcessor(string actorKey,string? race,bool enabled,
@@ -56,6 +57,15 @@ public sealed class ForeverRacialActiveProcessor : ICombatEventProcessor
         }
         if(ev.Type==CombatEventType.SimulationStarted)
         {
+            if(FirstActivationSeconds>0m)
+            {
+                if(FirstActivationSeconds<context.Options.DurationSeconds)
+                    context.ScheduleEvent(new CombatEvent {
+                        Type=CombatEventType.EquipmentEffectActivation,TimeSeconds=FirstActivationSeconds,
+                        SourceActorKey=_actorKey,EffectKey=_effectKey,IsInternal=true
+                    });
+                return;
+            }
             Activate(context);
             return;
         }

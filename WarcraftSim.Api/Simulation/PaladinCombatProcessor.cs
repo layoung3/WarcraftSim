@@ -66,7 +66,13 @@ internal sealed class PaladinCombatProcessor : ICombatEventProcessor
         if (_r.RaidOptions is { } raid)
         {
             // Wake the swing controller on the recorded boundaries even between maintenance ticks.
-            foreach (var at in raid.SwingPauses.SelectMany(p => new[] {p.Start, p.End}).Append(raid.FirstSwingSeconds))
+            foreach (var at in raid.WisdomReturnSeconds.Where(t => t < _r.DurationSeconds))
+                c.ScheduleEvent(new() { TimeSeconds=at, Type=CombatEventType.EncounterDamagePatternOccurrence,
+                    SourceActorKey="paladin", EncounterEventKey="paladin-external-wisdom", IsInternal=true });
+            var boundaries = raid.SwingPauses.Concat(raid.JudgementPauses)
+                .SelectMany(p => new[] {p.Start, p.End}).Append(raid.FirstSwingSeconds)
+                .Concat(raid.BuffWindows.SelectMany(p => new[] {p.Start, p.End}));
+            foreach (var at in boundaries.Distinct())
                 if (at > 0 && at < _r.DurationSeconds)
                     c.ScheduleEvent(new() { TimeSeconds=at, Type=CombatEventType.EncounterDamagePatternOccurrence,
                         SourceActorKey="paladin", EncounterEventKey="paladin-swing-boundary", IsInternal=true });
@@ -81,6 +87,8 @@ internal sealed class PaladinCombatProcessor : ICombatEventProcessor
     public void Process(SimulationContext c,CombatEvent e)
     {
         _forcedTargets.Process(c,e);
+        if (e.Type == CombatEventType.EncounterDamagePatternOccurrence && e.EncounterEventKey == "paladin-external-wisdom")
+            GainMana(c, _actor, "external-judgement-of-wisdom", 59m);
         if(e.EncounterEventKey=="paladin-consecration-tick"&&e.Type==CombatEventType.EncounterDamagePatternOccurrence&&e.EncounterSequenceHitNumber==_consecrationGeneration)ConsecrationTick(c);
         if(e.EncounterEventKey=="paladin-control"&&e.Type==CombatEventType.EncounterDamagePatternOccurrence&&e.EncounterSequenceHitNumber is int index)
             ApplyControl(c,_r.UtilityScenario!.Effects[index]);
@@ -546,6 +554,18 @@ internal sealed class PaladinCombatProcessor : ICombatEventProcessor
                 StatBonus(ally,school+"-resistance","resistance-"+school,Active(c,_actor,"paladin-aura-resistance-"+school)?60m:0m);
         }
         RefreshKings(c);
+        if (_r.RaidOptions is { BuffWindows.Count: > 0 } raid)
+        {
+            decimal ap = 0, sp = 0;
+            foreach (var window in raid.BuffWindows)
+                if (c.CurrentTimeSeconds >= window.Start && c.CurrentTimeSeconds < window.End)
+                {
+                    ap += window.AttackPower;
+                    sp += window.SpellPower;
+                }
+            StatBonus(_actor, "attack-power", "raid-window-ap", ap);
+            StatBonus(_actor, "spell-power", "raid-window-sp", sp);
+        }
         var crusader=Active(c,_actor,"paladin-seal-crusader");
         StatBonus(_actor,"attack-power","crusader",crusader?ForeverPaladinSourceData.SealCrusaderAttackPowerAt60+(_r.RaidOptions?.LibramOfFervor==true?48m:0m):0m);
         if(crusader!=_crusaderHaste)
@@ -621,6 +641,9 @@ internal sealed class PaladinCombatProcessor : ICombatEventProcessor
         var wanted=CanMelee(c);
         if (_r.RaidOptions is { } raid)
         {
+            if (raid.JudgementPauses.Count > 0)
+                _actor.Stats.Set("paladin-judgement-paused", raid.JudgementPauses.Any(p =>
+                    p.Start <= c.CurrentTimeSeconds && c.CurrentTimeSeconds < p.End) ? 1m : 0m);
             var paused = raid.SwingPauses.Any(p => p.Start <= c.CurrentTimeSeconds && c.CurrentTimeSeconds < p.End);
             if (c.CurrentTimeSeconds < raid.FirstSwingSeconds || paused) wanted=false;
             if (raid.HoldMeleeActionsDuringPauses)
@@ -690,8 +713,11 @@ internal sealed class PaladinWindfuryGate(TriggeredMeleeExtraAttackProcessor inn
 {
     public void Process(SimulationContext context,CombatEvent e)
     {
-        // Seal damage may trigger weapon item procs, but never recursively generates another Windfury swing.
-        if(PaladinCombatProcessor.IsEligibleWeaponEvent(e))inner.Process(context,e);
+        // EV-0008 and EV-0155. Command's 20424 hit and Judgement of Command
+        // can roll the totem. Other judgement schools and seals cannot.
+        if (PaladinCombatProcessor.IsEligibleWeaponEvent(e) ||
+            e.AbilityKey is "judgement-command" or "seal-proc-command" or "unsealed-command")
+            inner.Process(context,e);
     }
 }
 

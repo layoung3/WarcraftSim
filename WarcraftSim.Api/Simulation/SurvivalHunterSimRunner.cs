@@ -48,6 +48,7 @@ public sealed class SurvivalHunterSimRunner
             request.PetIncomingHitEverySeconds <= 0m ||
             request.DurationSeconds > 1200m)
             throw new ArgumentException("Survival requires valid deterministic melee/ranged and companion conditions.");
+        request.RaidEvents?.Validate(request);
         // The unified itemized Hunter builder now accepts legal BM points
         // alongside Survival. Split those ranked nodes into the ALREADY
         // existing pet talent runner rather than rejecting or dropping them.
@@ -355,6 +356,8 @@ public sealed class SurvivalHunterSimRunner
         };
         if (request.UseRaidRotation)
         {
+            if (request.RaidEvents is { } plan && (plan.HeartOfWyrmthalak || plan.BlackrockSlicer))
+                processors.Add(new SurvivalWeaponProcs(plan, request, hunter, executor));
             processors.Add(HunterRaidTiming.Instance);
             processors.Add(new HunterRaidHaste(hunter, aura, autos, request.PetTalents.Rank("deadly-aspects")));
             processors.Add(new HunterRaidMark(hunter, rangedPrimary: false));
@@ -404,9 +407,11 @@ public sealed class SurvivalHunterSimRunner
                 }, hunter.Key, "hunter-ranged-engage", "scripted-ranged-stance");
                 autos.Start(started, hunter.Key, boss.Key, rangedAuto, HunterProjectileTiming.FirstAutoImpact(request.ProjectileDistanceYards));
             }
-            if (request.CombatMode == "weave" && request.WeaveStartRanged)
+            if (request.RaidEvents is { } events)
+                special.ScheduleRaid(events);
+            if (request.CombatMode == "weave" && request.WeaveStartRanged && request.RaidEvents?.MeleeWindows.Count is not > 0)
                 special.OpenRanged();
-            if (request.CombatMode == "weave")
+            if (request.CombatMode == "weave" && request.RaidEvents?.MeleeWindows.Count is not > 0)
                 started.ScheduleEvent(new CombatEvent { TimeSeconds = .5m,
                     Type = CombatEventType.RotationDecision, SourceActorKey = hunter.Key,
                     TargetActorKey = boss.Key, EffectKey = "hunter-weave-evaluate", IsInternal = true });
@@ -438,7 +443,7 @@ public sealed class SurvivalHunterSimRunner
         var traps = damage.Where(kv => kv.Key is "explosive-trap" or "immolation-trap")
             .Sum(kv => kv.Value);
         var melee = damage.Where(kv => kv.Key is "melee-auto" or "raptor-strike" or "mongoose-bite"
-            or "wing-clip" or "strider-kick" or "counterattack" or "lacerate" or
+            or "wound" or "wing-clip" or "strider-kick" or "counterattack" or "lacerate" or
             "lacerating-strikes" or "offhand-auto")
             .Sum(kv => kv.Value);
         run.CustomMetrics["survival-trap-triggers"] = special.TrapTriggers;
@@ -623,7 +628,7 @@ public sealed class SurvivalHunterSimRunner
                 return HunterCompanionComposition.Resolve(context,source,target,effect,petTuning,
                     petTalents.Rank("ferocity"),
                     refreshOwnerStats:source.Key=="hunter-pet");
-            bool melee=HunterOffTreeMeleeActions.IsMeleeAttack(ability.Key);
+            bool melee=HunterOffTreeMeleeActions.IsMeleeAttack(ability.Key) || ability.Key == "wound";
             bool meleeAbility=HunterOffTreeMeleeActions.IsMeleeAbility(ability.Key);
             decimal hit = Math.Min(100m, t.HitChancePercent + talents.Rank("surefooted") + source.Stats.Get("hit-chance-percent") +
                 HunterSurvivalEffectProcessor.TrapHitBonus(ability.Key,talents));
@@ -643,6 +648,7 @@ public sealed class SurvivalHunterSimRunner
                 crit += 5m;
             if ((decimal)context.Random.NextDouble()*100m >= crit)
                 return CombatRollResult.Hit();
+            if (ability.Key == "flame-lash") return CombatRollResult.Critical(1.5m);
             decimal bonus = meleeAbility ? .06m * talents.Rank("predators-edge") : 0m;
             // EV-0134: Predator’s Edge compounds only on Raptor Strike.
             if (ability.Key == "raptor-strike") bonus += bonus * (1m + bonus);
@@ -725,6 +731,17 @@ public sealed class SurvivalHunterSimRunner
         private bool _weaveInTransit;
         private decimal _weaveLastReturned;
         private decimal _mainHandReadyAt;
+
+        public void ScheduleRaid(SurvivalRaidEvents plan)
+        {
+            foreach (var gain in plan.WisdomReturns)
+                schedule(gain.AtSeconds, "hunter-wisdom-return", amount: gain.Amount);
+            foreach (var window in plan.MeleeWindows)
+            {
+                schedule(window.StartSeconds - request.WeaveTravelSeconds, "hunter-enter-window");
+                schedule(window.EndSeconds, "hunter-leave-window");
+            }
+        }
 
         public void StartFrenzy()
         {
@@ -868,7 +885,7 @@ public sealed class SurvivalHunterSimRunner
                 // never auto attacks, traps, or periodic ticks (Oct 16 update).
                 if (ev.IsCritical && !ev.IsPeriodic && talents.Rank("resourcefulness") > 0 &&
                     ev.AbilityKey is not ("melee-auto" or "offhand-auto" or "auto-shot" or "explosive-trap" or
-                        "immolation-trap" or "lacerating-strikes") &&
+                        "immolation-trap" or "lacerating-strikes" or "wound" or "flame-lash") &&
                     (decimal)ctx.Random.NextDouble()*100m < 50m*talents.Rank("resourcefulness")) {
                     // A refresh extends the existing window without adding a second regen stream.
                     var end = Math.Min(now + 30m, request.DurationSeconds);
@@ -884,6 +901,30 @@ public sealed class SurvivalHunterSimRunner
             }
             if (ev.Type != CombatEventType.RotationDecision || !ev.IsInternal || ev.SourceActorKey != hunter.Key)
                 return;
+            if (ev.EffectKey == "hunter-wisdom-return")
+            {
+                var mana = hunter.Resources["mana"];
+                mana.AdvanceTo(now);
+                var gain = mana.Gain(ev.Amount!.Value);
+                ctx.EmitEvent(new CombatEvent {
+                    Type = CombatEventType.ResourceChanged, TimeSeconds = now, SourceActorKey = hunter.Key,
+                    TargetActorKey = hunter.Key, AbilityKey = "judgement-of-wisdom", ResourceKey = "mana",
+                    Amount = gain, ResourceTotalAfter = mana.Current
+                });
+                return;
+            }
+            if (ev.EffectKey == "hunter-enter-window")
+            {
+                if (!hunter.IsCastReady(now)) executor.TryCancelCurrentCast(ctx, hunter.Key);
+                SwitchToMelee(now);
+                return;
+            }
+            if (ev.EffectKey == "hunter-leave-window")
+            {
+                WeaveExcursions++;
+                SwitchToRanged(now);
+                return;
+            }
             if (ev.EffectKey == "hunter-frenzy-end") {
                 hunter.Stats.Add("hunter-ranged-attack-power", -80m);
                 hunter.Stats.Add(ForeverCombatStatKeys.AttackPower, -80m);

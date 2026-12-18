@@ -1,24 +1,26 @@
 # Retribution on Chillhowl
 
-[December pre-nerf P99 kill](https://forever.warcraftlogs.com/reports/vxAF21PDykcnNL8Z#fight=10&source=16), 126.519 s. The [hybrid adapter](../../tools/real_raid/hybrids.py) reruns the same 12/8/31 build and seeds 41001–41050 as the [first check](Forever-Logs-Hybrids.md). Mean DPS improved from 730.27 to **813.80 ± 62.55** (one run standard deviation) versus 856.89 logged. The remaining gap is −5.0%.
+[Pre-nerf P99 kill](https://forever.warcraftlogs.com/reports/vxAF21PDykcnNL8Z#fight=10&source=16), 126.519 s, 12/8/31 talents. Run the [hybrid adapter](../../tools/real_raid/hybrids.py) with the [original inputs](Forever-Logs-Hybrids.md) and `--spec Retribution --iterations 50`. Seeds 41001–41050 average **877.45 ± 60.78 DPS** against 856.89 (+2.4%). The 95th simulated percentile is 974.36, with 31 runs reaching the log. Attribution remains open.
 
-| Metric | Log | Simulation |
-|---|---:|---:|
-| Main swings | 31 | 31 |
-| Judgements | 16 | 16 |
-| Consecration casts | 10 | 11 |
-| Consecration DPS | 56.75 | 62.54 |
-| Windfury swings | 14 | 8.08 |
-| Judgement of Command normal hit | 737 | 730 |
-| Seal of Command normal hit | 906 | 1,100 |
-| Flame Lash normal hit | 157 | 152 |
-| Light in the Dark normal hit | 217 | 220 |
-| Shadow Oil normal hit | 402 | 412 |
+## Windfury and timing
 
-**Champion of the Light remains a provisional interpretation.** Treating the resource record's 414.59 average spell power as the finished value yields 765.28 DPS. Retaining the five-point [Champion contribution](https://github.com/wowsims/forever/blob/7f10bcf/sim/paladin/talents_retribution.go) adds 60% of 257 Intellect (154.2 spell power). It brings Judgement of Command from 630 to 730 versus 737 logged, Hammer of Wrath from 995 to 1,084 versus 1,102, Consecration ticks from 84 to 93 versus 93 and Shadow Oil from 317 to 412 versus 402. The formula is independent of the sampled damage. The adapter uses this interpretation, but attribution still needs a second fight. Physical hits remain high at 781 versus 627, with corresponding excess on weapon-based Holy Strike and Seal of Command.
+The old gate missed Judgement of Command and Seal of Command. Windfury follows three isolated Command Judgements by 28–40 ms. [EV-0008](https://github.com/wowsims/forever/blob/7f10bcf/docs/evidence/EV-0008-windfury-totem-rolls-melee-abilities.md) and [EV-0155](https://github.com/wowsims/forever/blob/7f10bcf/docs/evidence/EV-0155-which-hits-roll-a-weapon-proc-by-class.md) support rolling the damage event once and enforcing a 100 ms lockout. Windfury rose from 8.08 to 13.2 swings against 14 logged.
 
-Observed first swing, 3.5 s cadence, two pauses and first Consecration anchor the automatic priority. The exact start of movement is inferred halfway to the next missed swing. Pre-pull Crusader is supported by its application 0.717 s after combat began and 44 refreshes. Libram 23203 adds 33 to the holy vulnerability and 48 to Seal AP. The shared Curse of the Elements is inferred from the common 1.10 multiplier on three magic effects.
+Observed first swing, precast Crusader, Libram 23203, two swing gaps, Judgement return windows and first Consecration anchor automatic priority. Three 1% haste enchants produce the observed 3.5 s cadence from a 3.6 s weapon. Holy Strength (+242 AP) and Crusader's Wrath (+65 SP) follow logged windows. The underlying hammer is still an ilvl 70 proxy for ilvl 65.
 
-Shadow Oil, Chili, Light in the Dark and Flame Lash contribute 62.63 DPS versus 65.68 observed. Proc rates, bonuses and ICDs follow [WoWSims spell data](https://github.com/wowsims/forever/blob/7f10bcf/sim/core/spelldata/spells_auto_gen.go) and [item definitions](https://github.com/wowsims/forever/blob/7f10bcf/sim/common/forever/stat_bonus_procs_auto_gen.go). Activation is explicit through Paladin raid options. Weapon damage still uses an ilvl 70 proxy for the ilvl 65 hammer.
+## Which attack power applies?
 
-Both pools start with a 5,087 cap. The adapter includes 8 MP5 from Soulforge and spreads 3,186 Wisdom mana over the kill. The final logged Judgement shows 1,884 mana before settlement, versus a simulated ending mean of 1,495. Extra Consecration costs 305.1 after discounts. Logged costs are nominal. Extra Hammer casts and fewer seals also affect the balance. One exceptional kill, uncertain spell power attribution and incomplete buff timing preclude validation.
+The default uses 2,152 AP on the first Command cast. Adding `--ret-strength` tests a Beast target with a separate reconstruction. It assumes 160 base AP, 393 Strength at two AP per point, 40 from gear, 112 Greater Might and 116 Battle Shout, then 180 from the observed slaying potion at 10.497 s. Personal buff coverage and creature type remain unverified.
+
+| Normal hit | Log | Owner AP | Strength reconstruction |
+|---|---:|---:|---:|
+| Auto | 627 | 800 | 610 |
+| Holy Strike | 850 | 976 | 833 |
+| Windfury | 673 | 867 | 677 |
+| Seal of Command | 906 | 1,125 | 915 |
+
+The alternative fits all four hits more closely but averages 762.74 DPS (−11.0%), with one run reaching the log. Do not use aggregate agreement as proof of correct damage. Both variants keep Champion's provisional contribution of 60% of 257 Intellect above 411 owner SP. Judgement of Command averages 733 vs 737, Hammer 1,084 vs 1,102, Shadow Oil 413 vs 402 and Consecration ticks 93 vs 93. The shared Curse of the Elements is inferred from a common 1.10 multiplier on magic effects.
+
+## Mana
+
+Both pools cap at 5,087. The sim replays 54 Wisdom returns of 59 mana at their timestamps, with 8 standing MP5 from Soulforge and 26.625 Spirit mana per second outside the five-second rule. The final settled snapshot shows 1,916 at 125.437 s. Mean ending mana is 1,749. Applying Benediction and Holy Conduit to nominal log costs gives 8,558 spent versus 8,692 simulated. Judgements and autos match at 16 and 31. Consecration casts average 10.98 vs 10 and Hammer 4.44 vs 4, partly offset by fewer seals and Holy Strikes. The remaining mana difference needs another rotation sample.

@@ -67,9 +67,9 @@ public sealed class MageSimRunner
             request.CombatItems.MajorManaPotionCharges=request.MajorManaPotionCharges;
             request.CombatItems.MajorManaPotionBelowManaPercent=request.MajorManaPotionBelowManaPercent;
         }
-        if (request.EvocationTicks is <1 or >4 || request.ArchmageRobeEarliestSeconds<0 ||
+        if (request.BerserkingAtSeconds<0 || request.ArcanePowerEarliestSeconds<0 || request.EvocationTicks is <1 or >4 || request.ArchmageRobeEarliestSeconds<0 ||
             request.Trinket1EarliestSeconds<0 || request.Trinket2EarliestSeconds<0)
-            throw new ArgumentException("Choose 1–4 Evocation ticks and nonnegative equipment use times.");
+            throw new ArgumentException("Choose 1–4 Evocation ticks and nonnegative cooldown and equipment use times.");
         if (request.BlinkAtSeconds is not { Count: <= 100 } blinks ||
             blinks.Any(t=>t<0 || t>=request.DurationSeconds) ||
             blinks.Zip(blinks.Skip(1)).Any(pair=>pair.Second-pair.First<15m))
@@ -160,10 +160,27 @@ public sealed class MageSimRunner
             target.InitializeHealth(target.MaximumHealth);
             context.AddActor(target);
         }
-        IReadOnlyList<AbilityDefinition> BuildSpells(decimal power) =>
-            ForeverMageDpsSpellbook.Create(request.Talents, request.Tuning, power, spirit, maxMana,
+        IReadOnlyList<AbilityDefinition> BuildSpells(decimal power)
+        {
+            var book=ForeverMageDpsSpellbook.Create(request.Talents, request.Tuning, power, spirit, maxMana,
                 stats.Get("fire-spell-power"), stats.Get("frost-spell-power"), stats.Get("arcane-spell-power"),
                 stats.Get("mage-mana-shield-bonus"));
+            if(request.UseRankOneFireball)
+            {
+                // Spell 133 in Forever spell data. Apply before dynamic gear
+                // scaling so temporary power uses the low rank coefficient.
+                var fireball=book.Single(a=>a.Key=="fireball");
+                fireball.Name="Fireball (Rank 1)";
+                fireball.ResourceCosts=[new() { ResourceKey="mana", Amount=30m }];
+                fireball.CastTimeSeconds=Math.Max(1m,1.5m-.1m*request.Talents.Rank("accelerant"));
+                var hit=fireball.Effects[0];
+                hit.MinimumValue=hit.MaximumValue=18.8m+.429m*(power+stats.Get("fire-spell-power"));
+                var burn=fireball.Effects[1];
+                burn.DurationSeconds=4m;
+                burn.MinimumValue=burn.MaximumValue=1m+.01m*request.Talents.Rank("arcane-instability");
+            }
+            return book;
+        }
         var spells=BuildSpells(spellPower).ToList();
         if(ForeverEquipmentEffectsCatalog.Select(request.Character.Equipment)
             .Any(x=>x.StatBonuses.ContainsKey("spell-power") && x.DurationSeconds>0m) ||
@@ -207,7 +224,8 @@ public sealed class MageSimRunner
         var racialActive=new ForeverRacialActiveProcessor(
             "mage",request.Character.Race,
             request.UseRacialActive && request.ReadLeylineAtSeconds is null,auraManager,
-            pairBloodFuryWithPower:MageAdaptiveRotation.BuildsChargesForPower(request));
+            pairBloodFuryWithPower:MageAdaptiveRotation.BuildsChargesForPower(request))
+            { FirstActivationSeconds=request.Character.Race=="troll" ? request.BerserkingAtSeconds : 0m };
         var scorchVulnerability = new MageImprovedScorchProcessor(mage,auraManager,
             request.Talents.Rank("improved-scorch"));
         var state = new MageSpecializationProcessor(request, rotation, mage, scorchVulnerability);
@@ -288,7 +306,7 @@ public sealed class MageSimRunner
         var manaItems = new MageManaItemProcessor(request, kings.TappedMindLoss);
         var engine = new SimulationEngine([new SoloDpsAddLifecycleProcessor(request.SoloEncounter,"mage"),
             new SoloBossWindows(request.SoloEncounter,context,"mage",executor,auraManager,request.ExternalModifiers),
-            revelation,executor, auraManager, equipmentEffects, manaItems, racialActive, externalDebuffs, innervate, regen, state,scorchVulnerability,armorState,
+            revelation,executor, auraManager, equipmentEffects, manaItems, racialActive, externalDebuffs, new MageRaidMana(request,mage), innervate, regen, state,scorchVulnerability,armorState,
             incoming,firePushback,magicAbsorption,improvedChanneling,
             new MageIgniteRollingProcessor(auraManager,
                 request.UseIgnite ? request.Talents.Rank("ignite") : 0),
@@ -676,11 +694,6 @@ public sealed class MageSimRunner
         // Only one Clearcasting roll for any one spell execution, including AoE.
         private readonly HashSet<Guid> _clearcastingRolledExecutions=[];
         private Guid? _clearcastingReservedCast;
-        // A proc from a previously completed impact can arrive after the
-        // priority executor already STARTED another cast at this timestamp.
-        // That in-flight cast paid/committed its original cost and cannot
-        // consume a newly earned Clearcasting benefit retroactively.
-        private Guid? _castAlreadyInProgressAtClearcastProc;
         public int ArcaneStacksAt(decimal now) => _arcaneExpires>now ? _arcaneStacks : 0;
         public int ClearcastingRolls { get; private set; }
         public int ClearcastingProcs { get; private set; }
@@ -838,7 +851,6 @@ public sealed class MageSimRunner
             if (!_clearcasting) return;
             _clearcasting = false;
             _clearcastingReservedCast = null;
-            _castAlreadyInProgressAtClearcastProc = null;
             _auras?.RemoveAuras(context, _actor, "mage-clearcasting", _actor.Key, reason);
             RefreshClearcastingCosts();
         }
@@ -860,7 +872,18 @@ public sealed class MageSimRunner
             var chance = 2m * rank / (missiles ? 6m : 1m);
             if ((decimal)context.Random.NextDouble() * 100m >= chance) return;
             _clearcasting = true;
-            _castAlreadyInProgressAtClearcastProc=_actor.CurrentCastExecutionId;
+            // A projectile may land during the next hardcast. The mana
+            // debit occurs at completion (Frostbolt 16.05 -> 17.347 on
+            // Chillhowl). A channel already paid at its start.
+            if (_actor.CurrentCastExecutionId is Guid pending &&
+                _actor.CurrentCastAbilityKey is { } key &&
+                _actor.Abilities.TryGetValue(key,out var casting) &&
+                !casting.Definition.IsChanneled && IsDamageSpell(casting.Definition) &&
+                casting.Definition.ResourceCosts.FirstOrDefault(c=>c.ResourceKey=="mana") is { Amount: >0 } cost)
+            {
+                cost.Amount=0m;
+                _clearcastingReservedCast=pending;
+            }
             _clearcastingExpiresAt = context.CurrentTimeSeconds + 15m;
             _clearcastingNextProcAt = context.CurrentTimeSeconds + 1m;
             ClearcastingProcs++;
@@ -953,7 +976,6 @@ public sealed class MageSimRunner
                             _actor.Key, "eligible Mage spell started");
                     }
                     if (_clearcasting && !barrageFundedMissiles && ev.AbilityExecutionId.HasValue &&
-                        ev.AbilityExecutionId!=_castAlreadyInProgressAtClearcastProc &&
                         ev.AbilityKey is not null &&
                         _actor.Abilities.TryGetValue(ev.AbilityKey, out var freeSpell) &&
                         IsDamageSpell(freeSpell.Definition))
@@ -1032,7 +1054,7 @@ public sealed class MageSimRunner
                             {
                                 "arcane-blast" => .429m, "arcane-wrath" => 1m,
                                 "arcane-missiles" => ForeverMageDpsSpellbook.ArcaneMissilesPowerPerTick,
-                                "fireball" => 1m,
+                                "fireball" => _r.UseRankOneFireball ? .429m : 1m,
                                 "frostbolt" => .814m, "frost-blast" => _r.Tuning.FrostBlastSpellPowerCoefficient,
                                 "fire-blast" => .429m, "scorch" => .429m, "pyroblast" => 1m,
                                 "arcane-explosion" => ForeverMageDpsSpellbook.ArcaneExplosionPower,
@@ -1106,8 +1128,6 @@ public sealed class MageSimRunner
                             Description="Mage set bonus restored mana."
                         });
                     }
-                    if(ev.AbilityExecutionId==_castAlreadyInProgressAtClearcastProc)
-                        _castAlreadyInProgressAtClearcastProc=null;
                     if (ev.AbilityKey == "cold-snap")
                     {
                         foreach (var frostKey in new[] { "frost-blast", "frost-nova", "cone-of-cold", "ice-barrier", "ice-block", "ice-lance" })
@@ -1158,8 +1178,6 @@ public sealed class MageSimRunner
                     if(ev.AbilityKey=="arcane-missiles")_barrageCastPending=false;
                     if(ev.AbilityExecutionId is { } cancelledId)
                         _frozenExecutions.Remove(cancelledId);
-                    if(ev.AbilityExecutionId==_castAlreadyInProgressAtClearcastProc)
-                        _castAlreadyInProgressAtClearcastProc=null;
                     if (ev.AbilityExecutionId == _clearcastingReservedCast)
                         _clearcastingReservedCast = null;
                     // Interrupted casts pay no Mana. Restore the up-to-date
@@ -1501,6 +1519,7 @@ public sealed class MageSimRunner
                     "cone-of-cold" when queuedLance && lanceReady => false,
                     "pyroblast" or "fire-blast" when freeBlast => false,
                     "pyroblast" when arcaneFire => _heatingUp==3 && _currentTime>=_threeHeatVisibleAt,
+                    "arcane-power" when _currentTime<_r.ArcanePowerEarliestSeconds => false,
                     "arcane-power" when openingPower => !holdPower,
                     "presence-of-mind" when holdPower => false,
                     // Start a fresh pull with Wrath so its cooldown runs during
@@ -1522,6 +1541,7 @@ public sealed class MageSimRunner
                         (_arcaneStacks<4 || _arcaneExpires-_currentTime <
                             _actor.Abilities["arcane-blast"].Definition.CastTimeSeconds ||
                          !wrathReady && manaPercent>=20m+1.3m*remaining),
+                    "fireball" when arcaneFire && _r.UseRankOneFireball => !barrage,
                     "scorch" when arcaneFire => true,
                     "scorch" when entry == _rotation.Entries[^1] &&
                         MageAdaptiveRotation.UsesScorchFiller(_r) => true,
@@ -1565,7 +1585,7 @@ public sealed class MageSimRunner
                     // Forever Frost APL uses five Winter's Chill stacks on the boss.
                     // With three active enemies it also spends a Fingers charge on Cone.
                     "cone-of-cold" when _closeRangeCone =>
-                        frostFirst && !lanceReady && WintersChillStacks == 4 && _currentTime >= _fourWinterVisibleAt ||
+                        frostFirst && (!lanceReady || _fingers==2) && WintersChillStacks == 4 && _currentTime >= _fourWinterVisibleAt ||
                         frostFirst && remaining<2.5m && WintersChillStacks>=3 ||
                         WintersChillStacks == 5 && _currentTime >= _fullWinterVisibleAt ||
                         _threeEnemies && fingers,

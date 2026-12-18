@@ -41,6 +41,7 @@ public sealed class SurvivalHunterSimRequest
     public List<string> CustomPriority { get; set; } = [];
     public decimal SwitchAtSeconds { get; set; } = 60m;
     public bool WeaveStartRanged { get; set; }
+    public SurvivalRaidEvents? RaidEvents { get; set; }
     // Raid log reconstruction. No equipment or pre-pull consumable inferred.
     public bool TwoHandedMeleeWeapon { get; set; }
     public decimal MajorFrenzyRemainingSeconds { get; set; }

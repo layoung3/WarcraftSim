@@ -51,8 +51,8 @@ def check_replay(page, base, manual):
                 assert isclose(hit["timeSeconds"] - cast["timeSeconds"], .75)
     gains = events(sim, 8, "major-mana-potion")
     # The scheduled 35s use waits for the first eligible full potion deficit.
-    # This preset reaches it at the 48.75s Fireball completion on the base branch.
-    assert len(gains) == 1 and gains[0]["timeSeconds"] == (48.75 if manual else 11.375)
+    # Clearcasting pays for the 45.625s Fireball, delaying eligibility by one cast.
+    assert len(gains) == 1 and gains[0]["timeSeconds"] == (51.875 if manual else 11.375)
     if manual:
         debits = [e for e in events(sim, 8, "fireball") if e["amount"] < 0 and
                   e["timeSeconds"] >= 35 and sim["maximumMana"]-e["resourceTotalAfter"] >= 2250]

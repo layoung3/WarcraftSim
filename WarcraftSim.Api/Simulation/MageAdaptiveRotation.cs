@@ -79,7 +79,7 @@ public static class MageAdaptiveRotation
                     // Let a ready Wrath outrank another expensive stack.
                     if(r.Talents.Rank("arcane-wrath")>0)actions.Add("arcane-wrath");
                     if(r.Talents.Rank("arcane-blast")>0)actions.Add("arcane-blast");
-                    actions.Add("scorch");
+                    actions.Add(r.UseRankOneFireball ? "fireball" : "scorch");
                     break;
                 }
                 if(r.Talents.Rank("arcane-wrath")>0)actions.Add("arcane-wrath");

@@ -19,7 +19,7 @@ SPECS = {
     "Feral": ("druid", "feral-druid", {**feral_raid.SPELLS, 1: "feral-auto"}),
     "Enhancement": ("shaman", "enhancement-shaman",
                     {**enh_raid.NAMES, 27655: "flame-lash", 15851: "dragonbreath-chili",
-                     350026: "shadow-oil", 1238640: "ghost-wolf", 1: "main-hand-auto", 408428: "fire-nova", 10581: "magma-totem"}),
+                     350026: "shadow-oil", 26363: "lightning-shield", 1238640: "ghost-wolf", 1: "main-hand-auto", 408428: "fire-nova", 10581: "magma-totem"}),
     "Retribution": ("paladin", "retribution-paladin",
                     {**ret_raid.NAMES, 1: "main-hand-auto", 20966: "judgement-command"}),
 }
@@ -98,7 +98,47 @@ def budget(d, db, seconds):
                 low=opt["weaponDamageMin"], high=opt["weaponDamageMax"])
 
 
-def profile(base, spec, d, seconds, b, ranks, totals):
+def enhancement_mana_ledger(owner, events, elapsed, gains, mp5, spirit_rate, focus):
+    """Integrate the logged cast schedule separately from the automatic rotation."""
+    start, stop = elapsed(owner[0]), elapsed(owner[-1])
+    paid = Counter()
+    actions = []
+    for e in events:
+        at = elapsed(e)
+        if not start <= at <= stop:
+            continue
+        if e.get("abilityGameID") == 1238931 and e["type"] in ("applybuff", "removebuff"):
+            actions.append((at, "regen", e["type"] == "applybuff"))
+        if e["type"] != "cast" or e.get("resourceActor") != 1:
+            continue
+        cost = e["classResources"][0].get("cost", 0)
+        if focus and e["abilityGameID"] in (10414, 10448):
+            cost *= .55
+        if cost:
+            paid[e["abilityGameID"]] += cost
+            actions.append((at, "payment", cost))
+            if at + 5 < stop:
+                actions.append((at + 5, "expiry", 0))
+    actions += [(x["atSeconds"], "return", x["amount"]) for x in gains if x["atSeconds"] <= stop]
+    mana = owner[0]["classResources"][0]["amount"]
+    previous, expires, stormstrike = start, start, False
+    for at, kind, value in sorted(actions + [(stop, "end", 0)]):
+        fraction = 1 if previous >= expires else .5 if stormstrike else 0
+        mana += (at - previous) * (mp5 / 5 + spirit_rate * fraction)
+        if kind == "regen":
+            stormstrike = value
+        elif kind == "payment":
+            mana -= value
+            expires = at + 5
+        elif kind == "return":
+            mana += value
+        mana = min(mana, owner[0]["classResources"][0]["max"])
+        previous = at
+    return dict(atSeconds=stop, spend=round(sum(paid.values()), 2), projectedMana=round(mana, 2),
+                observedMana=owner[-1]["classResources"][0]["amount"])
+
+
+def profile(base, spec, d, seconds, b, ranks, totals, *, ret_strength=False):
     route = "/api/sim/" + SPECS[spec][1]
     body = api(base, route + "/defaults?raid=true")
     info = d["info"]
@@ -147,7 +187,31 @@ def profile(base, spec, d, seconds, b, ranks, totals):
                          ghostWolf=start > 0) for start, end in zip(starts, times(1238640, "removebuff"), strict=True)]
         owner = [e for e in own if e.get("resourceActor") == 1 and e.get("classResources")]
         b["lastObservedMana"] = owner[-1]["classResources"][0]["amount"]
+        names = {a["gameID"]: a["name"] for a in d["abilities"]}
+        gains = [dict(atSeconds=elapsed(e), amount=e["resourceChange"],
+                      source=names[e["abilityGameID"]].lower().replace(" ", "-"))
+                 for e in d["events"] if e["type"] == "resourcechange" and e.get("targetID") == d["sourceID"]
+                 and e["resourceChangeType"] == 0 and e["timestamp"] > owner[0]["timestamp"]]
+        # Measure standing MP5 independently of final mana. During short Ghost Wolf the
+        # five-second rule stays active with Improved Stormstrike and no intervening casts.
+        spirit_rate = min(info["spirit"], 50) / 4 + max(info["spirit"] - 50, 0) / 8
+        casts = [e for e in owner if e["type"] == "cast"]
+        wolf, follow = next((x, y) for x, y in zip(casts, casts[1:])
+                            if x["abilityGameID"] == 1238640 and 2 < elapsed(y) - elapsed(x) < 5)
+        returned = sum(g["amount"] for g in gains if elapsed(wolf) < g["atSeconds"] <= elapsed(follow))
+        start = wolf["classResources"][0]
+        natural = follow["classResources"][0]["amount"] - start["amount"] + start["cost"] - returned
+        b["mp5"] = round((natural / (elapsed(follow) - elapsed(wolf)) - .5 * spirit_rate) * 5)
+        b["manaLedger"] = enhancement_mana_ledger(owner, own, elapsed, gains, b["mp5"], spirit_rate,
+                                                  ranks.get("shamanistic-focus", 0))
+        armor = [(elapsed(e), e["armor"]) for e in own if e["type"] == "damage" and e.get("resourceActor") == 2
+                 and e.get("armor") and e["abilityGameID"] == 1]
+        args["targetArmor"] = b["armor"] = armor[0][1]
+        changes = [dict(atSeconds=t, armor=amount) for (_, prev), (t, amount) in zip(armor, armor[1:]) if amount != prev]
         body["raidEvents"] = dict(startingMana=owner[0]["classResources"][0]["amount"],
+                                  targetArmorChanges=changes,
+                                  manaReturns=gains, furiousStormAtSeconds=times(27775, "applybuff"),
+                                  prepullShieldDischargesAtSeconds=times(26363, "damage"),
                                   shadowOil=info["gear"][15].get("temporaryEnchant") == 25,
                                   movement=movement, totemOfRage=22395 in ids, heartOfWyrmthalak=22321 in ids,
                                   dragonbreathChili=bool(times(15851, "damage")),
@@ -162,13 +226,16 @@ def profile(base, spec, d, seconds, b, ranks, totals):
         body["talents"] = dict(ranks=ranks, elementalPointsSpent=totals[0],
                                enhancementPointsSpent=totals[1], restorationPointsSpent=totals[2])
         body["tuning"].update(spellCritPercent=2.3 + intellect * .0169 + crit / 14,
-                              manaRegenPerSecond=6.25 + info["spirit"] / 8)
+                              manaRegenPerSecond=spirit_rate)
         # 391 pull SP equals gear (143), set (23), flask (150), elixir (35) and Shadow Power (40).
         # This field omits Mental Quickness. Keep Shadow Power restricted to shadow attacks.
         shadow = 40 if any(a["ability"] == 11474 for a in info["auras"]) else 0
-        b["spellPower"] += intellect * .15 * ranks.get("mental-quickness", 0) - shadow
+        b["spellPower"] = owner[0]["spellPower"] + intellect * .15 * ranks.get("mental-quickness", 0) - shadow
+        # Two Arcanums of Rapidity and Minor Haste. Their 1% effects multiply.
+        enchants = [gear.get("permanentEnchant") for gear in info["gear"]]
+        haste = 100 * (1.01 ** sum(e in (2543, 931) for e in enchants) - 1)
         stats = body["character"]["baseStats"]["values"] = {
-            "intellect": intellect / 1.06, "mp5": b["mp5"] + 8, "shadow-damage": shadow}
+            "intellect": intellect / 1.06, "mp5": b["mp5"], "shadow-damage": shadow, "haste-percent": haste}
     else:
         path = "/api/forever/shared/class-builds/simulate"
         body["acceptPartialCoverage"] = True
@@ -194,7 +261,60 @@ def profile(base, spec, d, seconds, b, ranks, totals):
         p["modifiers"] = dict(targetDebuffs=["curse-of-elements"])
         # Soulforge Armor (1673) grants 8 MP5 at three pieces, spell 18378.
         soulforge = len(ids.intersection(range(226968, 226976))) >= 3
-        p["classSettings"].update(weaponSpeedSeconds=speed, additionalManaPerFiveSeconds=b["mp5"] + (8 if soulforge else 0), raidOptions=dict(
+        # Remove timed Wisdom gains from continuous MP5. No raid-wide Wisdom
+        # casts on other players are credited to this character.
+        wisdom = [e for e in own if e["type"] == "resourcechange" and e.get("targetID") == d["sourceID"]
+                  and e["abilityGameID"] == 20353]
+        if any(e["resourceChange"] != 59 for e in wisdom):
+            raise ValueError("Unsupported external Judgement rank")
+        mp5 = (sum(b["externalMana"].values()) - 59 * len(wisdom)) * 5 / seconds
+        spirit = info["spirit"]
+        regen = min(50, spirit) / 4 + max(0, spirit - 50) / 8
+        # The post-Crusader seal cast gives the unprocced owner's AP and SP.
+        # Holy Strength and Crusader's Wrath windows use actor stats, never damage.
+        opening = next(e for e in own if e["type"] == "cast" and e["abilityGameID"] == 20920)
+        b["attackPower"], b["spellPower"] = opening["attackPower"], opening["spellPower"]
+        windows = []
+        for spell, ap, sp in ((20007, 242, 0), (27499, 0, 65)):
+            for event in own:
+                if event["type"] != "applybuff" or event["abilityGameID"] != spell:
+                    continue
+                end = next((elapsed(e) for e in own if e["type"] == "removebuff" and e["abilityGameID"] == spell
+                            and e["timestamp"] > event["timestamp"]), seconds)
+                windows.append(dict(start=elapsed(event), end=end, attackPower=ap, spellPower=sp))
+        if ret_strength:
+            # Sensitivity only. Assume continuous rank 6 Battle Shout and rank 1
+            # Greater Might, with 40 static AP from Mark of Fordring and Don Julio.
+            if not {15411, 19325}.issubset(ids):
+                raise ValueError("Strength comparison requires the pinned Chillhowl equipment")
+            b["ownerAttackPower"] = b["attackPower"]
+            b["attackPower"] = 160 + 2*info["strength"] + 40 + 112 + 116
+            windows.extend(dict(start=elapsed(e), end=elapsed(e)+300, attackPower=180, spellPower=0)
+                           for e in own if e["type"] == "applybuff" and e["abilityGameID"] == 1252559)
+        # Judgement can resume at 10 yards, ahead of the first subsequent swing.
+        judgements = [elapsed(e) for e in own if e["type"] == "cast" and e["abilityGameID"] == 20271]
+        pauses = [dict(start=x+speed/2, end=next((t for t in judgements if x+speed/2 < t < y), y))
+                  for x, y in gaps if y-x > 1.5*speed]
+        # Compare actual debits, not the nominal costs printed on WCL casts.
+        owner = [e for e in own if e.get("resourceActor") == 1 and e.get("classResources")]
+        spent = 0
+        for e in owner:
+            if e["type"] != "cast":
+                continue
+            cost = e["classResources"][0].get("cost", 0)
+            if e["abilityGameID"] in (20924, 24239):
+                cost *= 1 - .2*ranks.get("holy-conduit", 0)
+            if e["abilityGameID"] != 24239:
+                cost *= 1 - .02*ranks.get("benediction", 0)
+            spent += cost
+        b["manaLedger"] = dict(start=owner[0]["classResources"][0]["amount"], spend=round(spent, 2),
+            last=owner[-1]["classResources"][0]["amount"], lastAt=elapsed(owner[-1]),
+            sanctified=sum(e["resourceChange"] for e in own if e["type"] == "resourcechange"
+                           and e["abilityGameID"] == 1311077), wisdom=59*len(wisdom))
+        b["mp5"] = mp5 + (8 if soulforge else 0)
+        p["classSettings"].update(additionalManaPerFiveSeconds=b["mp5"],
+            manaRegenPerSecond=regen, raidOptions=dict(
+            wisdomReturnSeconds=[elapsed(e) for e in wisdom], buffWindows=windows, judgementPauses=pauses,
             holdMeleeActionsDuringPauses=True,
             prepullCrusader=any(e["type"] == "applydebuff" and e["abilityGameID"] == 20303
                                 and elapsed(e) < 2 for e in own),
@@ -212,8 +332,11 @@ def profile(base, spec, d, seconds, b, ranks, totals):
         b["ownerSpellPower"] = b["spellPower"]
         b["championContribution"] = intellect * .12 * ranks.get("champion-of-the-light", 0)
         b["spellPower"] += b["championContribution"]
+        # Rapidity and Minor Haste change swing timing without reducing the
+        # main hand's base weapon speed used for AP scaling or PPM rolls.
+        haste = 100 * (1.01 ** sum(g.get("permanentEnchant") in (2543, 931) for g in info["gear"]) - 1)
         # Human provisional base in forever-cp173-level60-baselines.json.
-        stats = {"hit-rating": b["hit"], "critical-strike-rating": crit,
+        stats = {"hit-rating": b["hit"], "critical-strike-rating": crit, "haste-percent": haste,
                  "agility": agi - 65, "intellect": intellect / 1.1 - 70}
         p["equipment"]["items"] = [dict(slotKey="head", itemKey="aggregate", name="Aggregate", stats=dict(values=stats))]
 
@@ -311,6 +434,7 @@ def main():
     parser.add_argument("wowsims", type=Path)
     parser.add_argument("--iterations", type=int, default=50)
     parser.add_argument("--spec", action="append", choices=tuple(SPECS))
+    parser.add_argument("--ret-strength", action="store_true", help="Test reconstructed AP and a Beast target for Retribution")
     args = parser.parse_args()
     if args.iterations < 2:
         parser.error("At least two iterations required")
@@ -323,7 +447,7 @@ def main():
         log = observed(d, spec, seconds)
         b = budget(d, db, seconds)
         ranks, totals = allocation(cls, d["info"], args.wowsims)
-        run = profile(args.api, spec, d, seconds, b, ranks, totals)
+        run = profile(args.api, spec, d, seconds, b, ranks, totals, ret_strength=args.ret_strength)
         sim, avg, sd = simulated(run, seconds, args.iterations, d["player"]["amount"])
         print(json.dumps(dict(spec=spec, duration=seconds, percentile=d["player"]["rankPercent"],
                               raidDps=d["player"]["amount"], simDps=avg, simSd=sd, iterations=args.iterations,

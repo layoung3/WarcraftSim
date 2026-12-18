@@ -6,6 +6,91 @@ namespace WarcraftSim.Tests.Consolidated;
 public sealed class MageRaidLogTests
 {
     [Fact]
+    public void BerserkingCanBeginDuringACastWhilePowerWaitsForTheNextDecision()
+    {
+        var r=MageSimRequest.CreatePreset("arcane");
+        r.Character.Race="troll";
+        r.UseRacialActive=true;
+        r.BerserkingAtSeconds=7.365m;
+        r.UseArcanePower=true;
+        r.ArcanePowerEarliestSeconds=6.152m;
+        r.CustomPriority=["arcane-power","fireball"];
+        r.DurationSeconds=24;
+        var events=new MageSimRunner().Run(r).Run.Timeline;
+        Assert.Contains(events,e=>e.AbilityKey==ForeverRacialActiveProcessor.BerserkingEffect &&
+            e.Type==CombatEventType.AuraApplied && e.TimeSeconds==7.365m);
+        var power=Assert.Single(events,e=>e.AbilityKey=="arcane-power" && e.Type==CombatEventType.AbilityCastStarted);
+        Assert.InRange(power.TimeSeconds,6.152m,10m);
+        r.BerserkingAtSeconds=-1;
+        Assert.Throws<ArgumentException>(()=>new MageSimRunner().Run(r));
+    }
+
+    [Fact]
+    public void ProjectileClearcastingPaysForTheHardcastAlreadyInProgress()
+    {
+        var r=MageSimRequest.CreatePreset("frost");
+        r.Talents=new() { ArcanePointsSpent=5, Ranks=new() { ["arcane-concentration"]=5 } };
+        r.CustomPriority=["frostbolt"];
+        r.BaseSpellHitPercent=100;
+        r.ProjectileMode="distance";
+        r.ProjectileDistanceYards=10;
+        r.DurationSeconds=12;
+        r.InputLatencyMs=80;
+        r.Seed=4;
+        var events=new MageSimRunner().Run(r).Run.Timeline;
+        var proc=Assert.Single(events,e=>e.AbilityKey=="arcane-concentration" && e.Type==CombatEventType.AuraApplied);
+        var start=events.Last(e=>e.AbilityKey=="frostbolt" && e.Type==CombatEventType.AbilityCastStarted &&
+            e.TimeSeconds<proc.TimeSeconds);
+        var end=Assert.Single(events,e=>e.AbilityExecutionId==start.AbilityExecutionId &&
+            e.Type==CombatEventType.AbilityCastCompleted);
+        Assert.True(end.TimeSeconds>proc.TimeSeconds);
+        Assert.Contains(events,e=>e.Type==CombatEventType.ResourceChanged && e.AbilityKey=="frostbolt" &&
+            e.TimeSeconds==end.TimeSeconds && e.Amount==0);
+        Assert.Contains(events,e=>e.AbilityKey=="arcane-concentration" && e.Type==CombatEventType.AuraRemoved &&
+            e.TimeSeconds==end.TimeSeconds);
+    }
+
+    [Fact]
+    public void LowRankFireballHasItsOwnCostCoefficientAndBurn()
+    {
+        var r=MageSimRequest.CreatePreset("arcane");
+        r.Talents=new();
+        r.CustomPriority=["fireball"];
+        r.UseRankOneFireball=true;
+        r.DurationSeconds=2;
+        r.ProjectileMode="instant";
+        r.BaseSpellHitPercent=100;
+        r.SpellCritPercent=0;
+        var result=new MageSimRunner().Run(r);
+        Assert.Contains(result.Run.Timeline,e=>e.AbilityKey=="fireball" && e.Amount==-30m && e.TimeSeconds==1.5m);
+        Assert.Contains(result.Run.Timeline,e=>e.Type==CombatEventType.Damage && e.AbilityKey=="fireball" &&
+            e.Amount==18.8m+.429m*result.SpellPower);
+        Assert.NotEqual(30m,r.Tuning.FireballMana);
+    }
+
+    [Fact]
+    public void TimedRaidManaIsCappedAndCannotDuplicateTheSelectedBuff()
+    {
+        var r=MageSimRequest.CreatePreset("frost");
+        r.CustomPriority=["frostbolt"];
+        r.DurationSeconds=6;
+        r.RaidManaReturns=[new(.1m,"blessing-of-wisdom",36),new(4m,"mana-spring",10)];
+        var runner=new MageSimRunner();
+        var ticks=runner.Run(r).Run.Timeline.Where(e=>e.Type==CombatEventType.ResourceChanged &&
+            e.EffectKey=="mage-external-mana").ToArray();
+        Assert.Equal(2,ticks.Length);
+        Assert.Equal(0m,ticks[0].Amount);
+        Assert.Equal(10m,ticks[1].Amount);
+        Assert.Equal(4m,ticks[1].TimeSeconds);
+        r.ExternalModifiers.Buffs=["greater-blessing-of-wisdom"];
+        Assert.Throws<ArgumentException>(()=>runner.Run(r));
+        r.ExternalModifiers.Buffs=[];
+        r.RaidManaReturns=[new(1m,"judgement-of-wisdom",59)];
+        r.ExternalModifiers.TargetDebuffs=["judgement-of-wisdom"];
+        Assert.Throws<ArgumentException>(()=>runner.Run(r));
+    }
+
+    [Fact]
     public void ReadLeylineBoostsPassiveManaAndInnervateReplacesIt()
     {
         var r=MageSimRequest.CreatePreset("arcane");

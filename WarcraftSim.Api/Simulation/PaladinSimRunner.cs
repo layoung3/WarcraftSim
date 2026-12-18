@@ -101,7 +101,13 @@ public sealed class PaladinSimRunner
         if (r.RaidOptions is { } raid && (!r.UseRaidRotation ||
             raid.FirstConsecrationSeconds < 0 || raid.FirstSwingSeconds < 0 ||
             raid.SwingPauses is null || raid.SwingPauses.Count > 100 ||
-            raid.SwingPauses.Any(p => p is null || p.Start < 0 || p.End <= p.Start) ||
+            raid.JudgementPauses is null || raid.JudgementPauses.Count > 100 ||
+            raid.SwingPauses.Concat(raid.JudgementPauses).Any(p => p is null || p.Start < 0 || p.End <= p.Start) ||
+            raid.WisdomReturnSeconds is null || raid.WisdomReturnSeconds.Count > 2000 ||
+            raid.WisdomReturnSeconds.Any(t => t < 0) ||
+            raid.BuffWindows is null || raid.BuffWindows.Count > 100 ||
+            raid.BuffWindows.Any(p => p is null || p.Start < 0 || p.End <= p.Start ||
+                p.AttackPower is < 0 or > 10000 || p.SpellPower is < 0 or > 10000) ||
             (raid.ShadowOil || raid.AbysswalkerGreathammer) && !r.UseManualWeaponInputs))
             throw new ArgumentException("Invalid raid rotation, manual weapon effects or swing windows.");
         if (r.UseRaidRotation && (r.Seal != "command" || r.SecondarySeal != "righteousness" ||
@@ -158,7 +164,7 @@ public sealed class PaladinSimRunner
         notes.Add("All Holy, Protection and Retribution ranks compose in one Paladin engine. Preset origin and editable tree labels are provenance only. Legal allocation, effect execution and source confidence are separate.");
         notes.Add("Talent topology and spell-rank base values are pinned to the actual 1.60.1.70888 reference resources; independently pinned client-extractor fields and November 3/11 official overrides retain their own build/date. They are source-backed provisional values, not measured live-server certification. See docs/audits/CP175-paladin-source-ledger.json.");
         notes.Add("Base-combat gap: white-hit glancing is not implemented in this Paladin resolver. The shared provisional chance rule has no qualified current Forever glancing damage range; these simulations omit that outcome rather than silently borrowing another class's calibration. All 51 talent-component rows do not certify a complete white-hit table. Justice Judgement follows the November 11 general ranged-hit policy; the pinned original model's Always Hit exception lacks independently confirmed raw evidence and remains a source conflict.");
-        notes.Add("November 11 Judgement uses ranged-hit resolution and cannot trigger melee-only item/effect procs. The Unsealed Wrath talent (official hotfix alias Unsealed Fury) stores normal eligible melee seal events; Windfury Totem, seal-proc and echo events cannot create recursive echoes.");
+        notes.Add("Judgement of Command rolls Windfury as a melee special. Ranged Judgements cannot trigger melee-only procs. The Unsealed Wrath talent (official hotfix alias Unsealed Fury) stores normal eligible melee seal events; Windfury Totem, seal-proc and echo events cannot create recursive echoes.");
         notes.Add("Preparation order: raw baseline + gear/enchant/modifier inputs; total Strength/Intellect and item-only armor talent multipliers; shared primary/rating conversions; Champion spell-damage and resource caps. Live procs receive the same incremental conversions exactly once. Champion of the Light adds spell damage, not bonus healing.");
         notes.Add(baseline is null?"Explicit authored character statistics and naked scenario Health are manual assumptions. No implicit historical baseline was enabled.":
             "Baseline: "+baseline.VerificationStatus+"; "+baseline.ConfidenceClassification+". Naked observed/proxy Health and Mana plus post-baseline Stamina/Intellect/flat deltas are applied once. Racial passives/actives are not silently supplied.");
@@ -226,7 +232,9 @@ public sealed class PaladinSimRunner
             });
         var debuffs=new ForeverExternalTargetDebuffProcessor(r.ExternalModifiers,60,auras);
         var windfury=new TriggeredMeleeExtraAttackProcessor(executor,actor.Key,main,"windfury-totem-extra",
-            r.WindfuryTotemProcChancePercent,246m,1,isEnabled:ctx=>r.UseWindfuryTotem&&p.WeaponKind!="none"&&mechanic.CanMelee(ctx));
+            r.WindfuryTotemProcChancePercent,246m,1,internalCooldownSeconds:.1m,
+            isEnabled:ctx=>r.UseWindfuryTotem&&p.WeaponKind!="none"&&mechanic.CanMelee(ctx),
+            additionalMainHandSpecialAbilityKeys:["judgement-command"]);
         var rotation=new PriorityRotationExecutor(p.Rotation,actor.Key,"target",executor,reactToTargetStateChanges:true,
             autoAttackProcessor:autos,evaluateOffGlobalCooldownDuringInputLock:true);
         var engine=new SimulationEngine([executor,auras,absorbs,mechanic,autos,equipment,debuffs,new PaladinWindfuryGate(windfury),new PaladinManaRegenGate(regen),inventory,
@@ -339,6 +347,8 @@ public sealed class PaladinSimRunner
                 else cond(RotationConditionTypes.SourceAuraMissing,"paladin-seal-"+key[8..]);
             }
             if(key is "judgement" or "swift-judgement")cond(RotationConditionTypes.SourceStatValue,"paladin-target-distance",10m);
+            if (automatic && r.RaidOptions?.JudgementPauses.Count > 0 && key == "judgement")
+                cond(RotationConditionTypes.SourceStatValue,"paladin-judgement-paused",0m);
             if (automatic && r.RaidOptions is { FirstSwingSeconds: > 0 } opener && key == "holy-strike")
                 cond(RotationConditionTypes.CurrentTimeSeconds, value: opener.FirstSwingSeconds,
                     op: RotationComparisonOperators.GreaterThanOrEqual);

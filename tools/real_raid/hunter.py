@@ -103,7 +103,26 @@ def profile(options, spec, log):
     return path + 'run', body
 
 
-def survival_weave(log, body):
+def survival_windows(events, start, duration, travel):
+    """Bracket each visit using attack timestamps, never damage or proc rolls."""
+    windows = []
+    inside = None
+    for e in events:
+        t = (e['timestamp'] - start) / 1000
+        spell = e.get('abilityGameID')
+        if inside is None and e['type'] == 'cast' and spell in (1, 14266, 14271):
+            # One input step before the recorded swing.
+            inside = round(t - .1, 3)
+        if (inside is not None and e['type'] in ('cast', 'begincast')
+                and spell in (75, 20904, 2643, 14287, 13555)):
+            windows.append(dict(startSeconds=inside, endSeconds=round(t - travel, 3)))
+            inside = None
+    if inside is not None:
+        windows.append(dict(startSeconds=inside, endSeconds=duration))
+    return windows
+
+
+def survival_weave(log, body, use_windows=False):
     # Precast Hawk VI. The two raid buffs are a sensitivity scenario, not
     # confirmed by the sparse combatant aura list. 25782 / 20906.
     info, start = log['info'], log['fight']['startTime']
@@ -111,12 +130,30 @@ def survival_weave(log, body):
     def time_of(spell, kind):
         event = next((e for e in events if e.get('abilityGameID') == spell and e['type'] == kind), None)
         return (event['timestamp'] - start) / 1000 if event else None
+    flights, shots = [], {}
+    for e in events:
+        spell = e.get('abilityGameID')
+        if spell in (75, 20904):
+            if e['type'] == 'cast':
+                shots[spell] = e['timestamp']
+            elif e['type'] == 'damage' and spell in shots:
+                flights.append((e['timestamp'] - shots.pop(spell)) / 1000)
+    yards = round(statistics.median(flights) * 40, 2)
     spirit = info['spirit']
     tuning = dict(body['tuning'])
     tuning['spiritRegenPerSecond'] = min(spirit, 50) / 4 + max(0, spirit - 50) / 8
     tuning['meleeAttackPower'] += 112
     tuning['rangedAttackPower'] += 110 + 112 + 90
-    return dict(body, tuning=tuning, combatMode='weave', useLacerate=False, weaveStartRanged=True,
+    gear = {item['id'] for item in info['gear']}
+    wisdom = [dict(atSeconds=(e['timestamp'] - start) / 1000, amount=e['resourceChange'])
+              for e in events if e['type'] == 'resourcechange' and e.get('abilityGameID') == 20353]
+    # Deliver actual Wisdom events instead of spreading their total across time.
+    tuning['manaPerFiveSeconds'] = 36
+    windows = survival_windows(events, start, body['durationSeconds'], .5) if use_windows else []
+    raid = dict(wisdomReturns=wisdom, blackrockSlicer=13285 in gear,
+                heartOfWyrmthalak=22321 in gear, meleeWindows=windows)
+    return dict(body, raidEvents=raid, tuning=tuning, combatMode='weave', useLacerate=False, weaveStartRanged=True,
+                projectileDistanceYards=yards, externalModifiers=dict(targetDebuffs=['curse-of-elements']),
                 weaveRangedSeconds=7, weaveMinimumMeleeSeconds=1, weaveTravelSeconds=.5,
                 useAspectOfTheHawk=False, triggerRangedTraps=False, twoHandedMeleeWeapon=True,
                 blackhandsBreadthAtSeconds=time_of(1318944, 'cast'),
@@ -125,7 +162,11 @@ def survival_weave(log, body):
                 customPriority=['raptor-strike', 'mongoose-bite', 'immolation-trap', 'rapid-fire',
                                 'multi-shot', 'arcane-shot', 'aimed-shot', 'serpent-sting'],
                 priorityConditions=[
-                    dict(abilityKey='arcane-shot', conditions=[dict(conditionType='current-time-seconds', value=1)]),
+                    dict(abilityKey='arcane-shot', conditions=[
+                        dict(conditionType='current-time-seconds', value=1),
+                        dict(conditionType='encounter-time-remaining-seconds', value=4)]),
+                    dict(abilityKey='immolation-trap', conditions=[
+                        dict(conditionType='current-time-seconds', value=24)]),
                     dict(abilityKey='rapid-fire', conditions=[dict(conditionType='current-time-seconds', value=2)]),
                     dict(abilityKey='multi-shot', anyConditionGroups=[
                         [dict(conditionType='current-time-seconds', value=13),
@@ -140,6 +181,7 @@ def observed(log, duration):
     owner = log['sourceID']
     pets = {a['id']: a['name'] for a in log['actors'] if a['petOwner'] == owner}
     damage, casts, base = Counter(), Counter(), Counter()
+    normals, hits = Counter(), Counter()
     for e in log['events']:
         source = e.get('sourceID')
         spell = e.get('abilityGameID')
@@ -158,13 +200,18 @@ def observed(log, duration):
         else:
             continue
         damage[key] += e.get('amount', 0)
+        if e.get('hitType') == 1 and e.get('amount', 0) > 0:
+            normals[key] += e['amount']
+            hits[key] += 1
     return dict(dps=log['player']['amount'], casts=casts, baseMana=sum(base.values()),
+                normalHit={k: round(v / hits[k], 2) for k, v in normals.items()},
                 spellDps={k: round(v / duration, 2) for k, v in damage.items()})
 
 
 def simulate(options, path, body, reference):
     damage, casts, mana = Counter(), Counter(), Counter()
     dps, ending = [], []
+    normals, hits = Counter(), Counter()
     for i in range(options.iterations):
         result = api(options.api, path, dict(body, seed=SEED + i))
         dps.append(result['dps'])
@@ -176,6 +223,9 @@ def simulate(options, path, body, reference):
                 casts[key] += 1
             if e['type'] == 6:
                 damage['pet' if key.startswith('pet-') else key] += e['amount']
+                if not e['isCritical'] and e['amount'] > 0:
+                    normals[key] += e['amount']
+                    hits[key] += 1
             if e['type'] == 8 and e['resourceKey'] == 'mana' and e['amount'] < 0:
                 mana[key] -= e['amount']
     return dict(dps=round(statistics.mean(dps), 2), sd=round(statistics.pstdev(dps), 2),
@@ -183,6 +233,7 @@ def simulate(options, path, body, reference):
                 runsAtOrAboveLog=sum(value>=reference for value in dps),
                 spent=round(sum(mana.values()) / len(dps)),
                 endingMana=round(statistics.mean(ending)) if ending else None,
+                normalHit={k: round(v / hits[k], 2) for k, v in normals.items()},
                 manaBySpell={k: round(v / len(dps), 2) for k, v in mana.items()},
                 casts={k: round(v / len(dps), 2) for k, v in casts.items()},
                 spellDps={k: round(v / len(dps) / body['durationSeconds'], 2) for k, v in damage.items()})
@@ -207,4 +258,11 @@ if __name__ == '__main__':
                       log=observed(log, body['durationSeconds']), simulation=simulate(args, path, body, log['player']['amount']))
         if spec == 'sv':
             report['weave'] = simulate(args, path, survival_weave(log, body), log['player']['amount'])
+            constrained = survival_weave(log, body, use_windows=True)
+            report['meleeWindows'] = simulate(args, path, constrained, log['player']['amount'])
+            # The raid has an Arms Warrior and Restoration Shaman. The original
+            # report lists 11551 and 10494 but cannot prove party range or uptime.
+            constrained['tuning']['meleeAttackPower'] += 116
+            constrained['tuning']['manaPerFiveSeconds'] += 25
+            report['partySensitivity'] = simulate(args, path, constrained, log['player']['amount'])
         print(json.dumps(report), flush=True)

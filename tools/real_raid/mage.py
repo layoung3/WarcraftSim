@@ -43,7 +43,7 @@ def equipment(gear):
     return {"items":items}
 
 
-def request(base, d):
+def request(base, d, replay_wisdom=False):
     fight = d["fight"]
     start = d["reportStart"] + fight["startTime"]
     stop = d["reportStart"] + fight["endTime"]
@@ -92,7 +92,7 @@ def request(base, d):
                 useRacialActive=20554 in ids,inputLatencyMs=80,procReactionMilliseconds=150,
                 useColdSnap=12472 in ids,useArcanePower=12042 in ids,usePresenceOfMind=12043 in ids,
                 useCombustion=11129 in ids,useScorch=10207 in ids,useScorchFiller=10207 in ids,
-                favorArcaneBlast=spec=="arcane",favorWintersChill=spec=="frost",
+                useRankOneFireball=133 in ids, favorArcaneBlast=spec=="arcane",favorWintersChill=spec=="frost",
                 useMageArmor=True,useIceBarrier=13033 in ids,useConeOfCold=10161 in ids,
                 useEvocation=12051 in ids,arcaneMissilesRank=7 if 10274 in ids else 8,
                 frostboltRank=10 if 10181 in ids else 11,
@@ -121,6 +121,8 @@ def request(base, d):
             ability = {13968:1287840,272438:1291101}.get(item["itemId"])
             if ability in ids:
                 body[item["slotKey"]+"EarliestSeconds"] = next(t/1000 for t,k in casts if k==ability)
+        body["berserkingAtSeconds"] = next((t/1000 for t,k in casts if k==20554),0)
+        body["arcanePowerEarliestSeconds"] = next((t/1000 for t,k in casts if k==12042),0)
         if 1259705 in ids:
             body["readLeylineAtSeconds"] = next(t/1000-.5 for t,k in casts if k==1259705)
         body["blinkAtSeconds"] = [t/1000 for t,k in casts if k==1953]
@@ -144,7 +146,20 @@ def request(base, d):
     body["useProvisionalLevel60Baseline"] = False
     stats = {"intellect":100, "spirit":100}
     body["character"]["baseStats"] = dict(values=stats)
-    if 10494 in resources:
+    if spec in ("arcane","frost"):
+        sources = {25894:"blessing-of-wisdom",19854:"blessing-of-wisdom",10494:"mana-spring"}
+        mods = body["externalModifiers"]
+        mods["buffs"] = [b for b in mods["buffs"] if not b.endswith("blessing-of-wisdom")]
+        if replay_wisdom:
+            sources[20353] = "judgement-of-wisdom"
+            mods["targetDebuffs"] = [b for b in mods["targetDebuffs"] if b!="judgement-of-wisdom"]
+        body["raidManaReturns"] = [
+            dict(atSeconds=(e["timestamp"]-fight["startTime"])/1000,
+                 source=sources[e["abilityGameID"]],amount=e["resourceChange"])
+            for e in events if e["type"]=="resourcechange" and e["targetID"]==d["sourceID"]
+            and e["abilityGameID"] in sources and e["resourceChange"]>0
+            and fight["startTime"]<=e["timestamp"]<fight["endTime"]]
+    elif 10494 in resources:
         spring = sum(e["resourceChange"] for e in events if e["type"]=="resourcechange"
                      and e["targetID"]==d["sourceID"] and e["abilityGameID"]==10494)
         stats["mp5"] = spring*5/body["durationSeconds"]
@@ -221,21 +236,19 @@ def passive_regen(snapshot):
     return {"intervals":len(rates), "medianPerSecond":median(rates) if rates else None}
 
 
-def compare(base, d, count, match_passive=False):
+def compare(base, d, count, match_passive=False, replay_wisdom=False):
     if count < 1:
         raise ValueError("iterations must be positive")
-    body = request(base, d)
+    body = request(base, d, replay_wisdom)
     passive = passive_regen(d)
-    # Separate sensitivity run. Wisdom and Mana Spring already enter as MP5
-    # and must not be counted again in the observed passive rate.
+    # Discrete Wisdom and Spring ticks are excluded from both passive rates.
     if match_passive:
         if passive["intervals"]<10 or body["specialization"] not in ("arcane", "frost"):
             raise ValueError("Passive recovery check requires Arcane or Frost and ten clean intervals")
         probe = paired.api(base,"api/sim/mage/run",body)["run"]["customMetrics"]
         stats = body["character"]["baseStats"]["values"]
-        periodic = stats.get("mp5",0) + 36
         share = .5 + [0, .17, .33, .5][body["talents"]["ranks"]["arcane-meditation"]]
-        expected = (probe["mage-initial-mp5"]-periodic)/5 + probe["mage-spirit-regen-per-second"]*share
+        expected = probe["mage-initial-mp5"]/5 + probe["mage-spirit-regen-per-second"]*share
         extra = (passive["medianPerSecond"]-expected)*5
         passive.update(predictedPerSecond=expected, sensitivityMp5=extra)
         stats["mp5"] = stats.get("mp5",0) + extra
@@ -365,10 +378,12 @@ if __name__ == "__main__":
     parser.add_argument("--spec", action="append", choices=("Arcane","Fire","Frost"))
     parser.add_argument("--match-passive",action="store_true",
                         help="Sensitivity only. Match observed passive recovery independently of damage.")
+    parser.add_argument("--replay-wisdom",action="store_true",
+                        help="Diagnostic only. Replace randomized Mage Judgement returns with the logged receipts.")
     args = parser.parse_args()
-    default = ("Arcane","Frost") if args.match_passive else ("Arcane","Fire","Frost")
+    default = ("Arcane","Frost") if args.match_passive or args.replay_wisdom else ("Arcane","Fire","Frost")
     for spec in args.spec or default:
         data = json.loads((args.snapshots/(spec+".json")).read_text())
         if data["player"]["spec"] != spec:
             raise ValueError(f"Expected a {spec} Mage")
-        print(json.dumps(compare(args.api,data,args.iterations,args.match_passive)),flush=True)
+        print(json.dumps(compare(args.api,data,args.iterations,args.match_passive,args.replay_wisdom)),flush=True)

@@ -6,6 +6,8 @@ namespace WarcraftSim.Api.Simulation;
 
 public sealed record EnhancementWeaponSwap(decimal AtSeconds, decimal SpeedSeconds,
     decimal Minimum, decimal Maximum, decimal AttackPowerDelta, decimal CritDeltaPercent);
+public sealed record EnhancementArmorChange(decimal AtSeconds, decimal Armor);
+public sealed record EnhancementManaReturn(decimal AtSeconds, string Source, decimal Amount);
 public sealed record EnhancementMovement(decimal StartSeconds, decimal CastResumeSeconds,
     decimal MeleeResumeSeconds, bool GhostWolf = false);
 
@@ -15,6 +17,10 @@ public sealed class EnhancementRaidEvents
     public EnhancementWeaponSwap? WeaponSwap { get; set; }
     public List<EnhancementMovement> Movement { get; set; } = [];
     public decimal? BlackhandsBreadthAtSeconds { get; set; }
+    public List<EnhancementArmorChange> TargetArmorChanges { get; set; } = [];
+    public List<EnhancementManaReturn> ManaReturns { get; set; } = [];
+    public List<decimal> FuriousStormAtSeconds { get; set; } = [];
+    public List<decimal> PrepullShieldDischargesAtSeconds { get; set; } = [];
     public bool TotemOfRage { get; set; }
     public bool HeartOfWyrmthalak { get; set; }
     public bool ShadowOil { get; set; }
@@ -33,6 +39,26 @@ public sealed class EnhancementRaidEvents
             || w.Maximum > 10000m || Math.Abs(w.CritDeltaPercent) > 100m || Math.Abs(w.AttackPowerDelta) > 10000m
             || w.AtSeconds < r.ManualCrowdPummelerAtSeconds + 30m))
             throw new ArgumentException("Invalid weapon swap or active Pummeler.");
+        bool InRun(decimal t) => t >= 0m && t < r.DurationSeconds;
+        if (TargetArmorChanges is null || TargetArmorChanges.Count > 1000 ||
+            TargetArmorChanges.Any(x => x is null || !InRun(x.AtSeconds) || x.Armor is < 0m or > 100000m) ||
+            TargetArmorChanges.Count > 0 && r.ExternalModifiers?.TargetDebuffs.Contains("faerie-fire-rank4",
+                StringComparer.OrdinalIgnoreCase) == true)
+            throw new ArgumentException("Invalid target armor timeline or overlapping armor debuff.");
+        if (ManaReturns is null || ManaReturns.Count > 5000 || ManaReturns.Any(x => x is null ||
+            !InRun(x.AtSeconds) || x.Amount is <= 0m or > 10000m ||
+            x.Source is not ("judgement-of-wisdom" or "mana-spring" or "greater-blessing-of-wisdom")))
+            throw new ArgumentException("Invalid timed raid mana return.");
+        if (FuriousStormAtSeconds is null || FuriousStormAtSeconds.Count > 120 ||
+            FuriousStormAtSeconds.Any(t => !InRun(t)) ||
+            FuriousStormAtSeconds.Zip(FuriousStormAtSeconds.Skip(1)).Any(x => x.Second - x.First < 10m))
+            throw new ArgumentException("Furious Storm windows must be ordered and disjoint.");
+        if (PrepullShieldDischargesAtSeconds is null || PrepullShieldDischargesAtSeconds.Count > 3 ||
+            PrepullShieldDischargesAtSeconds.Any(t => !InRun(t) || t >= 600m) ||
+            PrepullShieldDischargesAtSeconds.Zip(PrepullShieldDischargesAtSeconds.Skip(1))
+                .Any(x => x.Second - x.First < r.LightningShieldInternalCooldownSeconds) ||
+            PrepullShieldDischargesAtSeconds.Count > 0 && r.UseLightningShield)
+            throw new ArgumentException("Invalid pre-pull Lightning Shield discharge sequence.");
         decimal last = -1m;
         foreach (var m in Movement)
         {
@@ -47,17 +73,28 @@ public sealed class EnhancementRaidEvents
 }
 
 internal sealed class EnhancementRaidEventProcessor(EnhancementRaidEvents plan, SimulationActorState actor,
-    AutoAttackDefinition weapon, AutoAttackProcessor autos, AbilityExecutor executor) : ICombatEventProcessor
+    AutoAttackDefinition weapon, AutoAttackProcessor autos, AbilityExecutor executor, int shieldRank) : ICombatEventProcessor
 {
     private decimal _nextChili, _nextOil;
+    public int ShieldTriggers { get; private set; }
 
     public void Schedule(SimulationContext context)
     {
-        void At(decimal at, string key) => context.ScheduleEvent(new CombatEvent
+        void At(decimal at, string key, string? source = null, decimal? amount = null) => context.ScheduleEvent(new CombatEvent
         {
             Type = CombatEventType.EquipmentEffectActivation, TimeSeconds = at,
-            SourceActorKey = actor.Key, EffectKey = key
+            SourceActorKey = actor.Key, EffectKey = key, AbilityKey = source, RawAmount = amount
         });
+        foreach (var armor in plan.TargetArmorChanges)
+            At(armor.AtSeconds, "shaman-target-armor", amount: armor.Armor);
+        foreach (var gain in plan.ManaReturns)
+            At(gain.AtSeconds, "shaman-raid-mana", gain.Source, gain.Amount);
+        foreach (var at in plan.FuriousStormAtSeconds)
+        {
+            At(at, "shaman-furious-storm", amount: 65m);
+            if (at + 10m < context.Options.DurationSeconds) At(at + 10m, "shaman-furious-storm", amount: -65m);
+        }
+        foreach (var at in plan.PrepullShieldDischargesAtSeconds) At(at, "shaman-prepull-discharge");
         if (plan.WeaponSwap is {} swap) At(swap.AtSeconds, "shaman-weapon-swap");
         foreach (var m in plan.Movement)
         {
@@ -89,6 +126,39 @@ internal sealed class EnhancementRaidEventProcessor(EnhancementRaidEvents plan, 
         {
             switch (ev.EffectKey)
             {
+                case "shaman-target-armor":
+                    ctx.GetActor("target")!.Stats.Set("armor", ev.RawAmount!.Value);
+                    break;
+                case "shaman-raid-mana":
+                    var mana = actor.Resources["mana"];
+                    mana.AdvanceTo(time);
+                    var received = mana.Gain(ev.RawAmount!.Value);
+                    ctx.EmitEvent(new CombatEvent
+                    {
+                        Type = CombatEventType.ResourceChanged, TimeSeconds = time,
+                        SourceActorKey = actor.Key, TargetActorKey = actor.Key, AbilityKey = ev.AbilityKey,
+                        Amount = received, RawAmount = ev.RawAmount, ResourceTotalAfter = mana.Current, ResourceKey = "mana"
+                    });
+                    break;
+                case "shaman-furious-storm":
+                    actor.Stats.Add("spell-power", ev.RawAmount!.Value);
+                    break;
+                case "shaman-prepull-discharge":
+                    // Rank 7 (26363). Only the discharge times are observed, never its damage.
+                    if (ctx.GetActor("target") is { IsAlive: true } boss)
+                    {
+                        ShieldTriggers++;
+                        executor.ExecuteBackgroundDirectDamage(ctx, actor, boss, "lightning-shield", "Lightning Shield",
+                            new AbilityEffectDefinition
+                            {
+                                Key = "lightning-shield-retaliation", EffectType = AbilityEffectTypes.DirectDamage,
+                                TargetType = AbilityTargetTypes.Enemy, SchoolKey = "nature",
+                                ResolutionType = CombatResolutionTypes.AlwaysHits, CanMiss = false, CanCrit = false,
+                                MinimumValue = 178m, MaximumValue = 178m, ScalingStatKey = "spell-power",
+                                ScalingCoefficient = .267m
+                            }, 1m + .05m * shieldRank);
+                    }
+                    break;
                 case "shaman-leave-melee":
                     Leave(ctx, plan.Movement.Single(x => x.StartSeconds == time));
                     break;

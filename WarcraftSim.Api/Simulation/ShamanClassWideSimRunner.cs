@@ -250,7 +250,8 @@ public sealed class ShamanClassWideSimRunner
         {
             PriorityQueueWindowSeconds = r.UseRaidRotation && r.ClassWideRotationPolicy != "custom" ? .4m : 0m
         };
-        var raidEvents = r.RaidEvents is null ? null : new EnhancementRaidEventProcessor(r.RaidEvents, actor, main, autos, executor);
+        var raidEvents = r.RaidEvents is null ? null : new EnhancementRaidEventProcessor(
+            r.RaidEvents, actor, main, autos, executor, r.Talents.Rank("improved-lightning-shield"));
         var engine=new SimulationEngine([
             ..(raidEvents is null ? Array.Empty<ICombatEventProcessor>() : new ICombatEventProcessor[] { raidEvents }),
             executor,auras,elemental,reactive,devastation,slots,fire,imbues,shield,resto,pummeler,autos,utility,
@@ -291,7 +292,7 @@ public sealed class ShamanClassWideSimRunner
         run.CustomMetrics["shaman-elemental-devastation-procs"]=devastation.Procs;
         run.CustomMetrics["shaman-totem-replacements"]=slots.Replacements;
         run.CustomMetrics["shaman-totemic-recall-mana"]=slots.RecallManaGained;
-        run.CustomMetrics["shaman-lightning-shield-triggers"]=shield.Triggers;
+        run.CustomMetrics["shaman-lightning-shield-triggers"]=shield.Triggers + (raidEvents?.ShieldTriggers ?? 0);
         run.CustomMetrics["shaman-earthbound-roots"]=utility.EarthboundRoots;
         run.CustomMetrics["shaman-grounded-spells"]=utility.GroundedSpells;
         run.CustomMetrics["shaman-stoneclaw-intercepts"]=utility.StoneclawIntercepts;

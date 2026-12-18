@@ -142,4 +142,55 @@ public sealed class RetributionRaidTests
             Assert.All(times.Zip(times.Skip(1)), pair => Assert.True(pair.Second - pair.First >= 10));
         }
     }
+
+    [Fact]
+    public void CommandJudgementCanTriggerWindfuryWithNoRecursiveStrikeInsideTheCooldown()
+    {
+        var r = Profile();
+        r.UseWindfuryTotem = true;
+        r.WindfuryTotemProcChancePercent = 100;
+        r.UseManualCombatAssumptions = true;
+        r.BaseMeleeHitPercent = 100;
+        r.DurationSeconds = 12;
+        var events = new PaladinSimRunner().Run(r).Run.Timeline;
+        var windy = events.Where(e => e.AbilityKey == "windfury-totem-extra" && e.Type == CombatEventType.Damage)
+            .Select(e => e.TimeSeconds).ToArray();
+        Assert.Contains(1.5m, windy);
+        Assert.All(windy.Zip(windy.Skip(1)), p => Assert.True(p.Second - p.First >= .1m));
+    }
+
+    [Fact]
+    public void WisdomGainsAndJudgementRangeHaveIndependentWindows()
+    {
+        var r = Profile();
+        r.InitialManaPercent = 50;
+        r.DurationSeconds = 18;
+        r.RaidOptions = new() { WisdomReturnSeconds=[.4m,1.35m,24m], JudgementPauses=[new(9,12)] };
+        var events = new PaladinSimRunner().Run(r).Run.Timeline;
+        var gains = events.Where(e => e.AbilityKey == "external-judgement-of-wisdom").ToArray();
+        Assert.Equal(new[] {.4m,1.35m}, gains.Select(e => e.TimeSeconds));
+        Assert.All(gains, gain => Assert.Equal(59m, gain.Amount));
+        var casts = events.Where(e => e.AbilityKey == "judgement" && e.Type == CombatEventType.AbilityCastStarted);
+        Assert.DoesNotContain(casts, e => e.TimeSeconds is >=9 and <12);
+        Assert.Contains(casts, e => e.TimeSeconds >=12);
+    }
+
+    [Fact]
+    public void TemporaryAttackPowerDoesNotLeakIntoLaterSwings()
+    {
+        var r = Profile();
+        r.UseManualCombatAssumptions = true;
+        r.BaseMeleeHitPercent = 100;
+        r.DurationSeconds = 12;
+        decimal[] SwingDamage() => new PaladinSimRunner().Run(r).Run.Timeline
+            .Where(e => e.Type == CombatEventType.Damage && e.AbilityKey == "main-hand-auto")
+            .Select(e => e.Amount!.Value).ToArray();
+        var bare = SwingDamage();
+        r.RaidOptions = new() { BuffWindows=[new(3,6,242,0)] };
+        var timed = SwingDamage();
+        Assert.True(timed[1] > bare[1]);
+        Assert.Equal(bare[2], timed[2]);
+        r.RaidOptions.BuffWindows = [new(5, 4, 242, 0)];
+        Assert.Throws<ArgumentException>(() => PaladinSimRunner.Preview(r));
+    }
 }

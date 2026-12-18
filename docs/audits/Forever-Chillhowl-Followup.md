@@ -1,8 +1,34 @@
 # Chillhowl replay · five specializations
 
+## Latest replay · mana and rotation
+
+All five runs use the same reference kills and original seed ranges below. These are calibration cases, with one exceptional player per specialization. The numbers include improvements to raid inputs as well as combat rules.
+
+| Spec | Seeds | Previous mean | New mean | Log DPS | Gap | Sim spend / estimated mana |
+|---|---:|---:|---:|---:|---:|---:|
+| Arcane | 100 | 797.70 | 813.15 | 903.22 | −10.0% | 20,419 / 20,573 |
+| Frost | 100 | 681.40 | 685.80 | 752.60 | −8.9% | 14,343 / 14,158 |
+| [Survival](Forever-Logs-Hunter.md) | 200 | 779.14 | 805.08 | 837.98 | −3.9% | 8,005 / 8,418 |
+| [Enhancement](Forever-Logs-Enhancement.md) | 50 | 845.03 | 864.61 | 900.74 | −4.0% | 13,599 / 13,118 |
+| [Retribution](Forever-Logs-Retribution.md) | 50 | 813.80 | 877.45 | 856.89 | +2.4% | 8,692 / 8,558 |
+
+**Mage recovery.** The Frost player gained Clearcasting at 16.05 s while casting Frostbolt. That cast finished free at 17.347 s and the Lance at 17.348 s cost mana. The engine now applies a mid-cast proc to an eligible unpaid hardcast and preserves it during a channel already paid for. Blessing of Wisdom and Mana Spring follow individual log ticks. Judgement of Wisdom remains probabilistic in the primary run. It returned 2,968 mana on average versus 3,658 observed on Arcane.
+
+**Arcane.** The profile delays Power until the first legal opportunity at or after 6.152 s. Spell 133 at 104.862 s identifies Rank 1 Fireball. Its 30 mana cost, 1.5 s base cast, 0.429 coefficient and two ticks follow [Forever spell data](https://github.com/wowsims/forever/blob/7f10bcf/sim/core/spelldata/spells_auto_gen.go). This optional filler eliminates the unobserved Scorches. The simulation still used 7.9 Fireballs versus one, 22 Blasts versus 25 and 45.9 Missiles impacts versus 61. Blast crits averaged 8.1 versus 17. Reweighting direct hits to logged normal and critical counts gives 109,876 versus 109,690 damage (+0.2%).
+
+**Frost.** Berserking starts at 7.365 s. With both Fingers charges available, the close-range priority can spend a four-stack Cone and retain one charge for Lance. The rotation averaged 7.9 Cones versus nine, 4.8 Lances versus seven and 23.1 Missiles impacts versus 20. Reweighting direct hits gives 104,961 versus 107,917 damage (−2.7%). Cone and Wrath normal hits remain low.
+
+**Diagnostic replay.** Adding `--match-passive --replay-wisdom` to the Mage command below matches measured passive recovery and replaces the randomized Judgement gains with the actual timestamps. Arcane reaches 833.70 and Frost 690.66 DPS over 100 seeds. Much of the extra mana is spent. Mean ending mana increases from 329 to 611 for Arcane and 615 to 707 for Frost. The last log samples show 1,700 and 1,116, respectively. They are cast snapshots, not synchronized end-of-fight readings. The extra passive recovery remains unattributed.
+
+**Melee controls.** Automatic Survival weaving outperforms the ten reconstructed visits, which average 765.40 DPS while spending 8,395 mana. Enhancement's recorded actions reproduce 1,073 mana versus 1,088 observed at 124.408 s. Extra shocks still drain the automatic profile. Retribution's Strength-based reconstruction matches physical hits more closely but drops to 762.74 DPS. The main result depends on the interpretation of owner attack power. See the linked audits before using these profiles for gear decisions.
+
+Extending seeds 41001–42000 gave Arcane 821.35 mean DPS and 903.94 p95, with 53 runs at or above the log. Frost averaged 687.50 DPS with a 780.27 p95 and 127 runs at or above the log. These are distributions for a fixed setup, not Warcraft Logs percentiles.
+
+## Historical replay · before timed support and rotation changes
+
 The five means improved on the original kills. **Arcane remains the largest gap.** Only 32 out of 1,000 simulated Arcane fights reached this player's damage. Frost, Survival, Enhancement and Retribution landed within their simulated 95th percentiles. These are individual high-ranking kills selected for diagnosis. A single kill cannot establish whether a specialization is calibrated.
 
-## Same kills and seeds
+### Same kills and seeds
 
 All five references are from Barrow Deeps before December 15. Each row keeps the original duration and consecutive seeds starting at 41001. The comparison includes changes to the raid profiles as well as the engine. Gap is the updated mean divided by the log DPS, minus one.
 
@@ -14,7 +40,7 @@ All five references are from Barrow Deeps before December 15. Each row keeps the
 | [Enhancement](Forever-Logs-Enhancement.md) | 99 | 50 | 900.74 | 712.01 | 845.03 | −6.2% |
 | [Retribution](Forever-Logs-Retribution.md) | 99 | 50 | 856.89 | 730.27 | 813.80 | −5.0% |
 
-## Variation across 1,000 runs per specialization
+### Variation across 1,000 runs per specialization
 
 These runs extend each original seed range through 42000. The simulated p95 is the 950th sorted result in that profile. Warcraft Logs percentiles compare different players and conditions. The two percentiles measure different things.
 
@@ -26,7 +52,7 @@ These runs extend each original seed range through 42000. The simulated p95 is t
 | Enhancement | 849.09 | 958.42 | 185 |
 | Retribution | 813.50 | 915.27 | 237 |
 
-## Mage decisions and damage
+### Mage decisions and damage
 
 The [original Mage analysis](Forever-Logs-Mage.md) records the builds, gear and comparison limits. The Fire control stayed at 806.1 DPS. Arcane and Frost use measured median gaps after hardcasts of 1 ms and 0 ms, respectively. Those values represent queued inputs. The model retains 150 ms for reacting to procs. Trinket times and Blink timings are earliest requests. Blink costs mana and a global cooldown while encounter distance remains a separate setting.
 
@@ -35,7 +61,7 @@ The [original Mage analysis](Forever-Logs-Mage.md) records the builds, gear and 
 
 Reweighting **after** the first 100 simulations by the observed landed normal and critical hit counts gives 109,563 versus 109,315 logged direct damage for Arcane (+0.2%) and 105,557 versus 107,917 for Frost (−2.2%). This excludes periodic damage and abilities without comparable hits. Offsetting errors remain. Normal Arcane Wrath averaged 2,008 versus 2,307 and normal Cone averaged 2,303 versus 2,506. The next useful comparison is more kills with similar trinket and proc windows.
 
-## Resource checks
+### Resource checks
 
 WCL reports nominal costs and often omits costs on free casts. The Mage estimate accounts for prior Blast charges, Arcane Power and Frost Channeling. Final WCL values are snapshots at the last recorded cast, potentially before a debit. They are not exact fight-end readings.
 
