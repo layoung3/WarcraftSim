@@ -70,12 +70,15 @@ details p{margin:12px 0}
 #days i{display:block;background:currentColor;opacity:.8;border-radius:4px 4px 0 0;margin:4px auto;width:60%}
 #days small{display:block;color:#c2cfdf;margin:6px 0}
 #daily{margin-top:18px}
-th .sorts{display:flex;justify-content:flex-end;gap:4px;margin-top:6px}
-th:first-child .sorts{justify-content:flex-start}
-th button.sort{padding:1px 6px;min-width:29px;font-size:15px;line-height:23px;background:#182639}
-th button.sort[aria-pressed=true]{border-color:currentColor;box-shadow:inset 0 -2px currentColor;background:#24354d}
-th button.sort.single{color:#edf2fc}
-th button.sort:focus-visible{outline:2px solid white}
+th button.sort{border:0;background:none;color:inherit;font:inherit;text-align:inherit;padding:6px 0;width:100%}
+th button.sort:hover,th button.sort:focus-visible{text-decoration:underline;text-underline-offset:4px}
+.sortArrow{font:bold 21px/1 system-ui;margin-left:4px;vertical-align:middle}
+#sortBar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+#sortBar button{padding:5px 11px}
+#sortBar button[aria-pressed=true]{border-color:currentColor;background:#23354d;box-shadow:inset 0 -2px currentColor}
+#sortBar .pre{color:#a7baff}
+#sortBar .post{color:#7de2cf}
+.matrix td button.link{width:100%;text-align:right}
 </style>
 </head>
 <body>
@@ -101,7 +104,10 @@ th button.sort:focus-visible{outline:2px solid white}
 <section>
 <div class="intro"><h2 id="heading"></h2><label id="picker" style="flex:initial">Show<select id="target"></select></label></div>
 <div class="legend"><span class="pre"><i></i> Before</span><span class="post"><i></i> After</span><span id="summary"></span></div>
-<p class="note">Sort with the arrows below each heading. <span class="pre">Before</span> and <span class="post">After</span> sort separately. Select again to reverse. Counts sort by characters, then parses.</p>
+<div class="note" id="sortBar"><span>Sort by</span>
+<button class="pre" data-period="0" aria-pressed="false">Before</button>
+<button class="post" data-period="1" aria-pressed="true">After</button>
+<span>Click a column heading to sort. Click again to reverse.</span></div>
 <div class="scroll" id="chart"></div>
 <details id="daily"><summary>Daily sample coverage · UTC</summary>
 <div class="intro"><h3 id="scope"></h3><label>Daily bars<select id="dailyMetric"><option value="parses">Parses</option><option value="characters">Characters</option><option value="reports">Reports</option><option value="kills">Fights</option></select></label><label>Count for<select id="cohort"></select></label></div>
@@ -3443,21 +3449,29 @@ function breakdown(rows,measure){
     return table(head,body,keys);
 }
 const sortState=new Map();
+let sortPeriod=1;
+$('sortBar').addEventListener('click',event=>{
+    const button=event.target.closest('[data-period]');
+    if(!button)return;
+    sortPeriod=+button.dataset.period;
+    const left=$('chart').scrollLeft;
+    render();
+    $('chart').scrollLeft=left;
+});
 function table(head,body,keys){
     const mode=view+'/'+$('group').value;
     const active=sortState.get(mode);
+    $('sortBar').hidden=view==='all';
+    $('sortBar').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.period===sortPeriod));
     const header=head.map((h,col)=>{
-        const fixed=view==='all'&&col>0;
-        const phases=fixed?[col<4?0:1]:Array.isArray(keys[0][col])?[0,1]:[-1];
-        const controls=phases.map(phase=>{
-            const on=active?.col===col && active.phase===phase;
-            const title='Sort '+h.replace(/<[^>]+>/g,'')+['',' before',' after'][phase+1];
-            const arrow=on?(active.dir===1?'↑':'↓'):'↕';
-            return '<button class="sort '+['single','pre','post'][phase+1]+'" data-col="'+col+'" data-phase="'+phase+
-                '" aria-pressed="'+on+'" aria-label="'+title+'" title="'+title+'">'+arrow+'</button>';
-        });
-        const order=active?.col===col?' aria-sort="'+(active.dir===1?'ascending':'descending')+'"':'';
-        return '<th'+order+'>'+h+'<div class="sorts">'+controls.join('')+'</div></th>';
+        const phase=view==='all'&&col>0?(col<4?0:1):Array.isArray(keys[0][col])?sortPeriod:-1;
+        const on=active?.col===col;
+        if(on)active.phase=phase;
+        const title='Sort '+h.replace(/<[^>]+>/g,'')+['',' before',' after'][phase+1];
+        const arrow=on?'<span aria-hidden="true" class="sortArrow '+['single','pre','post'][phase+1]+'">'+(active.dir===1?'↑':'↓')+'</span>':'';
+        const order=on?' aria-sort="'+(active.dir===1?'ascending':'descending')+'"':'';
+        return '<th'+order+'><button class="sort" data-col="'+col+'" data-phase="'+phase+
+            '" aria-label="'+title+'" title="'+title+'">'+h+arrow+'</button></th>';
     });
     const indices=body.map((_,i)=>i);
     if(active){
@@ -3482,7 +3496,7 @@ $('chart').addEventListener('click',event=>{
     const left=$('chart').scrollLeft;
     render();
     $('chart').scrollLeft=left;
-    $('chart').querySelector('.sort[aria-pressed=true]').focus({preventScroll:true});
+    $('chart').querySelector('th[aria-sort] .sort').focus({preventScroll:true});
 });
 function bossButton(e){
     return bossButtonInline(e)+'<br><small>'+raid(e)+'</small>';
@@ -3546,7 +3560,7 @@ function matrix(encounters,units,measure){
         const eligible=units.map(s=>groups.get(e+'/'+s)[i]).filter(c=>c?.n>=3);
         return eligible.length>=5?median(eligible.map(c=>c[measure])):null;
     })]));
-    const head=['Boss',...units.map(s=>'<button class="link" style="color:'+color(s)+'" data-unit="'+s+'">'+label(s)+'</button>')];
+    const head=['Boss',...units.map(s=>'<span style="color:'+color(s)+'">'+label(s)+'</span>')];
     const keys=encounters.map(e=>[bosses[e],...units.map(s=>groups.get(e+'/'+s).map(c=>c?.[measure]))]);
     const body=encounters.map(e=>'<tr><td>'+bossButton(e)+'</td>'+units.map(s=>{
         const lines=groups.get(e+'/'+s).map((c,i)=>{
@@ -3557,10 +3571,10 @@ function matrix(encounters,units,measure){
             const info=(i?'After':'Before')+' · '+c.n+' characters / '+c.count+' parses'+(gap===null?'':' · '+(gap>0?'+':'')+(gap*100).toFixed(1)+'% vs. center');
             return '<div class="'+(i?'post':'pre')+'" style="background:'+tone+'" title="'+info+'">'+number(c[measure])+' <small>×'+c.n+'</small></div>';
         });
-        return '<td>'+lines.join('')+'</td>';
+        return '<td><button class="link" data-unit="'+s+'">'+lines.join('')+'</button></td>';
     }).join('')+'</tr>');
     $('summary').textContent=metric+' × characters. Upper value before, lower value after. Scroll sideways for more groups.';
-    $('note').innerHTML='<b style="color:#80dac2">Green</b> marks results at or above the same boss and period’s field center. <b style="color:#ffa18a">Orange</b> marks results below it. The center is the median of group values where at least five groups have three or more characters. Cells with insufficient evidence have no shading. Select a header or a boss to inspect a comparison.';
+    $('note').innerHTML='<b style="color:#80dac2">Green</b> marks results at or above the same boss and period’s field center. <b style="color:#ffa18a">Orange</b> marks results below it. The center is the median of group values where at least five groups have three or more characters. Cells with insufficient evidence have no shading. Select a value or a boss to inspect a comparison.';
     return table(head,body,keys);
 }
 function rangeStats(encounters,group,idx){
