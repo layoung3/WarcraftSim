@@ -1,0 +1,155 @@
+"""Refresh the self-contained raid comparison from anonymized study rows.
+
+Usage from the repository root
+    python3 tools/real_raid/periods.py ../work/real/combined.json --check
+
+With no input file, --check exercises the existing snapshot offline. Checking
+the interactive controls and CSV requires Chromium and Python Playwright.
+"""
+import argparse
+import csv
+import json
+import math
+from pathlib import Path
+import re
+from statistics import median, mean
+
+ROOT = Path(__file__).resolve().parents[2]
+REPORT = ROOT / "docs/audits/raid-periods.html"
+PRE_START = 1796256000000   # Dec 3, 00:00 UTC
+PRE_END = 1797465600000     # Dec 17, 00:00 UTC
+POST_START = 1797480000000  # Dec 17, 04:00 UTC
+POST_END = 1797609600000    # Dec 18, 16:00 UTC
+TAG = '<script type="application/json" id="snapshot">'
+BOSSES = set(range(3337, 3350)) | set(range(3483, 3492))
+
+
+def validate(rows):
+    """Reject mixed windows, duplicate parses and unsafe or identifying fields."""
+    seen = set()
+    specs = {}
+    for i, row in enumerate(rows):
+        boss, spec, cls, dps, rank, char, seconds, code, fight, level, start, deaths, region, archive = row
+        if not (boss in BOSSES and all(isinstance(v, (float, int)) and math.isfinite(v)
+                                       for v in (dps, rank, char, seconds, fight, start, archive))
+                and all(v is None or isinstance(v, (int, float)) and math.isfinite(v)
+                        for v in (level, deaths))
+                and 95 <= rank <= 100 and dps > 0 and seconds > 0 and archive in (0, 1)
+                and re.fullmatch('[A-Za-z0-9]{16}', code)
+                and all(re.fullmatch('[A-Za-z]+', v) for v in (spec, cls, region))
+                and specs.setdefault(spec, cls) == cls
+                and (PRE_START <= start < start + seconds * 1000 < PRE_END
+                     or POST_START <= start < start + seconds * 1000 < POST_END)):
+            raise ValueError(f"Invalid snapshot row {i}")
+        key = code, fight, char
+        if key in seen:
+            raise ValueError(f"Repeated performance at row {i}")
+        seen.add(key)
+    if len(specs) != 20 or len(set(specs.values())) != 9:
+        raise ValueError("Expected all 20 specs across nine classes")
+
+
+def check_export(rows, exported, group):
+    grouped = {}
+    for r in rows:
+        key = r[0], r[group], "before" if r[10] < PRE_END else "after"
+        grouped.setdefault(key, []).append(r)
+    assert len(exported) == len(BOSSES) * (20 if group == 1 else 9) * 2
+    names = json.loads(re.search(r'const bosses=(.*?);', REPORT.read_text())[1])
+    ids = {name: int(i) for i, name in names.items()}
+    for result in exported:
+        unit = result['spec'] if group == 1 else result['class']
+        selected = grouped.pop((ids[result['boss']], unit, result['period']), [])
+        assert None not in result and None not in result.values()
+        assert int(result["parses"]) == len(selected)
+        best = {}
+        for r in selected:
+            best[r[5]] = max(best.get(r[5], 0), r[3])
+        assert int(result["characters"]) == len(best)
+        if not best:
+            assert not result['median_dps'] and not result['peak_report']
+            continue
+        assert abs(float(result["median_dps"]) - median(best.values())) < .006
+        assert abs(float(result["mean_dps"]) - mean(best.values())) < .006
+        assert abs(float(result["highest_dps"]) - max(best.values())) < .006
+        assert any(result["peak_report"].endswith(f'/{r[7]}#fight={r[8]}') for r in selected
+                   if r[3] == max(best.values()))
+    assert not grouped
+
+
+def check(page_html, rows):
+    import shutil
+    from playwright.sync_api import sync_playwright
+
+    with sync_playwright() as runner:
+        browser = runner.chromium.launch(executable_path=shutil.which("chromium"))
+        page = browser.new_page()
+        errors = []
+        page.on('pageerror', lambda error: errors.append(str(error)))
+        page.set_content(page_html)
+        page.set_default_timeout(4000)
+        for group, index in [('spec', 1), ('class', 2)]:
+            page.select_option('#group', group)
+            with page.expect_download() as event:
+                page.click('#export')
+            with event.value.path().open() as stream:
+                check_export(rows, list(csv.DictReader(stream)), index)
+        page.select_option('#duration', '2')
+        page.select_option('#coverage', '3')
+        timed = [r for r in rows if 120 <= r[6] < 180]
+        counts = {}
+        for r in timed:
+            counts.setdefault((r[0], r[2], r[10]<PRE_END), set()).add(r[5])
+        matched = [r for r in timed if all(len(counts.get((r[0],r[2],p),set()))>=3 for p in (True,False))]
+        with page.expect_download() as event:
+            page.click('#export')
+        with event.value.path().open() as stream:
+            check_export(matched, list(csv.DictReader(stream)), 2)
+        page.select_option('#duration', '0')
+        page.select_option('#coverage', '0')
+        page.click('[data-view=overview]')
+        assert page.locator('tbody tr').count() == 9
+        page.click('[data-view=matrix]')
+        assert page.locator('tbody tr').count() == 22
+        assert page.locator('thead th').count() == 10
+        page.select_option('#cut', '1797501600000')
+        page.click('[data-view=all]')
+        assert page.locator('tbody tr').count() == 22
+        page.click('[data-boss="3349"]')
+        assert page.inner_text('#heading') == 'The Wild King'
+        page.click('[data-unit="Mage"]')
+        assert page.locator('tbody tr').count() == 22
+        page.select_option('#sample', 'noarchive')
+        page.select_option('#floor', '99')
+        page.select_option('#raid', 'Hyjal Summit')
+        page.select_option('#measure', 'peak')
+        assert page.locator('tbody tr').count() == 13
+        page.set_viewport_size({'width': 390, 'height': 815})
+        assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+        assert not errors, errors
+        browser.close()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('input', type=Path, nargs='?')
+    parser.add_argument('--check', action='store_true')
+    args = parser.parse_args()
+    head, embedded = REPORT.read_text().split(TAG, 1)
+    payload, tail = embedded.split('</script>', 1)
+    rows = json.loads(args.input.read_text() if args.input else payload)
+    validate(rows)
+    records = ',\n'.join(json.dumps(r, separators=(',', ':')) for r in rows)
+    output = head + TAG + '[\n' + records + '\n]</script>' + tail
+    if args.check:
+        check(output, rows)
+    if args.input:
+        REPORT.write_text(output)
+    for phase, subset in [('Before', [r for r in rows if r[10] < PRE_END]),
+                          ('After', [r for r in rows if r[10] >= POST_START])]:
+        print(phase, len(subset), 'parses,', len({r[5] for r in subset}), 'characters,',
+              len({r[7] for r in subset}), 'reports,', len({r[0] for r in subset}), 'bosses')
+
+
+if __name__ == '__main__':
+    main()
