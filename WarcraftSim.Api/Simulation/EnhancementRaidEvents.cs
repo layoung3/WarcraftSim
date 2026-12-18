@@ -24,12 +24,14 @@ public sealed class EnhancementRaidEvents
     public bool TotemOfRage { get; set; }
     public bool HeartOfWyrmthalak { get; set; }
     public bool ShadowOil { get; set; }
+    // The caster's distance to the target center can exceed melee range on large bosses.
+    public decimal? BoltTravelSeconds { get; set; }
     public decimal? StartingMana { get; set; }
     public bool DragonbreathChili { get; set; }
 
     internal void Validate(EnhancementShamanSimRequest r)
     {
-        if (StartingMana < 0m || !r.UseRaidRotation || r.DualWield || r.MainHandImbue is not ("windfury" or "none")
+        if (BoltTravelSeconds is < 0m or > 2m || StartingMana < 0m || !r.UseRaidRotation || r.DualWield || r.MainHandImbue is not ("windfury" or "none")
             || r.ClassWideRotationPolicy == "custom" || r.UtilityScenario is not null || r.TargetDistanceYards > 5m
             || Movement is null || Movement.Count > 100 || BlackhandsBreadthAtSeconds < 0m
             || BlackhandsBreadthAtSeconds >= r.DurationSeconds)
@@ -108,6 +110,7 @@ internal sealed class EnhancementRaidEventProcessor(EnhancementRaidEvents plan, 
     {
         autos.Stop(ctx, actor.Key, weapon.Key);
         actor.Stats.Set("shaman-target-distance", 10m);
+        actor.Stats.Set("enhancement-away-from-melee", 1m);
         actor.StartGlobalCooldown(m.StartSeconds, m.CastResumeSeconds - m.StartSeconds);
         if (m.GhostWolf && actor.Resources["mana"].Spend(100m))
             ctx.EmitEvent(new CombatEvent
@@ -164,6 +167,7 @@ internal sealed class EnhancementRaidEventProcessor(EnhancementRaidEvents plan, 
                     break;
                 case "shaman-resume-melee":
                     actor.Stats.Set("shaman-target-distance", 0m);
+                    actor.Stats.Set("enhancement-away-from-melee", 0m);
                     autos.Start(ctx, actor.Key, "target", weapon, 0m);
                     break;
                 case "shaman-weapon-swap":

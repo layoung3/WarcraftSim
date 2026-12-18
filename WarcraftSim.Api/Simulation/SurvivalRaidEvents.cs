@@ -4,13 +4,18 @@ using WarcraftSim.Core.Simulation.Engine;
 
 namespace WarcraftSim.Api.Simulation;
 
-public sealed record SurvivalMeleeWindow(decimal StartSeconds, decimal EndSeconds);
-public sealed record SurvivalManaReturn(decimal AtSeconds, decimal Amount);
+public sealed record SurvivalMeleeWindow(decimal StartSeconds, decimal EndSeconds,
+    decimal? TrapTargetDistanceYards = null);
+public sealed record SurvivalManaReturn(decimal AtSeconds, decimal Amount, bool Blessing = false);
 
 /// <summary>Optional constraints for a raid reconstruction. Melee intervals
 /// describe time in reach, with travel on either side. Damage still rolls.</summary>
 public sealed class SurvivalRaidEvents
 {
+    // Null rolls the talent normally. An explicit timeline is for
+    // conditioning a replay on observed aura applications and refreshes.
+    public List<decimal>? ObservedExposePreySeconds { get; set; }
+    public bool UseMeasuredTrapTiming { get; set; }
     public bool HeartOfWyrmthalak { get; set; }
     public bool BlackrockSlicer { get; set; }
     public List<SurvivalMeleeWindow> MeleeWindows { get; set; } = [];
@@ -26,10 +31,16 @@ public sealed class SurvivalRaidEvents
             (MeleeWindows.Count > 0 && (request.CombatMode != "weave" || !request.WeaveStartRanged)))
             throw new ArgumentException("Invalid Survival raid inputs or melee opening stance.");
 
+        if (ObservedExposePreySeconds is { } observed &&
+            (request.Talents.Rank("expose-prey") == 0 || !request.ApplyHuntersMark ||
+             observed.Count > 2000 || observed.Any(t => t < 0m || t >= request.DurationSeconds)))
+            throw new ArgumentException("Observed Expose Prey requires the talent, Mark and in-fight times.");
+
         var earliest = request.WeaveTravelSeconds;
         foreach (var window in MeleeWindows)
         {
-            if (window is null || window.StartSeconds < earliest || window.StartSeconds >= window.EndSeconds ||
+            if (window is null || window.TrapTargetDistanceYards is < 0m or > 100m ||
+                window.StartSeconds < earliest || window.StartSeconds >= window.EndSeconds ||
                 window.EndSeconds > request.DurationSeconds)
                 throw new ArgumentException("Melee windows require sorted intervals with travel time between visits.");
             earliest = window.EndSeconds + 2m * request.WeaveTravelSeconds;

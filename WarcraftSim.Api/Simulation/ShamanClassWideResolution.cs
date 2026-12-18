@@ -32,7 +32,10 @@ internal sealed class ShamanClassWideRolls(EnhancementShamanSimRequest request,
             source.Stats.Get(melee?ForeverCombatStatKeys.HitChancePercent:ForeverCombatStatKeys.SpellHitChancePercent)+
             request.Talents.Rank("tidal-focus");
         if (request.UseRaidRotation && !melee && request.Talents.Rank("maelstrom-weapon") > 0) hit += 9m;
-        if (request.UseRaidRotation && melee && effect.CanGlance && ability.Key != "windfury-weapon-extra")
+        // Both Windfury sources use the melee special hit table. The shared
+        // extra-swing effect inherits CanGlance from its main-hand definition.
+        if (request.UseRaidRotation && melee && effect.CanGlance &&
+            ability.Key is not ("windfury-weapon-extra" or "windfury-totem-extra"))
         {
             var roll = (decimal)context.Random.NextDouble() * 100m;
             var threshold = Math.Clamp(100m-hit,0m,100m);

@@ -6,6 +6,36 @@ namespace WarcraftSim.Tests.Consolidated;
 public sealed class MageRaidLogTests
 {
     [Fact]
+    public void EarlyBarrageNeedsCloseRangeAndAVisibleProc()
+    {
+        var r=MageSimRequest.CreatePreset("frost");
+        r.DurationSeconds=14;
+        r.Character.BaseStats.Set("intellect",1000);
+        r.Talents.Ranks["missile-barrage"]=2;
+        r.Talents.Ranks["winters-chill"]=5;
+        r.Tuning.MissileBarrageOtherChancePercent=100;
+        r.BaseSpellHitPercent=100;
+        r.UseConeOfCold=true;
+        r.FavorWintersChill=true;
+        r.ProjectileMode="distance";
+        r.ProjectileDistanceYards=10;
+        var runner=new MageSimRunner();
+        bool Fires() => runner.Run(r).Run.Timeline.Any(e=>
+            e.Type==CombatEventType.AbilityChannelStarted && e.AbilityKey=="arcane-missiles");
+        Assert.False(Fires());
+        r.UseEarlyFrostBarrage=true;
+        Assert.True(Fires());
+        r.Tuning.MissileBarrageOtherChancePercent=0;
+        r.Tuning.MissileBarrageArcaneBlastChancePercent=0;
+        Assert.False(Fires());
+        r.ProjectileDistanceYards=30;
+        r.Tuning.MissileBarrageOtherChancePercent=100;
+        var ranged=runner.Run(r).Dps;
+        r.UseEarlyFrostBarrage=false;
+        Assert.Equal(ranged,runner.Run(r).Dps);
+    }
+
+    [Fact]
     public void BerserkingCanBeginDuringACastWhilePowerWaitsForTheNextDecision()
     {
         var r=MageSimRequest.CreatePreset("arcane");
@@ -198,6 +228,32 @@ public sealed class MageRaidLogTests
             e.AbilityKey=="blink" && e.ResourceKey=="mana").Sum(e=>e.Amount));
         r.BlinkAtSeconds=[2m,16m];
         Assert.Throws<ArgumentException>(()=>new MageSimRunner().Run(r));
+    }
+
+    [Fact]
+    public void ClippedEvocationSettlesOnlyTheElapsedFractionAndOccupiesTheChannel()
+    {
+        var r=MageSimRequest.CreatePreset("frost");
+        r.DurationSeconds=12;
+        r.StartingManaPercent=20;
+        r.Character.BaseStats.Set("intellect",1000);
+        r.UseEvocation=true;
+        r.EvocationAtSeconds=0;
+        r.EvocationTicks=1;
+        r.EvocationTailSeconds=.29m;
+        r.CustomPriority=["frostbolt"];
+        var runner=new MageSimRunner();
+        var result=runner.Run(r);
+        var gains=result.Run.Timeline.Where(e=>e.Type==CombatEventType.ResourceChanged &&
+            e.AbilityKey=="evocation" && e.Amount>0).ToArray();
+        Assert.Equal(2,gains.Length);
+        Assert.Equal(2.29m,gains[1].TimeSeconds);
+        Assert.Equal(gains[0].Amount*.145m,gains[1].Amount);
+        Assert.Equal(gains.Sum(e=>e.Amount),result.ManaRestoredByEvocation);
+        Assert.True(result.Run.Timeline.First(e=>e.AbilityKey=="frostbolt" &&
+            e.Type==CombatEventType.AbilityCastStarted).TimeSeconds>=2.29m);
+        r.EvocationTicks=4;
+        Assert.Throws<ArgumentException>(()=>runner.Run(r));
     }
 
     [Theory]

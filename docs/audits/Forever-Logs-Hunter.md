@@ -7,7 +7,7 @@ Each row uses a separate 99th-percentile kill, 200 seeds (41001–41200) and ful
 | [Beast Mastery](https://forever.warcraftlogs.com/reports/8dbLJNRBcv7mCTDt#fight=44&source=20) | Dec 13 16:58 | 120.977 | 801.3 | 787.4 ± 26.7 | −1.7% | 10,519 |
 | [Marksmanship](https://forever.warcraftlogs.com/reports/J3tQVghTqvmjpZ9c#fight=7&source=8) | Dec 13 09:24 | 127.144 | 851.8 | 758.2 ± 26.9 | −11.0% | 11,447 |
 | [Survival](https://forever.warcraftlogs.com/reports/jqdDQXcRxK2FNPWY#fight=12&source=25), ranged control | Dec 14 02:57 | 97.136 | 838.0 | 651.3 ± 29.7 | −22.3% | 7,864 |
-| Survival, melee weave | Dec 14 02:57 | 97.136 | 838.0 | 805.1 ± 41.6 | −3.9% | 8,005 |
+| Survival, melee weave | Dec 14 02:57 | 97.136 | 838.0 | 839.2 ± 43.7 | +0.2% | 8,017 |
 
 ## Matching limits
 
@@ -23,28 +23,31 @@ Each row uses a separate 99th-percentile kill, 200 seeds (41001–41200) and ful
 
 ## Survival weave follow-up
 
-The first weave averaged 629.5 DPS and spent 7,103 mana over 97.136 seconds. Preserving main-hand readiness while at range, adding the ranged opener and reconstructing party buffs raised the mean to 779.1. The latest pass adds equipment procs, recorded mana returns, measured projectile travel and optional melee windows. All runs use the same 200 seeds and P99 player.
+The first weave averaged 629.5 DPS and spent 7,103 mana over 97.136 seconds. Preserving main-hand readiness while at range, adding the ranged opener and reconstructing party buffs raised the mean to 779.1. The previous equipment and Wisdom pass reached 805.1. The latest pass corrects off-GCD queue timing, models trap placement and includes the sharpening stone and the Feral raid aura. All rows use the same 200 seeds and P99 kill.
 
-| Model | Mean ± SD | Sim p95 | Runs at or above 838 | Mana spent | Ending mana |
+| Model | Mean ± SD | Sim p95 | Runs at or above logged DPS | Mana spent | Ending mana |
 |---|---:|---:|---:|---:|---:|
-| Automatic weaving | 805.1 ± 41.6 | 868.1 | 41/200 | 8,005 | 625 |
-| Inferred melee visits | 765.4 ± 40.6 | 828.4 | 7/200 | 8,395 | 230 |
-| Same visits with party buff assumptions | 774.6 ± 40.1 | 837.4 | 10/200 | 8,482 | 621 |
+| Automatic weaving | 839.2 ± 43.7 | 905.3 | 99/200 | 8,017 | 1,064 |
+| Inferred melee visits | 772.6 ± 38.3 | 831.1 | 7/200 | 8,301 | 762 |
+| Same visits plus Battle Shout | 779.5 ± 39.1 | 839.2 | 13/200 | 8,301 | 762 |
+| Same visits and shout, observed Expose Prey | 814.8 ± 39.5 | 883.2 | 58/200 | 8,389 | 685 |
 
-**How close is the rotation?** The automatic plan spends seven seconds ranged and at least one second in melee, with half a second of travel each way. It averages 29.94 Auto Shots against 26 logged and 14.95 Arcane Shots against 12. It never fits either scheduled Multi-Shot. This helps explain why the more constrained plan does less damage.
+**The automatic result conceals differences.** Seven seconds at range and a minimum second in melee allow 30 Auto Shots and 15 Arcane against 26 and 12 logged. Neither scheduled Multi-Shot fits. The automatic plan assumes every melee trap is in reach.
 
-For the second check, each observed melee visit begins 100 ms before the first swing or strike and ends half a second before the next ranged cast begins. Forced movement interrupts any unfinished Aimed Shot. The sim still rolls damage and procs independently. The inferred plan averages 26 Auto, 9.90 Aimed, 12.99 Arcane, 1.73 Multi, 7.02 Stings and three traps. The corresponding log counts are 26, 10, 12, two, seven and three. The shared Aimed and Multi cooldown, the final four-second reservation for Multi and delaying the first trap until 24s are material to the comparison.
+**Reconstructing movement.** Each melee visit starts 100 ms before the first swing or strike and ends half a second before the next ranged cast begins. Forced movement interrupts any unfinished Aimed Shot. The Hunter can queue Raptor Strike during the GCD while still respecting the input delay. All nine queues now consume mana. The replay averages 26 Auto, 9.99 Aimed, 13 Arcane, two Multi, 6.06 Stings and three traps versus 26, 10, 12, two, seven and three logged. Sting is withheld with less than nine seconds remaining.
 
-**What remains open?** In the inferred plan 8.16 of nine Raptor queues consume mana. Mongoose averages 4.68 casts versus eight. Two-handed Mongoose uses 3.3s normalized AP scaling (14271), while Raptor uses the equipped four-second swing. Mean noncritical Raptor and Mongoose hits are 663 and 581 versus 735 and 638. Adding Battle Shout raises them to 698 and 610. Trap damage is high at 55.6 versus 24.4 DPS. Only two logged placements triggered, producing eight ticks. No miss is forced in the simulation. Five of the ten logged Aimed Shots crit. One such kill cannot establish long-run expected damage.
+**Isolating proc timing.** The ordinary talent model yields 4.62 Mongoose Bites against eight logged. Replacing the random Expose Prey rolls with the eight observed applications and four refreshes reproduces all eight Bites. The diagnostic spends 8,389 mana against an estimated 8,418, while the mean damage gap narrows to −2.8%. This checks the response to opportunities, without validating proc probability. Mean noncritical Raptor and Mongoose hits with Battle Shout are 704 and 619 versus 735 and 638. Five of ten Aimed Shots and both Multi-Shots crit in the log. This single exceptional kill cannot establish long-run expected damage.
 
 ### Inputs and evidence
 
 - Median Auto and Aimed flight time is 501 ms, equivalent to 20.04 yards at 40 yd/s. The report contains an Affliction Warlock. After the first Arcane hit, landed noncritical damage shows approximately 10% magic vulnerability (532 from 484 on Arcane, 315 from 286 on Sting). The profile assumes Curse of the Elements from pull. Noncritical Auto, Aimed, Arcane and Sting averages are 654, 948, 540 and 319 versus 655, 962, 534 and 316.
 - [WoWSims equipment data](https://github.com/wowsims/forever/blob/7f10bcf/sim/common/forever/stat_bonus_procs_auto_gen.go) gives both Heart of Wyrmthalak and The Blackrock Slicer 1.95 expected procs per minute per base weapon stream. Flame Lash rolls on landed ranged and melee attacks. Wound rolls on melee, deals a direct physical hit and refreshes a ten-second effect with one-second ticks. The two effects together yield 19.2 DPS versus 19.5 logged in the inferred plan. Blackhand’s Breadth grants 5% crit at 2.222s for 20s. Major Frenzy grants 80 AP through 29.663s.
-- The profile assumes Greater Blessing of Might (112 AP), Trueshot Aura (90 ranged AP) and precast Hawk VI. The other Hunter has Trueshot talented. Party assignment and uptime are unknown. The optional sensitivity run adds rank VI Battle Shout (116 melee AP) and rank IV Mana Spring (25 MP5). An Arms Warrior and Restoration Shaman participated, and spells 11551 and 10494 appear in report metadata. Full uptime on this Hunter is unverified.
-- Spirit 144 yields 24.25 mana/s outside casting and half during Resourcefulness. Judgement of Wisdom restores 59 mana at each recorded proc, capped at simulated maximum mana. These are observed events, so this check cannot independently validate Wisdom proc frequency. Raw log costs total 9,711. Two ranks of Resourcefulness save 60% of nine Raptor Strikes, eight Mongoose Bites and three Immolation Traps. Estimated spend is 8,418. The final log action shows 707 before a bite costing 26 with 0.70s remaining.
+- The two-handed axe has Dense Sharpening Stone (1643) for +8 weapon damage. A Feral Druid in this fight has Leader of the Pack (24932). The model assumes the Hunter remained in range for +3% crit. It also assumes Greater Blessing of Might (112 AP), Trueshot Aura (90 ranged AP) and precast Hawk VI. The other Hunter has Trueshot talented. Rank VI Battle Shout (116 melee AP) appears in report metadata but coverage is uncertain, so it is a separate sensitivity check.
+- [EV-0218](https://github.com/wowsims/forever/blob/7f10bcf/docs/evidence/EV-0218-trap-arming-and-target-checks.md) gives 0.8s arming plus 0–0.4s to the next proximity check, with a 24% chance of an extra 0.4s. The model uses WoWSims’ provisional five-yard radius. Hunter placement coordinates and boss coordinates near the expected check yield 3.68, 8.91 and 2.69 yards. This independently predicts the missed middle trap. The movement replay averages 35.1 trap DPS versus 24.4. Tick crits and exact timing remain variable.
+- Each of 46 Judgement and 20 Greater Blessing of Wisdom events is timed and capped at maximum mana. With Spirit 144, regeneration is 24.25 mana/s outside casting and half during Resourcefulness. Comparing pre-spend readings between casts 2–5s apart, after subtracting logged gains and this Spirit contribution, suggests another 20 MP5. This reconstructed residual replaces the unconfirmed Mana Spring assumption. It cannot independently establish the source or validate Wisdom proc rates.
+- Raw costs total 9,711. Two ranks of Resourcefulness save 60% of nine Raptor Strikes, eight Mongoose Bites and three Immolation Traps. The final log action shows 707 before a bite costing 26 with 0.70s remaining. The observed-proc run ends at 685. These mana readings differ in time by the final fraction of a second.
 
-Use `--survival-only` for the ranged control, automatic weave, melee windows and party sensitivity.
+Use `--survival-only` for the control, automatic weave and three diagnostic rows.
 
 ## Reproduction
 

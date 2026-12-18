@@ -34,13 +34,16 @@ async function verifyApplication(){
  await fire.c.loadPreset();
  fire.c.request.useScorch=true;
  fire.c.request.useScorchFiller=true;
- Object.assign(fire.c.request,{evocationTicks:1,blinkAtSeconds:[2,18],trinket1EarliestSeconds:6.15,
+ Object.assign(fire.c.request,{evocationTicks:1,evocationTailSeconds:.29,useEarlyFrostBarrage:true,blinkAtSeconds:[2,18],trinket1EarliestSeconds:6.15,
   useArchmageRobe:false,favorWintersChill:true});
  const saved=JSON.parse(JSON.stringify(fire.c.saveConfig()));
  assert.equal(saved.encounter.magePriority.useScorchFiller,true);
  fire.c.request.useScorchFiller=false;
  await fire.c.applyConfig(saved);
  assert.equal(fire.c.request.evocationTicks,1);
+ assert.equal(fire.c.request.evocationTailSeconds,.29);
+ assert.equal(fire.c.request.useEarlyFrostBarrage,true);
+ assert.throws(()=>fire.c.mageUtilityPlan({evocationTicks:4,evocationTailSeconds:.1},60),/Evocation/);
  assert.equal(fire.c.request.useArchmageRobe,false);
  assert.equal(fire.c.request.favorWintersChill,true);
  assert.equal(fire.c.request.trinket1EarliestSeconds,6.15);

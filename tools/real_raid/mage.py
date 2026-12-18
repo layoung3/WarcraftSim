@@ -131,7 +131,16 @@ def request(base, d, replay_wisdom=False):
     if 10161 in ids:
         body.update(projectileMode="distance",projectileDistanceYards=10)
     if 13033 in ids:
-        body["prePullActions"].append(dict(spell="ice-barrier",timeSeconds=-16))
+        # Frigid Power survives shield damage for its full 60 seconds.
+        first = next((e for e in events if e.get("targetID")==d["sourceID"]
+                      and e.get("abilityGameID")==1326891
+                      and e["type"] in ("applybuff","refreshbuff","removebuff")), None)
+        prep = -16
+        if first and first["type"]=="removebuff":
+            expiry = (first["timestamp"]-fight["startTime"])/1000
+            if 0 < expiry < 58.5:
+                prep = round(expiry-60, 3)
+        body["prePullActions"].append(dict(spell="ice-barrier",timeSeconds=prep))
     if casts[0][1]==18809 and casts[0][0]<500:
         body.update(prePullSpell="pyroblast")
     if 12051 in ids:
@@ -141,6 +150,7 @@ def request(base, d, replay_wisdom=False):
                        and e["abilityGameID"]==12051 and e["targetID"]==d["sourceID"])
             channel = (end-fight["startTime"])/1000 - body["evocationAtSeconds"]
             body["evocationTicks"] = min(4,max(1,int(channel/2)))
+            body["evocationTailSeconds"] = round(max(0,min(8,channel)-2*body["evocationTicks"]),3)
     # Match observed primary stats by subtracting the gear and aura contributions.
     # No DPS, damage, crit rate or spell power goes into this subtraction.
     body["useProvisionalLevel60Baseline"] = False
@@ -236,22 +246,26 @@ def passive_regen(snapshot):
     return {"intervals":len(rates), "medianPerSecond":median(rates) if rates else None}
 
 
-def compare(base, d, count, match_passive=False, replay_wisdom=False):
+def compare(base, d, count, match_passive=False, replay_wisdom=False, early_barrage=False):
     if count < 1:
         raise ValueError("iterations must be positive")
     body = request(base, d, replay_wisdom)
+    if early_barrage and body["specialization"]=="frost":
+        body["useEarlyFrostBarrage"] = True
     passive = passive_regen(d)
     # Discrete Wisdom and Spring ticks are excluded from both passive rates.
-    if match_passive:
-        if passive["intervals"]<10 or body["specialization"] not in ("arcane", "frost"):
-            raise ValueError("Passive recovery check requires Arcane or Frost and ten clean intervals")
+    if match_passive and (passive["intervals"]<10 or body["specialization"] not in ("arcane", "frost")):
+        raise ValueError("Passive recovery check requires Arcane or Frost and ten clean intervals")
+    if body["specialization"] in ("arcane", "frost") and passive["intervals"] >= 10:
         probe = paired.api(base,"api/sim/mage/run",body)["run"]["customMetrics"]
         stats = body["character"]["baseStats"]["values"]
         share = .5 + [0, .17, .33, .5][body["talents"]["ranks"]["arcane-meditation"]]
         expected = probe["mage-initial-mp5"]/5 + probe["mage-spirit-regen-per-second"]*share
         extra = (passive["medianPerSecond"]-expected)*5
         passive.update(predictedPerSecond=expected, sensitivityMp5=extra)
-        stats["mp5"] = stats.get("mp5",0) + extra
+        passive["matched"] = match_passive
+        if match_passive:
+            stats["mp5"] = stats.get("mp5",0) + extra
     spells = {**SPELLS, 10181:"frostbolt",13033:"ice-barrier",1953:"blink",133:"fireball",
               412545:"mage-ignite",10058:"mana-ruby",17530:"superior-mana-potion",
               17531:"major-mana-potion"}
@@ -347,12 +361,24 @@ def compare(base, d, count, match_passive=False, replay_wisdom=False):
                 "meanEndingMana":mean(x[1] for x in group) if group else None}
     high_procs = [x for x in samples if x[2]>=threshold]
     fight = d["fight"]
+    # WCL resource receipts use the recipient, including external casters.
+    # Evocation and passive Spirit are absent from the resourcechange stream.
+    source_names = {20353:"judgement-of-wisdom", 25894:"blessing-of-wisdom",
+                    19854:"blessing-of-wisdom", 10494:"mana-spring", 450554:"mage-set-energize",
+                    18385:"equipment-robe-of-archmage-mana@chest", 10058:"mana-ruby",
+                    17530:"superior-mana-potion", 17531:"major-mana-potion"}
+    receipts = Counter()
+    for event in d["events"]:
+        if (event["type"]=="resourcechange" and event.get("targetID")==d["sourceID"]
+                and event.get("abilityGameID") in source_names
+                and fight["startTime"] <= event["timestamp"] < fight["endTime"]):
+            receipts[source_names[event["abilityGameID"]]] += event["resourceChange"]
     return dict(spec=body["specialization"],code=d["code"],fight=fight["id"],source=d["sourceID"],
                 date=datetime.fromtimestamp((d["reportStart"]+fight["startTime"])/1000,timezone.utc).isoformat(),
                 seconds=body["durationSeconds"],rank=d["player"]["rankPercent"],log=log,
                 mean=mean_dps,deltaPct=100*(mean_dps/log-1),iterations=count,
                 p95=sorted(values)[(95*count+99)//100-1],maximumMana=mana,simManaSpent=gross/count,simEndingMana=ending/count,
-                logPassive=passive,simManaGains={k:v/count for k,v in returns.items()},
+                logPassive=passive,logManaReceipts=dict(receipts),simManaGains={k:v/count for k,v in returns.items()},
                 inputGapMs=body["inputLatencyMs"],logEstimatedSpend=sum(spend.values()),logLastCastMana=last_mana,
                 matchedHitMix=dict(logDamage=direct_total,simDamage=weighted,spells=sorted(comparable)),
                 procSubset=dict(trigger=field,minimum=threshold,**summarize(high_procs)),
@@ -380,10 +406,12 @@ if __name__ == "__main__":
                         help="Sensitivity only. Match observed passive recovery independently of damage.")
     parser.add_argument("--replay-wisdom",action="store_true",
                         help="Diagnostic only. Replace randomized Mage Judgement returns with the logged receipts.")
+    parser.add_argument("--early-barrage",action="store_true",
+                        help="Use free Frost Missiles early below four Winter's Chill stacks.")
     args = parser.parse_args()
     default = ("Arcane","Frost") if args.match_passive or args.replay_wisdom else ("Arcane","Fire","Frost")
     for spec in args.spec or default:
         data = json.loads((args.snapshots/(spec+".json")).read_text())
         if data["player"]["spec"] != spec:
             raise ValueError(f"Expected a {spec} Mage")
-        print(json.dumps(compare(args.api,data,args.iterations,args.match_passive,args.replay_wisdom)),flush=True)
+        print(json.dumps(compare(args.api,data,args.iterations,args.match_passive,args.replay_wisdom,args.early_barrage)),flush=True)

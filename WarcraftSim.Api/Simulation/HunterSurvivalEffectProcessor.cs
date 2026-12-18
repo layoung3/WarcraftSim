@@ -18,7 +18,9 @@ public sealed class HunterSurvivalEffectProcessor(
     ForeverSurvivalHunterTuning t, bool triggerTraps, bool triggerRangedTraps,
     decimal trapTriggerDelaySeconds, bool bossImmuneToRoots,
     Func<decimal,bool>? meleePlacement = null,
-    string rangedAttackPowerStat = "hunter-ranged-attack-power") : ICombatEventProcessor
+    string rangedAttackPowerStat = "hunter-ranged-attack-power",
+    Func<decimal, decimal?>? trapDelayAtPlacement = null,
+    bool rollExposePrey = true) : ICombatEventProcessor
 {
     private int _fireGeneration, _frostGeneration;
     private readonly SurvivalLaceratingBleedLedger _bleeds = new();
@@ -88,6 +90,15 @@ public sealed class HunterSurvivalEffectProcessor(
                     CanCrit = crit, MinimumValue = min, MaximumValue = max },
                 deliveryType: periodic ? CombatEffectDeliveryType.Periodic : CombatEffectDeliveryType.Direct);
         }
+        internal void GrantExposePrey(string targetKey, decimal now)
+        {
+            hunter.GrantReactiveOpportunity("hunter-mongoose-ready", targetKey, now, 10m);
+            ExposePreyProcs++;
+            ctx.EmitEvent(new CombatEvent { TimeSeconds = now,
+                Type = CombatEventType.ReactiveOpportunityGranted,
+                SourceActorKey = hunter.Key, TargetActorKey = targetKey,
+                AbilityKey = "mongoose-bite", Description = "Expose Prey: Mongoose Bite activated." });
+        }
         public void Process(SimulationContext context, CombatEvent ev)
         {
             var now = context.CurrentTimeSeconds;
@@ -108,7 +119,11 @@ public sealed class HunterSurvivalEffectProcessor(
                 bool placedInMelee = _trapCastInMelee.Remove(ev.AbilityKey, out var atPlacement)
                     ? atPlacement : IsMelee(now);
                 if (triggerTraps && (triggerRangedTraps || placedInMelee))
-                    schedule(now + trapTriggerDelaySeconds, "hunter-trap-activate-" + ev.AbilityKey, gen);
+                {
+                    decimal? delay = trapDelayAtPlacement is null ? trapTriggerDelaySeconds : trapDelayAtPlacement(now);
+                    if (delay is decimal wait)
+                        schedule(now + wait, "hunter-trap-activate-" + ev.AbilityKey, gen);
+                }
             }
             // Any landed damage on the victim breaks this Hunter's Freezing
             // Trap, including pet/Hawk attacks and periodic ticks. Keep this
@@ -148,16 +163,11 @@ public sealed class HunterSurvivalEffectProcessor(
                 }
                 // Expose Prey can proc on melee/ranged hits on the marked enemy; periodic
                 // effects and trap ticks are not attacks for this talent.
-                if (talents.Rank("expose-prey") > 0 && IsOwnerAttack(ev) &&
+                if (rollExposePrey && talents.Rank("expose-prey") > 0 && IsOwnerAttack(ev) &&
                     ctx.GetActor(ev.TargetActorKey)?.ActiveAuras.Any(a =>
                         a.Definition.Key == "hunters-mark" && a.IsActiveAt(now)) == true &&
                     (decimal)ctx.Random.NextDouble()*100m < 5m*talents.Rank("expose-prey")) {
-                    hunter.GrantReactiveOpportunity("hunter-mongoose-ready", ev.TargetActorKey, now, 10m);
-                    ExposePreyProcs++;
-                    ctx.EmitEvent(new CombatEvent { TimeSeconds = now,
-                        Type = CombatEventType.ReactiveOpportunityGranted,
-                        SourceActorKey = hunter.Key, TargetActorKey = ev.TargetActorKey,
-                        AbilityKey = "mongoose-bite", Description = "Expose Prey: Mongoose Bite activated." });
+                    GrantExposePrey(ev.TargetActorKey, now);
                 }
             }
             if (ev.Type != CombatEventType.RotationDecision || !ev.IsInternal || ev.SourceActorKey != hunter.Key)

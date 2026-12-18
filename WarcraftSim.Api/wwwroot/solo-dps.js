@@ -1637,6 +1637,7 @@ const magePriorityOptions=[
  ['useRankOneFireball','Use Rank 1 Fireball (30 mana) for Fireball casts and as adaptive Arcane/Fire filler','arcane-blast','arcane'],
  ['favorArcaneBlast','Build Blast charges before hard-casting Wrath (adaptive Arcane/Fire)','arcane-blast','arcane'],
  ['favorWintersChill','Prioritize Ice Lance and Cone at 4+ stacks over Missiles (adaptive close range)',"winters-chill",'frost'],
+ ['useEarlyFrostBarrage','With Winter’s Chill priority, use free Missiles below 4 stacks when Fingers is down','missile-barrage','frost'],
  ['useArcaneExplosion','Arcane Explosion during adds'],
  ['useBlastWave','Blast Wave during adds','blast-wave','fire'],
  ['useFlamestrike','Flamestrike during adds'],
@@ -1657,9 +1658,11 @@ function validateInnervateTimes(times=[],duration){
  return times;
 }
 function mageUtilityPlan(settings={},duration){
- const {evocationTicks=4,berserkingAtSeconds=0,arcanePowerEarliestSeconds=0,readLeylineAtSeconds=null,blinkAtSeconds=[],useArchmageRobe=true,archmageRobeEarliestSeconds=0,
+ const {evocationTicks=4,evocationTailSeconds=0,berserkingAtSeconds=0,arcanePowerEarliestSeconds=0,readLeylineAtSeconds=null,blinkAtSeconds=[],useArchmageRobe=true,archmageRobeEarliestSeconds=0,
    trinket1EarliestSeconds=0,trinket2EarliestSeconds=0}=settings;
  if(!Number.isInteger(evocationTicks)||evocationTicks<1||evocationTicks>4)throw Error('Choose 1–4 Evocation ticks.');
+ if(!Number.isFinite(evocationTailSeconds)||evocationTailSeconds<0||evocationTailSeconds>=2||2*evocationTicks+evocationTailSeconds>8)
+  throw Error('Extra Evocation time must be under 2 seconds and total channel time cannot exceed 8 seconds.');
  if(!Array.isArray(blinkAtSeconds)||blinkAtSeconds.length>100||
    blinkAtSeconds.some((t,i)=>!Number.isFinite(t)||t<0||t>=duration||(i>0&&t-blinkAtSeconds[i-1]<15)))
   throw Error('Enter Blink times during the fight, at least 15 seconds apart.');
@@ -1671,7 +1674,7 @@ function mageUtilityPlan(settings={},duration){
   throw Error('Schedule Read Leyline within the fight.');
  if([berserkingAtSeconds,arcanePowerEarliestSeconds].some(t=>!Number.isFinite(t)||t<0))
   throw Error('Choose nonnegative cooldown timings.');
- return {evocationTicks,berserkingAtSeconds,arcanePowerEarliestSeconds,readLeylineAtSeconds,blinkAtSeconds:[...blinkAtSeconds],useArchmageRobe,archmageRobeEarliestSeconds,
+ return {evocationTicks,evocationTailSeconds,berserkingAtSeconds,arcanePowerEarliestSeconds,readLeylineAtSeconds,blinkAtSeconds:[...blinkAtSeconds],useArchmageRobe,archmageRobeEarliestSeconds,
    trinket1EarliestSeconds,trinket2EarliestSeconds};
 }
 function validateEvocationTime(time,duration,enabled){
@@ -1978,7 +1981,16 @@ function renderPriorityConditions(){
    option.textContent=n+' · '+2*n+' seconds';ticks.append(option);
   }
   ticks.id='evocationTicks';ticks.value=String(request.evocationTicks??4);
-  ticks.addEventListener('change',()=>{request.evocationTicks=Number(ticks.value);buildDirty=true;});
+  const extra=document.createElement('input'),extraLabel=document.createElement('label');
+  extra.id='evocationTailSeconds';extra.type='number';extra.min='0';extra.max='1.999';extra.step='0.001';
+  extra.value=String(request.evocationTailSeconds??0);extraLabel.hidden=ticks.value==='4';
+  extraLabel.append('Extra Evocation time after last tick (s)',extra);
+  extra.addEventListener('input',()=>{request.evocationTailSeconds=Number(extra.value);buildDirty=true;});
+  ticks.addEventListener('change',()=>{
+   request.evocationTicks=Number(ticks.value);extraLabel.hidden=ticks.value==='4';
+   if(extraLabel.hidden){extra.value='0';request.evocationTailSeconds=0;}
+   buildDirty=true;
+  });
   tickLabel.append('Evocation ticks',ticks);
   const blink=document.createElement('input'),blinkLabel=document.createElement('label');
   blink.id='blinkAtSeconds';blink.placeholder='None';blink.value=(request.blinkAtSeconds??[]).join(', ');
@@ -1989,7 +2001,7 @@ function renderPriorityConditions(){
   });
   const blinkHint=document.createElement('p');blinkHint.className='inline-note';
   blinkHint.textContent='Blink costs 425 mana and a global cooldown. Space uses at least 15 seconds apart. Configured boss distance stays fixed.';
-  root.append(tickLabel,blinkLabel,blinkHint,innervateLabel,help);
+  root.append(tickLabel,extraLabel,blinkLabel,blinkHint,innervateLabel,help);
   const leyline=document.createElement('input'),leyLabel=document.createElement('label');
   leyline.id='readLeylineAtSeconds';leyline.type='number';leyline.min='0';leyline.step='any';
   leyline.placeholder='Off';leyline.value=request.readLeylineAtSeconds??'';

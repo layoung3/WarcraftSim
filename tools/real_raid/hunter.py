@@ -1,6 +1,7 @@
 """Offline pre-hotfix Chillhowl audit. See docs/audits/Forever-Logs-Hunter.md."""
 import argparse
 import json
+import math
 import re
 import statistics
 import sys
@@ -119,7 +120,51 @@ def survival_windows(events, start, duration, travel):
             inside = None
     if inside is not None:
         windows.append(dict(startSeconds=inside, endSeconds=duration))
+    # The trap stays at the placement coordinates. Sample the boss near
+    # the first proximity check. Do not inspect the actual trap outcome.
+    boss = next(e['targetID'] for e in events if e['type'] == 'cast' and e.get('abilityGameID') == 75)
+    positions = [e for e in events if e['type'] == 'damage' and e['targetID'] == boss
+                 and e.get('resourceActor') == 2 and e.get('abilityGameID') != 14301 and 'x' in e]
+    for cast in events:
+        if cast['type'] != 'cast' or cast.get('abilityGameID') != 14305 or 'x' not in cast or not positions:
+            continue
+        t = (cast['timestamp'] - start) / 1000
+        check = cast['timestamp'] + 1100
+        nearest = min(positions, key=lambda event: abs(event['timestamp'] - check))
+        if abs(nearest['timestamp'] - check) > 1500:
+            continue
+        for window in windows:
+            if window['startSeconds'] <= t <= window['endSeconds']:
+                window['trapTargetDistanceYards'] = round(math.dist(
+                    (cast['x'], cast['y']), (nearest['x'], nearest['y'])) / 100, 2)
     return windows
+
+
+def survival_passive_mp5(log, spirit_rate):
+    """Infer non-Spirit regen during Resourcefulness from pre-cost mana readings."""
+    last, active, gains, rates = None, False, 0, []
+    for e in log['events']:
+        spell = e.get('abilityGameID')
+        if e.get('targetID') == log['sourceID']:
+            if e['type'] == 'resourcechange' and e.get('resourceChangeType') == 0:
+                gains += e['resourceChange'] - e.get('waste', 0)
+            if spell == 1242688 and e['type'] in ('applybuff', 'removebuff'):
+                active = e['type'] == 'applybuff'
+                last = None
+        if e.get('sourceID') != log['sourceID'] or e['type'] != 'cast' or not active:
+            continue
+        pool = e['classResources'][0]
+        cost = pool.get('cost', 0)
+        if not cost:
+            continue
+        if last:
+            seconds = (e['timestamp'] - last[0]) / 1000
+            if 2 <= seconds <= 5 and pool['amount'] < pool['max']:
+                rates.append((pool['amount'] - last[1] - gains) / seconds)
+        # Two Resourcefulness ranks reduce actual trap and melee spending by 60%.
+        last = e['timestamp'], pool['amount'] - cost * (.4 if spell in (14266, 14271, 14305) else 1)
+        gains = 0
+    return max(0, round(5 * (statistics.median(rates) - spirit_rate / 2)))
 
 
 def survival_weave(log, body, use_windows=False):
@@ -142,15 +187,21 @@ def survival_weave(log, body, use_windows=False):
     spirit = info['spirit']
     tuning = dict(body['tuning'])
     tuning['spiritRegenPerSecond'] = min(spirit, 50) / 4 + max(0, spirit - 50) / 8
+    # Same-fight Feral build has Leader of the Pack (24932, 45 yards).
+    tuning['criticalChancePercent'] += 3
     tuning['meleeAttackPower'] += 112
     tuning['rangedAttackPower'] += 110 + 112 + 90
     gear = {item['id'] for item in info['gear']}
-    wisdom = [dict(atSeconds=(e['timestamp'] - start) / 1000, amount=e['resourceChange'])
-              for e in events if e['type'] == 'resourcechange' and e.get('abilityGameID') == 20353]
-    # Deliver actual Wisdom events instead of spreading their total across time.
-    tuning['manaPerFiveSeconds'] = 36
+    if info['gear'][15].get('temporaryEnchant') == 1643:
+        tuning['meleeWeaponMinDamage'] += 8
+        tuning['meleeWeaponMaxDamage'] += 8
+    wisdom = [dict(atSeconds=(e['timestamp'] - start) / 1000, amount=e['resourceChange'],
+                   blessing=e['abilityGameID'] == 25894)
+              for e in log['events'] if e['type'] == 'resourcechange'
+              and e.get('targetID') == log['sourceID'] and e.get('abilityGameID') in (20353, 25894)]
+    tuning['manaPerFiveSeconds'] = survival_passive_mp5(log, tuning['spiritRegenPerSecond'])
     windows = survival_windows(events, start, body['durationSeconds'], .5) if use_windows else []
-    raid = dict(wisdomReturns=wisdom, blackrockSlicer=13285 in gear,
+    raid = dict(useMeasuredTrapTiming=True, wisdomReturns=wisdom, blackrockSlicer=13285 in gear,
                 heartOfWyrmthalak=22321 in gear, meleeWindows=windows)
     return dict(body, raidEvents=raid, tuning=tuning, combatMode='weave', useLacerate=False, weaveStartRanged=True,
                 projectileDistanceYards=yards, externalModifiers=dict(targetDebuffs=['curse-of-elements']),
@@ -173,6 +224,7 @@ def survival_weave(log, body, use_windows=False):
                          dict(conditionType='current-time-seconds', comparisonOperator='less-than', value=18)],
                         [dict(conditionType='encounter-time-remaining-seconds', comparisonOperator='less-than', value=4)]]),
                     dict(abilityKey='serpent-sting', conditions=[
+                        dict(conditionType='encounter-time-remaining-seconds', value=9),
                         dict(conditionType='target-aura-remaining-seconds', key='serpent-sting',
                              comparisonOperator='less-than-or-equal', value=2)])])
 
@@ -260,9 +312,15 @@ if __name__ == '__main__':
             report['weave'] = simulate(args, path, survival_weave(log, body), log['player']['amount'])
             constrained = survival_weave(log, body, use_windows=True)
             report['meleeWindows'] = simulate(args, path, constrained, log['player']['amount'])
-            # The raid has an Arms Warrior and Restoration Shaman. The original
-            # report lists 11551 and 10494 but cannot prove party range or uptime.
+            report['inferredMP5'] = constrained['tuning']['manaPerFiveSeconds']
+            report['visits'] = constrained['raidEvents']['meleeWindows']
+            # Rank VI Battle Shout (11551) appears in report metadata only.
             constrained['tuning']['meleeAttackPower'] += 116
-            constrained['tuning']['manaPerFiveSeconds'] += 25
             report['partySensitivity'] = simulate(args, path, constrained, log['player']['amount'])
+            # Separate diagnostic, never used by the baseline random proc model.
+            constrained['raidEvents']['observedExposePreySeconds'] = [
+                (e['timestamp'] - log['fight']['startTime']) / 1000 for e in log['events']
+                if e.get('abilityGameID') == 1310726 and e.get('targetID') == log['sourceID']
+                and e['type'] in ('applybuff', 'refreshbuff')]
+            report['observedExposePrey'] = simulate(args, path, constrained, log['player']['amount'])
         print(json.dumps(report), flush=True)

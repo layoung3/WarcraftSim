@@ -69,6 +69,8 @@ public sealed class MageSimRequest
     public bool UseRankOneFireball { get; set; }
     public bool FavorArcaneBlast { get; set; }
     public bool FavorWintersChill { get; set; }
+    // Close-range Frost can spend a free Barrage before the low-mana threshold.
+    public bool UseEarlyFrostBarrage { get; set; }
     public bool UseMissileBarrage { get; set; } = true;
     public bool UseFingersOfFrost { get; set; } = true;
     public bool UseWintersChill { get; set; } = true;
@@ -90,6 +92,8 @@ public sealed class MageSimRequest
     public bool PlanWaveMana { get; set; } = true;
     public List<decimal> InnervateAtSeconds { get; set; } = [];
     public int EvocationTicks { get; set; } = 4;
+    // A clipped channel may continue briefly past the last full two-second tick.
+    public decimal EvocationTailSeconds { get; set; }
     public decimal BerserkingAtSeconds { get; set; }
     public decimal ArcanePowerEarliestSeconds { get; set; }
     public decimal? ReadLeylineAtSeconds { get; set; }

@@ -110,6 +110,21 @@ public sealed class PaladinSimRunner
                 p.AttackPower is < 0 or > 10000 || p.SpellPower is < 0 or > 10000) ||
             (raid.ShadowOil || raid.AbysswalkerGreathammer) && !r.UseManualWeaponInputs))
             throw new ArgumentException("Invalid raid rotation, manual weapon effects or swing windows.");
+        if (r.RaidOptions is { } options)
+        {
+            if (options.CastPlan is null || options.CastPlan.Count > 600 ||
+                (options.CastPlan.Count > 0 && r.CustomPriority is not null))
+                throw new ArgumentException("A timed raid plan supports up to 600 casts and cannot be combined with custom priority.");
+            decimal previous = 0;
+            foreach (var cast in options.CastPlan)
+            {
+                if (cast is null || cast.AtSeconds < previous || cast.AtSeconds >= r.DurationSeconds ||
+                    cast.AbilityKey is not ("judgement" or "hammer-of-wrath" or "holy-strike" or
+                        "seal-of-command" or "seal-of-righteousness" or "consecration"))
+                    throw new ArgumentException("Timed Retribution casts must be supported raid actions in chronological order within the encounter.");
+                previous = cast.AtSeconds;
+            }
+        }
         if (r.UseRaidRotation && (r.Seal != "command" || r.SecondarySeal != "righteousness" ||
             r.Talents.Rank("unsealed-wrath") == 0))
             throw new ArgumentException("The Retribution raid rotation requires Unsealed Wrath, Command and secondary Righteousness.");
@@ -159,6 +174,8 @@ public sealed class PaladinSimRunner
             (stats.Get("stamina")-(baseline?.Stamina??r.Character.BaseStats.Get("stamina")))+stats.Get("health");
         if(mana<=0m||health<=0m)throw new ArgumentException("Prepared Paladin Mana and Health must be positive.");
         var abilities=PaladinSpellbook.Create(r,weaponKind,shield,ForeverClientBaseManaCatalog.GetBaseMana("paladin",60),health);
+        if (r.RaidOptions?.CastPlan.Any(x => !abilities.Any(a => a.Key == x.AbilityKey)) == true)
+            throw new ArgumentException("Timed cast unavailable with this weapon and talent allocation.");
         var rotation=BuildRotation(r,abilities);
         var notes=shared.Notes.ToList();
         notes.Add("All Holy, Protection and Retribution ranks compose in one Paladin engine. Preset origin and editable tree labels are provenance only. Legal allocation, effect execution and source confidence are separate.");
@@ -236,7 +253,8 @@ public sealed class PaladinSimRunner
             isEnabled:ctx=>r.UseWindfuryTotem&&p.WeaponKind!="none"&&mechanic.CanMelee(ctx),
             additionalMainHandSpecialAbilityKeys:["judgement-command"]);
         var rotation=new PriorityRotationExecutor(p.Rotation,actor.Key,"target",executor,reactToTargetStateChanges:true,
-            autoAttackProcessor:autos,evaluateOffGlobalCooldownDuringInputLock:true);
+            autoAttackProcessor:autos,evaluateOffGlobalCooldownDuringInputLock:true)
+            { ResumeRotationAt = mechanic.NextPlannedCast };
         var engine=new SimulationEngine([executor,auras,absorbs,mechanic,autos,equipment,debuffs,new PaladinWindfuryGate(windfury),new PaladinManaRegenGate(regen),inventory,
             new ThreatManager(new PaladinThreat(r,p.WeaponKind)),rotation]);
         regen.Initialize(context);
@@ -340,7 +358,10 @@ public sealed class PaladinSimRunner
             if(key.StartsWith("aura-",StringComparison.Ordinal))cond(RotationConditionTypes.SourceAuraMissing,"paladin-"+key);
             if(key=="righteous-fury")
             {if(automatic&&!r.UseRighteousFury)continue;cond(RotationConditionTypes.SourceAuraMissing,"paladin-righteous-fury");}
-            if(key.StartsWith("seal-of-",StringComparison.Ordinal))
+            var timed = r.RaidOptions?.CastPlan.Count > 0;
+            if (timed)
+                cond(RotationConditionTypes.SourceStatValue,"paladin-planned-"+key,1m,RotationComparisonOperators.Equal);
+            if(!timed && key.StartsWith("seal-of-",StringComparison.Ordinal))
             {
                 if(key=="seal-of-"+r.Seal)cond(RotationConditionTypes.SourceStatValue,"paladin-primary-seal-needed",1m,RotationComparisonOperators.Equal);
                 else if(key=="seal-of-"+r.SecondarySeal)cond(RotationConditionTypes.SourceStatValue,"paladin-secondary-seal-needed",1m,RotationComparisonOperators.Equal);
@@ -375,7 +396,7 @@ public sealed class PaladinSimRunner
             if(key=="divine-favor")cond(RotationConditionTypes.SourceAuraMissing,"paladin-divine-favor");
             if(key is "repentance" or "hammer-of-justice" or "turn-undead")cond(RotationConditionTypes.TargetAuraMissing,
                 key=="repentance"?"paladin-incapacitated":key=="hammer-of-justice"?"paladin-stunned":"paladin-turned");
-            if(automatic)
+            if(automatic && !timed)
             {
                 if(key=="holy-shield"&&r.IncomingBossHitDamage==0m&&r.IncomingAttackPower==0m)continue;
                 if(key=="templars-bulwark")

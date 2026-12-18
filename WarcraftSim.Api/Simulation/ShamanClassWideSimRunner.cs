@@ -106,7 +106,14 @@ public sealed class ShamanClassWideSimRunner
         abilities.Add(ForeverShamanTotemCalls.Recall());
         foreach(var ability in abilities.Where(x=>!x.IsPassive&&x.Key is not ("ghost-wolf" or "cancel-ghost-wolf")))
             if(!ability.ForbiddenSourceAuraKeys.Contains("shaman-ghost-wolf"))ability.ForbiddenSourceAuraKeys.Add("shaman-ghost-wolf");
-        if (r.UseRaidRotation) EnhancementRaidBuild.ConfigureSpells(abilities, r.Talents);
+        if (r.UseRaidRotation)
+        {
+            EnhancementRaidBuild.ConfigureSpells(abilities, r.Talents);
+            // Trainer rank X, spell 15208, travels at 20 yards per second.
+            var flight = r.RaidEvents?.BoltTravelSeconds ?? (r.TargetDistanceYards ?? 3m) / 20m;
+            foreach (var bolt in abilities.Where(a => a.Key is "lightning-bolt" or "maelstrom-lightning-bolt"))
+                bolt.Effects.Single().TravelTimeSeconds = flight;
+        }
         if (r.RaidEvents?.TotemOfRage == true)
             foreach (var shock in abilities.Where(a => a.Key is "earth-shock" or "flame-shock" or "frost-shock"))
                 foreach (var effect in shock.Effects) effect.DamageMultiplier *= 1.02m;
@@ -208,7 +215,7 @@ public sealed class ShamanClassWideSimRunner
         var weapon=r.MainHandImbue=="windfury"?new TriggeredMeleeExtraAttackProcessor(executor,actor.Key,main,
             "windfury-weapon-extra",r.Tuning.WindfuryWeaponProcChancePercent,wfBonus,2,r.Tuning.WindfuryWeaponInternalCooldownSeconds):null;
         var windfury=new TriggeredMeleeExtraAttackProcessor(executor,actor.Key,main,"windfury-totem-extra",
-            r.WindfuryTotemProcChancePercent,246m,1,isEnabled:ctx=>r.UseRaidRotation && r.RaidWindfuryTotem || actor.ActiveAuras.Any(a=>
+            r.WindfuryTotemProcChancePercent,246m,1,internalCooldownSeconds:r.UseRaidRotation ? .1m : 0m,isEnabled:ctx=>r.UseRaidRotation && r.RaidWindfuryTotem || actor.ActiveAuras.Any(a=>
                 a.Definition.Key=="shaman-windfury-totem"&&a.IsActiveAt(ctx.CurrentTimeSeconds))&&utility.InTotemRange(ctx,"windfury-totem"));
         var spiritRegen=r.Tuning.ManaRegenPerSecond;
         var regen=new FiveSecondManaRegenerationProcessor(actor.Key,spiritRegen,actor.Stats.Get("mp5"),
@@ -390,6 +397,9 @@ public sealed class ShamanClassWideSimRunner
                 if(aura is not null)condition(entry,RotationConditionTypes.SourceAuraMissing,aura);
             }
             if(key=="stormstrike")condition(entry,RotationConditionTypes.SourceStatValue,"shaman-target-distance",5m);
+            // Aura changes refresh the utility position independently of the raid travel schedule.
+            if (request.RaidEvents is not null && key is ("stormstrike" or "magma-totem"))
+                condition(entry, RotationConditionTypes.SourceStatValue, "enhancement-away-from-melee", 0m);
             if(key is "lightning-bolt" or "chain-lightning" or "maelstrom-lightning-bolt")condition(entry,RotationConditionTypes.SourceStatValue,
                 "shaman-target-distance",30m+3m*request.Talents.Rank("elemental-reach"));
             if(key is "earth-shock" or "flame-shock" or "frost-shock")condition(entry,RotationConditionTypes.SourceStatValue,
@@ -430,7 +440,12 @@ public sealed class ShamanClassWideSimRunner
                 if(key=="magma-totem")
                 {
                     if(request.UseRaidRotation)
+                    {
+                        // Magma is dropped at the caster and has an eight-yard radius.
+                        // During the run-in save the global for a ranged action.
+                        condition(entry,RotationConditionTypes.SourceStatValue,"shaman-target-distance",8m);
                         condition(entry,RotationConditionTypes.SourceAuraRemainingSeconds,"shaman-fire-totem-active",2m);
+                    }
                     else
                     {
                         if((request.ClassWideTargetCount??1)<2)continue;

@@ -336,7 +336,8 @@ public sealed class SurvivalHunterSimRunner
                 Priority=-1,AbilityKey="revive-pet"
             });
         var priority=new PriorityRotationExecutor(rotation,"hunter","target",
-            executor,autoAttackProcessor:autos,reactToTargetStateChanges:true);
+            executor,autoAttackProcessor:autos,reactToTargetStateChanges:true,
+            evaluateOffGlobalCooldownDuringInputLock: request.UseRaidRotation && request.CombatMode == "weave");
         // Owner melee/ranged streams and pet auto/focus execute on one timeline.
         var equipmentEffects=new ForeverEquipmentEffectProcessor(
             request.Equipment,"hunter","target",aura,executor,request.Seed,autos,
@@ -734,8 +735,11 @@ public sealed class SurvivalHunterSimRunner
 
         public void ScheduleRaid(SurvivalRaidEvents plan)
         {
+            if (plan.ObservedExposePreySeconds is { } observed)
+                foreach (var at in observed)
+                    schedule(at, "hunter-observed-expose-prey");
             foreach (var gain in plan.WisdomReturns)
-                schedule(gain.AtSeconds, "hunter-wisdom-return", amount: gain.Amount);
+                schedule(gain.AtSeconds, gain.Blessing ? "hunter-blessing-return" : "hunter-wisdom-return", amount: gain.Amount);
             foreach (var window in plan.MeleeWindows)
             {
                 schedule(window.StartSeconds - request.WeaveTravelSeconds, "hunter-enter-window");
@@ -779,7 +783,22 @@ public sealed class SurvivalHunterSimRunner
         private HunterSurvivalEffectProcessor Effects => _effects ??= new(
             ctx,hunter,boss,aura,executor,talents,t,request.TriggerTraps,
             request.TriggerRangedTraps,request.TrapTriggerDelaySeconds,request.BossImmuneToRoots,
-            now => IsMelee(now) || _lastMeleeDepartureAt == now);
+            now => IsMelee(now) || _lastMeleeDepartureAt == now,
+            trapDelayAtPlacement: TrapDelay,
+            rollExposePrey: request.RaidEvents?.ObservedExposePreySeconds is null);
+
+        private decimal? TrapDelay(decimal now)
+        {
+            // EV-0218 and WoWSims Forever traps.go. A trap stays where
+            // placed, even if the hunter has moved away before it arms.
+            var plan = request.RaidEvents;
+            var visit = plan?.MeleeWindows.FirstOrDefault(w =>
+                w.StartSeconds <= now && now <= w.EndSeconds);
+            if (visit?.TrapTargetDistanceYards > 5m) return null;
+            if (plan?.UseMeasuredTrapTiming != true) return request.TrapTriggerDelaySeconds;
+            return .8m + (decimal)ctx.Random.NextDouble() * .4m +
+                (ctx.Random.NextDouble() < .24 ? .4m : 0m);
+        }
         public int WeaveExcursions { get; private set; }
         public int RapidFireCasts { get; private set; }
         public int TrapTriggers => Effects.TrapTriggers;
@@ -901,14 +920,22 @@ public sealed class SurvivalHunterSimRunner
             }
             if (ev.Type != CombatEventType.RotationDecision || !ev.IsInternal || ev.SourceActorKey != hunter.Key)
                 return;
-            if (ev.EffectKey == "hunter-wisdom-return")
+            if (ev.EffectKey == "hunter-observed-expose-prey")
+            {
+                if (boss.IsAlive && boss.ActiveAuras.Any(a =>
+                        a.Definition.Key == "hunters-mark" && a.IsActiveAt(now)))
+                    Effects.GrantExposePrey(boss.Key, now);
+                return;
+            }
+            if (ev.EffectKey is "hunter-wisdom-return" or "hunter-blessing-return")
             {
                 var mana = hunter.Resources["mana"];
                 mana.AdvanceTo(now);
                 var gain = mana.Gain(ev.Amount!.Value);
                 ctx.EmitEvent(new CombatEvent {
                     Type = CombatEventType.ResourceChanged, TimeSeconds = now, SourceActorKey = hunter.Key,
-                    TargetActorKey = hunter.Key, AbilityKey = "judgement-of-wisdom", ResourceKey = "mana",
+                    TargetActorKey = hunter.Key, ResourceKey = "mana",
+                    AbilityKey = ev.EffectKey == "hunter-wisdom-return" ? "judgement-of-wisdom" : "blessing-of-wisdom",
                     Amount = gain, ResourceTotalAfter = mana.Current
                 });
                 return;

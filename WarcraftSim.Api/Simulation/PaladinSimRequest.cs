@@ -91,12 +91,15 @@ public sealed class PaladinRaidOptions
     public decimal FirstConsecrationSeconds { get; set; }
     public bool HoldMeleeActionsDuringPauses { get; set; }
     public decimal FirstSwingSeconds { get; set; }
+    /// <summary>Optional strict chronological rotation. Times are earliest legal starts.</summary>
+    public List<PaladinTimedCast> CastPlan { get; set; } = [];
     public List<decimal> WisdomReturnSeconds { get; set; } = [];
     public List<PaladinRaidBuffWindow> BuffWindows { get; set; } = [];
     public List<PaladinSwingPause> JudgementPauses { get; set; } = [];
     public List<PaladinSwingPause> SwingPauses { get; set; } = [];
 }
 
+public sealed record PaladinTimedCast(decimal AtSeconds, string AbilityKey);
 public sealed record PaladinRaidBuffWindow(decimal Start, decimal End, decimal AttackPower, decimal SpellPower);
 public sealed record PaladinSwingPause(decimal Start, decimal End);
 

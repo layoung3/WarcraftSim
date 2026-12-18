@@ -67,6 +67,9 @@ public sealed class MageSimRunner
             request.CombatItems.MajorManaPotionCharges=request.MajorManaPotionCharges;
             request.CombatItems.MajorManaPotionBelowManaPercent=request.MajorManaPotionBelowManaPercent;
         }
+        if (request.EvocationTailSeconds is <0m or >=2m ||
+            request.EvocationTicks==4 && request.EvocationTailSeconds>0m)
+            throw new ArgumentException("Evocation must end within eight seconds and before the next tick.");
         if (request.BerserkingAtSeconds<0 || request.ArcanePowerEarliestSeconds<0 || request.EvocationTicks is <1 or >4 || request.ArchmageRobeEarliestSeconds<0 ||
             request.Trinket1EarliestSeconds<0 || request.Trinket2EarliestSeconds<0)
             throw new ArgumentException("Choose 1–4 Evocation ticks and nonnegative cooldown and equipment use times.");
@@ -195,7 +198,7 @@ public sealed class MageSimRunner
             if (ability.Key=="arcane-power" && stats.Get("mage-manaflare")>0)
                 ability.CooldownSeconds=Math.Max(0,ability.CooldownSeconds-60);
             if (ability.Key=="evocation")
-                ability.ChannelDurationSeconds=request.EvocationTicks*ability.ChannelTickIntervalSeconds;
+                ability.ChannelDurationSeconds=request.EvocationTicks*ability.ChannelTickIntervalSeconds+request.EvocationTailSeconds;
             if (ability.Key=="evocation" && stats.Get("mage-evocation-reduction")>0)
                 ability.CooldownSeconds=Math.Max(0,ability.CooldownSeconds-60);
             mage.AddAbility(ability);
@@ -947,6 +950,23 @@ public sealed class MageSimRunner
                 return;
             }
             if (ev.AbilityKey?.StartsWith("equipment-", StringComparison.Ordinal)==true) return;
+            // Evocation boosts Spirit regeneration for the channel's duration.
+            // Settle only the portion after the final full tick, once the executor
+            // confirms completion. An interrupted channel has no scheduled tail.
+            if (_r.EvocationTailSeconds>0 && ev.AbilityKey=="evocation" &&
+                ev.Type==CombatEventType.AbilityChannelCompleted && !ev.IsInternal)
+            {
+                var mana=_actor.Resources["mana"];
+                mana.AdvanceTo(_currentTime);
+                var tick=_actor.Abilities["evocation"].Definition.Effects.Single().MinimumValue;
+                var restored=mana.Gain(tick*_r.EvocationTailSeconds/2m);
+                context.EmitEvent(new CombatEvent {
+                    Type=CombatEventType.ResourceChanged, TimeSeconds=_currentTime,
+                    SourceActorKey=_actor.Key, TargetActorKey=_actor.Key, AbilityKey="evocation",
+                    EffectKey="evocation-partial", ResourceKey="mana", Amount=restored,
+                    ResourceTotalAfter=mana.Current
+                });
+            }
             if(ev.AbilityKey=="evocation" && ev.Type is CombatEventType.AbilityChannelStarted or
                 CombatEventType.AbilityChannelCancelled or CombatEventType.AbilityChannelCompleted)
                 _regen?.RefreshRate(context);
@@ -1546,10 +1566,10 @@ public sealed class MageSimRunner
                     "scorch" when entry == _rotation.Entries[^1] &&
                         MageAdaptiveRotation.UsesScorchFiller(_r) => true,
                     "evocation" => _r.UseEvocation &&
-                        (_r.RotationPolicy=="legacy" || remaining>2m*_r.EvocationTicks+1m),
+                        (_r.RotationPolicy=="legacy" || remaining>2m*_r.EvocationTicks+_r.EvocationTailSeconds+1m),
                     // A channel can consume Fingers charges and delay a ready Cone.
                     "arcane-missiles" when frostFirst => barrage && !fingers && !queuedLance &&
-                        WintersChillStacks<4 && (manaPercent<25m || _barrageExpiresAt-_currentTime<1.5m),
+                        WintersChillStacks<4 && (_r.UseEarlyFrostBarrage || manaPercent<25m || _barrageExpiresAt-_currentTime<1.5m),
                     "arcane-missiles" => _r.CustomPriority.Count>0 || barrage,
                     // WoWSims Arcane pairs Presence with Wrath. A precast
                     // Wrath may still be cooling down on the pull.

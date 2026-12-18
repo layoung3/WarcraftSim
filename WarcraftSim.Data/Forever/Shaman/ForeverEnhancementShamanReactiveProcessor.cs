@@ -255,6 +255,9 @@ public sealed class ForeverEnhancementShamanReactiveProcessor : ICombatEventProc
             _flurryCharges = 3;
             UpdateFlurry(context, actor);
         }
+        // EV-0009: spell 10610 can refresh Flurry, but never grants a Maelstrom
+        // stack. The two Windfury Weapon strikes (439440) still roll independently.
+        if (_raidRotation && e.AbilityKey == "windfury-totem-extra") return;
         var speed = _raidRotation && actor.AutoAttacks.TryGetValue("main-hand-auto", out var mainHand)
             ? mainHand.Definition.SwingIntervalSeconds : _mainHandSpeed;
         var maelstromRank = _talents.Rank("maelstrom-weapon");

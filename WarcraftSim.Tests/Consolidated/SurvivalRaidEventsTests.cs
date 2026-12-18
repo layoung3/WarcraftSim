@@ -70,4 +70,44 @@ public sealed class SurvivalRaidEventsTests
         r.RaidEvents = null;
         Assert.DoesNotContain(runner.Run(r).Run.Timeline, e => e.AbilityKey is "flame-lash" or "wound");
     }
+
+    [Theory]
+    [InlineData(5, true)]
+    [InlineData(8.91, false)]
+    public void TrapUsesPlacementDistanceAndMeasuredArmingWindow(double distance, bool triggers)
+    {
+        var r = Profile();
+        r.RaidEvents!.UseMeasuredTrapTiming = true;
+        r.RaidEvents.MeleeWindows = [new(6, 10, (decimal)distance)];
+        r.UseFireTraps = true;
+        r.FireTrapKind = "immolation";
+        r.CustomPriority = ["immolation-trap", "raptor-strike", "aimed-shot"];
+        var events = new SurvivalHunterSimRunner().Run(r).Run.Timeline;
+        var cast = Assert.Single(events, e => e.AbilityKey == "immolation-trap" &&
+            e.Type == CombatEventType.AbilityCastCompleted);
+        var ticks = events.Where(e => e.AbilityKey == "immolation-trap" && e.Type == CombatEventType.Damage).ToList();
+        Assert.Equal(triggers, ticks.Count > 0);
+        if (triggers)
+            Assert.InRange(ticks[0].TimeSeconds - cast.TimeSeconds, 3.8m, 4.6m);
+    }
+
+    [Fact]
+    public void RecordedExposePreyReplacesRollsOnlyForTheReplay()
+    {
+        var r = Profile();
+        r.Talents.Ranks = new()
+        {
+            ["improved-tracking"] = 5, ["savage-strikes"] = 2, ["survivalist"] = 5,
+            ["surefooted"] = 3, ["predators-edge"] = 5, ["expose-prey"] = 2
+        };
+        r.RaidEvents!.ObservedExposePreySeconds = [4m];
+        r.RaidEvents.WisdomReturns = [new(5m, 36m, true)];
+        var result = new SurvivalHunterSimRunner().Run(r);
+        Assert.Equal(1m, result.Run.CustomMetrics["survival-expose-prey-procs"]);
+        Assert.Contains(result.Run.Timeline, e => e.AbilityKey == "blessing-of-wisdom" && e.Amount == 36m);
+        Assert.Single(result.Run.Timeline, e => e.Type == CombatEventType.AbilityCastCompleted &&
+            e.AbilityKey == "mongoose-bite");
+        r.RaidEvents.ObservedExposePreySeconds = [25m];
+        Assert.Throws<ArgumentException>(() => new SurvivalHunterSimRunner().Run(r));
+    }
 }

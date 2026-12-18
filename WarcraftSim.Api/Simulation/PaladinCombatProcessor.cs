@@ -53,6 +53,8 @@ internal sealed class PaladinCombatProcessor : ICombatEventProcessor
         if (_r.RaidOptions?.PrepullCrusader == true)
             Apply(c, _actor, "paladin-seal-crusader", 30m, "prepull-crusader");
         if(_r.UtilityScenario?.Mounted==true)Apply(c,_actor,"paladin-mounted",_r.DurationSeconds+1m,"scenario-mounted-travel");
+        if (_r.RaidOptions?.CastPlan is { Count: > 0 } plan)
+            _actor.Stats.Set("paladin-planned-" + plan[0].AbilityKey, 1m);
         RefreshAuras(c);RefreshPolicy(c);UpdateAutos(c);
         for(var at=2m;at<_r.DurationSeconds;at+=_r.IncomingBossSwingSeconds)
             if(_r.IncomingBossHitDamage>0m||_r.IncomingAttackPower>0m)c.ScheduleEvent(new() {TimeSeconds=at,Type=CombatEventType.ScriptedDamage,
@@ -87,6 +89,17 @@ internal sealed class PaladinCombatProcessor : ICombatEventProcessor
     public void Process(SimulationContext c,CombatEvent e)
     {
         _forcedTargets.Process(c,e);
+        // Only a committed cast advances the cursor. Cooldown, resource, range,
+        // global cooldown and execute checks still belong to the normal executor.
+        if (e.Type == CombatEventType.AbilityCastStarted && e.SourceActorKey == _actor.Key &&
+            _r.RaidOptions?.CastPlan is { Count: > 0 } plan && _castIndex < plan.Count &&
+            e.AbilityKey == plan[_castIndex].AbilityKey)
+        {
+            _actor.Stats.Set("paladin-planned-" + e.AbilityKey, 0m);
+            if (++_castIndex < plan.Count)
+                _actor.Stats.Set("paladin-planned-" + plan[_castIndex].AbilityKey, 1m);
+            Count("timed-casts");
+        }
         if (e.Type == CombatEventType.EncounterDamagePatternOccurrence && e.EncounterEventKey == "paladin-external-wisdom")
             GainMana(c, _actor, "external-judgement-of-wisdom", 59m);
         if(e.EncounterEventKey=="paladin-consecration-tick"&&e.Type==CombatEventType.EncounterDamagePatternOccurrence&&e.EncounterSequenceHitNumber==_consecrationGeneration)ConsecrationTick(c);
@@ -606,6 +619,13 @@ internal sealed class PaladinCombatProcessor : ICombatEventProcessor
         var key=target.Key+"/"+component;var old=_auraStatBonuses.GetValueOrDefault(key);
         if(old!=value){target.Stats.Add(stat,value-old);_auraStatBonuses[key]=value;}
     }
+    private int _castIndex;
+    public decimal? NextPlannedCast(decimal now)
+    {
+        if (_r.RaidOptions?.CastPlan is not { Count: > 0 } plan) return null;
+        return _castIndex < plan.Count ? plan[_castIndex].AtSeconds : _r.DurationSeconds;
+    }
+
     private void RefreshPolicy(SimulationContext c)
     {
         var desired=_r.SecondarySeal is not null&&(int)(c.CurrentTimeSeconds/_r.SealSwitchIntervalSeconds)%2==1?_r.SecondarySeal:_r.Seal;

@@ -193,4 +193,42 @@ public sealed class RetributionRaidTests
         r.RaidOptions.BuffWindows = [new(5, 4, 242, 0)];
         Assert.Throws<ArgumentException>(() => PaladinSimRunner.Preview(r));
     }
+
+    [Fact]
+    public void TimedPlanPreservesCastOrderAndPaysDiscountedCostsWithRealCooldowns()
+    {
+        var request = Profile();
+        request.DurationSeconds = 20;
+        request.RaidOptions = new()
+        {
+            PrepullCrusader = true,
+            CastPlan = [new(.702m, "judgement"), new(1.037m, "seal-of-command"),
+                        new(1.2m, "holy-strike"), new(8.7m, "judgement"),
+                        new(10, "consecration"), new(17.9m, "consecration")]
+        };
+        var events = new PaladinSimRunner().Run(request).Run.Timeline;
+        var casts = events.Where(e => e.Type == CombatEventType.AbilityCastStarted).ToArray();
+        Assert.Equal(request.RaidOptions.CastPlan.Select(x => x.AbilityKey), casts.Select(e => e.AbilityKey));
+        Assert.Equal(.702m, casts[0].TimeSeconds);
+        Assert.Equal(1.037m, casts[1].TimeSeconds);
+        Assert.True(casts[2].TimeSeconds >= 2.537m);
+        Assert.True(casts[3].TimeSeconds >= 8.702m);
+        Assert.True(casts[5].TimeSeconds >= casts[4].TimeSeconds + 8m);
+        var spent = events.Where(e => e.Type == CombatEventType.ResourceChanged && e.ResourceKey == "mana" && e.Amount < 0)
+            .Sum(e => -e.Amount);
+        Assert.Equal(2*81.9m + 189 + 18 + 2*305.1m, spent);
+    }
+
+    [Fact]
+    public void TimedPlanRejectsAmbiguousOrderAndTriggeredDamageKeys()
+    {
+        var request = Profile();
+        request.RaidOptions = new() { CastPlan = [new(5, "judgement"), new(4, "seal-of-command")] };
+        Assert.Throws<ArgumentException>(() => PaladinSimRunner.Preview(request));
+        request.RaidOptions.CastPlan = [new(1, "seal-proc-command")];
+        Assert.Throws<ArgumentException>(() => PaladinSimRunner.Preview(request));
+        request.RaidOptions.CastPlan = [new(1, "seal-of-command")];
+        request.CustomPriority = ["seal-of-command"];
+        Assert.Throws<ArgumentException>(() => PaladinSimRunner.Preview(request));
+    }
 }

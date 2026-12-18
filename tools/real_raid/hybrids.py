@@ -13,6 +13,7 @@ from paired import api, SEED
 import enh_raid
 import feral_raid
 import ret_raid
+import retribution
 
 
 SPECS = {
@@ -90,12 +91,15 @@ def budget(d, db, seconds):
                 hit += stats[17]
     weapon = items[info["gear"][15]["id"]]
     opt = weapon["scalingOptions"]["0"]
-    return dict(attackPower=mean(e["attackPower"] for e in owner),
+    result = dict(attackPower=mean(e["attackPower"] for e in owner),
                 spellPower=mean(e["spellPower"] for e in owner),
                 maximumMana=max(r["max"] for e in owner for r in e["classResources"] if r["type"] == 0),
                 armor=mean(armor), externalMana=gains, mp5=sum(gains.values()) * 5 / seconds,
                 hit=hit, missing=missing, weapon=weapon["name"], speed=weapon["weaponSpeed"],
                 low=opt["weaponDamageMin"], high=opt["weaponDamageMax"])
+    if d["player"]["spec"] == "Retribution":
+        retribution.weapon_range(d, db, result)
+    return result
 
 
 def enhancement_mana_ledger(owner, events, elapsed, gains, mp5, spirit_rate, focus):
@@ -138,7 +142,7 @@ def enhancement_mana_ledger(owner, events, elapsed, gains, mp5, spirit_rate, foc
                 observedMana=owner[-1]["classResources"][0]["amount"])
 
 
-def profile(base, spec, d, seconds, b, ranks, totals, *, ret_strength=False):
+def profile(base, spec, d, seconds, b, ranks, totals, *, ret_strength=True, ret_timed=False):
     route = "/api/sim/" + SPECS[spec][1]
     body = api(base, route + "/defaults?raid=true")
     info = d["info"]
@@ -208,7 +212,14 @@ def profile(base, spec, d, seconds, b, ranks, totals, *, ret_strength=False):
                  and e.get("armor") and e["abilityGameID"] == 1]
         args["targetArmor"] = b["armor"] = armor[0][1]
         changes = [dict(atSeconds=t, armor=amount) for (_, prev), (t, amount) in zip(armor, armor[1:]) if amount != prev]
+        # A melee swing can land at >5 yd center-to-center range on this boss.
+        # Pair casts and impacts in order and use the median observed flight time.
+        flights = sorted(round(end - start, 3) for start, end in
+                         zip(times(15208, "cast"), times(15208, "damage"), strict=True))
+        if not flights or not 0 < flights[0] <= flights[-1] <= 2:
+            raise ValueError("Unpaired or invalid Lightning Bolt flights")
         body["raidEvents"] = dict(startingMana=owner[0]["classResources"][0]["amount"],
+                                  boltTravelSeconds=mean((flights[(len(flights)-1)//2], flights[len(flights)//2])),
                                   targetArmorChanges=changes,
                                   manaReturns=gains, furiousStormAtSeconds=times(27775, "applybuff"),
                                   prepullShieldDischargesAtSeconds=times(26363, "damage"),
@@ -283,7 +294,7 @@ def profile(base, spec, d, seconds, b, ranks, totals, *, ret_strength=False):
                             and e["timestamp"] > event["timestamp"]), seconds)
                 windows.append(dict(start=elapsed(event), end=end, attackPower=ap, spellPower=sp))
         if ret_strength:
-            # Sensitivity only. Assume continuous rank 6 Battle Shout and rank 1
+            # Assume continuous rank 6 Battle Shout and rank 1
             # Greater Might, with 40 static AP from Mark of Fordring and Don Julio.
             if not {15411, 19325}.issubset(ids):
                 raise ValueError("Strength comparison requires the pinned Chillhowl equipment")
@@ -291,6 +302,7 @@ def profile(base, spec, d, seconds, b, ranks, totals, *, ret_strength=False):
             b["attackPower"] = 160 + 2*info["strength"] + 40 + 112 + 116
             windows.extend(dict(start=elapsed(e), end=elapsed(e)+300, attackPower=180, spellPower=0)
                            for e in own if e["type"] == "applybuff" and e["abilityGameID"] == 1252559)
+        retribution.check_weapon_rolls(own, elapsed, b, windows)
         # Judgement can resume at 10 yards, ahead of the first subsequent swing.
         judgements = [elapsed(e) for e in own if e["type"] == "cast" and e["abilityGameID"] == 20271]
         pauses = [dict(start=x+speed/2, end=next((t for t in judgements if x+speed/2 < t < y), y))
@@ -311,11 +323,11 @@ def profile(base, spec, d, seconds, b, ranks, totals, *, ret_strength=False):
             last=owner[-1]["classResources"][0]["amount"], lastAt=elapsed(owner[-1]),
             sanctified=sum(e["resourceChange"] for e in own if e["type"] == "resourcechange"
                            and e["abilityGameID"] == 1311077), wisdom=59*len(wisdom))
-        b["mp5"] = mp5 + (8 if soulforge else 0)
+        b["mp5"] = mp5 + b["gearMp5"] + (8 if soulforge else 0)
         p["classSettings"].update(additionalManaPerFiveSeconds=b["mp5"],
             manaRegenPerSecond=regen, raidOptions=dict(
             wisdomReturnSeconds=[elapsed(e) for e in wisdom], buffWindows=windows, judgementPauses=pauses,
-            holdMeleeActionsDuringPauses=True,
+            holdMeleeActionsDuringPauses=not ret_timed,
             prepullCrusader=any(e["type"] == "applydebuff" and e["abilityGameID"] == 20303
                                 and elapsed(e) < 2 for e in own),
             libramOfFervor=23203 in ids, heartOfWyrmthalak=22321 in ids,
@@ -326,6 +338,14 @@ def profile(base, spec, d, seconds, b, ranks, totals, *, ret_strength=False):
             swingPauses=[dict(start=x + speed / 2, end=y) for x, y in gaps if y-x > 1.5*speed],
             firstConsecrationSeconds=next(elapsed(e) for e in own
                                           if e["type"] == "cast" and e["abilityGameID"] == 20924)))
+        if ret_timed:
+            # Triggered damage spells (including Command 20424) are never
+            # player casts. All selected actions in this build are instant.
+            plan = [dict(atSeconds=elapsed(e), abilityKey=ret_raid.NAMES[e["abilityGameID"]])
+                    for e in own if e["type"] == "cast"
+                    and e["abilityGameID"] in (20293, 20920, 20271, 10333, 20924, 24239)]
+            p["classSettings"]["raidOptions"]["castPlan"] = plan
+            b["plannedCasts"] = len(plan)
         # The owner's WCL field appears to omit Champion (see the spell-by-spell
         # cross-check in Forever-Logs-Retribution.md). Retain the talent when
         # subtracting the provisional runner's intrinsic stats below.
@@ -434,7 +454,10 @@ def main():
     parser.add_argument("wowsims", type=Path)
     parser.add_argument("--iterations", type=int, default=50)
     parser.add_argument("--spec", action="append", choices=tuple(SPECS))
-    parser.add_argument("--ret-strength", action="store_true", help="Test reconstructed AP and a Beast target for Retribution")
+    parser.add_argument("--ret-timed", action="store_true", help="Replay legal Retribution casts at logged times")
+    ap = parser.add_mutually_exclusive_group()
+    ap.add_argument("--ret-strength", action="store_true", default=True, help="Use reconstructed AP and a Beast target (default)")
+    ap.add_argument("--ret-owner-ap", dest="ret_strength", action="store_false", help="Control using the unadjusted resource AP field")
     args = parser.parse_args()
     if args.iterations < 2:
         parser.error("At least two iterations required")
@@ -447,7 +470,7 @@ def main():
         log = observed(d, spec, seconds)
         b = budget(d, db, seconds)
         ranks, totals = allocation(cls, d["info"], args.wowsims)
-        run = profile(args.api, spec, d, seconds, b, ranks, totals, ret_strength=args.ret_strength)
+        run = profile(args.api, spec, d, seconds, b, ranks, totals, ret_strength=args.ret_strength, ret_timed=args.ret_timed)
         sim, avg, sd = simulated(run, seconds, args.iterations, d["player"]["amount"])
         print(json.dumps(dict(spec=spec, duration=seconds, percentile=d["player"]["rankPercent"],
                               raidDps=d["player"]["amount"], simDps=avg, simSd=sd, iterations=args.iterations,
