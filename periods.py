@@ -110,14 +110,18 @@ def check(page_html, rows):
         page.set_default_timeout(4000)
         page.select_option('#target', '3337')
         assert page.locator('.sortArrow').count() == 0
-        for phase in (0, 1):
-            page.click(f'[data-period="{phase}"]')
-            button = page.locator(f'.sort[data-col="2"][data-phase="{phase}"]')
+        page.click('[data-period="0"]')
+        for phase in (0, 1, 0):
+            button = page.locator('.sort[data-col="2"]')
+
             for direction in ('descending', 'ascending'):
                 button.click()
                 assert page.locator('th[aria-sort]').get_attribute('aria-sort') == direction
                 assert page.locator('.sortArrow').count() == 1
                 assert button.locator('.sortArrow.' + ('post' if phase else 'pre')).inner_text() == ('↓' if direction == 'descending' else '↑')
+                color = page.locator('.sortArrow').evaluate('e=>getComputedStyle(e).color')
+                assert color == ('rgb(125, 226, 207)' if phase else 'rgb(167, 186, 255)')
+                assert page.locator(f'[data-period="{phase}"]').get_attribute('aria-pressed') == 'true'
                 cells = page.locator(f'tbody td:nth-child(3) div:nth-child({phase+1})').all_text_contents()
                 values = [int(v.replace(',', '')) for v in cells if v != '—']
                 assert values == sorted(values, reverse=direction == 'descending')
