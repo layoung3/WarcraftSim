@@ -1,0 +1,32 @@
+# WoW Forever raid performance
+
+[Live report](https://layoung3.github.io/WarcraftSim/) · [Study branch](https://github.com/layoung3/WarcraftSim/tree/raid-performance)
+
+## Handoff for a separate Codex conversation
+
+> Work only on the layoung3/WarcraftSim branch raid-performance. Read README.md. Refresh the 95+ Warcraft Logs study for all 22 Hyjal and Barrow Deeps bosses through the current UTC time. Preserve the December 10 start and December 17 split, report coverage gaps and Bandalar Arcane counts, and verify the filtered CSV against the data. Keep the simulator independent. Publish only the checked index.html to gh-pages.
+
+The study branch has its own source and data snapshot. Open it as the starting branch for the next task. The historical simulator copy is frozen. Never merge this branch into the simulator. The published branch contains only the site and .nojekyll.
+
+## Scope and interpretation
+
+* Kills must start at or after 2026-12-10 00:00 UTC and finish before December 17 00:00 UTC, or start at or after December 17 04:00 UTC and finish before the snapshot end. Midnight on December 10 approximates the first patch day. The precise time is unknown. The Wild King HP dropped about 40% between 01:47 and 02:48 UTC on December 17 in US reports. The page links the evidence and offers a stricter 10:00 UTC cutoff.
+* Count DPS-role parses with a Warcraft Logs report rankPercent from 95 through 100. Each boss and group uses one best DPS per character per window. Distinguish raw parses, characters, fights, and reports. Percentiles can change after collection.
+* The old site showed eight Arcane parses on Bandalar from six reports. Only five fights overlapped a cached Arcane leaderboard page containing 96 entries across 94 in-window fights. bandalar.json contains those public fight references. Leaderboard position does not prove a 95+ parse. Check the individual report rankings. Targeted collection creates selection bias, so use the Mage exclusion filter.
+* Public report listings and leaderboards can omit reports. This is a partial sample. Do not infer a population count from a completed page scan. Distinct character IDs are replaced with local numbers that may change between builds. Overlapping uploads for the same character on the same boss within two minutes count once. The public snapshot retains report links.
+* Use the daily coverage panel under a boss to see which dates contribute. Empty days indicate missing observations. The UTC snapshot end is a filter boundary. It does not guarantee that all eligible reports have been indexed.
+
+## Refresh
+
+Python 3.11+ and WCL_CLIENT_ID and WCL_CLIENT_SECRET are needed for online collection. Use environment secrets. The private cache contains player identities. Keep it outside the checkout and reuse it between runs. A new environment can rehydrate it from public report references and the zone index at additional API cost.
+
+```sh
+python3 collect.py ../raid-private --audit
+python3 collect.py ../raid-private --fetch
+python3 periods.py ../raid-private/combined.json --check
+python3 periods.py --check
+```
+
+The first command checks the fixed Arcane Bandalar leads. The second discovers public reports by zone in UTC day slices, then recovers additional fights from the published snapshot. If a fresh cache is missing old fights, the build refuses to replace the snapshot. Continue with --fetch. Resume after quota resets using the same directory. To include late uploads from older days, move the relevant zone-*.json listing files out of the cache before refreshing. Remove stale report files from the cache only if refetching those rankings is intended. Run collect.py with only the cache path to rebuild offline. Always review the collection log for unranked or inaccessible reports.
+
+Install Python Playwright and Chromium for --check. This verifies all spec and class CSV cells, daily Arcane counts, controls, and narrow screens. Check counts against the previous release. Commit the study files to raid-performance, then copy only index.html to a clean gh-pages worktree, commit and push normally. Verify the latest Pages build matches the pushed commit. Never publish credentials or caches.
