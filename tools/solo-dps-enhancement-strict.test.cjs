@@ -58,10 +58,10 @@ function gameplay(sim) {
 // Reuse the established anchor-aware oracle: complete parsed simulation response,
 // only actual generated nonzero event GUIDs renamed; literals and joins stay exact.
 const {canonical:canonicalSimulation}=require('./solo-dps-combat-browser-support.cjs');
-function verifyShield(sim, rank) {
+function verifyShield(sim, rank, current = false) {
   const triggers = sim.run.customMetrics["shaman-lightning-shield-triggers"];
   assert.ok(triggers > 0);
-  // Source law: a landed Stormstrike grants its owner 20% Nature damage on
+  // Historical law: a landed Stormstrike grants its owner 20% Nature damage on
   // that target for a half-open 12s window. It does not consume on the first hit.
   const strikes = sim.run.timeline.filter(e=>e.abilityKey === "stormstrike" &&
     e.sourceActorKey === "shaman" && e.targetActorKey === "target" && e.amount > 0 && e.schoolKey === "physical");
@@ -71,7 +71,8 @@ function verifyShield(sim, rank) {
   let expectedTotal = 0;
   for(const orb of orbs) {
     const active = strikes.some(strike=>strike.timeSeconds <= orb.timeSeconds && orb.timeSeconds < strike.timeSeconds + 12);
-    const expected = 178 * (1 + .05 * rank) * (active ? 1.2 : 1);
+    // Current Stormstrike has one Bolt/Shock charge. It never boosts Shield.
+    const expected = 178 * (1 + .05 * rank) * (active && !current ? 1.2 : 1);
     assert.ok(Math.abs(orb.amount - expected) < 1e-8, "Shield damage must apply ILS and source-owned Stormstrike once");
     expectedTotal += expected;
   }
@@ -122,7 +123,12 @@ function verifyShield(sim, rank) {
   assert.equal(receipt.sim.spellPower, 33);
   assert.equal(receipt.sim.maximumMana, 2150);
   assert.equal(receipt.sim.maximumHealth, 3000);
-  verifyShield(receipt.sim, 3);
+  assert.equal(typed.tuning.useCurrentRanks, true);
+  verifyShield(receipt.sim, 3, true);
+  const historical = structuredClone(input);
+  historical.enhancement.tuning.useCurrentRanks = false;
+  const old = await call("/api/forever/character/simulate-level60", "historical-shield", historical);
+  verifyShield(old.sim, 3);
   const replay = await call("/api/forever/character/simulate-level60", "strict-replay", input);
   assert.deepEqual(gameplay(replay.sim), gameplay(receipt.sim));
   const direct = await call("/api/sim/enhancement-shaman/run", "direct-parity", typed);
@@ -140,7 +146,7 @@ function verifyShield(sim, rank) {
     assert.deepEqual(canonicalSimulation(repeat.sim),canonicalSimulation(first.sim));
     assert.deepEqual(canonicalSimulation(legacy),canonicalSimulation(first.sim));
     for(const key of ["attackPower","spellPower","maximumMana","maximumHealth"])assert.equal(first.sim[key],receipt.sim[key],key+" unaffected by spell passives");
-    verifyShield(first.sim,3);
+    verifyShield(first.sim,3,true);
     assert.notDeepEqual(gameplay(first.sim),gameplay(receipt.sim),"Selected passives affect execution, not only metadata");
   }
   // Removing the cross-tree ranks restores the untouched baseline timeline.
@@ -162,7 +168,7 @@ function verifyShield(sim, rank) {
   assert.equal(withoutKnowledge.sim.maximumMana, 2000);
   const noShield = reallocate(structuredClone(input), {...ranks, "improved-lightning-shield":0});
   const withoutShield = await call("/api/forever/character/simulate-level60", "without-shield-ranks", noShield);
-  verifyShield(withoutShield.sim, 0);
+  verifyShield(withoutShield.sim, 0, true);
   for (const kind of ["mismatch", "unknown", "alias", "duplicate-alias", "null-ranks", "null-full-map",
       "missing-baseline", "synthetic-aggregate", "wrong-spec", "missing-child", "multiple-children",
       "catalog-gear", "early-row", "parent-rank"]) {
