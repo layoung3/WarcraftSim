@@ -70,6 +70,12 @@ details p{margin:12px 0}
 #days i{display:block;background:currentColor;opacity:.8;border-radius:4px 4px 0 0;margin:4px auto;width:60%}
 #days small{display:block;color:#c2cfdf;margin:6px 0}
 #daily{margin-top:18px}
+th .sorts{display:flex;justify-content:flex-end;gap:4px;margin-top:6px}
+th:first-child .sorts{justify-content:flex-start}
+th button.sort{padding:1px 6px;min-width:29px;font-size:15px;line-height:23px;background:#182639}
+th button.sort[aria-pressed=true]{border-color:currentColor;box-shadow:inset 0 -2px currentColor;background:#24354d}
+th button.sort.single{color:#edf2fc}
+th button.sort:focus-visible{outline:2px solid white}
 </style>
 </head>
 <body>
@@ -95,6 +101,7 @@ details p{margin:12px 0}
 <section>
 <div class="intro"><h2 id="heading"></h2><label id="picker" style="flex:initial">Show<select id="target"></select></label></div>
 <div class="legend"><span class="pre"><i></i> Before</span><span class="post"><i></i> After</span><span id="summary"></span></div>
+<p class="note">Sort with the arrows below each heading. <span class="pre">Before</span> and <span class="post">After</span> sort separately. Select again to reverse. Counts sort by characters, then parses.</p>
 <div class="scroll" id="chart"></div>
 <details id="daily"><summary>Daily sample coverage · UTC</summary>
 <div class="intro"><h3 id="scope"></h3><label>Daily bars<select id="dailyMetric"><option value="parses">Parses</option><option value="characters">Characters</option><option value="reports">Reports</option><option value="kills">Fights</option></select></label><label>Count for<select id="cohort"></select></label></div>
@@ -3414,10 +3421,15 @@ function breakdown(rows,measure){
     const pair=(cells,fmt)=>cells.map((c,i)=>'<div class="'+(i?'post':'pre')+'">'+val(c,fmt)+'</div>').join('');
     const title=view==='boss'?$('group').selectedOptions[0].text:'Encounter';
     const head=[title,metric,'Median','Mean','Peak','Char / parses','Reports','Kill time','Δ '+measure,'Paired Δ (n)','Rank','iLvl'];
+    const keys=[];
     const body=rows.map(({e,s,cells})=>{
         const [a,b]=cells;
         const matched=paired(cells);
         const delta=a?.n>=3&&b?.n>=3?(100*(b[measure]/a[measure]-1)):null;
+        const values=fn=>cells.map(c=>c?fn(c):null);
+        keys.push([view==='boss'?label(s):bosses[e],values(c=>c[measure]),values(c=>c.median),
+            values(c=>c.mean),values(c=>c.peak),values(c=>[c.n,c.count]),values(c=>c.reports),
+            values(c=>c.seconds),delta,matched.delta,values(c=>c.rank?parseInt(c.rank):null),values(c=>c.level)]);
         const name=view==='boss'?'<button class="link" data-unit="'+s+'" style="color:'+color(s)+'">'+label(s)+'</button>':bossButton(e);
         const bars=cells.map((c,i)=>'<div title="'+(c?number(c[measure])+' DPS · '+c.n+' characters · '+c.reports+' reports':'No observations')+'" class="bar '+(i?'post':'pre')+'"><i style="width:'+(c?100*c[measure]/upper:0)+'%"></i></div>').join('');
         return '<tr><td>'+name+'</td><td class="track"><div class="plot">'+bars+'</div></td>'+
@@ -3428,25 +3440,68 @@ function breakdown(rows,measure){
     });
     $('summary').textContent='Bars start at zero and end at '+number(upper)+' DPS. Kill time shows the median duration.';
     $('note').textContent='Δ shows the relative change in '+metric.toLowerCase()+' where both samples include at least three characters. Paired Δ is the median percentage change in personal best DPS among characters present in both samples (n ≥ 3). It always uses individual bests and can favor frequent raiders. Rank compares the selected metric among groups with at least three characters on that boss. Five groups are required. Ranked post-nerf groups appear first. iLvl shows the median reported item level. Select a name to switch views.';
-    return table(head,body);
+    return table(head,body,keys);
 }
-function table(head,body){
-    return '<table><thead><tr>'+head.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+body.join('')+'</tbody></table>';
+const sortState=new Map();
+function table(head,body,keys){
+    const mode=view+'/'+$('group').value;
+    const active=sortState.get(mode);
+    const header=head.map((h,col)=>{
+        const fixed=view==='all'&&col>0;
+        const phases=fixed?[col<4?0:1]:Array.isArray(keys[0][col])?[0,1]:[-1];
+        const controls=phases.map(phase=>{
+            const on=active?.col===col && active.phase===phase;
+            const title='Sort '+h.replace(/<[^>]+>/g,'')+['',' before',' after'][phase+1];
+            const arrow=on?(active.dir===1?'↑':'↓'):'↕';
+            return '<button class="sort '+['single','pre','post'][phase+1]+'" data-col="'+col+'" data-phase="'+phase+
+                '" aria-pressed="'+on+'" aria-label="'+title+'" title="'+title+'">'+arrow+'</button>';
+        });
+        const order=active?.col===col?' aria-sort="'+(active.dir===1?'ascending':'descending')+'"':'';
+        return '<th'+order+'>'+h+'<div class="sorts">'+controls.join('')+'</div></th>';
+    });
+    const indices=body.map((_,i)=>i);
+    if(active){
+        const {col,phase,dir}=active;
+        const value=i=>phase<0||view==='all'?keys[i][col]:keys[i][col][phase];
+        indices.sort((i,j)=>{
+            const a=value(i),b=value(j);
+            if(a==null||b==null)return Number(a==null)-Number(b==null);
+            if(Array.isArray(a))return dir*(a[0]-b[0]||a[1]-b[1]);
+            return dir*(typeof a==='string'?a.localeCompare(b):a-b);
+        });
+    }
+    return '<table><thead><tr>'+header.join('')+'</tr></thead><tbody>'+indices.map(i=>body[i]).join('')+'</tbody></table>';
 }
+$('chart').addEventListener('click',event=>{
+    const button=event.target.closest('.sort');
+    if(!button)return;
+    const mode=view+'/'+$('group').value,old=sortState.get(mode);
+    const col=+button.dataset.col,phase=+button.dataset.phase;
+    const dir=old?.col===col&&old.phase===phase?-old.dir:col===0?1:-1;
+    sortState.set(mode,{col,phase,dir});
+    const left=$('chart').scrollLeft;
+    render();
+    $('chart').scrollLeft=left;
+    $('chart').querySelector('.sort[aria-pressed=true]').focus({preventScroll:true});
+});
 function bossButton(e){
     return bossButtonInline(e)+'<br><small>'+raid(e)+'</small>';
 }
 function peaks(encounters,periods){
     $('summary').textContent='Highest observed single performance on each boss';
     $('note').textContent='Counts cover the entire boss, across all specs. Peak links open the fight.';
+    const keys=[];
     return table(['Encounter','Before · spec','Peak','Char / parses','After · spec','Peak','Char / parses'],encounters.map(e=>{
+        const row=[bosses[e]];
+        keys.push(row);
         const pair=periods.map((rows,i)=>{
             const c=summarize(rows.filter(r=>r[0]===e));
+            row.push(c?label(c.source[1]):null,c?.peak,c?[c.n,c.count]:[0,0]);
             if(!c)return '<td>—</td><td>—</td><td>0 / 0</td>';
             return '<td style="color:'+color(c.source[1])+'">'+label(c.source[1])+'</td><td class="'+(i?'post':'pre')+'">'+link(c.source,number(c.peak))+'</td><td>'+c.n+' / '+c.count+'</td>';
         });
         return '<tr><td>'+bossButton(e)+'</td>'+pair.join('')+'</tr>';
-    }));
+    }),keys);
 }
 function overview(encounters,options,periods,key){
     const centers=encounters.map(e=>[0,1].map(i=>{
@@ -3469,7 +3524,11 @@ function overview(encounters,options,periods,key){
     results.sort((a,b)=>(b.pair[0]?.index||0)-(a.pair[0]?.index||0));
     const max=Math.max(100,...results.flatMap(x=>x.pair.map(c=>c?.index||0)));
     const head=[$('group').selectedOptions[0].text,'Relative DPS','Index','Eligible / seen','Peak DPS','Peak encounter','Char / parses'];
+    const keys=[];
     const body=results.map(({s,pair})=>{
+        const values=fn=>pair.map(c=>c?fn(c):null);
+        keys.push([label(s),values(c=>c.index),values(c=>c.index),values(c=>[c.usable,c.covered]),
+            values(c=>c.source[3]),values(c=>bosses[c.source[0]]),values(c=>[c.n,c.count])]);
         const bars=pair.map((c,i)=>'<div title="'+(c?.index?'Index '+c.index.toFixed(1)+' · '+c.usable+' bosses':'Insufficient coverage')+'" class="bar '+(i?'post':'pre')+'"><i style="width:'+(c?.index?100*c.index/max:0)+'%"></i></div>').join('');
         const name='<button class="link" data-unit="'+s+'" style="color:'+color(s)+'">'+label(s)+'</button>';
         const fields=[c=>c.index?.toFixed(1)||'—',c=>c.usable+' / '+c.covered,c=>link(c.source,number(c.source[3])),c=>bosses[c.source[0]],c=>c.n+' / '+c.count];
@@ -3478,7 +3537,7 @@ function overview(encounters,options,periods,key){
     });
     $('summary').textContent='Index 100 = typical boss field. Peak DPS links to the single largest performance. Counts span all selected bosses.';
     $('note').textContent='Each eligible boss contributes its group median divided by the median across groups. The index is 100 times the median of these ratios across at least three bosses. Each group needs three characters per boss and each boss needs five eligible groups. Eligible / seen counts bosses. Boss coverage varies between groups and periods. Compare individual encounters for a closer match.';
-    return table(head,body);
+    return table(head,body,keys);
 }
 function matrix(encounters,units,measure){
     const metric=$('measure').selectedOptions[0].text;
@@ -3488,6 +3547,7 @@ function matrix(encounters,units,measure){
         return eligible.length>=5?median(eligible.map(c=>c[measure])):null;
     })]));
     const head=['Boss',...units.map(s=>'<button class="link" style="color:'+color(s)+'" data-unit="'+s+'">'+label(s)+'</button>')];
+    const keys=encounters.map(e=>[bosses[e],...units.map(s=>groups.get(e+'/'+s).map(c=>c?.[measure]))]);
     const body=encounters.map(e=>'<tr><td>'+bossButton(e)+'</td>'+units.map(s=>{
         const lines=groups.get(e+'/'+s).map((c,i)=>{
             const center=centers.get(e)[i];
@@ -3501,7 +3561,7 @@ function matrix(encounters,units,measure){
     }).join('')+'</tr>');
     $('summary').textContent=metric+' × characters. Upper value before, lower value after. Scroll sideways for more groups.';
     $('note').innerHTML='<b style="color:#80dac2">Green</b> marks results at or above the same boss and period’s field center. <b style="color:#ffa18a">Orange</b> marks results below it. The center is the median of group values where at least five groups have three or more characters. Cells with insufficient evidence have no shading. Select a header or a boss to inspect a comparison.';
-    return table(head,body);
+    return table(head,body,keys);
 }
 function rangeStats(encounters,group,idx){
     const results=[];

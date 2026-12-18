@@ -109,6 +109,20 @@ def check(page_html, rows):
         page.set_content(page_html)
         page.set_default_timeout(4000)
         page.select_option('#target', '3337')
+        for phase in (0, 1):
+            button = page.locator(f'.sort[data-col="2"][data-phase="{phase}"]')
+            for direction in ('descending', 'ascending'):
+                button.click()
+                assert page.locator('th[aria-sort]').get_attribute('aria-sort') == direction
+                assert button.inner_text() == ('↓' if direction == 'descending' else '↑')
+                cells = page.locator(f'tbody td:nth-child(3) div:nth-child({phase+1})').all_text_contents()
+                values = [int(v.replace(',', '')) for v in cells if v != '—']
+                assert values == sorted(values, reverse=direction == 'descending')
+        for mode in ['unit', 'overview', 'matrix', 'all', 'boss']:
+            page.click(f'[data-view={mode}]')
+            assert page.locator('th:not(:has(.sort))').count() == 0
+            page.locator('th:last-child .sort').last.click()
+            assert page.locator('th:last-child').get_attribute('aria-sort') == 'descending'
         page.click('#daily summary')
         page.select_option('#cohort', 'Arcane')
         assert page.inner_text('#scope') == 'Bandalar'
