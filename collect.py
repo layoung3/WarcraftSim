@@ -89,6 +89,7 @@ class Quota(Exception):
 
 def resilient(query, wait):
     def run(fields):
+        nonlocal query
         retries = 0
         db_delay = 60
         while True:
@@ -105,6 +106,10 @@ def resilient(query, wait):
                 time.sleep(delay)
                 db_delay = min(480, db_delay*2)
             except HTTPError as error:
+                if error.code == 401 and retries == 0:
+                    query = client()
+                    retries += 1
+                    continue
                 if error.code == 429:
                     delay = int(error.headers.get("Retry-After") or 3600) + 2
                     if not wait:
@@ -180,7 +185,7 @@ def board_reports(query, cache, end, pages):
     return ordered
 
 
-def download(query, cache, end, audit, wait=False, pages=0):
+def download(query, cache, end, audit, wait=False, pages=0, spec_boards=False):
     wanted = defaultdict(set)
     archives, latest = set(), set()
     if audit:
@@ -227,6 +232,14 @@ def download(query, cache, end, audit, wait=False, pages=0):
                 order.extend(general[i*3:i*3+3])
                 order.extend(recovery[i:i+1])
             wanted = {c:wanted[c] for c in order}
+        if spec_boards:
+            leads = cache / "spec-boards" / str(end) / "reports.json"
+            if not leads.exists():
+                from spec_leads import scan
+                scan(cache, end, query)
+            for code in json.loads(leads.read_text()):
+                if valid(code):
+                    wanted[code] = set()
         print(len(wanted), "distinct reports requested", flush=True)
     done = 0
     for code, ids in wanted.items():
@@ -320,6 +333,8 @@ if __name__ == "__main__":
     parser.add_argument("--pages", type=int, choices=range(21), default=0,
                         help="additional fight leaderboard pages per boss, up to the API cap of 20")
     parser.add_argument("--interim", action="store_true", help="retain prior snapshot while publishing progress")
+    parser.add_argument("--spec-boards", action="store_true",
+                        help="include first-page reports for every boss and DPS specialization")
     args = parser.parse_args()
     cache = args.cache.resolve()
     if cache.is_relative_to(ROOT):
@@ -339,7 +354,7 @@ if __name__ == "__main__":
                 complete = audit_summary(cache)
                 if not args.fetch:
                     raise SystemExit(0 if complete else 1)
-            download(query, cache, end, False, args.wait, args.pages)
+            download(query, cache, end, False, args.wait, args.pages, args.spec_boards)
         except Quota as error:
             print("Resume in", error.args[0], "seconds with the same cache.")
             raise SystemExit(2)
