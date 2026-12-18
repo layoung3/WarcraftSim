@@ -8,6 +8,7 @@ namespace WarcraftSim.Api.Simulation;
 /// <summary>WoWSims hasteRangedCast shortens ranged casts, preserving the shot GCD.</summary>
 internal sealed class HunterRaidTiming : IAbilityTimingProvider, ICombatEventProcessor
 {
+    public const string QuiverHaste = "hunter-quiver-haste-percent";
     public static HunterRaidTiming Instance { get; } = new();
 
     public AbilityTimingSnapshot Resolve(SimulationContext context, SimulationActorState source, AbilityDefinition ability)
@@ -17,7 +18,7 @@ internal sealed class HunterRaidTiming : IAbilityTimingProvider, ICombatEventPro
         var haste = Math.Max(0m, source.Stats.Get(ForeverCombatStatKeys.HastePercent));
         return new AbilityTimingSnapshot
         {
-            CastTimeSeconds = timing.CastTimeSeconds / (1m + haste / 100m),
+            CastTimeSeconds = timing.CastTimeSeconds / (1m + haste / 100m) / (1m + source.Stats.Get(QuiverHaste) / 100m),
             GlobalCooldownSeconds = timing.GlobalCooldownSeconds,
             ChannelDurationSeconds = timing.ChannelDurationSeconds,
             ChannelTickIntervalSeconds = timing.ChannelTickIntervalSeconds

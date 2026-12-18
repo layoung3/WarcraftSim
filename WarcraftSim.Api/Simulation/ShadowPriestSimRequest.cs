@@ -16,6 +16,7 @@ public sealed class ShadowPriestSimRequest
     public int Seed { get; set; } = 129001;
     public decimal DurationSeconds { get; set; } = 120m;
     public bool CaptureTimeline { get; set; } = true;
+    public string TargetCreatureType { get; set; } = "other";
     public decimal TargetMaximumHealth { get; set; } = 200000m;
     public decimal TargetInitialHealthPercent { get; set; } = 100m;
     public decimal PriestMaximumHealth { get; set; } = 3500m;

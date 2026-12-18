@@ -1,0 +1,166 @@
+"""Offline pre-hotfix Chillhowl audit. See docs/audits/Forever-Logs-Hunter.md."""
+import argparse
+import json
+import re
+import statistics
+import sys
+from collections import Counter
+from datetime import datetime, timezone
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'patchwerk'))
+from hunter_raid import ACTIONS, AUTOS, SEED, SPECS, api
+
+CUTOFF = datetime(2026, 12, 15, tzinfo=timezone.utc).timestamp() * 1000
+SHOTS = {**ACTIONS, 75: 'auto-shot', 13555: 'serpent-sting', 14266: 'raptor-strike',
+         14271: 'mongoose-bite', 14305: 'immolation-trap', 14301: 'immolation-trap'}
+
+
+def read(path):
+    return json.loads(path.read_text())
+
+
+def profile(options, spec, log):
+    info, fight, owner = log['info'], log['fight'], log['sourceID']
+    if (log['reportStart'] + fight['endTime'] >= CUTOFF or fight['name'] != 'Chillhowl'
+            or log['player']['rankPercent'] < 95):
+        raise ValueError('Requires a pre-hotfix 95+ Chillhowl kill')
+    duration = (fight['endTime'] - fight['startTime']) / 1000
+    trees = read(options.wow / 'ui/sim/talents/trees/hunter.json')
+    # Inferred WCL node offsets for these two generations of Forever definitions.
+    names = {t['definitionId'] - (4801 if t['definitionId'] < 140000 else 4754):
+             re.sub('([A-Z])', r'-\1', t['fieldName']).lower()
+             for tree in trees for t in tree['talents']}
+    ranks = {names[t['id']]: t['rank'] for t in info['talentTree']}
+    if sum(ranks.values()) != 51:
+        raise ValueError('Incomplete talent mapping')
+    db = read(options.wow / 'assets/database/db.json')
+    items = {i['id']: i for i in db['items']}
+    gear = info['gear']
+    stats = Counter()
+    for slot, item in enumerate(gear):
+        if slot in (3, 18) or not item['id']:
+            continue
+        variant, = (v for v in items[item['id']]['scalingOptions'].values()
+                    if v['ilvl'] == item['itemLevel'] or (item['id'], item['itemLevel'], v['ilvl']) == (278259, 65, 68))
+        stats.update(variant.get('stats', {}))
+    events = [e for e in log['events'] if e.get('sourceID') == owner]
+    casts = [e for e in events if e['type'] == 'cast']
+    mana = casts[0]['classResources'][0]['max']
+    recovery = sum(e['resourceChange'] - e.get('waste', 0) for e in events
+                   if e['type'] == 'resourcechange' and e['abilityGameID'] in (20353, 16666))
+    armor = statistics.median(e['armor'] for e in events if e['type'] == 'damage'
+                              and e['abilityGameID'] == 75 and 'armor' in e)
+    path = f'/api/sim/{SPECS[spec]}-hunter/'
+    body = api(options.api, path + 'defaults?raid=true')
+    body['talents']['ranks'] = ranks
+    body.update(durationSeconds=duration, captureTimeline=True, additionalTargets=0,
+                targetIsTracked=True, useArcaneShot=True, useSerpentSting=True,
+                useMultiShot=False, ammunitionItemId=18042, quiverItemId=18714)
+    tuning = body['tuning']
+    # Primary stats already include buffs. Undo the sim's own Lightning Reflexes.
+    agility = round(info['agility'] / (1 + .03 * ranks.get('lightning-reflexes', 0)))
+    auras = {a['ability'] for a in info['auras']}
+    attack = (40 if 16329 in auras else 0) + (10 if gear[6].get('permanentEnchant') == 8491 else 0)
+    crit = agility * .0189 + stats['18'] / 14 - 4.8 + (2 if 17538 in auras else 0)
+    if gear[17].get('permanentEnchant') == 8720:
+        crit += 2
+    hit = min(100, 91 + stats['17'] / 10 + 2)  # Devilsaur pair
+    mp5 = 36 + recovery * 5 / duration
+    tuning.update(targetArmor=armor, agility=agility, intellect=info['intellect'],
+                  rangedAttackPower=110 + 2 * agility + stats['15'] + attack,
+                  serpentStingTickDamage=100, serpentStingMana=230)
+
+    def weapon(slot):
+        item = items[gear[slot]['id']]
+        roll = item['scalingOptions']['0']
+        return roll['weaponDamageMin'], roll['weaponDamageMax'], item['weaponSpeed']
+
+    low, high, speed = weapon(17)
+    if spec == 'bm':
+        body.update(useMendPet=False, useSummonHawk=True, useBestialWrath=True)
+        tuning.update(hunterMana=mana, hunterMp5=mp5, hunterWeaponMin=low, hunterWeaponMax=high,
+                      hunterWeaponSpeed=speed, hunterHitPercent=hit, hunterCriticalPercent=crit)
+    else:
+        tuning.update(maximumMana=mana, manaPerFiveSeconds=mp5, hitChancePercent=hit,
+                      criticalChancePercent=crit)
+    if spec == 'mm':
+        tuning.update(weaponMinDamage=low, weaponMaxDamage=high, weaponSpeedSeconds=speed)
+    if spec == 'sv':
+        mlow, mhigh, mspeed = weapon(15)
+        body.update(useFireTraps=True, fireTrapKind='immolation', triggerRangedTraps=True)
+        tuning.update(rangedWeaponMinDamage=low, rangedWeaponMaxDamage=high,
+                      rangedWeaponSpeedSeconds=speed, meleeWeaponMinDamage=mlow,
+                      meleeWeaponMaxDamage=mhigh, meleeWeaponSpeedSeconds=mspeed,
+                      meleeAttackPower=100 + agility + info['strength'] + stats['14'] + attack,
+                      targetParryPercent=0)
+    else:
+        pet = tuning if spec == 'bm' else body['petTuning']
+        body.update(petFamily='cat', usePetSpecial=False)  # 1.0 s swings plus Claw
+        pet.update(petSwingSeconds=1, targetArmor=armor, petHitPercent=hit, petCriticalBonusPercent=0,
+                   hunterMeleeCriticalPercent=crit - 2)
+    return path + 'run', body
+
+
+def observed(log, duration):
+    owner = log['sourceID']
+    pets = {a['id']: a['name'] for a in log['actors'] if a['petOwner'] == owner}
+    damage, casts, base = Counter(), Counter(), Counter()
+    for e in log['events']:
+        source = e.get('sourceID')
+        spell = e.get('abilityGameID')
+        if e['type'] == 'cast' and source == owner:
+            key = SHOTS.get(spell, str(spell))
+            casts[key] += 1
+            for r in e.get('classResources', []):
+                if r['type'] == 0:
+                    base[key] += r.get('cost', 0)
+        if e['type'] != 'damage' or e.get('targetID') == owner:
+            continue
+        if source == owner:
+            key = SHOTS.get(spell, str(spell))
+        elif source in pets:
+            key = 'hawk-auto' if pets[source] == 'Hawk' else 'pet'
+        else:
+            continue
+        damage[key] += e.get('amount', 0)
+    return dict(dps=log['player']['amount'], casts=casts, baseMana=sum(base.values()),
+                spellDps={k: round(v / duration, 2) for k, v in damage.items()})
+
+
+def simulate(options, path, body):
+    damage, casts, mana = Counter(), Counter(), Counter()
+    dps = []
+    for i in range(options.iterations):
+        result = api(options.api, path, dict(body, seed=SEED + i))
+        dps.append(result['dps'])
+        for e in result['run']['timeline']:
+            key = e['abilityKey']
+            if e['type'] == 4 or e['type'] == 6 and key in AUTOS:
+                casts[key] += 1
+            if e['type'] == 6:
+                damage['pet' if key.startswith('pet-') else key] += e['amount']
+            if e['type'] == 8 and e['resourceKey'] == 'mana' and e['amount'] < 0:
+                mana[key] -= e['amount']
+    return dict(dps=round(statistics.mean(dps), 2), sd=round(statistics.pstdev(dps), 2),
+                spent=round(sum(mana.values()) / len(dps)),
+                casts={k: round(v / len(dps), 2) for k, v in casts.items()},
+                spellDps={k: round(v / len(dps) / body['durationSeconds'], 2) for k, v in damage.items()})
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser()
+    parser.add_argument('api')
+    parser.add_argument('wow', type=Path)
+    parser.add_argument('snapshots', type=Path)
+    parser.add_argument('--iterations', type=int, default=200)
+    args = parser.parse_args()
+    for spec, name in zip(SPECS, ['BeastMastery', 'Marksmanship', 'Survival']):
+        log = read(args.snapshots / (name + '.json'))
+        path, body = profile(args, spec, log)
+        report = dict(spec=name, duration=body['durationSeconds'], iterations=args.iterations,
+                      log=observed(log, body['durationSeconds']), simulation=simulate(args, path, body))
+        if spec == 'sv':
+            report['weave'] = simulate(args, path, dict(body, combatMode='weave', useLacerate=False, weaveRangedSeconds=7,
+                                                       weaveMinimumMeleeSeconds=1, weaveTravelSeconds=.5))
+        print(json.dumps(report), flush=True)

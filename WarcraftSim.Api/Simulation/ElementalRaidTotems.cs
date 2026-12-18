@@ -8,7 +8,7 @@ namespace WarcraftSim.Api.Simulation;
 
 internal sealed class ElementalRaidTotems(SimulationActorState owner, AuraManager auras,
     AbilityExecutor executor, FiveSecondManaRegenerationProcessor regen,
-    ForeverElementalShamanTalents talents, decimal firePower) : ICombatEventProcessor
+    ForeverElementalShamanTalents talents, decimal firePower, int searingRank) : ICombatEventProcessor
 {
     private int _globes;
     private decimal _ready;
@@ -35,7 +35,7 @@ internal sealed class ElementalRaidTotems(SimulationActorState owner, AuraManage
             context.GetActor(ev.TargetActorKey!) is { IsAlive: true } boss &&
             boss.ActiveAuras.Any(a => a.InstanceId == ev.AuraInstanceId && a.IsActiveAt(now)))
         {
-            var damage = (47m + .017m * firePower) * (1m + .05m * talents.Rank("call-of-flame"));
+            var damage = ((searingRank == 5 ? 39m : 47m) + .017m * firePower) * (1m + .05m * talents.Rank("call-of-flame"));
             executor.ExecuteBackgroundDirectDamage(context, owner, boss, "searing-totem", "Searing Totem",
                 new AbilityEffectDefinition { Key = "searing-attack", EffectType = AbilityEffectTypes.DirectDamage,
                     TargetType = AbilityTargetTypes.Enemy, SchoolKey = "fire", ResolutionType = CombatResolutionTypes.Spell,

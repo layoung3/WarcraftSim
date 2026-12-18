@@ -27,6 +27,10 @@ public sealed class FeralDruidSimRequest
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool UseRaidRotation { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public decimal? ManualCrowdPummelerAtSeconds { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool RaidWindfuryTotem { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public decimal RaidMp5 { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
@@ -150,6 +154,7 @@ public sealed class FeralDruidSimRunner
                 x.AtSeconds >= request.DurationSeconds ||
                 x.Form is not ("cat" or "bear" or "caster" or "moonkin")))
             throw new ArgumentException("Invalid Feral simulation request.");
+        ManualCrowdPummeler.Validate(request.ManualCrowdPummelerAtSeconds, request.DurationSeconds, request.UseRaidRotation);
         var bookTalents = request.UseRaidRotation ? FeralCatRaidBuild.Validate(request) : request.Talents;
         bookTalents.Validate(); request.Tuning.Validate();
         if (request.Role == "cat" && request.StartInProwl &&
@@ -288,7 +293,8 @@ public sealed class FeralDruidSimRunner
         var rolls = new FeralRolls(request, effectiveTuning, () => mechanics);
         var executor = new AbilityExecutor(auras, rolls,
             new FeralArmorMitigation(request.TargetArmor, effectiveTuning));
-        var auto = new AutoAttackProcessor(executor);
+        var pummeler = new ManualCrowdPummeler(executor, BaseAutoAttackTimingProvider.Instance);
+        var auto = pummeler.Attacks;
         var autoScale = request.UseRaidRotation ? 1m + .02m * request.Talents.Rank("naturalist") : 1m;
         AutoAttackDefinition AttackForForm(ForeverDruidForm activeForm) => new() {
             Key = "feral-auto", Name = "Feral form swing", WeaponHandKey = WeaponHandKeys.MainHand,
@@ -429,7 +435,7 @@ public sealed class FeralDruidSimRunner
         var incoming = new ScriptedEncounterDamageProcessor(
             new FeralIncomingBossMitigation(ResolveIncoming),
             preserveHealth: actor => request.EnableBossAttacks && actor.Key == druid.Key);
-        var processors = new List<ICombatEventProcessor> { executor, auras, auto, incoming,
+        var processors = new List<ICombatEventProcessor> { executor, auras, pummeler, auto, incoming,
             new FeralBearIncomingRageProcessor(formState, druid.Key),
             mechanics,swipeCleave,tank,forcedTargets,thorns };
         if (request.UseRaidRotation)
@@ -438,9 +444,14 @@ public sealed class FeralDruidSimRunner
             mana.Initialize(ctx);
             processors.Add(mana);
         }
+        if (request.UseRaidRotation && request.RaidWindfuryTotem)
+            processors.Add(new TriggeredMeleeExtraAttackProcessor(executor, druid.Key, attacks,
+                "windfury-totem-extra", 20m, 246m, 1,
+                additionalMainHandSpecialAbilityKeys: ["shred", "rake", "ferocious-bite"]));
         processors.Add(decisions);
         var engine = new SimulationEngine(processors);
         var run = engine.Run(ctx, started => {
+            pummeler.Schedule(started, druid.Key, request.ManualCrowdPummelerAtSeconds);
             if (!formState.EstablishInitialForm(druid, form, started.CurrentTimeSeconds))
                 throw new InvalidOperationException("Unable to shift into selected Feral form.");
             auras.ApplyAura(started, druid, new AuraDefinition { Key = ForeverDruidFormState.AuraKey(form),
@@ -565,7 +576,7 @@ public sealed class FeralDruidSimRunner
                     ? CombatRollResult.Hit() : CombatRollResult.Miss();
             var inCat = src.ActiveAuras.Any(a => a.Definition.Key == "druid-cat-form" && a.IsActiveAt(context.CurrentTimeSeconds));
             var catBonus = inCat ? request.Talents.Rank("sharpened-claws") * 3m : 0m;
-            if (request.Tuning.UseCurrentCatRanks && ability.Key == "feral-auto" && (inCat || request.UseRaidRotation))
+            if (request.Tuning.UseCurrentCatRanks && (ability.Key is "feral-auto" or "windfury-totem-extra") && (inCat || request.UseRaidRotation))
             {
                 // One white attack table against a level 63 target, skill 300.
                 var roll = (decimal)context.Random.NextDouble() * 100m;

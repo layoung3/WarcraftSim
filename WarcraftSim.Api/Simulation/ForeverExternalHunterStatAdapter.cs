@@ -37,6 +37,7 @@ public static class ForeverExternalHunterStatAdapter
         t.CriticalChancePercent+=d.GetValueOrDefault("attack-critical-chance-percent");
         t.HitChancePercent+=d.GetValueOrDefault("hit-chance-percent");
         t.MaximumHealth+=d.GetValueOrDefault("health")+10m*d.GetValueOrDefault("stamina");
+        if (result.UseRaidRotation) t.ManaPerFiveSeconds += d.GetValueOrDefault("mp5");
         t.MaximumMana+=d.GetValueOrDefault("mana")+15m*d.GetValueOrDefault("intellect");
         result.PetTuning.HunterArmor+=d.GetValueOrDefault("armor");
         result.PetTuning.HunterStamina+=d.GetValueOrDefault("stamina");
@@ -62,6 +63,7 @@ public static class ForeverExternalHunterStatAdapter
         t.CriticalChancePercent+=d.GetValueOrDefault("attack-critical-chance-percent");
         t.HitChancePercent+=d.GetValueOrDefault("hit-chance-percent");
         t.MaximumHealth+=d.GetValueOrDefault("health")+10m*d.GetValueOrDefault("stamina");
+        if (result.UseRaidRotation) t.ManaPerFiveSeconds += d.GetValueOrDefault("mp5");
         t.MaximumMana+=d.GetValueOrDefault("mana")+15m*d.GetValueOrDefault("intellect");
         result.PetTuning.HunterArmor+=d.GetValueOrDefault("armor");
         result.PetTuning.HunterStamina+=d.GetValueOrDefault("stamina");
@@ -87,6 +89,7 @@ public static class ForeverExternalHunterStatAdapter
         t.HunterMeleeCriticalPercent+=d.GetValueOrDefault("attack-critical-chance-percent");
         t.HunterHitPercent+=d.GetValueOrDefault("hit-chance-percent");
         t.HunterHealth+=d.GetValueOrDefault("health")+10m*d.GetValueOrDefault("stamina");
+        if (result.UseRaidRotation) t.HunterMp5 += d.GetValueOrDefault("mp5");
         t.HunterMana+=d.GetValueOrDefault("mana")+15m*d.GetValueOrDefault("intellect");
         t.HunterArmor+=d.GetValueOrDefault("armor");
         if (result.UseRaidRotation) t.Intellect += d.GetValueOrDefault("intellect");

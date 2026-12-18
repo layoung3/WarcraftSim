@@ -20,7 +20,10 @@ public sealed class Cp167AcWarlockDoomCoil
         var coil=Assert.Single(spellbook,x=>x.Key=="death-coil");
         Assert.Equal(600m,coil.ResourceCosts.Single().Amount);
         Assert.Equal(120m,coil.CooldownSeconds);
-        Assert.Equal(454m,Assert.Single(coil.Effects,x=>x.Key=="death-coil-impact").MinimumValue);
+        Assert.Equal(460m,Assert.Single(coil.Effects,x=>x.Key=="death-coil-impact").MinimumValue);
+        var poweredCoil = ForeverWarlockDpsSpellbook.Create("affliction",
+            talents,new ForeverWarlockTuning(),500m,0m).Single(x=>x.Key=="death-coil");
+        Assert.Equal(567m, poweredCoil.Effects.Single(x=>x.Key=="death-coil-impact").MinimumValue);
         Assert.Equal(3m,Assert.Single(coil.Effects,x=>x.Key=="death-coil-horror").DurationSeconds);
         var doom=Assert.Single(spellbook,x=>x.Key=="bane-of-doom");
         Assert.Equal(300m,doom.ResourceCosts.Single().Amount);

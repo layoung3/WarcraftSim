@@ -36,7 +36,7 @@ public sealed class SurvivalHunterSimRunner
             request.CombatMode == "hybrid" && (request.SwitchAtSeconds <= 0m ||
                 request.SwitchAtSeconds >= request.DurationSeconds) ||
             request.TrapTriggerDelaySeconds < 0m || request.WeaveTravelSeconds < 0m ||
-            request.WeaveMinimumMeleeSeconds < 0m || request.WeaveManaReserve < 0m ||
+            request.WeaveRangedSeconds <= 0m || request.WeaveMinimumMeleeSeconds < 0m || request.WeaveManaReserve < 0m ||
             request.ScriptedAvoidanceEverySeconds is <= 0m ||
             request.PetTuning is null || request.PetTalents is null ||
             request.PetAbilityPriority is null ||
@@ -97,7 +97,13 @@ public sealed class SurvivalHunterSimRunner
         var family=request.HasPet?ForeverHunterPetFamilies.Get(request.PetFamily):null;
         var talents = request.Talents;
         var t = request.Tuning;
+        var supplies = HunterRangedSupplies.Resolve(request.AmmunitionItemId, request.QuiverItemId,
+            t.RangedWeaponSpeedSeconds, request.UseRaidRotation && request.CombatMode != "melee");
+        t.RangedWeaponMinDamage += supplies.Damage;
+        t.RangedWeaponMaxDamage += supplies.Damage;
         var stats = new StatCollection();
+        // Keep quiver speed off melee swings when moving in and out of range.
+        if (supplies.Haste > 0m) stats.Set(HunterRaidTiming.QuiverHaste, supplies.Haste);
         if (request.UseRaidRotation)
         {
             var carefulAim = t.Intellect * .2m * mmTalents.Rank("careful-aim");
@@ -168,6 +174,12 @@ public sealed class SurvivalHunterSimRunner
             new List<SimulationActorState>();
         foreach (var ability in ForeverSurvivalHunterSpellbook.Create(talents, t))
         {
+            // 14266 queues the next main-hand swing without starting the GCD.
+            if (request.UseRaidRotation && ability.Key == "raptor-strike")
+            {
+                ability.IsOffGlobalCooldown = true;
+                ability.GlobalCooldownSeconds = 0m;
+            }
             ForeverHunterSharedAbilities.ApplyShotTalents(ability, mmTalents);
             hunter.AddAbility(ability);
         }
@@ -282,7 +294,7 @@ public sealed class SurvivalHunterSimRunner
             }
         };
         var rangedAuto = new AutoAttackDefinition {
-            Key = "auto-shot", Name = "Auto Shot", SwingIntervalSeconds = t.RangedWeaponSpeedSeconds,
+            Key = "auto-shot", Name = "Auto Shot", SwingIntervalSeconds = t.RangedWeaponSpeedSeconds / (1m + supplies.Haste / 100m),
             DamageEffect = new AbilityEffectDefinition {
                 Key = "ranged-auto-impact", EffectType = AbilityEffectTypes.DirectDamage,
                 TargetType = AbilityTargetTypes.Enemy, WeaponHandKey=WeaponHandKeys.Ranged,
@@ -542,7 +554,7 @@ public sealed class SurvivalHunterSimRunner
         add(true, "counterattack", melee:true);
         add(true, "strider-kick", melee:true);
         add(true, "raptor-strike", melee:true);
-        add(true, "lacerate", melee:true, targetMissing:"hunter-lacerate");
+        add(req.UseLacerate, "lacerate", melee:true, targetMissing:"hunter-lacerate");
         add(req.UseWingClip, "wing-clip", melee:true, targetMissing:"hunter-wing-clip-slow");
         add(!req.UseRaidRotation && req.UseMultiShot && req.AdditionalTargets > 0, "multi-shot");
         add(true, "serpent-sting", targetMissing:"serpent-sting");
@@ -609,6 +621,8 @@ public sealed class SurvivalHunterSimRunner
             if ((decimal)context.Random.NextDouble()*100m >= crit)
                 return CombatRollResult.Hit();
             decimal bonus = meleeAbility ? .06m * talents.Rank("predators-edge") : 0m;
+            // EV-0134: Predator’s Edge compounds only on Raptor Strike.
+            if (ability.Key == "raptor-strike") bonus += bonus * (1m + bonus);
             // Mortal Shots applies to the owner's ranged attacks and spells,
             // including Sniper/Scatter learned from another starting preset.
             if(!melee && source.Key=="hunter")
@@ -839,14 +853,14 @@ public sealed class SurvivalHunterSimRunner
                 if (_weaveInTransit || !IsMelee(now) ||
                     now - _weaveLastReturned < request.WeaveMinimumMeleeSeconds ||
                     hunter.Resources["mana"].Current < rangedManaCost + request.WeaveManaReserve ||
-                    now + request.WeaveTravelSeconds * 2m + 5m >= request.DurationSeconds ||
+                    now + request.WeaveTravelSeconds * 2m + request.WeaveRangedSeconds >= request.DurationSeconds ||
                     !rangedAbility.IsReady(now) ||
                     !hunter.IsSharedCooldownReady("hunter-aimed-multi", now))
                     return;
                 _weaveInTransit = true;
                 WeaveExcursions++;
                 SwitchToRanged(now);
-                schedule(now + request.WeaveTravelSeconds + 5m, "hunter-weave-return");
+                schedule(now + request.WeaveTravelSeconds + request.WeaveRangedSeconds, "hunter-weave-return");
                 return;
             }
             if (ev.EffectKey == "hunter-weave-arrive-ranged") {

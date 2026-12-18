@@ -189,6 +189,11 @@ public sealed class ShadowPriestSimRunner
             var vulnerability = ForeverExternalModifierCatalog.Find("curse-of-elements").Stats["external-magic-vulnerability-percent"];
             baseDamageBonus = (100m + baseDamageBonus) * (1m + vulnerability / 100m) - 100m;
         }
+        // WoWSims Forever 7f10bcf, core/racials.go. Troll Beast Slaying (20557)
+        // multiplies outgoing damage, independent of critical damage and backlash.
+        if (string.Equals(request.Character.Race, "troll", StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(request.TargetCreatureType, "beast", StringComparison.OrdinalIgnoreCase))
+            baseDamageBonus = (100m + baseDamageBonus) * 1.05m - 100m;
         priest.Stats.Set("shadow-damage-bonus-percent", baseDamageBonus);
         foreach (var ability in ForeverPriestShadowSpellbook.Create(request.Tuning,
             request.Talents, spellPower))

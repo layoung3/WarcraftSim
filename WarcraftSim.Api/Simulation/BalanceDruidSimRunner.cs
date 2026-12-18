@@ -192,7 +192,8 @@ public sealed class BalanceDruidSimRunner
             "druid","balance",request.Seed,request.DurationSeconds,request.CaptureTimeline,
             request.MaximumHealth,request.TargetMaximumHealth,request.StartingManaPercent,cancellationToken,baseline,
             intellectMultiplier:request.Talents.Rank("heart-of-the-wild") is > 0 and var heart ? 1m + .02m * heart : 1m,
-            externalModifiers:request.ExternalModifiers,preparationNotes:preparationNotes);
+            externalModifiers:request.ExternalModifiers,preparationNotes:preparationNotes,
+            includeManualFlatMana:request.UseRaidRotation);
         // WoWSims Forever, sim/core/mana_regen_test.go. This is a private
         // request snapshot. Only the Spirit component is multiplied by Innervate.
         if(request.UseSpiritBasedManaRegen)

@@ -13,6 +13,13 @@ public sealed class RogueSimRequest
     public bool UseClassWideTalents { get; set; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     public bool UseRaidRotation { get; set; }
+    // Raid comparisons can supply unpenalized hit chances for both hands.
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool UseDualWieldAttackTable { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool EnableWindfuryTotem { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public int? EviscerateMinimumComboPoints { get; set; }
     public List<string>? CustomPriority { get; set; }
     public ForeverExternalModifierSelection Modifiers { get; set; } = new();
     public CombatUseItemsOptions CombatItems { get; set; } = new();

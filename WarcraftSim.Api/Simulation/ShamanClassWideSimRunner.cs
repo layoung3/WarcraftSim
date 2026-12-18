@@ -27,6 +27,7 @@ public sealed class ShamanClassWideSimRunner
     {
         ArgumentNullException.ThrowIfNull(source);
         var r=EnhancementShamanSimulationRequestSnapshot.Create(source);
+        ManualCrowdPummeler.Validate(r.ManualCrowdPummelerAtSeconds, r.DurationSeconds, r.UseRaidRotation && !r.DualWield);
         if(!r.UseClassWideTalents || r.Character is null || r.Talents?.Ranks is null || r.Tuning is null ||
             r.Character.ClassKey!="shaman" || r.Character.Level!=60 || r.DurationSeconds is <=0m or >1200m ||
             r.MaximumHealth<=0m || r.TargetMaximumHealth<=0m || r.TargetArmor<0m ||
@@ -167,7 +168,8 @@ public sealed class ShamanClassWideSimRunner
             abilityTimingProvider:new ShamanClassWideTimingProvider(()=>reactive?.CurrentMaelstromStacks??0),
             completionOrderedAbilityKeys:new HashSet<string>{"lightning-bolt","chain-lightning","healing-wave","lesser-healing-wave","chain-heal"},
             resourceCostPolicy:()=>elemental);
-        var autos=new AutoAttackProcessor(executor,new ForeverAutoAttackTimingProvider());
+        var pummeler=new ManualCrowdPummeler(executor,new ForeverAutoAttackTimingProvider());
+        var autos=pummeler.Attacks;
         var main=ForeverAutoAttackFactory.CreatePlayerMelee("main-hand-auto","Shaman main hand",r.WeaponMinDamage,
             r.WeaponMaxDamage,r.WeaponSpeedSeconds,"main-hand-weapon-skill",usesDualWieldHitTable:r.DualWield);
         main.DamageEffect.ScalingStatKey="shaman-main-hand-attack-power";
@@ -202,7 +204,7 @@ public sealed class ShamanClassWideSimRunner
         var weapon=r.MainHandImbue=="windfury"?new TriggeredMeleeExtraAttackProcessor(executor,actor.Key,main,
             "windfury-weapon-extra",r.Tuning.WindfuryWeaponProcChancePercent,wfBonus,2,r.Tuning.WindfuryWeaponInternalCooldownSeconds):null;
         var windfury=new TriggeredMeleeExtraAttackProcessor(executor,actor.Key,main,"windfury-totem-extra",
-            r.WindfuryTotemProcChancePercent,246m,1,isEnabled:ctx=>actor.ActiveAuras.Any(a=>
+            r.WindfuryTotemProcChancePercent,246m,1,isEnabled:ctx=>r.UseRaidRotation && r.RaidWindfuryTotem || actor.ActiveAuras.Any(a=>
                 a.Definition.Key=="shaman-windfury-totem"&&a.IsActiveAt(ctx.CurrentTimeSeconds))&&utility.InTotemRange(ctx,"windfury-totem"));
         var spiritRegen=r.Tuning.ManaRegenPerSecond;
         var regen=new FiveSecondManaRegenerationProcessor(actor.Key,spiritRegen,actor.Stats.Get("mp5"),
@@ -245,7 +247,7 @@ public sealed class ShamanClassWideSimRunner
             PriorityQueueWindowSeconds = r.UseRaidRotation && r.ClassWideRotationPolicy != "custom" ? .4m : 0m
         };
         var engine=new SimulationEngine([
-            executor,auras,elemental,reactive,devastation,slots,fire,imbues,shield,resto,autos,utility,
+            executor,auras,elemental,reactive,devastation,slots,fire,imbues,shield,resto,pummeler,autos,utility,
             new ShamanClassWideIncomingDamage(r,mitigation,utility),equipment,debuffs,
             ..(weapon is null?Array.Empty<ICombatEventProcessor>():new ICombatEventProcessor[]{weapon}),
             windfury,regen,items,threat,rotation
@@ -253,6 +255,7 @@ public sealed class ShamanClassWideSimRunner
         regen.Initialize(context);
         var run=engine.Run(context,ctx=>
         {
+            pummeler.Schedule(ctx,actor.Key,r.ManualCrowdPummelerAtSeconds);
             if((r.TargetDistanceYards??3m)<=5m)
             {
                 autos.Start(ctx,actor.Key,"target",main,0m);

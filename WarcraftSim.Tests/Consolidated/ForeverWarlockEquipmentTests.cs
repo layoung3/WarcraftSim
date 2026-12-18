@@ -11,6 +11,22 @@ public sealed class ForeverWarlockEquipmentTests
         }).ToList()
     };
 
+    [Theory]
+    [InlineData(944, "fire-spell-power", 100)]
+    [InlineData(12545, "spell-power", 18)]
+    [InlineData(12926, "fire-spell-power", 24)]
+    [InlineData(13937, "spell-power", 90)]
+    [InlineData(13968, "spell-critical-chance-percent", 1)]
+    [InlineData(14112, "shadow-damage", 26)]
+    [InlineData(18102, "spell-power", 18)]
+    [InlineData(18405, "spell-power", 20)]
+    [InlineData(18497, "spell-power", 12)]
+    [InlineData(18534, "spell-power", 72)]
+    public void ChillhowlGearResolvesForWarlocks(int id, string stat, int expected)
+    {
+        Assert.Equal(expected, ForeverSharedEquipmentResolver.Resolve(Loadout(id), "warlock").RawStats.Get(stat));
+    }
+
     [Fact]
     public void ShadowWrathSuffixRequiresMatchingItemAndModifier()
     {

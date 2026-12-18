@@ -18,7 +18,8 @@ internal static class ForeverCasterSoloSupport
         string specialization, int seed, decimal duration, bool capture, decimal health,
         decimal targetHealth, decimal startingMana, CancellationToken token,
         ForeverLevel60BaselineObservation? baseline=null,decimal intellectMultiplier=1m,
-        ForeverExternalModifierSelection? externalModifiers=null,List<string>? preparationNotes=null)
+        ForeverExternalModifierSelection? externalModifiers=null,List<string>? preparationNotes=null,
+        bool includeManualFlatMana=false)
     {
         ArgumentNullException.ThrowIfNull(profile);
         if (profile.Level != 60 || !string.Equals(profile.ClassKey,classKey,StringComparison.OrdinalIgnoreCase) ||
@@ -36,6 +37,13 @@ internal static class ForeverCasterSoloSupport
             .Calculate(profile).EffectiveStats;
         var intellect=Math.Max(0m,stats.Get("intellect"));
         var mana=1376m+Math.Max(0m,intellect-20m)*15m;
+        if (baseline is null && includeManualFlatMana)
+        {
+            // Direct raid profiles can supply a flat pool adjustment independently
+            // of Intellect. The baseline path already includes this contribution.
+            mana+=stats.Get("mana");
+            if (mana<=0m) throw new ArgumentException("Maximum Mana must be positive.");
+        }
         if(baseline is not null)
         {
             // The class multiplier already ran after raw contributions and before

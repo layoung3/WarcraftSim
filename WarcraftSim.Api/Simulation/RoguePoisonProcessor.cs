@@ -72,7 +72,9 @@ public sealed class RoguePoisonProcessor : ICombatEventProcessor
         if (poison == "none" || _remaining[hand] == 0) return;
         var venomActive = _rogue.ActiveAuras.Any(a => a.Definition.Key == "venom" &&
             a.IsActiveAt(ctx.CurrentTimeSeconds));
-        var chance = Math.Clamp(_request.Tuning.InstantPoisonChancePercent +
+        // Deadly IV (11354) rolls at 30%, then checks spell hit on application.
+        var baseChance = _request.UseRaidRotation && poison == "deadly" ? 30m : _request.Tuning.InstantPoisonChancePercent;
+        var chance = Math.Clamp(baseChance +
             _request.Talents.Rank("improved-poisons") * 2m +
             (venomActive ? (_request.UseClassWideTalents ? 20m : 10m) : 0m), 0m, 100m);
         if ((decimal)ctx.Random.NextDouble() * 100m >= chance) return;
@@ -98,7 +100,7 @@ public sealed class RoguePoisonProcessor : ICombatEventProcessor
                     });
                 break;
             case "deadly":
-                ApplyDeadly(ctx, target);
+                if (!_request.UseRaidRotation || SpellLands(ctx, _rogue)) ApplyDeadly(ctx, target);
                 break;
             default:
                 // Utility poisons do not invent DPS on a stationary training target.
@@ -116,14 +118,17 @@ public sealed class RoguePoisonProcessor : ICombatEventProcessor
         }
     }
 
+    private static bool SpellLands(SimulationContext context, SimulationActorState source) =>
+        (decimal)context.Random.NextDouble() * 100m <
+        83m + source.Stats.Get("spell-hit-chance-percent") + source.Stats.Get("spell-hit-percent");
+
     // Spell 11337, WoWSims sim/rogue/poisons.go (EV-0086, EV-0267).
     // Level 60 vs 63, no innate Nature resistance. Malice affects spell
     // crit too, but melee avoidance, Precision and Cold Blood do not apply.
     internal static CombatRollResult RollInstant(SimulationContext context, SimulationActorState source,
         RogueSimRequest request, decimal bonus)
     {
-        var hit = 83m + source.Stats.Get("spell-hit-chance-percent") + source.Stats.Get("spell-hit-percent");
-        if ((decimal)context.Random.NextDouble() * 100m >= hit)
+        if (!SpellLands(context, source))
             return CombatRollResult.Miss();
         var crit = (decimal)context.Random.NextDouble() * 100m <
             source.Stats.Get("spell-critical-chance-percent") + request.Talents.Rank("malice");
@@ -176,7 +181,10 @@ public sealed class RoguePoisonProcessor : ICombatEventProcessor
         // Route periodic poison damage through Stage 3's shared damage/absorb
         // pipeline. The aura was already applied by a landed proc: ticks must
         // not reroll application misses, but can receive current poison bonuses.
-        var amount = _request.Tuning.DeadlyPoisonDamagePerStack * s.Stacks;
+        // EV-0086, build 71309 raised the per-stack tick from 18 to 24,
+        // scaling its AP share by the same factor.
+        var amount = (_request.UseRaidRotation ? 24m : _request.Tuning.DeadlyPoisonDamagePerStack) * s.Stacks;
+        var share = _request.UseRaidRotation ? .0089m * 24m / 18m : .009m;
         _executor.ExecuteBackgroundDirectDamage(ctx, _rogue, target,
             "deadly-poison", "Deadly Poison",
             new AbilityEffectDefinition {
@@ -186,7 +194,7 @@ public sealed class RoguePoisonProcessor : ICombatEventProcessor
                 CanMiss = false, CanCrit = false,
                 MinimumValue = amount, MaximumValue = amount,
                 ScalingStatKey=_request.UseClassWideTalents ? "attack-power" : null,
-                ScalingCoefficient=_request.UseClassWideTalents ? .009m*s.Stacks : 0m
+                ScalingCoefficient=_request.UseClassWideTalents ? share*s.Stacks : 0m
             }, deliveryType: CombatEffectDeliveryType.Periodic);
         DeadlyTicks++;
         s.NextTick += _request.Tuning.DeadlyPoisonTickIntervalSeconds;

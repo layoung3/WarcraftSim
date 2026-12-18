@@ -130,6 +130,9 @@ public static class MageAdaptiveRotation
                 if (!closeRange && coldSnap) actions.Add("cold-snap");
                 if(r.UseFingersOfFrost&&r.Talents.Rank("fingers-of-frost")>0&&r.Talents.Rank("ice-lance")>0)
                     actions.Add("ice-lance");
+                // Frost hybrids can maintain the same Arcane Blast buff as Scorch builds.
+                if(r.RotationPolicy=="adaptive" && !r.UseFrostfireBolt && r.Talents.Rank("arcane-blast")>0)
+                    actions.Add("arcane-blast");
                 actions.Add(r.UseFrostfireBolt?"frostfire-bolt":"frostbolt");
                 break;
         }

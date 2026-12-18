@@ -97,13 +97,17 @@ public sealed class MarksmanshipHunterSimRunner
             throw new ArgumentException("Off-tree ranks exceed their actual allocated tree points.");
         var family=request.HasPet?ForeverHunterPetFamilies.Get(request.PetFamily):null;
         var t = request.Tuning;
+        var supplies = HunterRangedSupplies.Resolve(request.AmmunitionItemId, request.QuiverItemId,
+            t.WeaponSpeedSeconds, request.UseRaidRotation && !request.UseMeleeAuto);
+        t.WeaponMinDamage += supplies.Damage;
+        t.WeaponMaxDamage += supplies.Damage;
         var talents = request.Talents;
         var ap = t.RangedAttackPower + t.Intellect * talents.Rank("careful-aim") * .20m;
         // Trueshot Aura's rank-5 bonus is applied through its real aura
         // lifecycle, so replacement and removal cannot leave phantom RAP.
         var stats = new StatCollection();
         stats.Set(ForeverCombatStatKeys.AttackPower, ap);
-        stats.Set(ForeverCombatStatKeys.HastePercent, 0m);
+        stats.Set(ForeverCombatStatKeys.HastePercent, supplies.Haste);
         stats.Set("companion-attack-power",ap);
         // Live owner armor is consumed by the shared companion inheritance.
         stats.Set("armor",request.PetTuning.HunterArmor);

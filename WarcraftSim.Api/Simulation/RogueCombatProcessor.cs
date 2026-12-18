@@ -150,6 +150,8 @@ public sealed class RogueCombatProcessor : ICombatEventProcessor, IAbilityResour
                     _pendingAuraFinisherExecutions.Remove(ev.AbilityKey, out var auraExecution))
                     SpendFinisher(context, auraExecution.Id, auraExecution.Target, ev.AbilityKey);
             }
+            if (ev.Type == CombatEventType.AuraApplied && ev.AbilityKey is "garrote" or "rupture" or "expose-armor" or "death-mark")
+                TryWindfury(context, ev);
             UpdateRegen(context);
             return;
         }
@@ -298,6 +300,9 @@ public sealed class RogueCombatProcessor : ICombatEventProcessor, IAbilityResour
                 ev.AbilityKey != "blade-flurry-cleave" &&
                 HasAura(context, "blade-flurry"))
                 Cleave(context, ev);
+            if ((ev.WeaponHandKey == WeaponHandKeys.MainHand && ev.AbilityKey != "windfury-totem-extra") ||
+                ev.AbilityKey == "shank")
+                TryWindfury(context, ev);
             TriggerHackAndSlash(context, ev);
         }
         if (ev.AbilityKey is not null && ev.TargetActorKey is not null &&
@@ -516,12 +521,14 @@ public sealed class RogueCombatProcessor : ICombatEventProcessor, IAbilityResour
                     (HasAura(context, "rogue-stealth") || HasAura(context, "rogue-ghostly-opener")),
                 "adrenaline-rush" when raid => energy <= 50m && HasAura(context, "slice-and-dice"),
                 "cold-blood" when raid => cp >= 4,
-                "mutilate" or "sinister-strike" or "ghostly-strike" or "hemorrhage" when raid => cp < 4,
+                "mutilate" or "sinister-strike" or "ghostly-strike" or "hemorrhage" when raid =>
+                    cp < (_request.EviscerateMinimumComboPoints ?? 4),
                 "slice-and-dice" => (automatic ? cp >= 1 && !ending : cp >= 2) && !HasAura(context, "slice-and-dice"),
                 "venom" => cp >= 3 && !HasAura(context, "venom"),
                 "rupture" => (automatic ? useRupture && cp >= (_request.Talents.Rank("death-mark") > 0 ? 4 : 3) : cp >= 4)
                     && !context.GetActor("target")!.ActiveAuras.Any(a =>
                     a.Definition.Key == "rupture" && a.IsActiveAt(context.CurrentTimeSeconds)),
+                "eviscerate" when _request.EviscerateMinimumComboPoints is int minimum => cp >= minimum,
                 "eviscerate" => automatic
                     ? cp >= (ending || _actor.Abilities.ContainsKey("mutilate") ? 3 : _actor.Abilities.ContainsKey("backstab") ? 4 : 5)
                     : cp >= 4,
@@ -646,6 +653,30 @@ public sealed class RogueCombatProcessor : ICombatEventProcessor, IAbilityResour
         if (target is not { IsAlive: true }) return;
         foreach (var weapon in _weapons)
             _auto.Start(context, _actor.Key, target.Key, weapon);
+    }
+
+    private decimal _nextWindfury;
+
+    // Rank 3 aura 10612, strike 10610. Shank rolls the totem, but its
+    // follow-up still uses the main hand (WoWSims EV-0155, EV-0230).
+    private void TryWindfury(SimulationContext context, CombatEvent ev)
+    {
+        if (!_request.UseRaidRotation || !_request.EnableWindfuryTotem ||
+            context.CurrentTimeSeconds < _nextWindfury || ev.TargetActorKey is null ||
+            context.GetActor(ev.TargetActorKey) is not { IsAlive: true } target ||
+            context.Random.NextDouble() >= .20) return;
+        _nextWindfury = context.CurrentTimeSeconds + .1m;
+        var share = _request.Tuning.MainHandSpeedSeconds / 14m;
+        var damage = _request.Tuning.MainHandWeaponDamage + 246m * share;
+        _executor.ExecuteBackgroundDirectDamage(context, _actor, target,
+            "windfury-totem-extra", "Windfury Totem", new AbilityEffectDefinition
+            {
+                Key = "windfury-hit", EffectType = AbilityEffectTypes.DirectDamage,
+                SchoolKey = "physical", TargetType = AbilityTargetTypes.Enemy,
+                WeaponHandKey = WeaponHandKeys.MainHand, ResolutionType = CombatResolutionTypes.Melee,
+                CanMiss = true, CanCrit = true, MinimumValue = damage, MaximumValue = damage,
+                ScalingStatKey = "attack-power", ScalingCoefficient = share
+            });
     }
 
     private decimal _nextHackAndSlash;

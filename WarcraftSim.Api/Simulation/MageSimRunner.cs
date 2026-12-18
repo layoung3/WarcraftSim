@@ -79,6 +79,14 @@ public sealed class MageSimRunner
             request.Tuning.ArcaneMissilesMana=595m; // 10212
             request.Tuning.ArcaneMissilesTick=171m+4m*.9m; // 10274 at level 60
         }
+        if(request.FrostboltRank is not (10 or 11))
+            throw new ArgumentException("Frostbolt requires trained rank 10 or tome rank 11.");
+        if(request.FrostboltRank==10)
+        {
+            // Spell 10181, effect 687197. Same cast time and coefficient as the tome.
+            request.Tuning.FrostboltMana=260m;
+            request.Tuning.FrostboltDamage=386m+4m*2.9m;
+        }
         var kings = new MageKingsContributor(request.Talents.Rank("arcane-mind"));
         var stats = ForeverCharacterSimulationRuntimeCalculatorFactory.CreateStandard(
                 _ => request.MageMaximumHealth,
@@ -285,6 +293,9 @@ public sealed class MageSimRunner
             run.CustomMetrics["mage-arcane-peak-bonus-spell-power"]=state.PeakArcaneBonus;
             run.CustomMetrics["mage-arcane-base-bonus-per-stack"]=intellect*.12m;
         }
+        run.CustomMetrics["mage-frostbolt-rank"]=request.FrostboltRank;
+        run.CustomMetrics["mage-initial-intellect"]=intellect;
+        run.CustomMetrics["mage-initial-spirit"]=spirit;
         run.CustomMetrics["mage-arcane-missiles-rank"]=request.ArcaneMissilesRank;
         run.CustomMetrics["mage-input-delay-ms"] = mage.InputDelaySeconds * 1000m;
         if (timing.PrecastSeconds > 0m)
@@ -1370,7 +1381,8 @@ public sealed class MageSimRunner
                 MageAdaptiveRotation.BuildsChargesForPower(_r);
             var holdPower = openingPower && _arcaneStacks<3 &&
                 _currentTime<12m && remaining>15m;
-            var refreshArcaneBlast = adaptive && _r.Specialization=="fire" &&
+            var maintainBlast = adaptive && _r.Specialization is "fire" or "frost";
+            var refreshArcaneBlast = maintainBlast &&
                 _r.Talents.Rank("arcane-blast")>0 && (_arcaneStacks==0 ||
                     _arcaneExpires-_currentTime < _actor.Abilities["arcane-blast"].Definition.CastTimeSeconds);
             // Longer fights with low resources favor shorter Arcane Blast cycles.
@@ -1413,9 +1425,9 @@ public sealed class MageSimRunner
                         _actor.Abilities.TryGetValue("arcane-wrath", out var wrath) =>
                         !barrage && wrath.IsReady(_currentTime) &&
                         wrath.Definition.ResourceCosts.All(c=>c.ResourceKey!="mana" || c.Amount<=mana+_actor.Stats.Get("mana-cost-reduction")),
-                    // Deep Fire keeps the Arcane Blast buff without ramping
+                    // Fire and Frost hybrids keep the Blast buff without ramping
                     // expensive stacks. Recast as the fixed window closes.
-                    "arcane-blast" when adaptive && _r.Specialization=="fire" => refreshArcaneBlast,
+                    "arcane-blast" when maintainBlast => refreshArcaneBlast,
                     "combustion" when adaptive && _r.Specialization=="fire" &&
                         _r.UseScorch && _r.Talents.Rank("improved-scorch")>0 =>
                         _scorch.GetStacks(_currentBoss,_currentTime)==5,

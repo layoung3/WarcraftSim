@@ -60,7 +60,7 @@ public sealed class Cp175PreparedCasterStaticCatalog
         public SimulationActorState Actor(decimal multiplier=1m)=>
             ((SimulationContext,SimulationActorState,SimulationActorState,decimal,decimal))Invoke("Create",
                 Profile,Shaman?"shaman":"druid",Shaman?"elemental":"balance",1,20m,true,
-                4000m,200000m,40m,CancellationToken.None,Observation,multiplier,External,new List<string>()) is var x ? x.Item2 : throw new InvalidOperationException();
+                4000m,200000m,40m,CancellationToken.None,Observation,multiplier,External,new List<string>(),false) is var x ? x.Item2 : throw new InvalidOperationException();
     }
     private static CharacterEquipmentItem Item(int id,string slot="chest",int? enchant=null,int? temporary=null)=>
         new() {ItemId=id,SlotKey=slot,EnchantSpellId=enchant,TemporaryEnchantSpellId=temporary};

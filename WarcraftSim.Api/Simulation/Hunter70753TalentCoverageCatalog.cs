@@ -55,7 +55,7 @@ public static class Hunter70753TalentCoverageCatalog
         new("surefooted","survival",3,3,"partially-modeled","B,C","Hit chance modeled; movement-impair reduction absent"),
         new("deterrence","survival",1,3,"partially-modeled","B","Defensive aura and cooldown; enemy attacks constrained"),
         new("survival-tactics","survival",2,4,"partially-modeled","C","5%/rank trap hit across all three starting presets; Feign Death enemy threat/AI absent"),
-        new("predators-edge","survival",5,4,"fully-modeled","D","6%/rank melee critical bonus and offhand damage"),
+        new("predators-edge","survival",5,4,"fully-modeled","D","6%/rank melee critical bonus (compounded on Survival Raptor Strike) and offhand damage"),
         new("counterattack","survival",1,4,"partially-modeled","C","Parry-reactive attack and damage execute; root enemy-control absent"),
         new("resourcefulness","survival",2,5,"fully-modeled","","30%/rank melee/trap Mana reduction and crit-gated regen"),
         new("expose-prey","survival",2,5,"partially-modeled","C","5%/rank marked-target proc opens melee-gated Mongoose Bite across all three starting presets; mark and proximity are explicit"),

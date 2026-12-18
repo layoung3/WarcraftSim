@@ -42,6 +42,7 @@ public sealed class ElementalShamanSimRequest
     public decimal LightningShieldInternalCooldownSeconds {get;set;}=3m;
     public bool UseMagmaTotem {get;set;}
     public bool UseSearingTotem {get;set;}=true;
+    public int SearingTotemRank {get;set;}=6;
     public bool UseStoneskinTotem {get;set;}
     public bool UseCallOfAncestors {get;set;}
     public bool UseCallOfSpirits {get;set;}

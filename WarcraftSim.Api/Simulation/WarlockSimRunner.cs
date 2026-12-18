@@ -131,13 +131,14 @@ public sealed class WarlockSimRunner
         var stamina=Math.Max(0m,stats.Get("stamina"));
         var embraceExtraHealth=stamina*.03m*request.Talents.Rank("demonic-embrace")*10m;
         stats.Set("stamina",stamina*(1m+.03m*request.Talents.Rank("demonic-embrace")));
-        var maximumMana = (observedBaseline is null ? 
-            1376m+Math.Max(0m,intellect-20m)*15m :
-            observedBaseline.ObservedUnbuffedMaximumMana is { } observedMana ?
-                observedMana+15m*(intellect-observedBaseline.Intellect) :
-                ForeverClientBaseManaCatalog.GetBaseMana("warlock",60)+
-                    Math.Max(0m,intellect-20m)*15m)*
-            (1m+.05m*request.Talents.Rank("fel-vitality"))+stats.Get("mana");
+        // The first 20 Intellect grant one Mana apiece, then 15 each.
+        // An observed client pool already contains its Intellect contribution.
+        static decimal IntellectMana(decimal value) =>
+            Math.Min(20m, value) + 15m * Math.Max(0m, value - 20m);
+        var basePool = observedBaseline?.ObservedUnbuffedMaximumMana is { } observedMana
+            ? observedMana + IntellectMana(intellect) - IntellectMana(observedBaseline.Intellect)
+            : ForeverClientBaseManaCatalog.GetBaseMana("warlock", 60) + IntellectMana(intellect);
+        var maximumMana = basePool * (1m + .05m * request.Talents.Rank("fel-vitality")) + stats.Get("mana");
         var context = new SimulationContext(new SimulationRunOptions
         {
             Seed = request.Seed, DurationSeconds = request.DurationSeconds,

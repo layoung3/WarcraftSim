@@ -1,6 +1,6 @@
 namespace WarcraftSim.Api.Simulation;
 
-/// <summary>Provisional caster equipment cross-checked against the three Ancient of Decay
+/// <summary>Provisional caster equipment cross-checked against the Ancient of Decay and Chillhowl
 /// Warlock snapshots. Keep admission item-specific, including class-exclusive cloth.</summary>
 internal static class ForeverWarlockCatalog
 {
@@ -10,14 +10,15 @@ internal static class ForeverWarlockCatalog
     public static void Register(ForeverEquipmentCatalogDocument document)
     {
         HashSet<int> shared = [
+            944,12545,12926,13937,13968,14112,18102,18405,18497,18534,
             11662,11766,12930,13170,13938,14136,18407,18681,18720,19426,22231,22267,
             22335,22339,22342,22403,22408,22433,270225,272393,272406,272411,272438,280057
         ];
         foreach (var item in document.Items.Where(i => i.MageSnapshot && shared.Contains(i.Id)))
         {
             item.AllowedClasses.Add("warlock");
-            item.Notes.Add("Warlock use observed on Ancient of Decay and checked against WoWSims Forever 7f10bcf.");
-            if (item.Id == 22335)
+            item.Notes.Add("Warlock use observed on Ancient of Decay or Chillhowl and checked against WoWSims Forever 7f10bcf.");
+            if (item.Id is 22335 or 18534)
             {
                 item.Stats["spell-power"] = 72;
                 item.Notes.Add("Staff spell power from WoWSims Forever 7f10bcf scalingOptions[0].");

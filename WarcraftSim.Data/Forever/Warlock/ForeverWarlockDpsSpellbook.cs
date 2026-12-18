@@ -136,10 +136,11 @@ public static class ForeverWarlockDpsSpellbook
         hellfire.ChannelDurationSeconds=15m;
         hellfire.ChannelTickIntervalSeconds=1m;
 
-        // Forever 70532 Death Coil rank 3: 454 Shadow, 600 Mana, instant,
+        // Spell 17926 (WoWSims Forever, effect 696431) has 454 Shadow at
+        // level 58, gains 3 per level and uses 21.4% spell power. Instant,
         // 2-minute cooldown, three-second horror. Healing is equal to actual
         // enemy damage and is resolved by DamageToSelfHealingProcessor.
-        var deathImpact=hit("death-coil-impact","shadow",454m * shadowBonus);
+        var deathImpact=hit("death-coil-impact","shadow",(460m + .214m * spellPower) * shadowBonus);
         var deathFear=new AbilityEffectDefinition {
             Key="death-coil-horror",EffectType=AbilityEffectTypes.ApplyAura,
             TargetType=AbilityTargetTypes.Enemy,AuraKey="warlock-death-coil-horror",

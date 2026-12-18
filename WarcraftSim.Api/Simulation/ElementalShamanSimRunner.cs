@@ -56,7 +56,7 @@ public sealed class ElementalShamanSimRunner
             // Historical source uses exact ranks, not linear thirds of 50%.
             request.Talents.Rank("mindfulness") switch {1=>.17m,2=>.33m,3=>.5m,_=>0m});
         var raidTotems = request.UseRaidRotation
-            ? new ElementalRaidTotems(actor, aura, executor, regen, request.Talents, sp + actor.Stats.Get("fire-spell-power"))
+            ? new ElementalRaidTotems(actor, aura, executor, regen, request.Talents, sp + actor.Stats.Get("fire-spell-power"), request.SearingTotemRank)
             : null;
         // Lightning Overload triggered copies cause damage but no threat.
         // Natural Grace reduces the threat of Shaman spells by 5% per rank.
@@ -165,36 +165,18 @@ public sealed class ElementalShamanSimRunner
             t.LightningOverloadChancePercentRank1>100m)
             throw new ArgumentException("Elemental damage, costs, regen and proc chance must be nonnegative.");
         var preparationNotes=new List<string>();
-        var (ctx,actor,boss,sp,baseMaxMana)=ForeverCasterSoloSupport.Create(request.Character,
+        // Ancestral Knowledge affects spell crit as well as Mana. Apply it to
+        // the collected Intellect before either conversion, once on both paths.
+        var (ctx,actor,boss,sp,maxMana)=ForeverCasterSoloSupport.Create(request.Character,
             "shaman","elemental",request.Seed,request.DurationSeconds,request.CaptureTimeline,
             request.MaximumHealth,request.TargetMaximumHealth,request.StartingManaPercent,cancellationToken,baseline,
-            baseline is null ? 1m : 1m+request.Talents.Rank("ancestral-knowledge")*.02m,
-            request.ExternalModifiers,preparationNotes);
-        // CP137.1: Ancestral Knowledge increases total Intellect by 2% per rank.
-        // Apply it to the already-computed equipment/buff stats, before the fight starts,
-        // then recalculate maximum and starting Mana. Do not mutate the request's
-        // CharacterProfile or change the shared caster factory used by other classes.
-        var maxMana=baseMaxMana;
-        var ancestralKnowledgeRank=request.Talents.Rank("ancestral-knowledge");
-        if (baseline is null && ancestralKnowledgeRank>0)
-        {
-            var intellect=Math.Max(0m,actor.Stats.Get("intellect")) *
-                (1m+ancestralKnowledgeRank*.02m);
-            actor.Stats.Set("intellect",intellect);
-            maxMana=1376m+Math.Max(0m,intellect-20m)*15m;
-            var manaResource=actor.Resources["mana"];
-            manaResource.Maximum=maxMana;
-            manaResource.SetCurrent(maxMana*request.StartingManaPercent/100m);
-            // The context snapshots starting resources when it adds an actor,
-            // before this Elemental-specific talent adjustment. Keep the report
-            // consistent with the corrected precombat starting resource.
-            ctx.Summary.ActorSummaries["shaman"].StartingResources["mana"]=manaResource.Current;
-        }
+            1m+request.Talents.Rank("ancestral-knowledge")*.02m,
+            request.ExternalModifiers,preparationNotes,includeManualFlatMana:request.UseRaidRotation);
         var stormRelic = request.Character.Equipment.Items.Any(item => item.ItemId == 23199 ||
             (item.ItemId is null && item.SlotKey == "relic" && item.Name == "Totem of the Storm"));
         var natureBonus = actor.Stats.Get("nature-power") + actor.Stats.Get("nature-spell-power");
         var fireBonus = actor.Stats.Get("fire-spell-power");
-        var spells = ForeverElementalShamanSpellbook.Create(request.Talents,t,sp,stormRelic,natureBonus,fireBonus,request.UseRaidRotation);
+        var spells = ForeverElementalShamanSpellbook.Create(request.Talents,t,sp,stormRelic,natureBonus,fireBonus,request.UseRaidRotation,request.SearingTotemRank);
         foreach (var ability in spells)
             actor.AddAbility(ability);
         // A single periodic aura drives pulses. Resolve the nearby targets on each

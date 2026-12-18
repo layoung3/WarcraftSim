@@ -7,6 +7,20 @@ namespace WarcraftSim.Tests.Consolidated;
 public sealed class ForeverWarlockPatchwerkTests
 {
     [Theory]
+    [InlineData(10, 1383)]
+    [InlineData(20, 1393)]
+    [InlineData(311, 5758)]
+    [InlineData(368, 6613)]
+    public void ManaUsesWarlockBaseAndFirstTwentyIntellect(int intellect, int pool)
+    {
+        var request = WarlockSimRequest.CreatePreset("affliction");
+        request.Character.BaseStats.Set("intellect", intellect);
+        request.DurationSeconds = 6;
+        var result = new WarlockSimRunner().Run(request);
+        Assert.Equal(pool * (1m + .05m * request.Talents.Rank("fel-vitality")), result.MaximumMana);
+    }
+
+    [Theory]
     [InlineData(200, 120)]
     [InlineData(0, 307.5)]
     public void PaidWrackSuppressesSpiritUntilTheSixthSecond(int cost, double gain)

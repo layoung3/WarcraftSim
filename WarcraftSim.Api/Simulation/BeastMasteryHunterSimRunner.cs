@@ -69,6 +69,12 @@ public sealed class BeastMasteryHunterSimRunner
         };
         mmTalents.Validate();
         var talent=request.Talents; var t=request.Tuning;
+        var meleeMin = t.HunterWeaponMin;
+        var meleeMax = t.HunterWeaponMax;
+        var supplies = HunterRangedSupplies.Resolve(request.AmmunitionItemId, request.QuiverItemId,
+            t.HunterWeaponSpeed, request.UseRaidRotation && !request.UseMeleeAuto);
+        t.HunterWeaponMin += supplies.Damage;
+        t.HunterWeaponMax += supplies.Damage;
         if (request.UseRaidRotation)
         {
             var carefulAim = t.Intellect * .20m * mmTalents.Rank("careful-aim");
@@ -81,7 +87,7 @@ public sealed class BeastMasteryHunterSimRunner
         hunterStats.Set("companion-attack-power",Math.Max(t.RangedAttackPower,t.MeleeAttackPower));
         hunterStats.Set("hunter-melee-attack-power",t.MeleeAttackPower);
         hunterStats.Set("armor",t.HunterArmor);
-        hunterStats.Set("haste-percent",0m);
+        hunterStats.Set("haste-percent",supplies.Haste);
         hunterStats.Set("ranged-hit-bonus-percent",t.HunterRangedHitBonusPercent);
         // Keep the effective owner crit sources on the actor so companion
         // resolution can read updated stats instead of only request tuning.
@@ -146,7 +152,7 @@ public sealed class BeastMasteryHunterSimRunner
         var meleeTuning=new ForeverSurvivalHunterTuning {
             BaseMana=t.HunterBaseMana,MaximumMana=t.HunterMana,
             MeleeAttackPower=t.MeleeAttackPower,RangedAttackPower=t.RangedAttackPower,
-            MeleeWeaponMinDamage=t.HunterWeaponMin,MeleeWeaponMaxDamage=t.HunterWeaponMax,
+            MeleeWeaponMinDamage=meleeMin,MeleeWeaponMaxDamage=meleeMax,
             MeleeWeaponSpeedSeconds=t.HunterWeaponSpeed,
             TrapAttackPowerCoefficient=request.TrapAttackPowerCoefficient
         };
@@ -175,6 +181,7 @@ public sealed class BeastMasteryHunterSimRunner
                     BaseArmor=0m,BaseResource=0m,ResourceRegenPerSecond=0m,
                     OwnerAttackPowerCoefficient=.05m
                 });
+                if (supplies.Haste > 0m) bird.Stats.Set("haste-percent", supplies.Haste);
                 hawks.Add(bird);
             }
         }
@@ -218,7 +225,7 @@ public sealed class BeastMasteryHunterSimRunner
                 TargetType=AbilityTargetTypes.Enemy,SchoolKey="physical",
                 ResolutionType=CombatResolutionTypes.Melee,MitigationType=DamageMitigationTypes.Armor,
                 CanMiss=true,CanCrit=true,CanBeDodged=true,CanBeParried=true,
-                MinimumValue=t.HunterWeaponMin,MaximumValue=t.HunterWeaponMax,
+                MinimumValue=meleeMin,MaximumValue=meleeMax,
                 ScalingStatKey="hunter-melee-attack-power",ScalingCoefficient=t.HunterWeaponSpeed/14m
             }
         };

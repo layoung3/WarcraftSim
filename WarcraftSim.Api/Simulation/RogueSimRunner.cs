@@ -27,6 +27,7 @@ public sealed class RogueSimRunner
             request.TargetMaximumHealth <= 0m || request.RogueMaximumHealth <= 0m ||
             request.StartingEnergyPercent is < 0m or > 100m || request.TargetArmor < 0m || request.AdditionalTargets is < 0 or > 8 ||
             request.BossSwingSeconds <= 0m || request.BossHitDamage < 0m ||
+            request.EviscerateMinimumComboPoints is < 1 or > 5 ||
             request.TargetDodgePercent is < 0m or > 100m ||
             request.TargetParryPercent is < 0m or > 100m ||
             !ValidWeapon(request.MainHandWeaponType) ||
@@ -313,7 +314,9 @@ public sealed class RogueSimRunner
             prepared.Request.UseRaidRotation
                 ? "Raid Death Mark stores physical damage, doubling Garrote and Rupture contributions. Its cap uses live attack power and sheet crit. Coup de Grace scales storage and the cap."
                 : "Death Mark uses the level-60 client rank 4 tooltip: 12% stored per combo point, double for Garrote/Rupture, six-second release; cap (156+245*CP+.04*AP*CP)*(1+crit/100). AP/crit are snapshotted on application; Coup de Grace modifies storage and payout. These composition/snapshot conventions are provisional pending server logs. " + ForeverRogueClassTalents.DeathMarkSourceUrl,
-            "Against the level-63 boss, class-wide white attacks use 40% glances at 55–75% damage after accuracy and avoidance checks. This assumes 300 weapon skill.",
+            prepared.Request.UseRaidRotation && prepared.Request.UseDualWieldAttackTable
+                ? "White attacks share a single attack table with 19 additional points of miss and 40% glancing chance. Enter unpenalized hand hit chances."
+                : "Against the level-63 boss, class-wide white attacks use 40% glances at 55–75% damage after accuracy and avoidance checks. This assumes 300 weapon skill.",
             "Eviscerate VIII uses a mean base of 107 plus 168 and 3.2277% of live attack power per combo point. Hemorrhage uses 210% normalized dagger damage or 145% with other weapons.",
             prepared.Request.UseRaidRotation
                 ? "Single-target raid priorities use learned actions and live combo points, energy, bleeds and cooldowns. Timings assume continuous energy regeneration."
@@ -485,14 +488,21 @@ public sealed class RogueSimRunner
             if (effect.ResolutionType == CombatResolutionTypes.AlwaysHits) return CombatRollResult.Hit();
             if (r.UseRaidRotation && ability.Key == "instant-poison")
                 return RoguePoisonProcessor.RollInstant(ctx, src, r, combat()?.DamageMultiplier(ability.Key, delivery, ctx, dest) ?? 1m);
-            var hit = effect.WeaponHandKey == WeaponHandKeys.OffHand ? r.Tuning.OffHandHitPercent :
-                effect.ResolutionType == CombatResolutionTypes.Spell ? r.Tuning.MainHandHitPercent :
-                    r.Tuning.MainHandHitPercent;
-            hit = Math.Clamp(hit + r.Talents.Rank("precision") + src.Stats.Get("hit-chance-percent"), 0m, 100m);
+            var white = r.UseClassWideTalents && ability.Key is "rogue-main-hand" or "rogue-off-hand"
+                || r.UseRaidRotation && ability.Key == "hack-and-slash-extra";
+            // WoWSims core/spell_outcome.go: dual-wield autos add 19 points
+            // of miss before hit is capped. Avoidance, glances and crit share
+            // the rest of that roll. Specials retain a separate crit roll.
+            var shared = r.UseRaidRotation && r.UseDualWieldAttackTable && white;
+            var hit = effect.WeaponHandKey == WeaponHandKeys.OffHand
+                ? r.Tuning.OffHandHitPercent : r.Tuning.MainHandHitPercent;
+            hit = Math.Clamp(hit + r.Talents.Rank("precision") + src.Stats.Get("hit-chance-percent")
+                - (shared ? 19m : 0m), 0m, 100m);
+            var table = shared ? (decimal)ctx.Random.NextDouble() * 100m - (100m - hit) : 0m;
             var debuff = r.UseRaidRotation && ability.Key is "death-mark" or "expose-armor";
             if (debuff && hit >= 100m && r.TargetDodgePercent == 0m && (r.IsBehindTarget || r.TargetParryPercent == 0m))
                 return CombatRollResult.Hit();
-            if (effect.CanMiss && (decimal)ctx.Random.NextDouble() * 100m >= hit)
+            if (effect.CanMiss && (shared ? table < 0m : (decimal)ctx.Random.NextDouble() * 100m >= hit))
                 return CombatRollResult.Miss();
             // The encounter's frontal dodge/parry are explicit inputs, not
             // hidden in the hit percentage. Weapon Expertise reduces them.
@@ -505,11 +515,12 @@ public sealed class RogueSimRunner
                 var dodge = Math.Max(0m, r.TargetDodgePercent - expertise);
                 var parry = r.IsBehindTarget ? 0m :
                     Math.Max(0m, r.TargetParryPercent - expertise);
-                var avoidanceRoll = (decimal)ctx.Random.NextDouble() * 100m;
+                var avoidanceRoll = shared ? table : (decimal)ctx.Random.NextDouble() * 100m;
                 if (avoidanceRoll < dodge)
                     return CombatRollResult.Dodge();
                 if (avoidanceRoll < dodge + parry)
                     return CombatRollResult.Parry();
+                if (shared) table -= dodge + parry;
             }
             // Current Mutilate shares the consumed charge across both strikes (EV-0223).
             var coldBlood = combat()?.ConsumeColdBlood(ctx, ability.Key) ?? false;
@@ -517,9 +528,7 @@ public sealed class RogueSimRunner
             var bonus = combat()?.DamageMultiplier(ability.Key, delivery, ctx, dest) ?? 1m;
             // Level 60 versus 63, skill 300 vs 315. White glances and
             // criticals share one roll. Specials never glance.
-            var white = r.UseClassWideTalents && ability.Key is "rogue-main-hand" or "rogue-off-hand"
-                || r.UseRaidRotation && ability.Key == "hack-and-slash-extra";
-            var roll = effect.CanCrit && !coldBlood ? (decimal)ctx.Random.NextDouble() * 100m : 100m;
+            var roll = shared ? table : effect.CanCrit && !coldBlood ? (decimal)ctx.Random.NextDouble() * 100m : 100m;
             if (white && roll < 40m)
                 return CombatRollResult.Glancing(bonus * (.55m + .20m * (decimal)ctx.Random.NextDouble()));
             var crit = effect.CanCrit && (coldBlood || roll - (white ? 40m : 0m) <

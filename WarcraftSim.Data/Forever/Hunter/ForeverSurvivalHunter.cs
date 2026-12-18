@@ -70,6 +70,7 @@ public sealed class ForeverSurvivalHunterTuning
     public decimal TargetArmor { get; set; } = 3800m;
     public decimal ArcaneShotDamage { get; set; } = 196m; // 14287, December 4 hotfix
     public decimal SerpentStingTickDamage { get; set; } = 135m; // 70753 rank 9: 675/5 ticks
+    public decimal SerpentStingMana { get; set; } = 250m;
     public decimal RaptorStrikeBonusDamage { get; set; } = 70m; // verified rank 8, level 56
     public decimal MongooseBiteBonusDamage { get; set; } = 57m; // rank 4 at level 58
     public decimal WingClipDamage { get; set; } = 50m;
@@ -85,7 +86,7 @@ public sealed class ForeverSurvivalHunterTuning
             OffhandWeaponMinDamage, OffhandWeaponMaxDamage, OffhandWeaponSpeedSeconds,
             RangedWeaponMinDamage, RangedWeaponMaxDamage, RangedWeaponSpeedSeconds, HitChancePercent,
             CriticalChancePercent, TargetDodgePercent, TargetParryPercent, SpiritRegenPerSecond,
-            ManaPerFiveSeconds, TargetArmor, ArcaneShotDamage, SerpentStingTickDamage,
+            ManaPerFiveSeconds, TargetArmor, ArcaneShotDamage, SerpentStingTickDamage, SerpentStingMana,
             RaptorStrikeBonusDamage, MongooseBiteBonusDamage, WingClipDamage,
             ImmolationTrapTotalDamage, ExplosiveTrapMinDamage, ExplosiveTrapMaxDamage,
             ExplosiveTrapDotTotalDamage, TrapAttackPowerCoefficient };
@@ -165,7 +166,7 @@ public static class ForeverSurvivalHunterSpellbook
                     ScalingStatKey="hunter-ranged-attack-power",
                     ScalingCoefficient=.105m // EV-0068, post-hotfix RAP share
                 }),
-            Spell("serpent-sting", 250m, 0m,
+            Spell("serpent-sting", t.SerpentStingMana, 0m,
                 new AbilityEffectDefinition {
                     Key="serpent-impact", EffectType=AbilityEffectTypes.ApplyAura,
                     TargetType=AbilityTargetTypes.Enemy, AuraKey="hunter-serpent-impact",

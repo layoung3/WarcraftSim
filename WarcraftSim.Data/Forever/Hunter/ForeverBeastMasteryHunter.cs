@@ -113,6 +113,8 @@ public sealed class ForeverBeastMasteryHunterTuning
     public decimal HunterMeleeCriticalPercent { get; set; }=18m;
     public decimal HunterSpiritRegenPerSecond { get; set; }=10m;
     public decimal HunterMp5 { get; set; }=20m;
+    public decimal SerpentStingTickDamage { get; set; } = 135m;
+    public decimal SerpentStingMana { get; set; } = 250m;
     public decimal TargetArmor { get; set; }=3800m;
     public decimal HunterWeaponMin { get; set; }=240m;
     public decimal HunterWeaponMax { get; set; }=360m;
@@ -157,7 +159,7 @@ public sealed class ForeverBeastMasteryHunterTuning
     public decimal BestialWrathCooldownSeconds { get; set; }=120m;
     public void Validate()
     {
-        if (HunterHealth<=0 || HunterMana<=0 || HunterBaseMana<=0 || HunterWeaponSpeed<=0 || PetSwingSeconds<=0 ||
+        if (SerpentStingTickDamage<0 || SerpentStingMana<0 || HunterHealth<=0 || HunterMana<=0 || HunterBaseMana<=0 || HunterWeaponSpeed<=0 || PetSwingSeconds<=0 ||
             PetFocusPerSecond<0 || PetBaseHealth<=0 || PetDamageMax<PetDamageMin ||
             HunterWeaponMax<HunterWeaponMin || PetHitPercent is <0 or >100 ||
             HunterHitPercent is <0 or >100 || HunterCriticalPercent is <0 or >100 ||
@@ -227,7 +229,7 @@ public static class ForeverBeastMasteryHunterSpellbook
             ForeverHunterSharedAbilities.CreateAspectOfTheHawk(),
             ForeverHunterSharedAbilities.CreateAspectOfTheBeast(),
             ForeverHunterSharedAbilities.CreateVolley(),aimed,multi,arcane,
-            Action("serpent-sting","hunter","mana",250m,0m,
+            Action("serpent-sting","hunter","mana",tuning.SerpentStingMana,0m,
                 new AbilityEffectDefinition {
                     Key="serpent-impact",EffectType=AbilityEffectTypes.ApplyAura,
                     TargetType=AbilityTargetTypes.Enemy,SchoolKey="nature",
@@ -239,7 +241,7 @@ public static class ForeverBeastMasteryHunterSpellbook
                     TargetType=AbilityTargetTypes.Enemy,SchoolKey="nature",
                     ResolutionType=CombatResolutionTypes.Spell,
                     AuraKey="serpent-sting",DurationSeconds=15m,TickIntervalSeconds=3m,
-                    IncludeExpirationBoundaryTick=true,MinimumValue=135m,MaximumValue=135m,
+                    IncludeExpirationBoundaryTick=true,MinimumValue=tuning.SerpentStingTickDamage,MaximumValue=tuning.SerpentStingTickDamage,
                     ScalingStatKey="attack-power",ScalingCoefficient=.05m,
                     DependsOnEffectKey="serpent-impact",CanCrit=true,CanMiss=false
                 })};

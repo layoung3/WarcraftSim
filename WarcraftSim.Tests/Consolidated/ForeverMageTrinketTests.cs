@@ -38,7 +38,7 @@ public sealed class ForeverMageTrinketTests
     [InlineData(21473,26166)]
     [InlineData(22268,1318931)]
     [InlineData(23027,28760)]
-    public void DynamicEffectsAreLinkedOnceAndRestrictedToMages(int id,int spell)
+    public void DynamicEffectsAreLinkedOnceAndRespectClassEligibility(int id,int spell)
     {
         var item=ForeverEquipmentCatalog.FindItem(id);
         Assert.True(ForeverEquipmentEligibility.Assess(item,"mage").CanExecute);
@@ -47,7 +47,10 @@ public sealed class ForeverMageTrinketTests
         Assert.Equal(0,gear.RawStats.Get("spell-power"));
         Assert.Equal(spell,Assert.Single(ForeverEquipmentEffectsCatalog.Select(gear.Loadout)).SpellId);
         Assert.Throws<ArgumentException>(()=>ForeverSharedEquipmentResolver.Resolve(Gear(id,id),"mage"));
-        Assert.Throws<ArgumentException>(()=>ForeverSharedEquipmentResolver.Resolve(Gear(id),"warlock"));
+        if (id == 13968)
+            Assert.Equal(1m, ForeverSharedEquipmentResolver.Resolve(Gear(id), "warlock").RawStats.Get("spell-critical-chance-percent"));
+        else
+            Assert.Throws<ArgumentException>(()=>ForeverSharedEquipmentResolver.Resolve(Gear(id),"warlock"));
     }
 
     [Theory]

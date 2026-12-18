@@ -102,7 +102,7 @@ public static class ForeverElementalShamanSpellbook
 {
     public static IReadOnlyList<AbilityDefinition> Create(ForeverElementalShamanTalents t,
         ForeverElementalShamanTuning v, decimal spellPower, bool totemOfTheStorm = false,
-        decimal natureBonus = 0m, decimal fireBonus = 0m, bool raid = false)
+        decimal natureBonus = 0m, decimal fireBonus = 0m, bool raid = false, int searingRank = 6)
     {
         ArgumentNullException.ThrowIfNull(t); ArgumentNullException.ThrowIfNull(v);
         if (spellPower < 0m) throw new ArgumentException("Spell power cannot be negative.");
@@ -169,14 +169,18 @@ public static class ForeverElementalShamanSpellbook
         var lava = spell("lava-burst", "Lava Burst",v.LavaBurstMana*convection,
             Math.Max(1m,2.5m-alacrityReduction),10m,
             impact("lava-burst-impact","fire",(v.LavaBurstDamage+firePower*.714m)*fire));
-        var searing=spell("searing-totem","Searing Totem Rank 6",170m*(1m-.05m*t.Rank("totemic-focus")),0m,0m,
+        // Forever 10437 / 10438 summon attacks 10435 / 10436 respectively.
+        if (searingRank is not (5 or 6)) throw new ArgumentOutOfRangeException(nameof(searingRank));
+        var searingDuration = searingRank == 5 ? 50m : 55m;
+        var searingBase = searingRank == 5 ? 39m : 47m;
+        var searing=spell("searing-totem",$"Searing Totem Rank {searingRank}",(searingRank == 5 ? 145m : 170m)*(1m-.05m*t.Rank("totemic-focus")),0m,0m,
             new AbilityEffectDefinition {
                 Key="searing-totem-tick",EffectType=AbilityEffectTypes.PeriodicDamage,
                 TargetType=AbilityTargetTypes.Enemy,SchoolKey="fire",ResolutionType=CombatResolutionTypes.Spell,
                 MitigationType=DamageMitigationTypes.None,CanMiss=false,CanCrit=true,
-                AuraKey="searing-totem",DurationSeconds=55m,TickIntervalSeconds=2m,
-                MinimumValue=(47m+firePower*.017m)*(1m+.05m*t.Rank("call-of-flame")),
-                MaximumValue=(47m+firePower*.017m)*(1m+.05m*t.Rank("call-of-flame"))
+                AuraKey="searing-totem",DurationSeconds=searingDuration,TickIntervalSeconds=2m,
+                MinimumValue=(searingBase+firePower*.017m)*(1m+.05m*t.Rank("call-of-flame")),
+                MaximumValue=(searingBase+firePower*.017m)*(1m+.05m*t.Rank("call-of-flame"))
             });
         // Forever 70532 Fire Nova R5: 239 base + 5 levels × 1.3 (408428), 375 Mana,
         // 10-second base cooldown. Requires a live source-owned Fire totem.
@@ -259,7 +263,7 @@ public static class ForeverElementalShamanSpellbook
             var discount = 1m - .05m * t.Rank("totemic-focus");
             earthTotem.ResourceCosts[0].Amount = 225m;
             searing.GlobalCooldownSeconds = manaSpring.GlobalCooldownSeconds = 1m;
-            searing.Effects[0] = aura("searing-totem-tick", "searing-totem", 55m, AbilityTargetTypes.Enemy);
+            searing.Effects[0] = aura("searing-totem-tick", "searing-totem", searingDuration, AbilityTargetTypes.Enemy);
             manaSpring.Effects[0] = aura("mana-spring-totem-tick", "mana-spring-totem", 300m);
             if (t.Rank("mana-tide-totem") > 0)
             {

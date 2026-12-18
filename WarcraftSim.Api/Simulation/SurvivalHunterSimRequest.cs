@@ -9,6 +9,10 @@ public sealed class SurvivalHunterSimRequest
 {
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     public bool UseRaidRotation { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public int AmmunitionItemId { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public int QuiverItemId { get; set; }
     public CharacterEquipmentLoadout Equipment { get; set; } = new();
     // Shared CP174 combat-item inventory. Explicit zero quantities do not create items.
     public CombatUseItemsOptions CombatItems { get; set; } = new();
@@ -39,6 +43,8 @@ public sealed class SurvivalHunterSimRequest
     // Movement travel is applied in each direction; .75s = 1.5s round trip.
     public decimal WeaveTravelSeconds { get; set; } = .75m;
     public decimal WeaveMinimumMeleeSeconds { get; set; } = 18m;
+    public decimal WeaveRangedSeconds { get; set; } = 5m;
+    public bool UseLacerate { get; set; } = true;
     public decimal WeaveManaReserve { get; set; } = 125m;
     public bool TargetIsTracked { get; set; } = true;
     public bool ApplyHuntersMark { get; set; } = true;
