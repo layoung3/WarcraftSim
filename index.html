@@ -92,7 +92,7 @@ th button.sort:focus-visible{outline:2px solid white}
 <label>Minimum parse<select id="floor"><option>95</option><option>97</option><option>99</option><option>100</option></select></label>
 <label>Group by<select id="group"><option value="spec">Specialization</option><option value="class">Class</option></select></label>
 <label>Bar length<select id="measure"><option value="median">Median DPS</option><option value="mean">Mean DPS</option><option value="peak">Highest DPS</option></select></label>
-<label>Report selection<select id="sample"><option value="all">All sampled kills</option><option value="noarchive">Exclude Mage-selected fights</option></select></label>
+<label>Report selection<select id="sample"><option value="all">All sampled kills</option><option value="noarchive">Exclude class-selected reports</option></select></label>
 <label>Coverage<select id="coverage"><option value="0">All samples</option><option value="3">3+ characters in both</option><option value="5">5+ characters in both</option></select></label>
 <label>Kill duration<select id="duration"><option value="0">Any length</option><option value="1">Under 2 min</option><option value="2">2 to under 3 min</option><option value="3">3 to under 5 min</option><option value="4">5 min or longer</option></select></label>
 <label>After starts<select id="cut"><option value="1797480000000">Dec 17, 04:00 UTC</option><option value="1797501600000">Dec 17, 10:00 UTC</option></select></label>
@@ -3661,14 +3661,15 @@ function render(){
     data=encounters.flatMap(e=>options.map(s=>({e,s,cells:groups.map(map=>summarize(map.get(e+'/'+s)||[]))})));
     dailyCoverage(periods,key,options);
     $('window').textContent='UTC windows · Before  2026-12-10 00:00 to 2026-12-17 00:00   /   After  '+date(+$('cut').value)+' to '+date(snapshotEnd)+' · Partial coverage. Counts below span the selected raid filters.';
-    focusStats(selected[group],periods);
+    $('focusTitle').parentElement.hidden=view!=='unit';
+    if(view==='unit')focusStats(selected[group],periods);
     $('stats').innerHTML=periods.map(periodCard).join('');
     const reports=periods.map(rows=>new Set(rows.map(r=>r[7])).size);
     const unique=new Set(periods.flat().map(r=>r[5])).size;
-    const archives=periods[0].filter(r=>r[13]).length;
-    $('warning').textContent=number(unique)+' unique characters across both periods. Before · '+reports[0]+' reports, including '+archives+' parses from the Mage archive. After · '+reports[1]+' reports. '+(reports[1]<10?'Too few independent post-nerf reports to infer class performance.':'Unequal coverage and selection can affect rankings.');
+    const archiveCount=periods.flat().filter(r=>r[13]).length;
+    $('warning').textContent=number(unique)+' unique characters across both periods. Before · '+reports[0]+' reports. After · '+reports[1]+' reports. '+number(archiveCount)+' parses from class-selected reports. '+(reports[1]<10?'Too few independent post-nerf reports to infer class performance.':'Unequal coverage and selection can affect rankings.');
     $('findings').innerHTML=periods.map((period,i)=>'<p class="note"><b class="'+(i?'post':'pre')+'">'+(i?'After':'Before')+'　</b>'+rangeStats(encounters,group,i)+'</p>').join('');
-    $('provenance').textContent='Public report rankings were collected through raid listings and selected leaderboard entries. The sample includes reports selected through Mage leaderboards. The original 94 Bandalar fights contained 99 Arcane DPS parses at 95+ (one at 95, two at 97, 15 at 98 and 81 at 99). These counts cover every Arcane player in those fights and may differ from the 96 leaderboard entries. This can overrepresent Mages and high DPS. The report index can omit kills. Use the sample filter to check sensitivity. Reports selected through fast clears and high-ranked kills on Chillhowl, Umbrinoth and The Wild King can favor organized, high-DPS groups. Percentiles were recorded at collection and may change.';
+    $('provenance').textContent='Every qualifying DPS character in a collected fight is included, across all nine classes and 20 specializations. Public listings can omit kills. Fast-kill leaderboards favor organized groups. Some historical reports came from Mage leaderboards, which can overrepresent that class. Exclude class-selected reports to test sensitivity. Percentiles can change after collection.';
     $('picker').hidden=!['boss','unit'].includes(view);
     const target=view==='boss'?'boss':group;
     $('target').innerHTML=(view==='boss'?encounters:options).map(t=>'<option value="'+t+'">'+(view==='boss'?bosses[t]:label(t))+'</option>').join('');

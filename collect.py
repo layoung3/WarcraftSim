@@ -152,7 +152,7 @@ def board_reports(query, cache, end, pages):
     """Scan the same depth for each boss, then share reports across bosses."""
     directory = cache / "leaderboards"
     directory.mkdir(exist_ok=True)
-    codes = set()
+    codes = {}
     finished = set()
     for page in range(1, pages + 1):
         for boss in sorted(BOSSES - finished):
@@ -167,13 +167,17 @@ def board_reports(query, cache, end, pages):
             for entry in listing["rankings"]:
                 code = entry["report"]["code"]
                 if valid(code) and PRE_START <= entry["startTime"] < end:
-                    codes.add(code)
+                    codes.setdefault(code, (page, len(codes)))
             if not listing["hasMorePages"]:
                 finished.add(boss)
         print("Leaderboard depth", page, len(codes), "reports,", len(finished), "bosses exhausted", flush=True)
         if len(finished) == len(BOSSES):
             break
-    return codes
+    # Distribute across encounters without depending on the order of the bosses.
+    import random
+    ordered = sorted(codes)
+    random.Random(end).shuffle(ordered)
+    return ordered
 
 
 def download(query, cache, end, audit, wait=False, pages=0):
@@ -196,14 +200,33 @@ def download(query, cache, end, audit, wait=False, pages=0):
             if r[7] not in wanted and r[13]:
                 archives.add(r[7])
             wanted[r[7]] = set()
-        for code, _ in json.loads((ROOT / "bandalar.json").read_text()):
-            if code not in wanted:
+        # Only restore the original fights for class-selected archives.
+        # Reports discovered independently always get a full download.
+        for r in snapshot + periods.baseline():
+            if r[7] in archives:
+                wanted[r[7]].add(r[8])
+        for code, fight in json.loads((ROOT / "bandalar.json").read_text()):
+            if code not in wanted or code in archives:
                 archives.add(code)
-                wanted[code] = set()
+                wanted[code].add(fight)
         if pages:
-            for code in sorted(board_reports(query, cache, end, pages)):
+            general = board_reports(query, cache, end, pages)
+            for code in general:
                 archives.discard(code)
                 wanted[code] = set()
+                path = cache / "full" / (code + ".json")
+                if path.exists():
+                    report = json.loads(path.read_text())
+                    if report.get("archive"):
+                        report["archive"] = False
+                        save(path, report)
+            # Interleave recovery of prior references with new class-neutral reports.
+            recovery = sorted(archives)
+            order = [c for c in wanted if c not in archives and c not in general]
+            for i in range(max(len(general), len(recovery))):
+                order.extend(general[i*3:i*3+3])
+                order.extend(recovery[i:i+1])
+            wanted = {c:wanted[c] for c in order}
         print(len(wanted), "distinct reports requested", flush=True)
     done = 0
     for code, ids in wanted.items():
