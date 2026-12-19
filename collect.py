@@ -233,14 +233,21 @@ def download(query, cache, end, audit, wait=False, pages=0, spec_boards=False):
                 order.extend(recovery[i:i+1])
             wanted = {c:wanted[c] for c in order}
         if spec_boards:
-            leads = cache / "spec-boards" / str(end) / "reports.json"
+            directory = cache / "spec-boards"
+            leads = directory / str(end) / "reports.json"
             if not leads.exists():
                 from spec_leads import scan
-                scan(cache, end, query)
-            for code in json.loads(leads.read_text()):
-                if valid(code):
-                    wanted[code] = set()
+                scan(cache, end, query, max(1, pages))
+            for source in sorted(directory.glob("*/reports.json"), reverse=True):
+                if int(source.parent.name) <= end:
+                    for code in json.loads(source.read_text()):
+                        if valid(code):
+                            wanted[code] = set()
+            # Include partial clears even if they were previously found only by a class query.
+            for code in wanted:
+                wanted[code] = set()
         print(len(wanted), "distinct reports requested", flush=True)
+    failures = []
     done = 0
     for code, ids in wanted.items():
         if not valid(code):
@@ -274,14 +281,17 @@ def download(query, cache, end, audit, wait=False, pages=0, spec_boards=False):
         try:
             report = fetch(query, code, ids)
         except ValueError as error:
+            failures.append(code)
             print(code, error)
             continue
         if report and report.get("rankings"):
             report["archive"] = code in archives
             save(partial if ids else full, report)
         else:
+            failures.append(code)
             print(code, "no rankings")
         done += 1
+    return failures
 
 
 def build(cache, end, interim=False):
