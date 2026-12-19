@@ -106,6 +106,11 @@ def resilient(query, wait):
                 return query(fields)
             except DatabaseLimit:
                 if not wait:
+                    try:
+                        rate = query("rateLimitData{pointsResetIn}")["rateLimitData"]
+                        db_delay = max(db_delay, int(rate["pointsResetIn"]) + 3)
+                    except (DatabaseLimit, ValueError, HTTPError):
+                        pass
                     raise Quota(db_delay) from None
                 delay = db_delay
                 if db_delay >= 480:
