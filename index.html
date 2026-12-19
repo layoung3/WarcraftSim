@@ -19324,7 +19324,7 @@ function summarize(rows){
 function periodCard(rows,i){
     const term=i?'After':'Before',style=i?'post':'pre';
     const kills=new Set(rows.map(r=>r[7]+':'+r[8])).size;
-    const range=rows.length?date(Math.min(...rows.map(r=>r[10])))+' – '+date(Math.max(...rows.map(r=>r[10])))+' UTC':'No observations';
+    const range=rows.length?date(rows.reduce((t,r)=>Math.min(t,r[10]),Infinity))+' – '+date(rows.reduce((t,r)=>Math.max(t,r[10]),0))+' UTC':'No observations';
     return '<article class="'+style+'"><div class="eyebrow '+style+'">'+term+' · Kill starts</div><strong>'+number(rows.length)+'</strong> parses · '+number(new Set(rows.map(r=>r[5])).size)+' characters<small>'+number(kills)+' kills across '+new Set(rows.map(r=>r[0])).size+' bosses · '+range+'</small></article>';
 }
 function paired([before,after]){
@@ -19600,7 +19600,7 @@ function render(){
     const archiveCount=periods.flat().filter(r=>r[13]).length;
     $('warning').textContent=number(unique)+' unique characters across both periods. Before · '+reports[0]+' reports. After · '+reports[1]+' reports. '+number(archiveCount)+' parses from class-selected reports. '+(reports[1]<10?'Too few independent post-nerf reports to infer class performance.':'Unequal coverage and selection can affect rankings.');
     $('findings').innerHTML=periods.map((period,i)=>'<p class="note"><b class="'+(i?'post':'pre')+'">'+(i?'After':'Before')+'　</b>'+rangeStats(encounters,group,i)+'</p>').join('');
-    $('provenance').textContent='Every qualifying DPS character in a collected fight is included, across all nine classes and 20 specializations. Public listings can omit kills. Fast-kill leaderboards favor organized groups. Some historical reports came from Mage leaderboards, which can overrepresent that class. Exclude class-selected reports to test sensitivity. Percentiles can change after collection.';
+    $('provenance').textContent='Partial clears and single-boss kills qualify. Every qualifying DPS character in a collected fight is included, across all nine classes and 20 specializations. Public listings can omit kills. Fast-kill leaderboards favor organized groups. Some historical reports came from Mage leaderboards, which can overrepresent that class. Exclude class-selected reports to test sensitivity. Percentiles can change after collection.';
     $('picker').hidden=!['boss','unit'].includes(view);
     const target=view==='boss'?'boss':group;
     $('target').innerHTML=(view==='boss'?encounters:options).map(t=>'<option value="'+t+'">'+(view==='boss'?bosses[t]:label(t))+'</option>').join('');
