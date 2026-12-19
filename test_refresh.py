@@ -11,6 +11,11 @@ import spec_leads
 
 
 class RefreshTests(unittest.TestCase):
+    def test_unranked(self):
+        self.assertIsNone(collect.percentile({'rankPercent': '-'}))
+        self.assertIsNone(collect.percentile({}))
+        self.assertEqual(collect.percentile({'rankPercent': '98'}), 98)
+
     def test_pagination_resume_and_deduplication(self):
         calls = set()
 

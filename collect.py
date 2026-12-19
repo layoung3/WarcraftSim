@@ -21,6 +21,15 @@ def save(path, value):
     tmp.replace(path)
 
 
+def percentile(player):
+    # WCL also returns "-" for unranked players.
+    try:
+        rank = player.get("rankPercent")
+        return float(rank) if isinstance(rank, str) else rank
+    except (TypeError, ValueError):
+        return None
+
+
 def rows(code, report, characters, archive, cutoff):
     """Yield anonymous DPS observations with a common character key across windows."""
     kills = {f["id"]: f for f in report["fights"] if f["kill"] and f["encounterID"] in BOSSES}
@@ -36,7 +45,7 @@ def rows(code, report, characters, archive, cutoff):
         if not (PRE_START <= start < end < PRE_END or POST_START <= start < end < cutoff):
             continue
         for player in ranking["roles"]["dps"]["characters"]:
-            rank = player.get("rankPercent") or 0
+            rank = percentile(player) or 0
             if not player.get("id") or not 95 <= rank <= 100 or not (player.get("amount") or 0) > 0:
                 continue
             identity = characters.setdefault(player["id"], len(characters) + 1)
@@ -143,7 +152,7 @@ def audit_summary(cache):
             checked.add((code, fight))
             for player in match["roles"]["dps"]["characters"]:
                 if player["spec"] == "Arcane" and player["class"] == "Mage":
-                    rank = player.get("rankPercent")
+                    rank = percentile(player)
                     ranks[str(rank)] += 1
                     if rank is not None and 95 <= rank <= 100:
                         qualifying.add((code, fight))
