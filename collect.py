@@ -194,7 +194,7 @@ def board_reports(query, cache, end, pages):
     return ordered
 
 
-def download(query, cache, end, audit, wait=False, pages=0, spec_boards=False):
+def download(query, cache, end, audit, wait=False, pages=0, spec_boards=False, early_priority=False):
     wanted = defaultdict(set)
     archives, latest = set(), set()
     if audit:
@@ -255,6 +255,17 @@ def download(query, cache, end, audit, wait=False, pages=0, spec_boards=False):
             # Include partial clears even if they were previously found only by a class query.
             for code in wanted:
                 wanted[code] = set()
+        if early_priority or (cache / 'early-listings').exists():
+            from early import dates, prioritize
+            direct = dates(cache)
+            for code in direct:
+                if valid(code):
+                    archives.discard(code)
+                    wanted[code] = set()
+            if early_priority:
+                print(len(direct), "date-listed reports,", sum(not (cache / "full" / (c+".json")).exists()
+                      for c in direct), "pending full checks", flush=True)
+                wanted = prioritize(cache, end, wanted, direct)
         print(len(wanted), "distinct reports requested", flush=True)
     failures = []
     done = 0
